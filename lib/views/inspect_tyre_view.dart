@@ -135,7 +135,7 @@ class InspectTyreView extends StatelessWidget {
                 SizedBox(height: 11),
                 _counter(
                   "Air Pressure",
-                  "${m.airPressure != null && m.airPressure != 0.0 ? "${m.airPressure} PSI" : ""}",
+                  "${m.airPressure} PSI",
                   controller.decAir,
                   controller.incAir,
                 ),
@@ -148,7 +148,7 @@ class InspectTyreView extends StatelessWidget {
                   context: context,
                   //validator: _required,
                   selectedId:
-                      controller.selectedWearConditionsId, // 🔥 RxInt update
+                      controller.selectedWearConditionsId,
                   idList: controller.wearConditionsIdList.toList(),
                 ),
                 searchDropdownDialog(
@@ -158,7 +158,7 @@ class InspectTyreView extends StatelessWidget {
                   context: context,
                   //validator: _required,
                   selectedId:
-                      controller.selectedCasingConditionId, // 🔥 RxInt update
+                      controller.selectedCasingConditionId,
                   idList: controller.casingConditionIdList.toList(),
                 ),
 
@@ -265,7 +265,7 @@ class InspectTyreView extends StatelessWidget {
                       const SizedBox(height: 10),
                       TextButton(
                         onPressed: () {
-                          Get.back(); // cancel action
+                          Get.back();
                         },
                         child: const Text(
                           "Cancel",

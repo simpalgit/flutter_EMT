@@ -17,7 +17,7 @@ class TyreViewController extends GetxController
   final int? tireId;
 
   // Constructor
-  TyreViewController({this.tireId}); // 🔹 received id
+  TyreViewController({this.tireId});
 
   @override
   void onInit() {

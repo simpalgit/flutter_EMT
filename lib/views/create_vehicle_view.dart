@@ -62,9 +62,7 @@ class CreateVehicleView extends StatelessWidget {
                 child: Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 32,
-                      vertical: 24,
-                    ),
+                        horizontal: 32, vertical: 24),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
@@ -98,7 +96,7 @@ class CreateVehicleView extends StatelessWidget {
         children: [
           Text("Selected parent account & Location"),
           Obx(
-            () => Text(
+                () => Text(
               "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
               style: TextStyle(
                 color: AppColors.buttonDanger,
@@ -113,7 +111,7 @@ class CreateVehicleView extends StatelessWidget {
           /// VEHICLE ID
           label("Vehicle ID"),
           Obx(
-            () => TextField(
+                () => TextField(
               decoration: InputDecoration(
                 hintText: 'Enter Vehicle ID',
                 border: OutlineInputBorder(
@@ -140,7 +138,7 @@ class CreateVehicleView extends StatelessWidget {
           /// TRACKING METHOD
           label("Tracking Method"),
           Obx(
-            () => Column(
+                () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
@@ -162,7 +160,8 @@ class CreateVehicleView extends StatelessWidget {
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
                         ),
-                        titlePadding: const EdgeInsets.only(top: 16, bottom: 8),
+                        titlePadding:
+                        const EdgeInsets.only(top: 16, bottom: 8),
                         contentPadding: EdgeInsets.zero,
                         radius: 12,
                         backgroundColor: Colors.white,
@@ -171,29 +170,30 @@ class CreateVehicleView extends StatelessWidget {
                           children: [
                             const Divider(height: 1),
                             Obx(
-                              () => _iosOptionTile(
+                                  () => _iosOptionTile(
                                 text: "Hours",
                                 selected:
-                                    vc.trackingMethodText.value == "Hours",
+                                vc.trackingMethodText.value == "Hours",
                                 onTap: () =>
-                                    vc.trackingMethodText.value = "Hours",
+                                vc.trackingMethodText.value = "Hours",
                               ),
                             ),
                             Obx(
-                              () => _iosOptionTile(
+                                  () => _iosOptionTile(
                                 text: "Distance",
                                 selected:
-                                    vc.trackingMethodText.value == "Distance",
+                                vc.trackingMethodText.value == "Distance",
                                 onTap: () =>
-                                    vc.trackingMethodText.value = "Distance",
+                                vc.trackingMethodText.value = "Distance",
                               ),
                             ),
                             Obx(
-                              () => _iosOptionTile(
+                                  () => _iosOptionTile(
                                 text: "Both",
-                                selected: vc.trackingMethodText.value == "Both",
+                                selected:
+                                vc.trackingMethodText.value == "Both",
                                 onTap: () =>
-                                    vc.trackingMethodText.value = "Both",
+                                vc.trackingMethodText.value = "Both",
                               ),
                             ),
                             const Divider(height: 1),
@@ -205,20 +205,16 @@ class CreateVehicleView extends StatelessWidget {
                                     child: InkWell(
                                       onTap: () => Get.back(),
                                       child: const Center(
-                                        child: Text(
-                                          "Cancel",
-                                          style: TextStyle(
-                                            color: Colors.red,
-                                            fontSize: 16,
-                                          ),
-                                        ),
+                                        child: Text("Cancel",
+                                            style: TextStyle(
+                                                color: Colors.red,
+                                                fontSize: 16)),
                                       ),
                                     ),
                                   ),
                                   Container(
-                                    width: 1,
-                                    color: Colors.grey.shade300,
-                                  ),
+                                      width: 1,
+                                      color: Colors.grey.shade300),
                                   Expanded(
                                     child: InkWell(
                                       onTap: () {
@@ -226,14 +222,12 @@ class CreateVehicleView extends StatelessWidget {
                                         Get.back();
                                       },
                                       child: const Center(
-                                        child: Text(
-                                          "OK",
-                                          style: TextStyle(
-                                            color: Colors.red,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
+                                        child: Text("OK",
+                                            style: TextStyle(
+                                                color: Colors.red,
+                                                fontSize: 16,
+                                                fontWeight:
+                                                FontWeight.w600)),
                                       ),
                                     ),
                                   ),
@@ -251,7 +245,8 @@ class CreateVehicleView extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8.0),
                     child: Text(
                       vc.trackingMethodError.value,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
+                      style:
+                      const TextStyle(color: Colors.red, fontSize: 12),
                     ),
                   ),
               ],
@@ -263,12 +258,13 @@ class CreateVehicleView extends StatelessWidget {
           /// CURRENT HOURS
           label("Current Hours"),
           Obx(
-            () => TextField(
+                () => TextField(
               controller: vc.currentHoursCtrl,
               keyboardType: TextInputType.number,
               focusNode: _focusNode,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                FilteringTextInputFormatter.allow(
+                    RegExp(r'^\d*\.?\d{0,1}')),
               ],
               decoration: InputDecoration(
                 hintText: 'Enter current hours',
@@ -284,14 +280,16 @@ class CreateVehicleView extends StatelessWidget {
                     : null,
                 suffixIcon: vc.currentHours.value.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.close, color: Colors.black),
-                        onPressed: () {
-                          vc.currentHoursCtrl.clear();
-                          vc.currentHours.value = "";
-                          vc.currentHoursError.value = "This field is required";
-                          _focusNode.requestFocus();
-                        },
-                      )
+                  icon:
+                  const Icon(Icons.close, color: Colors.black),
+                  onPressed: () {
+                    vc.currentHoursCtrl.clear();
+                    vc.currentHours.value = "";
+                    vc.currentHoursError.value =
+                    "This field is required";
+                    _focusNode.requestFocus();
+                  },
+                )
                     : null,
               ),
               onChanged: (v) {
@@ -308,7 +306,7 @@ class CreateVehicleView extends StatelessWidget {
           /// MANUFACTURER
           label("Manufacturer"),
           Obx(
-            () => Column(
+                () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 searchableDialogField(
@@ -333,10 +331,9 @@ class CreateVehicleView extends StatelessWidget {
                 if (vc.manufacturerError.value.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8.0),
-                    child: Text(
-                      vc.manufacturerError.value,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
+                    child: Text(vc.manufacturerError.value,
+                        style: const TextStyle(
+                            color: Colors.red, fontSize: 12)),
                   ),
               ],
             ),
@@ -347,7 +344,7 @@ class CreateVehicleView extends StatelessWidget {
           /// TYPE
           const Text("Type *"),
           Obx(
-            () => Column(
+                () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 searchableDialogField(
@@ -358,26 +355,25 @@ class CreateVehicleView extends StatelessWidget {
                   enabled: vc.manufacturerId.value != 0,
                   onTap: vc.manufacturerId.value != 0
                       ? () {
-                          _openFullScreenDialog(
-                            selectedValue: vc.selectedType,
-                            context: context,
-                            title: 'Select Type',
-                            items: vc.typeList,
-                            onSelect: (item) {
-                              vc.selectType(item);
-                              vc.clearTypeError();
-                            },
-                          );
-                        }
+                    _openFullScreenDialog(
+                      selectedValue: vc.selectedType,
+                      context: context,
+                      title: 'Select Type',
+                      items: vc.typeList,
+                      onSelect: (item) {
+                        vc.selectType(item);
+                        vc.clearTypeError();
+                      },
+                    );
+                  }
                       : null,
                 ),
                 if (vc.typeError.value.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8.0),
-                    child: Text(
-                      vc.typeError.value,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
+                    child: Text(vc.typeError.value,
+                        style: const TextStyle(
+                            color: Colors.red, fontSize: 12)),
                   ),
               ],
             ),
@@ -388,7 +384,7 @@ class CreateVehicleView extends StatelessWidget {
           /// MODEL
           label("Model"),
           Obx(
-            () => Column(
+                () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 searchableDialogField(
@@ -399,26 +395,25 @@ class CreateVehicleView extends StatelessWidget {
                   enabled: vc.typeId.value != 0,
                   onTap: vc.typeId.value != 0
                       ? () {
-                          _openFullScreenDialog(
-                            selectedValue: vc.selectedModel,
-                            context: context,
-                            title: 'Select Model',
-                            items: vc.modelList,
-                            onSelect: (item) {
-                              vc.selectModel(item);
-                              vc.clearModelError();
-                            },
-                          );
-                        }
+                    _openFullScreenDialog(
+                      selectedValue: vc.selectedModel,
+                      context: context,
+                      title: 'Select Model',
+                      items: vc.modelList,
+                      onSelect: (item) {
+                        vc.selectModel(item);
+                        vc.clearModelError();
+                      },
+                    );
+                  }
                       : null,
                 ),
                 if (vc.modelError.value.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8.0),
-                    child: Text(
-                      vc.modelError.value,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
+                    child: Text(vc.modelError.value,
+                        style: const TextStyle(
+                            color: Colors.red, fontSize: 12)),
                   ),
               ],
             ),
@@ -429,7 +424,7 @@ class CreateVehicleView extends StatelessWidget {
           /// TYRE SIZE
           label("Tyre Size"),
           Obx(
-            () => Column(
+                () => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 searchableDialogField(
@@ -454,10 +449,9 @@ class CreateVehicleView extends StatelessWidget {
                 if (vc.tyreSizeError.value.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8.0),
-                    child: Text(
-                      vc.tyreSizeError.value,
-                      style: const TextStyle(color: Colors.red, fontSize: 12),
-                    ),
+                    child: Text(vc.tyreSizeError.value,
+                        style: const TextStyle(
+                            color: Colors.red, fontSize: 12)),
                   ),
               ],
             ),
@@ -468,7 +462,7 @@ class CreateVehicleView extends StatelessWidget {
           /// REMOVAL TREAD
           label("Removal Tread"),
           Obx(
-            () => TextField(
+                () => TextField(
               decoration: InputDecoration(
                 hintText: 'Removal Tread',
                 border: OutlineInputBorder(
@@ -481,13 +475,14 @@ class CreateVehicleView extends StatelessWidget {
                 errorText: vc.removalTreadError.value.isNotEmpty
                     ? vc.removalTreadError.value
                     : null,
-                errorStyle: const TextStyle(color: Colors.red, fontSize: 12),
+                errorStyle:
+                const TextStyle(color: Colors.red, fontSize: 12),
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType:
+              const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,1}')),
+                FilteringTextInputFormatter.allow(
+                    RegExp(r'^\d+\.?\d{0,1}')),
               ],
               onChanged: (v) {
                 vc.removalTread.value = v;
@@ -501,7 +496,7 @@ class CreateVehicleView extends StatelessWidget {
           /// COMMENTS
           const Text("Vehicle Comments"),
           Obx(
-            () => TextField(
+                () => TextField(
               decoration: InputDecoration(
                 hintText: ' Comments go here. (Max 200 characters)',
                 border: OutlineInputBorder(
@@ -527,10 +522,8 @@ class CreateVehicleView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 20),
-                const Text(
-                  "Vehicle Diagram",
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+                const Text("Vehicle Diagram",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 20),
                 AxleTyreLayout(),
                 const SizedBox(height: 8),
@@ -544,15 +537,13 @@ class CreateVehicleView extends StatelessWidget {
                         Row(
                           children: [
                             Container(
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                              ),
-                              width: MediaQuery.of(context).size.width * 0.3,
+                              decoration:
+                              const BoxDecoration(color: Colors.red),
+                              width:
+                              MediaQuery.of(context).size.width * 0.3,
                               child: IconButton(
-                                icon: const Icon(
-                                  Icons.remove,
-                                  color: Colors.white,
-                                ),
+                                icon: const Icon(Icons.remove,
+                                    color: Colors.white),
                                 onPressed: () {
                                   if (vc.axel1Pressure.value > 0) {
                                     vc.axel1Pressure.value--;
@@ -561,30 +552,28 @@ class CreateVehicleView extends StatelessWidget {
                               ),
                             ),
                             Obx(
-                              () => Container(
-                                width: MediaQuery.of(context).size.width * 0.3,
+                                  () => Container(
+                                width:
+                                MediaQuery.of(context).size.width * 0.3,
                                 color: Colors.white,
                                 child: Padding(
                                   padding: const EdgeInsets.all(16.0),
                                   child: Text(
                                     "${vc.axel1Pressure.value} PSI",
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ),
                             ),
                             Container(
-                              width: MediaQuery.of(context).size.width * 0.3,
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                              ),
+                              width:
+                              MediaQuery.of(context).size.width * 0.3,
+                              decoration:
+                              const BoxDecoration(color: Colors.red),
                               child: IconButton(
-                                icon: const Icon(
-                                  Icons.add,
-                                  color: Colors.white,
-                                ),
+                                icon: const Icon(Icons.add,
+                                    color: Colors.white),
                                 onPressed: () => vc.axel1Pressure.value++,
                               ),
                             ),
@@ -601,15 +590,13 @@ class CreateVehicleView extends StatelessWidget {
                         Row(
                           children: [
                             Container(
-                              width: MediaQuery.of(context).size.width * 0.3,
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                              ),
+                              width:
+                              MediaQuery.of(context).size.width * 0.3,
+                              decoration:
+                              const BoxDecoration(color: Colors.red),
                               child: IconButton(
-                                icon: const Icon(
-                                  Icons.remove,
-                                  color: Colors.white,
-                                ),
+                                icon: const Icon(Icons.remove,
+                                    color: Colors.white),
                                 onPressed: () {
                                   if (vc.axel2Pressure.value > 0) {
                                     vc.axel2Pressure.value--;
@@ -618,30 +605,28 @@ class CreateVehicleView extends StatelessWidget {
                               ),
                             ),
                             Obx(
-                              () => Container(
-                                width: MediaQuery.of(context).size.width * 0.3,
+                                  () => Container(
+                                width:
+                                MediaQuery.of(context).size.width * 0.3,
                                 color: Colors.white,
                                 child: Padding(
                                   padding: const EdgeInsets.all(16.0),
                                   child: Text(
                                     "${vc.axel2Pressure.value} PSI",
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ),
                             ),
                             Container(
-                              width: MediaQuery.of(context).size.width * 0.3,
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                              ),
+                              width:
+                              MediaQuery.of(context).size.width * 0.3,
+                              decoration:
+                              const BoxDecoration(color: Colors.red),
                               child: IconButton(
-                                icon: const Icon(
-                                  Icons.add,
-                                  color: Colors.white,
-                                ),
+                                icon: const Icon(Icons.add,
+                                    color: Colors.white),
                                 onPressed: () => vc.axel2Pressure.value++,
                               ),
                             ),
@@ -659,7 +644,7 @@ class CreateVehicleView extends StatelessWidget {
 
           /// SUBMIT BUTTON
           Obx(
-            () => InkWell(
+                () => InkWell(
               onTap: vc.isSubmitting.value ? null : vc.submitForm,
               child: Container(
                 padding: const EdgeInsets.all(12),
@@ -673,20 +658,20 @@ class CreateVehicleView extends StatelessWidget {
                 child: Center(
                   child: vc.isSubmitting.value
                       ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
                       : Text(
-                          'Submit',
-                          style: TextStyle(
-                            color: AppColors.textWhite,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                    'Submit',
+                    style: TextStyle(
+                      color: AppColors.textWhite,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -698,7 +683,7 @@ class CreateVehicleView extends StatelessWidget {
                 AppDialog.showConfirmDialog(
                   title: "Cancel Request",
                   message:
-                      "Are you sure you want to cancel? You will\n lose unsaved data.",
+                  "Are you sure you want to cancel? You will\n lose unsaved data.",
                   okText: "Yes",
                   onOk: () {
                     Get.back(closeOverlays: true);
@@ -708,10 +693,8 @@ class CreateVehicleView extends StatelessWidget {
                   },
                 );
               },
-              child: Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.buttonDanger),
-              ),
+              child: Text('Cancel',
+                  style: TextStyle(color: AppColors.buttonDanger)),
             ),
           ),
         ],
@@ -731,13 +714,10 @@ class CreateVehicleView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 16,
-                color: selected ? Colors.red : Colors.black,
-              ),
-            ),
+            Text(text,
+                style: TextStyle(
+                    fontSize: 16,
+                    color: selected ? Colors.red : Colors.black)),
             const Spacer(),
             if (selected) const Icon(Icons.check, color: Colors.red, size: 20),
           ],
@@ -773,9 +753,9 @@ class CreateVehicleView extends StatelessWidget {
         border: const OutlineInputBorder(),
         suffixIcon: enabled
             ? IconButton(
-                icon: const Icon(Icons.arrow_drop_down),
-                onPressed: onTap,
-              )
+          icon: const Icon(Icons.arrow_drop_down),
+          onPressed: onTap,
+        )
             : null,
       ),
     );
@@ -815,53 +795,46 @@ class CreateVehicleView extends StatelessWidget {
                 ),
                 onChanged: (v) {
                   filteredList.value = items
-                      .where((e) => e.toLowerCase().contains(v.toLowerCase()))
+                      .where((e) =>
+                      e.toLowerCase().contains(v.toLowerCase()))
                       .toList();
                 },
               ),
             ),
             Expanded(
               child: Obx(
-                () => filteredList.isEmpty
+                    () => filteredList.isEmpty
                     ? const Center(
-                        child: Text(
-                          "No data available",
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      )
+                  child: Text("No data available",
+                      style: TextStyle(color: Colors.grey)),
+                )
                     : ListView.builder(
-                        itemCount: filteredList.length,
-                        itemBuilder: (_, index) {
-                          final item = filteredList[index];
-                          final isSelected = item == selectedValue.value;
-                          return ListTile(
-                            title: Row(
-                              children: [
-                                Text(
-                                  item,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.red
-                                        : Colors.black,
-                                  ),
-                                ),
-                                const Spacer(),
-                                if (isSelected)
-                                  const Icon(
-                                    Icons.check,
-                                    color: Colors.red,
-                                    size: 20,
-                                  ),
-                              ],
-                            ),
-                            onTap: () {
-                              selectedValue.value = item;
-                              onSelect(item);
-                              Get.back();
-                            },
-                          );
-                        },
+                  itemCount: filteredList.length,
+                  itemBuilder: (_, index) {
+                    final item = filteredList[index];
+                    final isSelected = item == selectedValue.value;
+                    return ListTile(
+                      title: Row(
+                        children: [
+                          Text(item,
+                              style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.red
+                                      : Colors.black)),
+                          const Spacer(),
+                          if (isSelected)
+                            const Icon(Icons.check,
+                                color: Colors.red, size: 20),
+                        ],
                       ),
+                      onTap: () {
+                        selectedValue.value = item;
+                        onSelect(item);
+                        Get.back();
+                      },
+                    );
+                  },
+                ),
               ),
             ),
             Padding(
@@ -871,19 +844,14 @@ class CreateVehicleView extends StatelessWidget {
                 child: OutlinedButton(
                   style: ButtonStyle(
                     side: WidgetStateProperty.all(
-                      const BorderSide(color: Colors.red, width: 2),
-                    ),
+                        const BorderSide(color: Colors.red, width: 2)),
                     shape: WidgetStateProperty.all(
-                      RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
+                        RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
                   ),
                   onPressed: () => Get.back(),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(color: Colors.red),
-                  ),
+                  child: const Text('Cancel',
+                      style: TextStyle(color: Colors.red)),
                 ),
               ),
             ),
@@ -913,22 +881,16 @@ class AxleTyreLayout extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: const [
-                Text(
-                  "L",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue,
-                  ),
-                ),
-                Text(
-                  "R",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue,
-                  ),
-                ),
+                Text("L",
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue)),
+                Text("R",
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue)),
               ],
             ),
             const SizedBox(height: 10),
@@ -962,17 +924,11 @@ class AxleTyreLayout extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: const BoxDecoration(
-        color: Colors.black87,
-        shape: BoxShape.circle,
-      ),
+          color: Colors.black87, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      child: Text(text,
+          style: const TextStyle(
+              color: Colors.white, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -1016,11 +972,9 @@ class _TyreBox extends StatelessWidget {
         border: Border.all(color: Colors.grey),
       ),
       alignment: Alignment.center,
-      child: const Text(
-        "No\nTire\nInstalled",
-        textAlign: TextAlign.center,
-        style: TextStyle(fontWeight: FontWeight.w500),
-      ),
+      child: const Text("No\nTire\nInstalled",
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w500)),
     );
   }
 }

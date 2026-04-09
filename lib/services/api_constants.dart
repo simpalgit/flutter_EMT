@@ -2,8 +2,6 @@ class ApiConstants {
   static const String baseUrl =
       "https://emtrackotrapi-staging.azurewebsites.net";
 
-  // https://emtrackotrapi-staging.azurewebsites.net/UserManagement/CreateUser
-
   // ================= AUTH =================
   static const String login = "/Auth/Login";
   static const String logout = "/Auth/LogOut";
@@ -16,12 +14,12 @@ class ApiConstants {
   // ================= VEHICLE =================
   static const String createVehicle = "/api/Vehicle/Create";
 
-  /// https://emtrackotrapi-staging.azurewebsites.net/api/Vehicle/GetVehicleByUser/11855/0?timeStamp=0
+  /// https://emtrackotrapi-staging.azurewebsites.net/api/Vehicle/GetVehicleByUser/11855/0.0?timeStamp=0.0
   static String getVehicleByUser(
-    int parentAccountId, {
-    int pageNumber = 0,
-    int timeStamp = 0,
-  }) {
+      int parentAccountId, {
+        int pageNumber = 0,
+        double timeStamp = 0.0, // ✅ FIX: double — server varchar to decimal error fix
+      }) {
     return "/api/Vehicle/GetVehicleByUser/$parentAccountId/$pageNumber?timeStamp=$timeStamp";
   }
 
@@ -72,6 +70,4 @@ class ApiConstants {
   static const getAllUserList = "/api/UserProfile/GetAllUsers";
 
   static const getUserProfile = "/api/UserProfile";
-
-  
 }

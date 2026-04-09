@@ -17,51 +17,52 @@ class _Step2ViewState extends State<Step2View> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Section header ───────────────────────────────────────────
         const Text(
           "Description",
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         const SizedBox(height: 20),
 
-        // ── Manufacturer ─────────────────────────────────────────────
         _label("Manufacture", required: true),
-        Obx(() => _searchDropdown(
-          hintText: "Search Tire Manufacturer",
-          controller: c.manufacturerId,
-          nameList: c.manufacturerList.toList(),
-          idList: c.manufacturerIdList.toList(),
-          selectedId: c.selectedManufacturerId,
-          validator: _required,
-          context: context,
-          onChanged: (id, name) {
-            c.filterTireSizesByManufacturer(id);
-            c.sizeId.clear();
-            c.selectedSizeId.value = 0;
-            c.typeId.clear();
-            c.selectedTypeId.value = 0;
-          },
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Search Tire Manufacturer",
+            controller: c.manufacturerId,
+            nameList: c.manufacturerList.toList(),
+            idList: c.manufacturerIdList.toList(),
+            selectedId: c.selectedManufacturerId,
+            validator: _required,
+            context: context,
+            onChanged: (id, name) {
+              c.filterTireSizesByManufacturer(id);
+              c.sizeId.clear();
+              c.selectedSizeId.value = 0;
+              c.typeId.clear();
+              c.selectedTypeId.value = 0;
+            },
+          ),
+        ),
 
-        // ── Tire Size ────────────────────────────────────────────────
         _label("Tire Size", required: true),
-        Obx(() => _searchDropdown(
-          hintText: "Choose Manufacturer first",
-          controller: c.sizeId,
-          nameList: c.tireSizeList.toList(),
-          idList: c.tireSizeIdList.toList(),
-          selectedId: c.selectedSizeId,
-          validator: _required,
-          context: context,
-          toUpperCase: true, // ✅ FIX 1 — CAPITAL LETTERS
-          onChanged: (id, name) {
-            c.getTireTypes(id);
-            c.typeId.clear();
-            c.selectedTypeId.value = 0;
-          },
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Choose Manufacturer first",
+            controller: c.sizeId,
+            nameList: c.tireSizeList.toList(),
+            idList: c.tireSizeIdList.toList(),
+            selectedId: c.selectedSizeId,
+            validator: _required,
+            context: context,
+            toUpperCase: true,
+            onChanged: (id, name) {
+              c.getTireTypes(id);
+              c.typeId.clear();
+              c.selectedTypeId.value = 0;
+            },
+          ),
+        ),
 
-        // ── Star Rating (only when size is selected) ─────────────────
+        // ── Star Rating Section ──
         Obx(() {
           if (c.selectedSizeId.value == 0) return const SizedBox.shrink();
           return Column(
@@ -74,68 +75,71 @@ class _Step2ViewState extends State<Step2View> {
           );
         }),
 
-        // ── Type ─────────────────────────────────────────────────────
         _label("Type", required: true),
-        Obx(() => _searchDropdown(
-          hintText: "Choose size first",
-          controller: c.typeId,
-          nameList: c.typeList.toList(),
-          idList: c.typeIdList.toList(),
-          selectedId: c.selectedTypeId,
-          validator: _required,
-          context: context,
-          toUpperCase: true, // ✅ FIX 1 — CAPITAL LETTERS
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Choose size first",
+            controller: c.typeId,
+            nameList: c.typeList.toList(),
+            idList: c.typeIdList.toList(),
+            selectedId: c.selectedTypeId,
+            validator: _required,
+            context: context,
+            toUpperCase: true,
+          ),
+        ),
 
-        // ── Ind. Code ────────────────────────────────────────────────
         _label("Ind. Code"),
-        Obx(() => _searchDropdown(
-          hintText: "Search Ind. Code",
-          controller: c.indCodeId,
-          nameList: c.indCodeList.toList(),
-          idList: c.indCodeIdList.toList(),
-          selectedId: c.selectedIndCodeId,
-          context: context,
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Search Ind. Code",
+            controller: c.indCodeId,
+            nameList: c.indCodeList.toList(),
+            idList: c.indCodeIdList.toList(),
+            selectedId: c.selectedIndCodeId,
+            context: context,
+          ),
+        ),
 
-        // ── Compound ─────────────────────────────────────────────────
         _label("Compound"),
-        Obx(() => _searchDropdown(
-          hintText: "Search Compound",
-          controller: c.compoundId,
-          nameList: c.compoundList.toList(),
-          idList: c.compoundIdList.toList(),
-          selectedId: c.selectedCompoundId,
-          context: context,
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Search Compound",
+            controller: c.compoundId,
+            nameList: c.compoundList.toList(),
+            idList: c.compoundIdList.toList(),
+            selectedId: c.selectedCompoundId,
+            context: context,
+          ),
+        ),
 
-        // ── Load Rating ──────────────────────────────────────────────
         _label("Load Rating"),
-        Obx(() => _searchDropdown(
-          hintText: "Search Load Rating",
-          controller: c.loadRatingId,
-          nameList: c.loadRatingList.toList(),
-          idList: c.loadRatingIdList.toList(),
-          selectedId: c.selectedLoadRatingId,
-          context: context,
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Search Load Rating",
+            controller: c.loadRatingId,
+            nameList: c.loadRatingList.toList(),
+            idList: c.loadRatingIdList.toList(),
+            selectedId: c.selectedLoadRatingId,
+            context: context,
+          ),
+        ),
 
-        // ── Speed Rating ─────────────────────────────────────────────
         _label("Speed Rating"),
-        Obx(() => _searchDropdown(
-          hintText: "Search Speed Rating",
-          controller: c.speedRatingId,
-          nameList: c.speedRatingList.toList(),
-          idList: c.speedRatingIdList.toList(),
-          selectedId: c.selectedSpeedRatingId,
-          context: context,
-        )),
+        Obx(
+          () => _searchDropdown(
+            hintText: "Search Speed Rating",
+            controller: c.speedRatingId,
+            nameList: c.speedRatingList.toList(),
+            idList: c.speedRatingIdList.toList(),
+            selectedId: c.selectedSpeedRatingId,
+            context: context,
+          ),
+        ),
 
         const SizedBox(height: 24),
 
-        // ── Buttons ──────────────────────────────────────────────────
         _primaryBtn("Next", () {
-          // FIX 3: validate() triggers all error messages at once
           final valid = c.formKey.currentState?.validate() ?? false;
           if (valid) c.nextStep();
         }),
@@ -147,9 +151,147 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════
-  // Reusable search-dropdown
-  // ═══════════════════════════════════════════════════════════════════
+  // ── Field displaying selected star ──
+  Widget _starRatingField(BuildContext context) {
+    return Obx(() {
+      final enabled = c.isStarEnabled.value;
+      final currentVal = c.starRating.value;
+      final List<String> starOptions = [
+        "**",
+        "***",
+        "****",
+        "*/**",
+        "***/****",
+      ];
+      String displayText = (currentVal > 0 && currentVal <= 5)
+          ? starOptions[currentVal - 1]
+          : "Select";
+
+      return InkWell(
+        onTap: enabled ? () => _starDialog(context) : null,
+        child: InputDecorator(
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: enabled ? Colors.white : Colors.grey.shade50,
+            suffixIcon: Icon(
+              Icons.arrow_drop_down,
+              color: enabled ? Colors.black : Colors.grey,
+            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child: Text(
+            displayText,
+            style: TextStyle(
+              color: currentVal == 0 ? Colors.grey : Colors.black,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  // ── Star Selection Dialog (Fixed & Fast) ──
+  void _starDialog(BuildContext context) {
+    final List<String> starOptions = ["**", "***", "****", "*/**", "***/****"];
+    int tempIndex = (c.starRating.value > 0 ? c.starRating.value - 1 : -1);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            contentPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.symmetric(vertical: 20),
+            title: const Text(
+              "Star Rating",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Divider(height: 1),
+                SizedBox(
+                  width: double.maxFinite,
+                  height: 280,
+                  child: ListView.builder(
+                    itemCount: starOptions.length,
+                    itemBuilder: (context, index) {
+                      final item = starOptions[index];
+                      final isSelected = tempIndex == index;
+                      return InkWell(
+                        onTap: () => setDialogState(() => tempIndex = index),
+                        child: Container(
+                          color: isSelected
+                              ? Colors.grey.withOpacity(0.15)
+                              : Colors.transparent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          child: Text(
+                            item,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+              ],
+            ),
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 40, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        if (tempIndex != -1) c.setStarRating(tempIndex + 1);
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text(
+                        "OK",
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ── Search Dropdown Wrapper ──
   Widget _searchDropdown({
     required String hintText,
     required TextEditingController controller,
@@ -161,36 +303,30 @@ class _Step2ViewState extends State<Step2View> {
     Function(int id, String name)? onChanged,
     bool toUpperCase = false,
   }) {
-    // Build display list — uppercase only for Tire Size & Type
-    final List<String> displayList =
-    toUpperCase ? nameList.map((e) => e.toUpperCase()).toList() : nameList;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: TextFormField(
+    return TextFormField(
+      controller: controller,
+      readOnly: true,
+      validator: validator,
+      decoration: InputDecoration(
+        border: const OutlineInputBorder(),
+        hintText: hintText,
+        prefixIcon: const Icon(Icons.search),
+      ),
+      onTap: () => _showPickerDialog(
+        context: context,
+        hintText: hintText,
+        displayList: toUpperCase
+            ? nameList.map((e) => e.toUpperCase()).toList()
+            : nameList,
+        idList: idList,
         controller: controller,
-        readOnly: true,
-        validator: validator,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          hintText: hintText,
-          prefixIcon: const Icon(Icons.search),
-        ),
-        onTap: () => _showPickerDialog(
-          context: context,
-          hintText: hintText,
-          displayList: displayList,
-          idList: idList,
-          controller: controller,
-          selectedId: selectedId,
-          onChanged: onChanged,
-        ),
+        selectedId: selectedId,
+        onChanged: onChanged,
       ),
     );
   }
 
-  // ── Full-screen picker dialog ──────────────────────────────────────
+  // ── Full-screen Picker Dialog ──
   void _showPickerDialog({
     required BuildContext context,
     required String hintText,
@@ -203,303 +339,163 @@ class _Step2ViewState extends State<Step2View> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) {
-        List<String> filtered = List.from(displayList);
-        final searchCtrl = TextEditingController();
-
-        // Pre-select already chosen item
-        String? tempName =
-        controller.text.trim().isEmpty ? null : controller.text.trim();
+      builder: (ctx) {
+        String query = "";
+        String? tempName = controller.text.trim().isEmpty
+            ? null
+            : controller.text.trim();
         int? tempId = selectedId.value == 0 ? null : selectedId.value;
 
-        return StatefulBuilder(builder: (ctx, ss) {
-          return Scaffold(
-            appBar: AppBar(
-              title: Text("Select $hintText"),
-              automaticallyImplyLeading: false,
-            ),
-            body: Column(
-              children: [
-                // 🔍 Search bar
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: TextField(
-                    controller: searchCtrl,
-                    decoration: const InputDecoration(
-                      hintText: "Search...",
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+        return StatefulBuilder(
+          builder: (ctx, ss) {
+            final filtered = displayList
+                .where((e) => e.toLowerCase().contains(query.toLowerCase()))
+                .toList();
+            return Scaffold(
+              appBar: AppBar(
+                title: Text("Select $hintText"),
+                automaticallyImplyLeading: false,
+              ),
+              body: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: "Search...",
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (v) => ss(() => query = v),
                     ),
-                    onChanged: (v) => ss(() {
-                      filtered = displayList
-                          .where((e) =>
-                          e.toLowerCase().contains(v.toLowerCase()))
-                          .toList();
-                    }),
                   ),
-                ),
-
-                // 📜 List
-                Expanded(
-                  child: filtered.isEmpty
-                      ? const Center(child: Text("No data found"))
-                      : ListView.builder(
-                    itemCount: filtered.length,
-                    itemBuilder: (_, i) {
-                      final item = filtered[i];
-                      // map back to original index to get correct id
-                      final origIdx = displayList.indexOf(item);
-                      final isSelected = tempName == item;
-
-                      return ListTile(
-                        title: Text(
-                          item,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: isSelected
-                                ? Colors.red
-                                : Colors.black,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final item = filtered[i];
+                        final isSelected = tempName == item;
+                        return ListTile(
+                          title: Text(
+                            item,
+                            style: TextStyle(
+                              color: isSelected ? Colors.red : Colors.black,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
                           ),
-                        ),
-                        trailing: isSelected
-                            ? const Icon(Icons.check,
-                            color: Colors.red)
-                            : null,
-                        onTap: () => ss(() {
-                          tempName = item;
-                          if (origIdx != -1 &&
-                              origIdx < idList.length) {
-                            tempId = idList[origIdx];
-                          }
-                        }),
-                      );
-                    },
+                          trailing: isSelected
+                              ? const Icon(Icons.check, color: Colors.red)
+                              : null,
+                          onTap: () => ss(() {
+                            tempName = item;
+                            int origIdx = displayList.indexOf(item);
+                            if (origIdx != -1) tempId = idList[origIdx];
+                          }),
+                        );
+                      },
+                    ),
                   ),
-                ),
-
-                // 🔘 Cancel / OK
-                Container(
-                  height: 60,
-                  decoration: const BoxDecoration(
-                    border: Border(top: BorderSide(color: Colors.grey)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => Navigator.pop(ctx),
-                          child: const Center(
-                            child: Text("Cancel",
+                  Container(
+                    height: 60,
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: Colors.grey)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => Navigator.pop(ctx),
+                            child: const Center(
+                              child: Text(
+                                "Cancel",
                                 style: TextStyle(
-                                    color: Colors.red, fontSize: 16)),
+                                  color: Colors.black,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      Container(width: 0.5, color: Colors.grey),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () {
-                            if (tempName != null && tempId != null) {
-                              controller.text = tempName!;
-                              selectedId.value = tempId!;
-                              onChanged?.call(tempId!, tempName!);
-                            }
-                            Navigator.pop(ctx);
-                          },
-                          child: const Center(
-                            child: Text("OK",
+                        Container(width: 1, color: Colors.grey),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () {
+                              if (tempName != null && tempId != null) {
+                                controller.text = tempName!;
+                                selectedId.value = tempId!;
+                                onChanged?.call(tempId!, tempName!);
+                              }
+                              Navigator.pop(ctx);
+                            },
+                            child: const Center(
+                              child: Text(
+                                "OK",
                                 style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.red,
-                                    fontSize: 16)),
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
-        });
+                ],
+              ),
+            );
+          },
+        );
       },
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════
-  // Star rating widget + dialog
-  // ═══════════════════════════════════════════════════════════════════
-  Widget _starRatingField(BuildContext context) {
-    return GetBuilder<CreateTyreController>(builder: (c) {
-      final enabled = c.isStarEnabled.value;
-      final starCount = c.starRating.value;
-      return InkWell(
-        onTap: enabled ? () => _starDialog(context) : null,
-        child: InputDecorator(
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: enabled ? Colors.white : Colors.grey.shade50,
-            suffixIcon: Icon(Icons.arrow_drop_down,
-                color: enabled ? Colors.black : Colors.grey),
-            border:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          child: starCount == 0
-              ? const Text("Select",
-              style: TextStyle(color: Colors.grey))
-              : Row(
-            children: List.generate(
-              starCount,
-                  (_) => const Icon(Icons.star,
-                  color: Colors.red, size: 14),
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
-  void _starDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => GetBuilder<CreateTyreController>(builder: (c) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)),
-          titlePadding: const EdgeInsets.only(top: 12),
-          contentPadding: EdgeInsets.zero,
-          title: const Center(
-              child: Text("Star Rating",
-                  style: TextStyle(fontWeight: FontWeight.bold))),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Divider(height: 11),
-              SizedBox(
-                height: 200,
-                width: double.maxFinite,
-                child: ListView.builder(
-                  itemCount: 5,
-                  itemBuilder: (_, i) {
-                    final val = i + 1;
-                    final sel = c.starRating.value == val;
-                    return InkWell(
-                      onTap: () => c.setStarRating(val),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 10, horizontal: 16),
-                        child: Row(children: [
-                          Row(
-                            children: List.generate(
-                              val,
-                                  (_) => Icon(Icons.star,
-                                  color:
-                                  sel ? Colors.red : Colors.black,
-                                  size: 14),
-                            ),
-                          ),
-                          const Spacer(),
-                          if (sel)
-                            const Icon(Icons.check, color: Colors.red),
-                        ]),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const Divider(height: 1),
-              SizedBox(
-                height: 48,
-                child: Row(children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => Navigator.pop(context),
-                      child: const Center(
-                          child: Text("Cancel",
-                              style: TextStyle(
-                                  color: Colors.red, fontSize: 16))),
-                    ),
-                  ),
-                  Container(width: 0.5, color: Colors.grey),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => Navigator.pop(context),
-                      child: const Center(
-                          child: Text("OK",
-                              style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold))),
-                    ),
-                  ),
-                ]),
-              ),
-            ],
-          ),
-        );
-      }),
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════════
-  // Helpers
-  // ═══════════════════════════════════════════════════════════════════
-  Widget _label(String text, {bool required = false}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(children: [
+  Widget _label(String text, {bool required = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 4, top: 10),
+    child: Row(
+      children: [
         Text(text),
-        if (required)
-          const Text(" *", style: TextStyle(color: Colors.red)),
-      ]),
-    );
-  }
+        if (required) const Text(" *", style: TextStyle(color: Colors.red)),
+      ],
+    ),
+  );
 
-  // FIX 5: First word capital
-  String? _required(String? v) {
-    if (v == null || v.trim().isEmpty) return "⚠️ Enter valid details.";
-    return null;
-  }
-
-  Widget _primaryBtn(String text, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10), color: Colors.red),
-          child: Center(
-              child: Text(text,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold))),
+  String? _required(String? v) =>
+      (v == null || v.trim().isEmpty) ? "⚠️ Enter valid details." : null;
+  Widget _primaryBtn(String text, VoidCallback onTap) => SizedBox(
+    width: double.infinity,
+    height: 48,
+    child: ElevatedButton(
+      onPressed: onTap,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.red,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
         ),
       ),
-    );
-  }
-
-  Widget _outlineBtn(String text, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.grey, width: 1)),
-          child: Center(
-              child: Text(text,
-                  style: const TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold))),
-        ),
+    ),
+  );
+  Widget _outlineBtn(String text, VoidCallback onTap) => SizedBox(
+    width: double.infinity,
+    height: 48,
+    child: OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        side: const BorderSide(color: Colors.grey),
       ),
-    );
-  }
+      child: Text(
+        text,
+        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
 }

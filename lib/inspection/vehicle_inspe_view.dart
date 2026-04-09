@@ -188,54 +188,32 @@ class VehicleInspeView extends StatelessWidget {
                 fillColor: Colors.white,
                 hintText: 'Comments go here (Max 200 characters)',
                 border: OutlineInputBorder(
+
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),
-
+            const Divider(thickness: 1, height: 32),
             const Text(
               'Vehicle Diagram',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
-                borderRadius: BorderRadius.circular(8),
-                color: Colors.white,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Tire Serial Number",
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  Row(
-                    children: const [
-                      Icon(Icons.circle, color: Colors.green, size: 10),
-                      SizedBox(width: 4),
-                      Text('Inspected Tire', style: TextStyle(fontSize: 12)),
-
-                      SizedBox(width: 12),
-
-                      Icon(Icons.circle, color: Colors.blue, size: 10),
-                      SizedBox(width: 4),
-                      Text(
-                        'Not Inspected Tire',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            Text(
+              "Vehicle No: ${c.vehicleNumberCtrl.text}",
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
+            /// LEGEND
+            Row(
+              children: const [
+                Icon(Icons.circle, color: Colors.green, size: 12),
+                SizedBox(width: 4),
+                Text('Inspected Tyre'),
+                SizedBox(width: 12),
+                Icon(Icons.circle, color: Colors.blue, size: 12),
+                SizedBox(width: 4),
+                Text('Not Inspected Tyre'),
+              ],
             ),
 
             Obx(() {
@@ -320,37 +298,31 @@ class VehicleInspeView extends StatelessWidget {
 
                   SizedBox(height: 11),
 
-                  // Show Rotate Tyre button only if at least one tyre is installed
-                  Obx(() {
-                    print("DEBUG: UI checking tires count: ${c.tires.length}");
-                    return c.tires.isNotEmpty
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: Colors.red, // 👉 outline color
-                                    width: 1.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  Get.to(() => RotateTyresView());
-                                },
-                                icon: const Icon(Icons.sync, color: Colors.red),
-                                label: const Text(
-                                  'Rotate Tyres',
-                                  style: TextStyle(color: Colors.red),
-                                ),
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink();
-                  }),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(
+                            color: Colors.red, // 👉 outline color
+                            width: 1.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        onPressed: () {
+                          Get.to(() => RotateTyresView());
+                        },
+                        icon: const Icon(Icons.sync, color: Colors.red),
+                        label: const Text(
+                          'Rotate Tyres',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ),
                   SizedBox(height: 11),
                 ],
               ),

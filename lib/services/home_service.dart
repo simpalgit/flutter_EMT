@@ -9,9 +9,10 @@ import 'package:http/http.dart' as http;
 import '../models/home_model.dart';
 
 class HomeService {
+
+
   static Future<List<Map<String, dynamic>>?> fetchVehicleRawList(
-    String parentAccountId,
-  ) async {
+      String parentAccountId) async {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) return null;
@@ -39,8 +40,7 @@ class HomeService {
   }
 
   static Future<List<Map<String, dynamic>>?> fetchTyreRawList(
-    String parentAccountId,
-  ) async {
+      String parentAccountId) async {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null) return null;
@@ -54,7 +54,7 @@ class HomeService {
         headers: {"Content-Type": "application/json", "Cookie": cookie},
       );
 
-      if (resp.statusCode == 401 || resp.statusCode == 403) {
+      if (resp.statusCode == 401 || resp.statusCode   == 403) {
         await SecureStorage.clearCookie();
         Get.find<GlobalLogoutHandler>().forceLogout();
         return null;
@@ -88,8 +88,8 @@ class HomeService {
         uri,
         headers: {
           "Content-Type": "application/json",
-          "Accept": "application/json",
-          "Cookie": cookie,
+          "Accept":        "application/json",
+          "Cookie":        cookie,
         },
       );
 
@@ -108,9 +108,7 @@ class HomeService {
 
         // ✅ Case 1: Plain GUID string — SecureStorage se HomeModel build karo
         if (decoded is String) {
-          print(
-            "⚠️ Home API returned plain GUID — building HomeModel from local storage",
-          );
+          print("⚠️ Home API returned plain GUID — building HomeModel from local storage");
           return await _buildHomeModelFromLocal();
         }
 
@@ -135,27 +133,25 @@ class HomeService {
   // ─── SecureStorage se HomeModel build karo ───────────────────────────────────
   static Future<HomeModel?> _buildHomeModelFromLocal() async {
     try {
-      final accountName = await SecureStorage.getParentAccountName() ?? '';
+      final accountName  = await SecureStorage.getParentAccountName() ?? '';
       final locationName = await SecureStorage.getLocationName() ?? '';
-      final userName = await SecureStorage.getUserProfileName() ?? '';
-      final userRole = await SecureStorage.getUserProfileRole() ?? '';
+      final userName     = await SecureStorage.getUserProfileName() ?? '';
+      final userRole     = await SecureStorage.getUserProfileRole() ?? '';
 
-      print(
-        "🏠 Building HomeModel from local => $accountName | $locationName | $userName",
-      );
+      print("🏠 Building HomeModel from local => $accountName | $locationName | $userName");
 
       return HomeModel(
-        username: userName,
-        parentAccount: accountName,
-        location: locationName,
-        role: userRole,
-        lastInspection: '--',
+        username:            userName,
+        parentAccount:       accountName,
+        location:            locationName,
+        role:                userRole,
+        lastInspection:      '--',
         unsyncedInspections: 0,
-        syncedInspections: 0,
-        totalTyres: 0,
-        vehicles: 0,
-        appVersion: '1.0',
-        imageUrl: '',
+        syncedInspections:   0,
+        totalTyres:          0,
+        vehicles:            0,
+        appVersion:          '1.0',
+        imageUrl:            '',
       );
     } catch (e) {
       print("_buildHomeModelFromLocal error: $e");
@@ -175,8 +171,8 @@ class HomeService {
         uri,
         headers: {
           "Content-Type": "application/json",
-          "Accept": "application/json",
-          "Cookie": cookie,
+          "Accept":        "application/json",
+          "Cookie":        cookie,
         },
       );
 
@@ -269,7 +265,7 @@ class HomeService {
 
   static Future<DashboardModel?> fetchReportDashboardHomeData() async {
     final parentAccountId = await SecureStorage.getParentAccountId();
-    final getLocationId = await SecureStorage.getLocationId();
+    final getLocationId   = await SecureStorage.getLocationId();
 
     try {
       final cookie = await SecureStorage.getCookie();

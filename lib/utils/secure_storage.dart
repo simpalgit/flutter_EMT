@@ -5,10 +5,8 @@ class SecureStorage {
 
   static const _tokenKey = "auth_token";
   static const _cookieKey = 'auth_cookie';
-  // 🔁 ACCOUNT TYPE (OWN / SHARED)
   static const _accountTypeKey = 'account_type';
   static final _storage_preferences = <String, String>{};
-  // 🔐 TOKEN
   static Future<void> saveToken(String token) async {
     await _storage.write(key: _tokenKey, value: token);
   }
@@ -47,10 +45,14 @@ class SecureStorage {
     await _storage.delete(key: 'xsrf_token');
   }
 
-  // 👤 USERNAME  ✅ ADD THIS
+
+
+
+  //  USERNAME   ADD THIS
   static Future<void> saveUserName(String username) async {
     await _storage.write(key: 'username', value: username);
   }
+  //
 
   static Future<void> saveUserProfileName(String username) async {
     await _storage.write(key: 'userprofilename', value: username);
@@ -66,6 +68,15 @@ class SecureStorage {
 
   static Future<void> saveUserProfileRole(String userRole) async {
     return await _storage.write(key: 'userprofilerole', value: userRole);
+  }
+
+
+  static Future<void> saveLastInspectionDate(String date) async {
+    await _storage.write(key: 'last_inspection_date', value: date);
+  }
+
+  static Future<String?> getLastInspectionDate() async {
+    return await _storage.read(key: 'last_inspection_date');
   }
 
   static Future<String?> getUserProfileRole() async {
@@ -105,7 +116,7 @@ class SecureStorage {
     await _storage.delete(key: _accountTypeKey);
   }
 
-  // 🏢 PARENT ACCOUNT
+  //  PARENT ACCOUNT
   static Future<void> saveParentAccount({
     required String id,
     required String name,
@@ -122,7 +133,7 @@ class SecureStorage {
     return await _storage.read(key: 'parent_account_id');
   }
 
-  // 📍 LOCATION
+  // LOCATION
   static Future<void> saveLocation({
     required String id,
     required String name,
@@ -143,7 +154,7 @@ class SecureStorage {
   static Future<void> saveBool(String key, bool value) async {
     await _storage.write(
       key: key,
-      value: value.toString(), // "true" / "false"
+      value: value.toString(),
     );
   }
 
@@ -159,7 +170,7 @@ class SecureStorage {
     await _storage.delete(key: key);
   }
 
-  /// ✅ AUTH HEADERS (YAHI TUMNE PUCHA THA)
+  ///  AUTH HEADERS (YAHI TUMNE PUCHA THA)
   static Future<Map<String, String>> authHeaders() async {
     final cookie = await getCookie();
 
@@ -203,27 +214,27 @@ class SecureStorage {
     await _storage.write(key: 'last_vehicle', value: vehicle);
   }
 
-  /// ✅ Read last selected vehicle
+  ///  Read last selected vehicle
   static Future<String?> getLastVehicle() async {
     return await _storage.read(key: 'last_vehicle');
   }
 
-  /// ✅ Save last selected tyre
+  /// Save last selected tyre
   static Future<void> saveLastTyre(String tyre) async {
     await _storage.write(key: 'last_tyre', value: tyre);
   }
 
-  /// ✅ Read last selected tyre
+  ///  Read last selected tyre
   static Future<String?> getLastTyre() async {
     return await _storage.read(key: 'last_tyre');
   }
 
-  /// ❌ Remove last selected vehicle
+  ///  Remove last selected vehicle
   static Future<void> clearLastVehicle() async {
     await _storage.delete(key: 'last_vehicle');
   }
 
-  /// ❌ Remove last selected tyre
+  ///  Remove last selected tyre
   static Future<void> clearLastTyre() async {
     await _storage.delete(key: 'last_tyre');
   }

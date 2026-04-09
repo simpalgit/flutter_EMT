@@ -21,7 +21,6 @@ class CreateTyreController extends GetxController {
   final ScrollController pageScrollController = ScrollController();
 
   RxString tireSerialNoError = ''.obs;
-  RxString vehicleNumberError = ''.obs;
 
   // ===== Manufacturer Mapping =====
   final Map<String, int> manufacturerMap = {};
@@ -49,9 +48,9 @@ class CreateTyreController extends GetxController {
 
   // STEP 1
   final statusList = <String>[].obs;
-  RxInt selectedstatus = 0.obs;
-  RxString selectedTrackingMethod = "Hours".obs;
   String? registeredDateApi;
+  RxString selectedstatus = "".obs;
+  RxString selectedTrackingMethod = "Hours".obs;
 
   // STEP 2
   final manufacturerList = <String>[].obs;
@@ -72,7 +71,7 @@ class CreateTyreController extends GetxController {
   void setStatusList(List<String> list) {
     statusList.assignAll(list);
     if (statusList.isNotEmpty) {
-      selectedStatusId.value = statusList.length - 1;
+      selectedstatus.value = statusList.last;
     }
   }
 
@@ -80,9 +79,7 @@ class CreateTyreController extends GetxController {
     final isValid = formKey.currentState?.validate() ?? false;
     if (!isValid) return;
     if (currentStep.value < 3) currentStep.value++;
-  }
-
-  void previousStep() {
+  }  void previousStep() {
     if (currentStep.value > 0) currentStep.value--;
   }
 
@@ -96,7 +93,6 @@ class CreateTyreController extends GetxController {
   final evaluationNo = TextEditingController();
   final lotNo = TextEditingController();
   final poNo = TextEditingController();
-  final vehicleNumber = TextEditingController();
   final dispositionText = "Inventory".obs;
 
   final trackingMethodText = "Hours".obs;
@@ -176,7 +172,7 @@ class CreateTyreController extends GetxController {
     final now = DateTime.now();
 
     registeredDate.text =
-        "${now.day.toString().padLeft(2, '0')}/"
+    "${now.day.toString().padLeft(2, '0')}/"
         "${now.month.toString().padLeft(2, '0')}/"
         "${now.year}";
 
@@ -213,7 +209,7 @@ class CreateTyreController extends GetxController {
 
   Future<void> bindToModel() async {
     // ================= STEP 1 =================
-    model.tireStatusId = selectedStatusId.value;
+    model.tireStatusId = 7;
     model.tireSerialNo = tireSerialNo.text.trim();
     model.brandNo = brandNo.text.trim().isEmpty ? null : brandNo.text.trim();
     model.registeredDate = registeredDateApi != null
@@ -314,8 +310,7 @@ class CreateTyreController extends GetxController {
     if (Get.isRegistered<AllTyreController>()) {
       final allTyres = Get.find<AllTyreController>().allTyres;
       final isDuplicate = allTyres.any(
-        (t) =>
-            t.tireSerialNo?.toLowerCase() ==
+            (t) => t.tireSerialNo?.toLowerCase() ==
             tireSerialNo.text.trim().toLowerCase(),
       );
       if (isDuplicate) {
@@ -352,7 +347,7 @@ class CreateTyreController extends GetxController {
       AppLoader.hide();
 
       Get.offAll(
-        () => HomeView(),
+            () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
@@ -369,8 +364,7 @@ class CreateTyreController extends GetxController {
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
-      message:
-          'Are you sure you want to cancel? You will \n lose unsaved data.',
+      message: 'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -396,8 +390,8 @@ class CreateTyreController extends GetxController {
             .toList(),
       );
 
-      if (statusList.isNotEmpty && selectedstatus.value == 0) {
-        selectedstatus.value = statusList.length - 1;
+      if (statusList.isNotEmpty && selectedstatus.value.isEmpty) {
+        selectedstatus.value = statusList.last;
       }
       statusIdList.assignAll(
         (data['tireStatus'] as List).map((e) => e['statusId']),
@@ -506,9 +500,8 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> getTireTypes(int tireSizeId) async {
-    final filtered = allTypeList
-        .where((e) => e["tireSizeId"] == tireSizeId)
-        .toList();
+    final filtered =
+    allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
 
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
@@ -652,11 +645,11 @@ class CreateTyreController extends GetxController {
     evaluationNo.text = tyre.evaluationNo ?? '';
     lotNo.text = tyre.lotNo ?? '';
     poNo.text = tyre.poNo ?? '';
-    currentHours.text = (tyre.currentHours ?? 0).toString();
+    currentHours.text = tyre.currentHours.toString();
 
     final dt = DateTime.parse(tyre.registeredDate.toString());
     registeredDate.text =
-        "${dt.day.toString().padLeft(2, '0')}-"
+    "${dt.day.toString().padLeft(2, '0')}-"
         "${dt.month.toString().padLeft(2, '0')}-"
         "${dt.year}";
     registeredDateApi = dt.toUtc().toIso8601String();
@@ -787,7 +780,7 @@ class CreateTyreController extends GetxController {
       if (selectedId != null) selectedId.value = 0;
       print(
         "⚠️ setDropdownById: index $index out of range for nameList "
-        "(length ${nameList.length}). idList.length=${idList.length}, id=$id",
+            "(length ${nameList.length}). idList.length=${idList.length}, id=$id",
       );
       return;
     }

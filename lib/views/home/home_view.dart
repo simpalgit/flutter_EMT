@@ -14,7 +14,6 @@ import '../../controllers/home_controller.dart';
 import '../../utils/app_snackbar.dart';
 import 'home_drawer.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -42,11 +41,11 @@ class _HomeViewState extends State<HomeView> {
 
       final String message = isTyre
           ? (args["type"] == "update"
-                ? "Tire updated successfully"
-                : "New Tire submitted successfully")
+          ? "Tire updated successfully"
+          : "New Tire submitted successfully")
           : (args["type"] == "update"
-                ? "Vehicle updated successfully"
-                : "New Vehicle Created successfully.");
+          ? "Vehicle updated successfully"
+          : "New Vehicle Created successfully.");
 
       final String numberText = isTyre
           ? "Tire Serial No: ${args["serialNo"] ?? '-'}"
@@ -55,8 +54,8 @@ class _HomeViewState extends State<HomeView> {
       final int? vehicleId = isTyre
           ? null
           : (args["vehicleId"] is int
-                ? args["vehicleId"]
-                : int.tryParse(args["vehicleId"].toString()));
+          ? args["vehicleId"]
+          : int.tryParse(args["vehicleId"].toString()));
 
       print("DEBUG: vehicleId = $vehicleId");
 
@@ -66,28 +65,23 @@ class _HomeViewState extends State<HomeView> {
       AppSnackbar.success("$message\n$numberText");
 
       Future.delayed(const Duration(seconds: 3), () {
-        if (!isTyre && vehicleId != null && vehicleId > 0) {
-          Connectivity().checkConnectivity().then((result) {
-            final isOffline = result.contains(ConnectivityResult.none);
-            if (!isOffline) {
-              Get.offAll(() => VehicleInspeView(), arguments: vehicleId);
-            }
-          });
+        if (!isTyre && vehicleId != null) {
+          Get.offAll(() => VehicleInspeView(), arguments: vehicleId);
         }
       });
     });
   }
 
   String _getLocationText() {
-    final account = (ctrl.homeData.value?.parentAccount?.isNotEmpty == true)
-        ? ctrl.homeData.value!.parentAccount!
+    final account = (ctrl.homeData.value?.parentAccount.isNotEmpty == true)
+        ? ctrl.homeData.value!.parentAccount
         : ctrl.selectedParentAccountName.value;
 
-    final location = (ctrl.homeData.value?.location?.isNotEmpty == true)
-        ? ctrl.homeData.value!.location!
+    final location = (ctrl.homeData.value?.location.isNotEmpty == true)
+        ? ctrl.homeData.value!.location
         : ctrl.selectedLocationName.value;
 
-    final accountText = account.isNotEmpty ? account : '--';
+    final accountText  = account.isNotEmpty  ? account  : '--';
     final locationText = location.isNotEmpty ? location : '--';
     return "$accountText - $locationText";
   }
@@ -121,6 +115,7 @@ class _HomeViewState extends State<HomeView> {
       ),
       body: Stack(
         children: [
+
           SafeArea(
             child: Obx(() {
               final data = ctrl.homeData.value;
@@ -141,9 +136,9 @@ class _HomeViewState extends State<HomeView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // ─── Greeting ───
+                            //  Greeting
                             Obx(
-                              () => Text(
+                                  () => Text(
                                 "${AppLocalizations.of(context)!.greeting} ${ctrl.username.value},",
                                 style: const TextStyle(
                                   color: AppColors.textWhite,
@@ -168,11 +163,9 @@ class _HomeViewState extends State<HomeView> {
                                       color: AppColors.textWhite,
                                     ),
                                     SizedBox(
-                                      width:
-                                          MediaQuery.of(context).size.width *
-                                          0.5,
+                                      width: MediaQuery.of(context).size.width * 0.5,
                                       child: Obx(
-                                        () => Text(
+                                            () => Text(
                                           _getLocationText(),
                                           style: const TextStyle(
                                             color: AppColors.textWhite,
@@ -186,11 +179,10 @@ class _HomeViewState extends State<HomeView> {
                                 InkWell(
                                   onTap: () async {
                                     final updated = await Get.to(
-                                      () => ChangeAccountView(),
+                                          () => ChangeAccountView(),
                                     );
                                     if (updated == true) {
-                                      await ctrl.fetchHome();
-                                      await ctrl.fetchReportDashboardDataHome();
+                                      await ctrl.refreshHome();
                                     }
                                   },
                                   child: Container(
@@ -214,8 +206,7 @@ class _HomeViewState extends State<HomeView> {
 
                             // ─── Search Box ───
                             GestureDetector(
-                              onTap: () =>
-                                  Get.to(() => SearchVehicleTyreView()),
+                              onTap: () => Get.to(() => SearchVehicleTyreView()),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -231,9 +222,7 @@ class _HomeViewState extends State<HomeView> {
                                     SizedBox(width: 10),
                                     Text(
                                       'Search Vehicle / Tire for inspection',
-                                      style: TextStyle(
-                                        color: AppColors.textGrey,
-                                      ),
+                                      style: TextStyle(color: AppColors.textGrey),
                                     ),
                                   ],
                                 ),
@@ -247,21 +236,17 @@ class _HomeViewState extends State<HomeView> {
                                 // ─── Total Tires Card ───
                                 Expanded(
                                   child: InkWell(
-                                    onTap: () =>
-                                        Get.toNamed(AppPages.ALL_TYRE_WIEW),
+                                    onTap: () => Get.toNamed(AppPages.ALL_TYRE_WIEW),
                                     child: Container(
                                       margin: const EdgeInsets.only(right: 8),
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: AppColors.primary,
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: Colors.white24,
-                                        ),
+                                        border: Border.all(color: Colors.white24),
                                       ),
                                       child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
@@ -269,35 +254,31 @@ class _HomeViewState extends State<HomeView> {
                                                 'assets/svgImage/total-tires-icon.svg',
                                                 width: 40,
                                                 height: 40,
-                                                colorFilter:
-                                                    const ColorFilter.mode(
-                                                      Colors.red,
-                                                      BlendMode.srcIn,
-                                                    ),
+                                                colorFilter: const ColorFilter.mode(
+                                                  Colors.red,
+                                                  BlendMode.srcIn,
+                                                ),
                                               ),
                                               const SizedBox(width: 10),
                                               Column(
                                                 crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
+                                                CrossAxisAlignment.start,
                                                 children: [
                                                   const Text(
                                                     'Total Tires',
                                                     style: TextStyle(
-                                                      color:
-                                                          AppColors.textWhite,
+                                                      color: AppColors.textWhite,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
                                                   // ✅ tyreCount — local-first, network se update
                                                   Obx(
-                                                    () => Text(
-                                                      ctrl.tyreCount.value
-                                                          .toString(),
+                                                        () => Text(
+                                                      ctrl.tyreCount.value.toString(),
                                                       style: const TextStyle(
                                                         color: Colors.white,
                                                         fontSize: 26,
-                                                        fontWeight:
-                                                            FontWeight.bold,
+                                                        fontWeight: FontWeight.bold,
                                                       ),
                                                     ),
                                                   ),
@@ -308,8 +289,7 @@ class _HomeViewState extends State<HomeView> {
                                           const Align(
                                             alignment: Alignment.bottomRight,
                                             child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.end,
+                                              mainAxisAlignment: MainAxisAlignment.end,
                                               children: [
                                                 Text(
                                                   'View',
@@ -337,21 +317,17 @@ class _HomeViewState extends State<HomeView> {
                                 // ─── Vehicles Card ───
                                 Expanded(
                                   child: InkWell(
-                                    onTap: () =>
-                                        Get.to(() => AllVehicleListView()),
+                                    onTap: () => Get.to(() => AllVehicleListView()),
                                     child: Container(
                                       margin: const EdgeInsets.only(left: 8),
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: AppColors.primary,
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: Colors.white24,
-                                        ),
+                                        border: Border.all(color: Colors.white24),
                                       ),
                                       child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
@@ -359,36 +335,31 @@ class _HomeViewState extends State<HomeView> {
                                                 'assets/svgImage/vehicle-icon.svg',
                                                 width: 40,
                                                 height: 40,
-                                                colorFilter:
-                                                    const ColorFilter.mode(
-                                                      Colors.red,
-                                                      BlendMode.srcIn,
-                                                    ),
+                                                colorFilter: const ColorFilter.mode(
+                                                  Colors.red,
+                                                  BlendMode.srcIn,
+                                                ),
                                               ),
                                               const SizedBox(width: 8),
                                               Column(
                                                 crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
+                                                CrossAxisAlignment.start,
                                                 children: [
                                                   const Text(
                                                     'Vehicles',
                                                     style: TextStyle(
-                                                      color:
-                                                          AppColors.textWhite,
+                                                      color: AppColors.textWhite,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
                                                   // ✅ vehicleCount — local-first, network se update
                                                   Obx(
-                                                    () => Text(
-                                                      ctrl.vehicleCount.value
-                                                          .toString(),
+                                                        () => Text(
+                                                      ctrl.vehicleCount.value.toString(),
                                                       style: const TextStyle(
-                                                        color:
-                                                            AppColors.textWhite,
+                                                        color: AppColors.textWhite,
                                                         fontSize: 26,
-                                                        fontWeight:
-                                                            FontWeight.bold,
+                                                        fontWeight: FontWeight.bold,
                                                       ),
                                                     ),
                                                   ),
@@ -399,8 +370,7 @@ class _HomeViewState extends State<HomeView> {
                                           const Align(
                                             alignment: Alignment.bottomRight,
                                             child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.end,
+                                              mainAxisAlignment: MainAxisAlignment.end,
                                               children: [
                                                 Text(
                                                   'View',
@@ -449,16 +419,14 @@ class _HomeViewState extends State<HomeView> {
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                Text(
-                                  data?.lastInspection ?? '--',
-                                  style: const TextStyle(
-                                    color: AppColors.textGrey,
-                                  ),
-                                ),
+                                Obx(() => Text(
+                                  ctrl.homeData.value?.lastInspection ?? ctrl.lastInspection,
+                                  style: const TextStyle(color: AppColors.textGrey),
+                                )),
                               ],
                             ),
                             Obx(
-                              () => ElevatedButton.icon(
+                                  () => ElevatedButton.icon(
                                 onPressed: ctrl.isLoading.value
                                     ? null
                                     : () => ctrl.syncInspections(),
@@ -503,18 +471,15 @@ class _HomeViewState extends State<HomeView> {
                               children: [
                                 GestureDetector(
                                   onTap: () => Get.to(
-                                    () => const ViewInspectionPage(),
+                                        () => const ViewInspectionPage(),
                                     arguments: 0,
                                   ),
                                   child: Obx(
-                                    () => inspectionCard(
+                                        () => inspectionCard(
                                       title: 'Unsynced Inspection',
-                                      count:
-                                          ctrl
-                                              .homeData
-                                              .value
-                                              ?.unsyncedInspections
-                                              .toString() ??
+                                      count: ctrl.homeData.value
+                                          ?.unsyncedInspections
+                                          .toString() ??
                                           '0',
                                     ),
                                   ),
@@ -522,15 +487,15 @@ class _HomeViewState extends State<HomeView> {
                                 const SizedBox(width: 12),
                                 GestureDetector(
                                   onTap: () => Get.to(
-                                    () => const InspectionVehicleTyreView(),
+                                        () => const InspectionVehicleTyreView(),
                                     arguments: 1,
                                   ),
                                   child: Obx(
-                                    () => inspectionCard(
+                                        () => inspectionCard(
                                       title: 'Synced Inspection',
-                                      count:
-                                          ctrl.homeData.value?.syncedInspections
-                                              .toString() ??
+                                      count: ctrl.homeData.value
+                                          ?.syncedInspections
+                                          .toString() ??
                                           '0',
                                     ),
                                   ),
@@ -540,6 +505,104 @@ class _HomeViewState extends State<HomeView> {
                           ],
                         ),
                       ),
+
+                      // const SizedBox(height: 20),
+                      //
+                      // // ─── Vehicles/Tires Inspections ───
+                      // Padding(
+                      //   padding: const EdgeInsets.symmetric(horizontal: 16),
+                      //   child: Column(
+                      //     crossAxisAlignment: CrossAxisAlignment.start,
+                      //     children: [
+                      //       const Text(
+                      //         'Vehicles/Tires Inspections',
+                      //         style: TextStyle(
+                      //           fontSize: 18,
+                      //           fontWeight: FontWeight.bold,
+                      //         ),
+                      //       ),
+                      //       const SizedBox(height: 12),
+                      //       Row(
+                      //         crossAxisAlignment: CrossAxisAlignment.start,
+                      //         mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      //         children: [
+                      //           // ─── Vehicle Inspection Card ───
+                      //           Container(
+                      //             decoration: BoxDecoration(
+                      //               border: Border.all(color: Colors.red, width: 1),
+                      //               borderRadius: BorderRadius.circular(10),
+                      //             ),
+                      //             child: Padding(
+                      //               padding: const EdgeInsets.all(8.0),
+                      //               child: Column(
+                      //                 children: [
+                      //                   const Text(
+                      //                     "Vehicle Inspection",
+                      //                     style: TextStyle(fontSize: 18),
+                      //
+                      //                   ),
+                      //                   Obx(
+                      //                         () => Text(
+                      //                       ctrl.homeCount.value?.vehicleCount
+                      //                           ?.toString() ??
+                      //                           "0",
+                      //                       style: const TextStyle(fontSize: 20),
+                      //                     ),
+                      //                   ),
+                      //                   TextButton(
+                      //                     onPressed: () => Get.to(
+                      //                           () => InspectionVehicleTyreView(),
+                      //                     ),
+                      //                     child: const Text(
+                      //                       "view >",
+                      //                       style: TextStyle(color: Colors.red),
+                      //                     ),
+                      //                   ),
+                      //                 ],
+                      //               ),
+                      //             ),
+                      //           ),
+                      //
+                      //           // ─── Tire Inspection Card ───
+                      //           Container(
+                      //             decoration: BoxDecoration(
+                      //               border: Border.all(color: Colors.red, width: 1),
+                      //               borderRadius: BorderRadius.circular(10),
+                      //             ),
+                      //             child: Padding(
+                      //               padding: const EdgeInsets.all(8.0),
+                      //               child: Column(
+                      //                 children: [
+                      //                   const Text(
+                      //                     "Tire Inspection",
+                      //                     style: TextStyle(fontSize: 20),
+                      //                   ),
+                      //                   Obx(
+                      //                         () => Text(
+                      //                       ctrl.homeCount.value?.totalTiresCount
+                      //                           ?.toString() ??
+                      //                           "0",
+                      //                       style: const TextStyle(fontSize: 20),
+                      //                     ),
+                      //                   ),
+                      //                   TextButton(
+                      //                     onPressed: () => Get.to(
+                      //                           () => InspectionVehicleTyreView(),
+                      //                     ),
+                      //                     child: const Text(
+                      //                       "view >",
+                      //                       style: TextStyle(color: Colors.red),
+                      //                     ),
+                      //                   ),
+                      //                 ],
+                      //               ),
+                      //             ),
+                      //           ),
+                      //         ],
+                      //       ),
+                      //     ],
+                      //   ),
+                      // ),
 
                       const SizedBox(height: 120),
                     ],

@@ -25,9 +25,7 @@ class SearchInstallTireController extends GetxController {
     fetchInventoryTyres();
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // 📡 FETCH INVENTORY — Local pehle, phir network
-  // ════════════════════════════════════════════════════════════════════════════
+  // 📡 FETCH INVENTORY
 
   Future<void> fetchInventoryTyres() async {
     isLoading.value = true;
@@ -40,14 +38,12 @@ class SearchInstallTireController extends GetxController {
 
       final parentId = int.tryParse(parentAccountId);
 
-      // ── STEP 1: SQLite se inventory tyres lo instantly ───────────────────
       await _loadInventoryFromLocal(parentId);
       if (allTyres.isNotEmpty) {
         visibleTyres.assignAll(allTyres);
         isLoading.value = false; // UI instantly
       }
 
-      // ── STEP 2: Internet check ────────────────────────────────────────────
       final conn = await Connectivity().checkConnectivity();
       if (conn == ConnectivityResult.none) {
         isOffline.value = true;
@@ -66,7 +62,6 @@ class SearchInstallTireController extends GetxController {
 
       isOffline.value = false;
 
-      // ── STEP 3: API se fresh tyres lo ─────────────────────────────────────
       isLoading.value = true;
       final tyres = await service.getTyresByAccount(int.parse(parentAccountId));
 
@@ -77,7 +72,6 @@ class SearchInstallTireController extends GetxController {
 
       print("✅ API inventory tyres: ${inventoryTyres.length}");
 
-      // ── STEP 5: Save karo ─────────────────────────────────────────────────
       if (tyres.isNotEmpty) {
         final rawList = tyres.map((t) => _tyreToMap(t)).toList();
         await LocalDatabaseService.saveTires(rawList);
@@ -87,7 +81,6 @@ class SearchInstallTireController extends GetxController {
       visibleTyres.assignAll(inventoryTyres);
     } catch (e) {
       print("❌ fetchInventoryTyres error: $e");
-      // Error pe local se dikhao
       if (allTyres.isEmpty) {
         final parentAccountId = await SecureStorage.getParentAccountId();
         final parentId        = int.tryParse(parentAccountId ?? '');
@@ -99,7 +92,6 @@ class SearchInstallTireController extends GetxController {
     }
   }
 
-  // ── Local SQLite se inventory tyres ─────────────────────────────────────
   Future<void> _loadInventoryFromLocal(int? parentId) async {
     try {
       final rows = await LocalDatabaseService.getInventoryTires(
@@ -116,9 +108,6 @@ class SearchInstallTireController extends GetxController {
     }
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // 🔍 SEARCH — Local DB se bhi search hoga offline mein
-  // ════════════════════════════════════════════════════════════════════════════
 
   void onSearch(String value) async {
     searchText.value = value;
@@ -128,7 +117,6 @@ class SearchInstallTireController extends GetxController {
       return;
     }
 
-    // Agar offline hai toh local DB se search karo
     if (isOffline.value) {
       await _searchFromLocal(value);
       return;
@@ -163,10 +151,7 @@ class SearchInstallTireController extends GetxController {
     }
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // 📌 BOTTOM SHEET
-  // ════════════════════════════════════════════════════════════════════════════
-
+  //  BOTTOM SHEET
   void openBottomSheet(TyreModel tyre) {
     Get.bottomSheet(
       Container(
@@ -205,10 +190,7 @@ class SearchInstallTireController extends GetxController {
     );
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // 🔧 HELPERS
-  // ════════════════════════════════════════════════════════════════════════════
-
+  //  HELPERS
   Map<String, dynamic> _tyreToMap(TyreModel t) => {
     'tireId':            t.tireId,
     'tireSerialNo':      t.tireSerialNo,

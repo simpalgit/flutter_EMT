@@ -67,8 +67,8 @@ class _Step3ViewState extends State<Step3View> {
 
     setState(() {
       if (outside != null) {
-        outsidePercen = ((1 - (outside - removeAt) / denominator) * 100)
-            .roundToDouble();
+        outsidePercen =
+            ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
         outsideWarn = outsidePercen! > 100 || outsidePercen! < 0;
       } else {
         outsidePercen = 0;
@@ -76,8 +76,8 @@ class _Step3ViewState extends State<Step3View> {
       }
 
       if (inside != null) {
-        insidePercent = ((1 - (inside - removeAt) / denominator) * 100)
-            .roundToDouble();
+        insidePercent =
+            ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
         insideWarn = insidePercent! > 100 || insidePercent! < 0;
       } else {
         insidePercent = 0;
@@ -132,13 +132,13 @@ class _Step3ViewState extends State<Step3View> {
               // _removeAtText which is kept in sync via addListener
               suffixIcon: _removeAtText.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.close, color: Colors.black),
-                      onPressed: () {
-                        c.removeAt.clear();
-                        _removeAtFocusNode.requestFocus();
-                        _calculate();
-                      },
-                    )
+                icon: const Icon(Icons.close, color: Colors.black),
+                onPressed: () {
+                  c.removeAt.clear();
+                  _removeAtFocusNode.requestFocus();
+                  _calculate();
+                },
+              )
                   : null,
             ),
           ),
@@ -241,16 +241,20 @@ class _Step3ViewState extends State<Step3View> {
             inputFormatters: [_decimalOnlyFormatter()], // FIX 4
             decoration: InputDecoration(
               border: OutlineInputBorder(
-                borderSide: BorderSide(color: warn ? Colors.red : Colors.grey),
+                borderSide:
+                BorderSide(color: warn ? Colors.red : Colors.grey),
               ),
               enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: warn ? Colors.red : Colors.grey),
+                borderSide:
+                BorderSide(color: warn ? Colors.red : Colors.grey),
               ),
               focusedBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: warn ? Colors.red : Colors.grey),
+                borderSide:
+                BorderSide(color: warn ? Colors.red : Colors.grey),
               ),
               // Show "% worn" only when NOT in warning state
-              suffixText: (warn && controller.text.trim().isNotEmpty)
+              suffixText:
+              (warn && controller.text.trim().isNotEmpty)
                   ? null
                   : "${percent.toStringAsFixed(0)}% worn",
               suffixStyle: const TextStyle(
@@ -266,7 +270,7 @@ class _Step3ViewState extends State<Step3View> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 "${percent.toInt()}% worn - Warning, you are decreasing "
-                "tread on a tire past it's set pull point.",
+                    "tread on a tire past it's set pull point.",
                 style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -301,12 +305,6 @@ class _Step3ViewState extends State<Step3View> {
       // Extra guard: block if somehow more than one dot slipped through
       if ('.'.allMatches(text).length > 1) return oldValue;
 
-      // Limit to 2 decimal places after dot
-      final parts = text.split('.');
-      if (parts.length == 2 && parts[1].length > 2) {
-        return oldValue;
-      }
-
       return newValue;
     });
   }
@@ -317,12 +315,10 @@ class _Step3ViewState extends State<Step3View> {
   Widget _label(String text, {bool required = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Text(text),
-          if (required) const Text(" *", style: TextStyle(color: Colors.red)),
-        ],
-      ),
+      child: Row(children: [
+        Text(text),
+        if (required) const Text(" *", style: TextStyle(color: Colors.red)),
+      ]),
     );
   }
 
@@ -341,18 +337,11 @@ class _Step3ViewState extends State<Step3View> {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: Colors.red,
-          ),
+              borderRadius: BorderRadius.circular(10), color: Colors.red),
           child: Center(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+              child: Text(text,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold))),
         ),
       ),
     );
@@ -366,18 +355,12 @@ class _Step3ViewState extends State<Step3View> {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.grey, width: 1),
-          ),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey, width: 1)),
           child: Center(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.red,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+              child: Text(text,
+                  style: const TextStyle(
+                      color: Colors.red, fontWeight: FontWeight.bold))),
         ),
       ),
     );

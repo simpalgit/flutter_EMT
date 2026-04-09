@@ -121,20 +121,19 @@ class VehicleController extends GetxController {
           .where((t) => t.tireSizeName.trim().isNotEmpty)
           .toList();
 
-      manufacturerList.value = manufacturers
-          .map((e) => e.manufacturerName)
-          .toList();
+      manufacturerList.value =
+          manufacturers.map((e) => e.manufacturerName).toList();
 
-      tyreSizeList.value = tireSizes
-          .map((e) => e.tireSizeName)
-          .toSet()
-          .toList();
+      tyreSizeList.value =
+          tireSizes.map((e) => e.tireSizeName).toSet().toList();
 
-      modelList.value = models.map((e) => e.modelName).toSet().toList();
+      modelList.value =
+          models.map((e) => e.modelName).toSet().toList();
 
       print("✅ Manufacturers: ${manufacturerList.length}");
       print("✅ TyreSizes: ${tyreSizeList.length}");
       print("✅ Models: ${modelList.length}");
+
     } catch (e) {
       print("❌ Master data load error: $e");
       Get.snackbar(
@@ -144,8 +143,7 @@ class VehicleController extends GetxController {
         colorText: Colors.white,
       );
     } finally {
-      isLoadingMasterData.value =
-          false; // ✅ Loading khatam — success ya error dono pe
+      isLoadingMasterData.value = false; // ✅ Loading khatam — success ya error dono pe
     }
   }
 
@@ -154,7 +152,7 @@ class VehicleController extends GetxController {
     manufacturer.value = value;
 
     final m = manufacturers.firstWhere(
-      (e) => e.manufacturerName == value,
+          (e) => e.manufacturerName == value,
       orElse: () => manufacturers.first,
     );
 
@@ -184,7 +182,7 @@ class VehicleController extends GetxController {
     type.value = value;
 
     final t = types.firstWhere(
-      (e) => e.typeName == value,
+          (e) => e.typeName == value,
       orElse: () => types.first,
     );
 
@@ -316,8 +314,8 @@ class VehicleController extends GetxController {
         cuttingId: 0,
         trackingMethod: trackingMethodValue,
         severityComments: comments.value,
-        recommendedPressure: ((axel1Pressure.value + axel2Pressure.value) / 2)
-            .toDouble(),
+        recommendedPressure:
+        ((axel1Pressure.value + axel2Pressure.value) / 2).toDouble(),
         createdBy: parentAccountId,
         createdDate: DateTime.now(),
         updatedBy: parentAccountId,
@@ -369,8 +367,8 @@ class VehicleController extends GetxController {
       if (Get.isRegistered<AllVehicleController>()) {
         final vehicleList = Get.find<AllVehicleController>().vehicleList;
         final isDuplicate = vehicleList.any(
-          (v) =>
-              v.vehicleNumber!.toLowerCase() ==
+              (v) =>
+          v.vehicleNumber!.toLowerCase() ==
               vehicleNumber.value.trim().toLowerCase(),
         );
         if (isDuplicate) {

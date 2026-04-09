@@ -1,3 +1,4 @@
+import 'package:emtrack/create_tyre/create_tyre_controller.dart';
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -741,5 +742,10 @@ class _Step2ViewState extends State<Step2View> {
         ),
       ),
     );
+  }
+
+  String? _required(String? v) {
+    if (v == null || v.trim().isEmpty) return "This field is required";
+    return null;
   }
 }

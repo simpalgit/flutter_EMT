@@ -20,7 +20,10 @@ class EditVehicleInspectionView extends StatelessWidget {
         backgroundColor: Colors.black,
         elevation: 0,
         leading: const BackButton(color: Colors.white),
-        title: const Text('spection', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'spection',
+          style: TextStyle(color: Colors.white),
+        ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(

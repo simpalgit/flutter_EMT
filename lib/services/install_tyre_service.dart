@@ -3,6 +3,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:http/http.dart' as http;
 import '../utils/local_db.dart';
+import '../utils/hive_service.dart';
 import '../utils/secure_storage.dart';
 
 class InstallTyreService {
@@ -59,17 +60,8 @@ class InstallTyreService {
 
   Future<void> _savePendingInstall(Map<String, dynamic> data) async {
     try {
-      final db = await LocalDatabaseService.database;
-      await db.insert('pending_installs', {
-        'payload':       jsonEncode(data),
-        'tireId':        data['tireId'],
-        'vehicleId':     data['vehicleId'],
-        'wheelPosition': data['wheelPosition'],
-        'tireSerialNo':  data['tireSerialNo'],
-        'createdAt':     DateTime.now().toIso8601String(),
-        'syncStatus':    'pending',
-      });
-      print("✅ Pending install saved: tireId=${data['tireId']} wheelPos=${data['wheelPosition']}");
+      await HiveService.addPendingInstall(data);
+      print("✅ Pending install saved (Hive): tireId=${data['tireId']} wheelPos=${data['wheelPosition']}");
     } catch (e) {
       print("❌ Pending save error: $e");
     }
