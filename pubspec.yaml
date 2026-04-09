@@ -18,25 +18,26 @@ dependencies:
   http: ^1.1.0
   image_picker: ^1.0.7
   flutter_svg: ^2.2.3
-  
-  
 
-  
   intl: any
   flutter_localizations:
     sdk: flutter
 
-  #  SQLite + Offline support
-  sqflite: ^2.3.3
-  path: ^1.9.0
+  # ── Hive (local DB — replaces sqflite + shared_preferences) ──────────────
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  path_provider: ^2.1.2
+
+  # ── Offline support ────────────────────────────────────────────────────────
   connectivity_plus: ^6.0.3
-  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_launcher_icons: ^0.14.4
   flutter_lints: ^5.0.0
+  hive_generator: ^2.0.1
+  build_runner: ^2.4.9
 
 flutter_launcher_icons:
   android: true

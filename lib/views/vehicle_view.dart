@@ -24,7 +24,6 @@ class _VehicleViewState extends State<VehicleView> {
   VehicleModel? vehicle;
   bool isLoading = true;
 
-  /// ✅ Required for VehicleDiagram
   final RxList<InstalledTire> rxTires = <InstalledTire>[].obs;
   @override
   void initState() {

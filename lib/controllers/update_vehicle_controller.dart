@@ -1,7 +1,6 @@
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
-import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -88,9 +87,9 @@ class UpdateVehicleController extends GetxController {
   void onInit() {
     super.onInit();
     final int argVehicleId = Get.arguments as int;
-    // print("🆔 ARG VEHICLE ID => $argVehicleId");
+    print("🆔 ARG VEHICLE ID => $argVehicleId");
 
-    vehicleId.value = argVehicleId; // ✅ VERY IMPORTANT
+    vehicleId.value = argVehicleId;
     vehicleIdCtrl.text = argVehicleId.toString();
 
     removalTreadCtrl.text = removalTread.value;
@@ -102,7 +101,6 @@ class UpdateVehicleController extends GetxController {
     currentHoursCtrl.text = currentHours.value;
     ever(currentHours, (v) => currentHoursCtrl.text = v);
 
-    // Master data pehle, phir vehicle — taaki Type list (manufacturer pe depend) bhar sake
     loadMasterData().then((_) => loadVehicleForEdit(argVehicleId));
 
     ever(manufacturer, (v) => manufacturerCtrl.text = v);
@@ -120,7 +118,7 @@ class UpdateVehicleController extends GetxController {
     vehicleId = vehicle.vehicleId ?? 0;
     vehicleIdCtrl.text = vehicleId.toString();
 
-    // print("✅ vehicleId set to: $vehicleId");
+    print("✅ vehicleId set to: $vehicleId");
 
     /// 🔥 BASIC
     vehicleNumber.value = vehicle.vehicleNumber ?? '';
@@ -143,7 +141,7 @@ class UpdateVehicleController extends GetxController {
     tireSizeId.value = vehicle.tireSizeId ?? 0;
 
     /// 🔥 DISPLAY TEXT (dropdown binding)
-    manufacturer.value = vehicle.manufacturer?.toUpperCase() ?? '';
+    manufacturer.value = vehicle.manufacturer!.toUpperCase();
     type.value = vehicle.typeName ?? '';
     model.value = vehicle.modelName ?? '';
     tyreSize.value = vehicle.tireSize ?? '';
@@ -154,7 +152,7 @@ class UpdateVehicleController extends GetxController {
     selectedModel.value = model.value;
     selectedTyreSize.value = tyreSize.value;
 
-    /// 🔥 TYPE LIST — Edit pe Type dialog me data dikhane ke liye (manufacturer ke hisaab se)
+    /// 🔥 TYPE LIST
     typeList.value = types
         .where((t) => t.manufacturerId == manufacturerId.value)
         .map((e) => e.typeName)
@@ -164,19 +162,7 @@ class UpdateVehicleController extends GetxController {
     axel1Pressure.value = vehicle.recommendedPressure?.toInt() ?? 0;
     axel2Pressure.value = vehicle.recommendedPressure?.toInt() ?? 0;
 
-    /// 🔥 LOAD TIRE DATA FOR VEHICLE DIAGRAM
-    _loadTireData();
-
     update();
-  }
-
-  void _loadTireData() {
-    // Trigger tire data loading using the VehicleInspeController
-    if (Get.isRegistered<VehicleInspeController>()) {
-      final inspectionController = Get.find<VehicleInspeController>();
-      // Re-initialize the inspection controller with current vehicle ID
-      inspectionController.onInit();
-    }
   }
 
   String _trackingTextFromValue(int? value) {
@@ -391,7 +377,7 @@ class UpdateVehicleController extends GetxController {
       lastUpdatedDate: DateTime.now(),
     );
 
-    // print("print all vehicle form data $vehicle");
+    print("print all vehicle form data $vehicle");
 
     /// 🔥 CREATE VEHICLE
     await _vehicleService.updateVehicle(vehicle);

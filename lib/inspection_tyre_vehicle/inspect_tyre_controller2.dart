@@ -12,17 +12,11 @@ class InspectTyreController2 extends GetxController {
 
   // 🔹 Counters
   void incAir() => model.update((m) {
-    if (m!.airPressure == null) {
-      m.airPressure = 1.0;
-    } else {
-      m.airPressure = m.airPressure! + 1;
-    }
+    m!.airPressure = (m.airPressure ?? 0) + 1;
   });
 
   void decAir() => model.update((m) {
-    if (m!.airPressure != null && m.airPressure! > 0) {
-      m.airPressure = (m.airPressure! - 1).clamp(0, 999);
-    }
+    m!.airPressure = ((m.airPressure ?? 0) - 1).clamp(0, 999);
   });
 
   // 🔹 Outside Tread

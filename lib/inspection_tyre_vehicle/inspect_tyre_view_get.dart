@@ -216,14 +216,14 @@ class InspectTyreViewGetData extends StatelessWidget {
                 ),
                 _counter(
                   "Old Air Pressure",
-                  "${m.airPressure != null && m.airPressure != 0.0 ? "${m.airPressure} PSI" : ""}",
+                  "${m.airPressure} PSI",
                   controller.decAir,
                   controller.incAir,
                 ),
                 const SizedBox(height: 12),
                 _counter(
                   "New Air Pressure",
-                  "${m.airPressure != null && m.airPressure != 0.0 ? "${m.airPressure} PSI" : ""}",
+                  "${m.airPressure} PSI",
                   controller.decAir,
                   controller.incAir,
                 ),

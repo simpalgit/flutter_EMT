@@ -138,7 +138,7 @@ class InstallTyreView extends StatelessWidget {
                 SizedBox(height: 11),
                 _counter(
                   "Air Pressure",
-                  "${m.currentPressure != null && m.currentPressure != 0.0 ? "${m.currentPressure} PSI" : ""}",
+                  "${m.currentPressure} PSI",
                   controller.decAir,
                   controller.incAir,
                 ),
@@ -214,7 +214,7 @@ class InstallTyreView extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(
-                    mainAxisSize: MainAxisSize.min, // ⭐ MOST IMPORTANT
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       SizedBox(
                         width: MediaQuery.of(context).size.width - 32,

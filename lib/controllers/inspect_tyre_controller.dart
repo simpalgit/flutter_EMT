@@ -101,7 +101,7 @@ class InspectTyreController extends GetxController {
     model.update((m) {
       m!.outsideTread = m.outsideTread ?? 0.0;
       m.insideTread = m.insideTread ?? 0.0;
-      m.airPressure = m.airPressure ?? tire.currentPressure?.toDouble();
+      m.airPressure = m.airPressure ?? tire.currentPressure?.toDouble() ?? 0.0;
       m.vehicleId = tire.vehicleId;
       m.comments = tire.comments ?? "";
     });
@@ -138,6 +138,8 @@ class InspectTyreController extends GetxController {
     if (m!.insideTread > 0) m.insideTread--;
     _calcAverage(m);
   });
+
+
 
   void _calcAverage(InspectTyreModel m) {
     m.averageTread = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);

@@ -8,24 +8,23 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/services/update_hours_service.dart';
 import 'package:intl/intl.dart';
-import 'package:emtrack/inspection/update_hours_date_picker_dialog.dart';
 
 class UpdateHoursController extends GetxController {
   var lastRecordedHours = 0.0.obs;
   var lastRecordedMiles = 0.0.obs;
-  var surveyDate = "".obs;
-  var vehicleNumber = "".obs;
-  var lastRecordedDate = "".obs;
-  var vehicleId = 0.obs;
-  var loading = false.obs;
+  var surveyDate        = "".obs;
+  var vehicleNumber     = "".obs;
+  var lastRecordedDate  = "".obs;
+  var vehicleId         = 0.obs;
+  var loading           = false.obs;
 
   RxnString updateHoursError = RxnString();
 
   final updateHoursService = UpdateHoursService();
 
   TextEditingController updateHoursController = TextEditingController();
-  TextEditingController surveyDateController = TextEditingController();
-  TextEditingController vehicleIdCtrl = TextEditingController();
+  TextEditingController surveyDateController  = TextEditingController();
+  TextEditingController vehicleIdCtrl         = TextEditingController();
 
   VehicleInspectionModel? vehicleModel;
 
@@ -37,16 +36,16 @@ class UpdateHoursController extends GetxController {
     String currentDate = DateFormat("dd/MM/yyyy").format(DateTime.now());
 
     if (vehicleModel != null) {
-      vehicleId.value = vehicleModel!.vehicleId ?? 0;
-      lastRecordedHours.value = vehicleModel!.lastRecordedHours ?? 0.0;
-      lastRecordedMiles.value = vehicleModel!.lastRecordedMiles ?? 0.0;
-      lastRecordedDate.value = formatDate(vehicleModel!.lastRecordedDate);
-      surveyDate.value = currentDate;
-      vehicleNumber.value = vehicleModel!.vehicleNumber ?? '';
+      vehicleId.value           = vehicleModel!.vehicleId ?? 0;
+      lastRecordedHours.value   = vehicleModel!.lastRecordedHours ?? 0.0;
+      lastRecordedMiles.value   = vehicleModel!.lastRecordedMiles ?? 0.0;
+      lastRecordedDate.value    = formatDate(vehicleModel!.lastRecordedDate);
+      surveyDate.value          = currentDate;
+      vehicleNumber.value       = vehicleModel!.vehicleNumber ?? '';
 
       updateHoursController.clear();
       surveyDateController.text = currentDate;
-      vehicleIdCtrl.text = vehicleId.value.toString();
+      vehicleIdCtrl.text        = vehicleId.value.toString();
     }
   }
 
@@ -58,22 +57,17 @@ class UpdateHoursController extends GetxController {
       initialDate = DateTime.now();
     }
 
-    final result = await showUpdateHoursDatePicker(
-      context,
+    DateTime? picked = await showDatePicker(
+      context: context,
       initialDate: initialDate,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
     );
 
-    if (result != null) {
-      if (!result.isCancel && !result.isClear && result.date != null) {
-        final formatted = DateFormat("dd/MM/yyyy").format(result.date!);
-        surveyDateController.text = formatted;
-        surveyDate.value = formatted;
-      } else if (result.isClear) {
-        surveyDateController.text = "";
-        surveyDate.value = "";
-      }
+    if (picked != null) {
+      final formatted = DateFormat("dd/MM/yyyy").format(picked);
+      surveyDateController.text = formatted;
+      surveyDate.value          = formatted;
     }
   }
 
@@ -91,11 +85,11 @@ class UpdateHoursController extends GetxController {
         return;
       }
 
-      final updatedHours = double.tryParse(updateHoursController.text) ?? 0.0;
-      final locationIdStr = await SecureStorage.getLocationId();
+      final updatedHours       = double.tryParse(updateHoursController.text) ?? 0.0;
+      final locationIdStr      = await SecureStorage.getLocationId();
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
-      final locationId = int.tryParse(locationIdStr ?? '');
-      final parentAccountId = int.tryParse(parentAccountIdStr ?? '');
+      final locationId         = int.tryParse(locationIdStr      ?? '');
+      final parentAccountId    = int.tryParse(parentAccountIdStr ?? '');
 
       if (locationId == null || parentAccountId == null) {
         Get.snackbar("Error", "Location or ParentAccount missing");
@@ -103,16 +97,16 @@ class UpdateHoursController extends GetxController {
       }
 
       final model = UpdateHoursModel(
-        action: "UpdateHours",
-        inspectionDate: DateTime.now(),
-        locationId: locationId,
-        parentAccountId: parentAccountId,
-        vehicleId: vehicleId.value,
-        currentHours: updatedHours,
-        currentMiles: lastRecordedMiles.value,
+        action:           "UpdateHours",
+        inspectionDate:   DateTime.now(),
+        locationId:       locationId,
+        parentAccountId:  parentAccountId,
+        vehicleId:        vehicleId.value,
+        currentHours:     updatedHours,
+        currentMiles:     lastRecordedMiles.value,
         hoursAdjustToTire: 0,
         milesAdjustToTire: 0,
-        isMobInstall: true,
+        isMobInstall:     true,
       );
 
       final payload = model.toJson();
@@ -123,8 +117,8 @@ class UpdateHoursController extends GetxController {
       if (conn == ConnectivityResult.none) {
         // Offline — queue mein save karo
         await LocalDatabaseService.addPendingOperation(
-          opType: 'update_hours',
-          payload: payload,
+          opType:   'update_hours',
+          payload:  payload,
           endpoint: '/api/Inspection/UpdateHoursForVehicle',
         );
 
@@ -137,11 +131,10 @@ class UpdateHoursController extends GetxController {
           backgroundColor: Colors.orange,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
-          duration: const Duration(seconds: 2),
+          duration: const Duration(seconds: 3),
         );
 
-        // Navigate to Vehicle Inspection page
-        Get.offAllNamed('/vehicle-inspec-view');
+        Get.back(result: updatedHours);
         return;
       }
 
@@ -155,10 +148,9 @@ class UpdateHoursController extends GetxController {
           backgroundColor: Colors.green,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
-          duration: const Duration(seconds: 2),
+          duration: const Duration(seconds: 3),
         );
 
-        // Refresh Vehicle Inspection data
         try {
           final vehicleController = Get.find<VehicleInspeController>();
           await vehicleController.fetchInspectionData();
@@ -166,13 +158,12 @@ class UpdateHoursController extends GetxController {
           print("VehicleInspeController not found: $e");
         }
 
-        // Navigate to Vehicle Inspection page
-        Get.offAllNamed('/vehicle-inspec-view');
+        Get.back(result: updatedHours);
       } else {
         // API fail — queue mein daalo
         await LocalDatabaseService.addPendingOperation(
-          opType: 'update_hours',
-          payload: payload,
+          opType:   'update_hours',
+          payload:  payload,
           endpoint: '/api/Inspection/UpdateHoursForVehicle',
         );
         _updateLocalVehicleHours(vehicleId.value, updatedHours);
@@ -219,9 +210,8 @@ class UpdateHoursController extends GetxController {
     if (updateHoursController.text.trim().isEmpty) {
       return "Please enter hours";
     }
-    final lastHours = lastRecordedHours.value;
-    final enteredHours =
-        double.tryParse(updateHoursController.text.trim()) ?? 0;
+    final lastHours    = lastRecordedHours.value;
+    final enteredHours = double.tryParse(updateHoursController.text.trim()) ?? 0;
 
     if (enteredHours <= lastHours) {
       return "Value must be greater than last recorded hours (${lastHours.toStringAsFixed(2)})";
@@ -235,14 +225,10 @@ class UpdateHoursController extends GetxController {
       return DateFormat("dd/MM/yyyy").format(DateTime.parse(apiDate));
     } catch (_) {}
     try {
-      return DateFormat(
-        "dd/MM/yyyy",
-      ).format(DateFormat("MM/dd/yyyy").parse(apiDate));
+      return DateFormat("dd/MM/yyyy").format(DateFormat("MM/dd/yyyy").parse(apiDate));
     } catch (_) {}
     try {
-      return DateFormat(
-        "dd/MM/yyyy",
-      ).format(DateFormat("dd/MM/yyyy").parse(apiDate));
+      return DateFormat("dd/MM/yyyy").format(DateFormat("dd/MM/yyyy").parse(apiDate));
     } catch (_) {}
     return apiDate;
   }

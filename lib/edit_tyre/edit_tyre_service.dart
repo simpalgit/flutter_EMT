@@ -1,9 +1,6 @@
 import 'dart:convert';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/edit_tyre/edit_tyre_model.dart';
 import 'package:emtrack/services/api_constants.dart';
-import 'package:emtrack/utils/local_db.dart';
-import 'package:emtrack/utils/local_storage_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -18,6 +15,7 @@ class EditTyreService {
       }
 
       final url = "${ApiConstants.baseUrl}/api/Tire";
+      print("🟢 UPDATE API => $url");
 
       final Map<String, dynamic> payload = model.toJson();
       // Don't send vehicleId/vehicleNumber when invalid to avoid backend 500
@@ -29,36 +27,7 @@ class EditTyreService {
         payload.remove('vehicleNumber');
       }
       final body = jsonEncode(payload);
-
-      final connectivity = await Connectivity().checkConnectivity();
-      final isOffline = connectivity.contains(ConnectivityResult.none);
-      if (isOffline) {
-        final tireId = payload['tireId'] as int?;
-
-        await LocalDatabaseService.addPendingOperation(
-          opType: 'tyre_update',
-          endpoint: ApiConstants.createTyre,
-          payload: payload,
-        );
-
-        if (tireId != null && tireId != 0) {
-          await LocalDatabaseService.saveTires([payload]);
-        }
-
-        final tyres = await LocalStorageService.getTyres();
-        final idx = tyres.indexWhere((e) => (e['tireId'] as int?) == tireId);
-        if (idx >= 0) {
-          tyres[idx] = {
-            ...tyres[idx],
-            ...payload,
-            'syncStatus': 'pending',
-            '_localOnly': true,
-          };
-          await LocalStorageService.saveTyres(tyres);
-        }
-
-        return;
-      }
+      print("🟡 REQUEST BODY => $body");
 
       final response = await http.put(
         Uri.parse(url),
@@ -69,6 +38,9 @@ class EditTyreService {
         },
         body: body,
       );
+
+      print("🔵 STATUS => ${response.statusCode}");
+      print("🔵 BODY => ${response.body}");
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         return;
@@ -81,6 +53,7 @@ class EditTyreService {
 
       throw Exception("Failed to update tyre");
     } catch (e) {
+      print("🔴 UPDATE ERROR => $e");
       rethrow;
     }
   }
@@ -91,15 +64,21 @@ class EditTyreService {
 
     final url = "${ApiConstants.baseUrl}/api/Tire/GetById/$tireId";
 
+    print("🟢 GET Tyre URL => $url"); // 🔹 Debug URL
+
     final response = await http.get(
       Uri.parse(url),
       headers: {"Accept": "application/json", "Cookie": cookie!},
     );
 
+    print("🟡 RESPONSE STATUS => ${response.statusCode}"); // 🔹 HTTP status
+    print("🟡 RESPONSE BODY => ${response.body}"); // 🔹 Full response
 
     final decoded = jsonDecode(response.body);
+    print("🔵 DECODED JSON => $decoded"); // 🔹 decoded map
 
     final modelJson = decoded['model'];
+    print("🔵 MODEL JSON => $modelJson"); // 🔹 sirf model part
 
     final tyreModel = EditTyreModel.fromJson(modelJson);
     print(

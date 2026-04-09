@@ -9,7 +9,6 @@ import '../controllers/preferences_controller.dart';
 class AllTyresView extends StatelessWidget {
   AllTyresView({super.key});
 
-  /// ✅ CONTROLLER INJECTION (MAIN FIX)
   final AllTyreController controller = Get.put(AllTyreController());
   final PreferencesController _preferencesController =
       Get.find<PreferencesController>();
@@ -23,7 +22,7 @@ class AllTyresView extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // 🔍 SEARCH
+          // Search
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -39,7 +38,7 @@ class AllTyresView extends StatelessWidget {
             ),
           ),
 
-          // 📑 TAB BAR
+          // Tab bar
           TabBar(
             controller: controller.tabController,
             isScrollable: true,
@@ -50,19 +49,19 @@ class AllTyresView extends StatelessWidget {
             tabs: controller.tabs.map((e) => Tab(text: e)).toList(),
           ),
 
-          // 📦 TAB VIEW + LIST
+          // TAB VIEW + LIST
           Expanded(
             child: TabBarView(
               controller: controller.tabController,
               children: controller.tabs.map((_) {
                 return Obx(() {
-                  // 🔄 LOADING
+                  // LOADING
                   if (controller.isLoading.value &&
                       controller.allTyres.isEmpty) {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  // ❌ EMPTY
+                  //  EMPTY
                   if (controller.visibleTyres.isEmpty) {
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -84,7 +83,7 @@ class AllTyresView extends StatelessWidget {
                     );
                   }
 
-                  // ✅ LIST
+                  //  LIST
                   return ListView.builder(
                     itemCount: controller.visibleTyres.length,
                     itemBuilder: (_, i) {
@@ -100,8 +99,8 @@ class AllTyresView extends StatelessWidget {
                           ),
                           shape: RoundedSuperellipseBorder(
                             side: const BorderSide(
-                              color: Colors.red, // border color
-                              width: 1, // border width
+                              color: Colors.red,
+                              width: 1,
                             ),
                           ),
                           child: ListTile(
@@ -260,7 +259,7 @@ class AllTyresView extends StatelessWidget {
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(40),
                 bottomLeft: Radius.circular(40),
-                topRight: Radius.circular(40), // nukila effect
+                topRight: Radius.circular(40),
                 bottomRight: Radius.circular(0),
               ),
             ),
@@ -276,7 +275,6 @@ class AllTyresView extends StatelessWidget {
 
         const SizedBox(width: 5),
 
-        // 🔵 FLOATING ICON BUTTON
         FloatingActionButton(
           backgroundColor: Colors.blue.shade900,
           shape: const CircleBorder(),

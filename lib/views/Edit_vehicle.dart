@@ -2,8 +2,6 @@ import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/controllers/update_vehicle_controller.dart';
-import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
-import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -13,7 +11,6 @@ import '../utils/app_dialog.dart';
 class UpdateVehicleView extends StatelessWidget {
   final vc = Get.put(UpdateVehicleController());
   final allVehicleController = Get.isRegistered<AllVehicleController>();
-  final inspectionController = Get.put(VehicleInspeController());
 
   final selectedCtrl = Get.put(SelectedAccountController());
 
@@ -51,14 +48,13 @@ class UpdateVehicleView extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            /// VEHICLE ID
             label("Vehicle ID"),
             Obx(
               () => TextField(
-                controller: vc.vehicleNumberCtrl, // 🔥 THIS
+                controller: vc.vehicleNumberCtrl,
 
                 decoration: InputDecoration(
-                  hintText: 'Enter Vehicle Number', // (label galat tha)
+                  hintText: 'Enter Vehicle Number',
                   border: OutlineInputBorder(
                     borderSide: BorderSide(
                       color: vc.vehicleNumberError.value.isNotEmpty
@@ -79,7 +75,6 @@ class UpdateVehicleView extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            /// TRACKING METHOD
             label("Tracking Method"),
             Obx(
               () => Column(
@@ -543,21 +538,7 @@ class UpdateVehicleView extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 20),
-                  Obx(() {
-                    final response =
-                        inspectionController.inspectionResponse.value;
-
-                    if (response == null) {
-                      return const Center(child: Text("Loading tire data..."));
-                    }
-
-                    final tires = inspectionController.tires;
-
-                    return VehicleDiagramForView(
-                      tires: tires,
-                      vehicleId: vc.vehicleId.value,
-                    );
-                  }),
+                  AxleTyreLayout(),
                   const SizedBox(height: 8),
 
                   Column(
@@ -692,7 +673,7 @@ class UpdateVehicleView extends StatelessWidget {
             /// SUBMIT
             InkWell(
               onTap: () async {
-                // print("🆔 VEHICLE ID BEFORE UPDATE => ${vc.vehicleId}");
+                print("🆔 VEHICLE ID BEFORE UPDATE => ${vc.vehicleId}");
                 await vc.updateForm();
               },
               child: Container(

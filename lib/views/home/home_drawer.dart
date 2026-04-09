@@ -2,6 +2,7 @@ import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/search_tyre_vehicle/search_vehicle_tyre_view.dart';
 import 'package:emtrack/user_management/user_management_list_view.dart';
+import 'package:emtrack/user_management/user_management_view.dart';
 import 'package:emtrack/views/change_account_view.dart';
 import 'package:emtrack/views/create_vehicle_view.dart';
 import 'package:emtrack/views/grand_parent_account_view/grand_parent_account_view.dart';
@@ -66,10 +67,6 @@ class HomeDrawer extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    // Text(
-                    //   data?.role ?? 'EMSUADMIN',
-                    //   style: const TextStyle(color: Colors.white, fontSize: 12),
-                    // ),
                   ],
                 ),
               ],
@@ -157,10 +154,8 @@ class HomeDrawer extends StatelessWidget {
                         onTap: () {
                           Get.back();
                           Get.to(() => CreateVehicleView());
-                          hc.closeCreateMenu();
                         },
                       ),
-
                       DrawerItem(
                         'Tire',
                         color: AppColors.textWhite,
@@ -173,45 +168,54 @@ class HomeDrawer extends StatelessWidget {
                   );
                 }
 
-                /// � USER MANAGEMENT SUB MENU
-                if (hc.isUserManagementOpen.value) {
+                if (hc.isUserOpen.value) {
                   return ListView(
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       DrawerItem(
                         '← Main Menu',
                         color: AppColors.drawermenu,
-                        onTap: hc.closeUserManagementMenu,
+                        onTap: hc.closeUserMenu,
                       ),
-                      DrawerItem(
-                        'User Management List',
-                        color: AppColors.textWhite,
-                        onTap: () {
-                          Get.back();
-                          Get.to(() => UserManagementListView());
-                        },
-                      ),
-                      DrawerItem(
-                        'Grandparent Account',
-                        color: AppColors.textWhite,
-                        onTap: () {
-                          Get.back();
-                          Get.to(() => GrandparentAccountView());
-                        },
-                      ),
-                      DrawerItem(
-                        'Grandparent Account List',
-                        color: AppColors.textWhite,
-                        onTap: () {
-                          Get.back();
-                          Get.to(() => GrandparentAccountListView());
-                        },
-                      ),
+                      // DrawerItem(
+                      //   'User Management',
+                      //   color: AppColors.textWhite,
+                      //   onTap: () {
+                      //     Get.back();
+                      //     Get.to(() => UserManagementView());
+                      //   },
+                      // ),
+                      if (auth.userRole.value == "EMTSUADMIN") ...[
+                        DrawerItem(
+                          'User Management List',
+                          color: AppColors.textWhite,
+                          onTap: () {
+                            Get.back();
+                            Get.to(() => UserManagementListView());
+                          },
+                        ),
+                        DrawerItem(
+                          'Grandparent Account',
+                          color: AppColors.textWhite,
+                          onTap: () {
+                            Get.back();
+                            Get.to(() => GrandparentAccountView());
+                          },
+                        ),
+                        DrawerItem(
+                          'Grandparent Account List',
+                          color: AppColors.textWhite,
+                          onTap: () {
+                            Get.back();
+                            Get.to(() => GrandparentAccountListView());
+                          },
+                        ),
+                      ],
                     ],
                   );
                 }
 
-                /// � MAIN MENU
+                /// 🔹 MAIN MENU
                 return ListView(
                   children: [
                     DrawerItem(
@@ -224,10 +228,16 @@ class HomeDrawer extends StatelessWidget {
                       color: AppColors.textWhite,
                       onTap: hc.openCreateMenu,
                     ),
-                    DrawerItem(
-                      'Start Inspection',
-                      color: AppColors.textWhite,
-                      fontSize: 25,
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Start Inspection',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       onTap: () {
                         Get.back();
                         Get.to(() => SearchVehicleTyreView());
@@ -241,19 +251,14 @@ class HomeDrawer extends StatelessWidget {
                         Get.toNamed(AppPages.PREFERENCE);
                       },
                     ),
-                    // DrawerItem(
-                    //   'Search,Install',
-                    //   color: AppColors.textWhite,
-                    //   onTap: () {
-                    //     Get.back();
-                    //     Get.to(() => SearchInstallView());
-                    //   },
-                    // ),
+
+                    // User Menu Trigger
                     DrawerItem(
-                      'User>',
+                      'User >',
                       color: AppColors.textWhite,
-                      onTap: hc.openUserManagementMenu,
+                      onTap: hc.openUserMenu,
                     ),
+
                     DrawerItem(
                       'Logout',
                       color: AppColors.textWhite,
@@ -301,9 +306,7 @@ class HomeDrawer extends StatelessWidget {
         content: const Text("Are you sure you want to logout?"),
         actions: [
           TextButton(
-            onPressed: () {
-              Get.back(); // ❌ Cancel
-            },
+            onPressed: () => Get.back(),
             child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
@@ -311,8 +314,8 @@ class HomeDrawer extends StatelessWidget {
               backgroundColor: AppColors.buttonDanger,
             ),
             onPressed: () {
-              Get.back(); // close dialog
-              auth.logout(); // ✅ logout
+              Get.back();
+              auth.logout();
             },
             child: const Text("OK", style: TextStyle(color: Colors.white)),
           ),
@@ -323,29 +326,18 @@ class HomeDrawer extends StatelessWidget {
   }
 }
 
-/// ================= DRAWER ITEM =================
 class DrawerItem extends StatelessWidget {
   final String title;
   final VoidCallback onTap;
   final Color? color;
-  final double? fontSize;
 
-  const DrawerItem(
-    this.title, {
-    this.color,
-    this.fontSize,
-    required this.onTap,
-    super.key,
-  });
+  const DrawerItem(this.title, {this.color, required this.onTap, super.key});
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(
-        title,
-        style: TextStyle(color: color, fontSize: fontSize ?? 18),
-      ),
+      title: Text(title, style: TextStyle(color: color, fontSize: 18)),
       onTap: onTap,
     );
   }

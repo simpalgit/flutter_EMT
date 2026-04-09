@@ -2,6 +2,7 @@ import 'package:emtrack/color/app_color.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../routes/app_pages.dart';
+import '../utils/secure_storage.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -12,20 +13,34 @@ class SplashView extends StatefulWidget {
 
 class _SplashViewState extends State<SplashView>
     with SingleTickerProviderStateMixin {
-  late AnimationController c;
-  late Animation<double> fade;
+  late AnimationController _anim;
+  late Animation<double> _fade;
 
   @override
   void initState() {
     super.initState();
-    c = AnimationController(vsync: this, duration: Duration(seconds: 2));
-    fade = Tween<double>(begin: 0, end: 1).animate(c);
+    _anim = AnimationController(
+        vsync: this, duration: const Duration(seconds: 2));
+    _fade = Tween<double>(begin: 0, end: 1).animate(_anim);
+    _anim.forward();
+    Future.delayed(const Duration(seconds: 3), _navigate);
+  }
 
-    c.forward();
+  Future<void> _navigate() async {
+    final cookie = await SecureStorage.getCookie();
 
-    Future.delayed(Duration(seconds: 3), () {
-      Get.offNamed(AppPages.LOGIN);
-    });
+    if (cookie != null && cookie.isNotEmpty) {
+      Get.offAllNamed(AppPages.HOME);
+    } else {
+      // Not logged in — LOGIN screen
+      Get.offAllNamed(AppPages.LOGIN);
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
   }
 
   @override
@@ -34,13 +49,13 @@ class _SplashViewState extends State<SplashView>
       backgroundColor: Colors.black,
       body: Center(
         child: FadeTransition(
-          opacity: fade,
+          opacity: _fade,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset("assets/images/logo.png", width: 180),
-              SizedBox(height: 15),
-              Image.asset("assets/images/apk_logo.png", width: 150),
+              Image.asset('assets/images/logo.png', width: 180),
+              const SizedBox(height: 15),
+              Image.asset('assets/images/apk_logo.png', width: 150),
             ],
           ),
         ),

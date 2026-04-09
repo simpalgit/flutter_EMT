@@ -292,144 +292,147 @@ class Step4View extends StatelessWidget {
     required List<String> list,
     required TextEditingController controller,
   }) {
-    String? selectedValue = controller.text.isEmpty ? null : controller.text;
+    final uniqueList = list.toSet().toList();
+
+    String? tempSelected = controller.text.isEmpty ? null : controller.text;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (_) {
         return StatefulBuilder(
-          builder: (context, setState) {
+          builder: (context, setDialogState) {
             return AlertDialog(
+              backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
-              title: Center(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
+              contentPadding: EdgeInsets.zero,
+              titlePadding: const EdgeInsets.symmetric(vertical: 20),
+              title: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  color: Colors.black,
                 ),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Divider(height: 1),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 300,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Divider(height: 1, thickness: 1),
+                    Expanded(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: uniqueList.length,
+                        itemBuilder: (context, index) {
+                          final item = uniqueList[index];
+                          final isSelected = tempSelected == item;
 
-                  SizedBox(
-                    height: 220,
-                    width: double.maxFinite,
-                    child: ListView.builder(
-                      itemCount: list.length,
-                      itemBuilder: (_, index) {
-                        final item = list[index];
-                        final isSelected = selectedValue == item;
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              selectedValue = item;
-                            });
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 16,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
+                          return InkWell(
+                            onTap: () {
+                              setDialogState(() {
+                                tempSelected = item;
+                              });
+                            },
+                            child: Container(
+                              // Selection Highlight logic
+                              color: isSelected
+                                  ? Colors.grey.withOpacity(0.15)
+                                  : Colors.transparent,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 16
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
                                     item,
                                     style: TextStyle(
-                                      fontSize: 15,
-                                      color: isSelected
-                                          ? Colors.red
-                                          : Colors.black,
+                                      fontSize: 16,
+                                      color: Colors.black,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
                                     ),
                                   ),
-                                ),
-                                if (isSelected)
-                                  const Icon(Icons.check, color: Colors.red),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-
-                  const Divider(height: 1),
-
-                  SizedBox(
-                    height: 48,
-                    child: Row(
-                      children: [
-                        /// CANCEL
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => Navigator.pop(context),
-                            child: const Center(
-                              child: Text(
-                                "Cancel",
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 16,
-                                ),
+                                  if (isSelected)
+                                    const Icon(Icons.check, color: Colors.black, size: 20),
+                                ],
                               ),
                             ),
-                          ),
-                        ),
-
-                        Container(width: 0.5, color: Colors.grey),
-
-                        /// OK
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              if (selectedValue != null) {
-                                controller.text = selectedValue!;
-
-                                final index = list.indexOf(selectedValue!);
-
-                                if (index != -1 &&
-                                    index < c.fillTypeIdList.length) {
-                                  c.selectedFillTypeId =
-                                      c.fillTypeIdList[index];
-                                  print(
-                                    "Selected FillTypeId => ${c.selectedFillTypeId}",
-                                  );
-                                }
-                              }
-
-                              Navigator.pop(context);
-                            },
-
-                            child: const Center(
-                              child: Text(
-                                "OK",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.red,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                    const Divider(height: 1, thickness: 1),
+                  ],
+                ),
               ),
+              actionsPadding: EdgeInsets.zero,
+              actions: [
+                Row(
+                  children: [
+                    // CANCEL BUTTON
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        child: const Text(
+                          "Cancel",
+                          style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Beechu wali line (Vertical Divider)
+                    Container(width: 1, height: 50, color: Colors.grey.shade300),
+                    // OK BUTTON
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () {
+                          if (tempSelected != null) {
+                            controller.text = tempSelected!;
+                            // Controller IDs update karne ka logic
+                            final indexInOriginal = list.indexOf(tempSelected!);
+                            if (indexInOriginal != -1 && indexInOriginal < c.fillTypeIdList.length) {
+                              c.selectedFillTypeId = c.fillTypeIdList[indexInOriginal];
+                            }
+                          }
+                          Navigator.pop(context);
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        child: const Text(
+                          "OK",
+                          style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             );
           },
         );
       },
     );
-  }
-
-  // void _fillTypeDialog({
+  }  // void _fillTypeDialog({
   //   required BuildContext context,
   //   required String title,
   //   required List<String> list,
