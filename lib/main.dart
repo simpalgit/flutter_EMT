@@ -2,6 +2,7 @@ import 'package:emtrack/bindings/app_binding.dart';
 import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:emtrack/services/global_logout_handler.dart';
 import 'package:emtrack/utils/hive_service.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'routes/app_pages.dart';
@@ -10,6 +11,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await HiveService.init();
+  await SecureStorage.loadAll();
 
   Get.put(GlobalLogoutHandler(), permanent: true);
   runApp(const YokohamaApp());

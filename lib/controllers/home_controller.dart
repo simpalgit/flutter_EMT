@@ -10,12 +10,12 @@ import '../utils/hive_service.dart';
 import '../utils/secure_storage.dart';
 
 class HomeController extends GetxController {
-  var isLoading            = false.obs;
-  var username             = ''.obs;
-  RxBool isCreateOpen      = false.obs;
-  RxBool isUserMenuOpen    = false.obs;
+  var isLoading                = false.obs;
+  var username                 = ''.obs;
+  RxBool isCreateOpen          = false.obs;
+  RxBool isUserMenuOpen        = false.obs;
   RxBool isGrandparentMenuOpen = false.obs;
-  RxBool isUserOpen        = false.obs;
+  RxBool isUserOpen            = false.obs;
 
   var homeData  = Rxn<HomeModel>();
   var homeCount = Rxn<DashboardModel>();
@@ -38,8 +38,8 @@ class HomeController extends GetxController {
   String get lastInspection => homeData.value?.lastInspection ?? '—';
   String get appVersion     => homeData.value?.appVersion ?? '1.0';
 
-  void openUserMenu()  => isUserOpen.value = true;
-  void closeUserMenu() => isUserOpen.value = false;
+  void openUserMenu()    => isUserOpen.value = true;
+  void closeUserMenu()   => isUserOpen.value = false;
   void openCreateMenu()  => isCreateOpen.value = true;
   void closeCreateMenu() => isCreateOpen.value = false;
 
@@ -49,97 +49,105 @@ class HomeController extends GetxController {
     _initHome();
   }
 
-
-
   Future<void> _initHome() async {
-    await _loadFromHive();
+    await _loadFromHive();  // ✅ instant — cache se
     _loadPendingCount();
-
-    _backgroundRefresh();
+    _backgroundRefresh();   // ✅ async — UI block nahi
   }
 
+  // ✅ Sab values SecureStorage cache se — 0ms
+  // ✅ Counts HiveService cache se — 0ms, koi JSON decode nahi
   Future<void> _loadFromHive() async {
-    // Username
-    final name = await SecureStorage.getUserProfileName();
-    if (name != null && name.isNotEmpty) username.value = name;
-
-    // Account + Location names
+    final name         = await SecureStorage.getUserProfileName();
     final parentName   = await SecureStorage.getParentAccountName();
     final locationName = await SecureStorage.getLocationName();
     final role         = await SecureStorage.getUserProfileRole() ?? '';
     final lastInspe    = await SecureStorage.getLastInspectionDate();
 
+    if (name         != null && name.isNotEmpty) username.value = name;
     if (parentName   != null) selectedParentAccountName.value = parentName;
     if (locationName != null) selectedLocationName.value      = locationName;
 
-    // Hive se counts
-    final vehicles = HiveService.getVehicles();
-    final tyres    = HiveService.getAllTires();
+    // ✅ HiveService.vehicleCount / tyreCount = box.length — O(1), instant
+    final vCount = HiveService.vehicleCount;
+    final tCount = HiveService.tyreCount;
 
-    vehicleCount.value = vehicles.length;
-    tyreCount.value    = tyres.length;
+    vehicleCount.value = vCount;
+    tyreCount.value    = tCount;
 
     homeData.value = HomeModel(
-      username:            username.value.isNotEmpty ? username.value : 'User',
-      parentAccount:       parentName  ?? '',
+      username:            name ?? 'User',
+      parentAccount:       parentName   ?? '',
       location:            locationName ?? '',
       role:                role,
       lastInspection:      lastInspe ?? '--',
       unsyncedInspections: 0,
       syncedInspections:   0,
-      totalTyres:          tyres.length,
-      vehicles:            vehicles.length,
+      totalTyres:          tCount,
+      vehicles:            vCount,
       appVersion:          '1.0',
       imageUrl:            '',
     );
 
-    print('⚡ Hive instant load: ${vehicles.length} vehicles, ${tyres.length} tyres');
+    print('⚡ Instant load: $vCount vehicles, $tCount tyres');
   }
 
+  // ✅ Sab API parallel — total time = slowest single call
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) return;
 
-      // Home API
-      final response = await HomeService.fetchHomeData();
-      if (response != null) {
-        homeData.value = response;
-        if (response.parentAccount.isNotEmpty) {
-          selectedParentAccountName.value = response.parentAccount;
-        }
-        if (response.location.isNotEmpty) {
-          selectedLocationName.value = response.location;
-        }
+      final parentAccountId = await SecureStorage.getParentAccountId();
+
+      final results = await Future.wait([
+        HomeService.fetchHomeData(),
+        HomeService.fetchReportDashboardHomeData(),
+        if (parentAccountId != null && parentAccountId.isNotEmpty)
+          HomeService.fetchVehicleRawList(parentAccountId)
+        else
+          Future.value(null),
+        if (parentAccountId != null && parentAccountId.isNotEmpty)
+          HomeService.fetchTyreRawList(parentAccountId)
+        else
+          Future.value(null),
+      ]);
+
+      // Home data
+      final homeResp = results[0] as HomeModel?;
+      if (homeResp != null) {
+        homeData.value = homeResp;
+        if (homeResp.parentAccount.isNotEmpty)
+          selectedParentAccountName.value = homeResp.parentAccount;
+        if (homeResp.location.isNotEmpty)
+          selectedLocationName.value = homeResp.location;
       }
 
       // Dashboard
-      final dash = await HomeService.fetchReportDashboardHomeData();
+      final dash = results[1] as DashboardModel?;
       if (dash != null) homeCount.value = dash;
 
-      // Refresh Hive data
-      final parentAccountId = await SecureStorage.getParentAccountId();
-      if (parentAccountId != null && parentAccountId.isNotEmpty) {
-        final rawV = await HomeService.fetchVehicleRawList(parentAccountId);
-        if (rawV != null && rawV.isNotEmpty) {
-          await HiveService.saveVehicles(rawV);
-          vehicleCount.value = rawV.length;
-        }
-        final rawT = await HomeService.fetchTyreRawList(parentAccountId);
-        if (rawT != null && rawT.isNotEmpty) {
-          await HiveService.saveTires(rawT);
-          tyreCount.value = rawT.length;
-        }
+      // Vehicles
+      final rawV = results[2] as List<Map<String, dynamic>>?;
+      if (rawV != null && rawV.isNotEmpty) {
+        await HiveService.saveVehicles(rawV);
+        vehicleCount.value = HiveService.vehicleCount; // ✅ cached
       }
 
-      // Master data
-      try {
-        final fresh = await MasterDataService().fetchMasterDataFromApi();
-        await HiveService.saveMasterData(fresh);
-      } catch (_) {}
+      // Tyres
+      final rawT = results[3] as List<Map<String, dynamic>>?;
+      if (rawT != null && rawT.isNotEmpty) {
+        await HiveService.saveTires(rawT);
+        tyreCount.value = HiveService.tyreCount; // ✅ cached
+      }
+
+      // Master data — fire and forget
+      MasterDataService().fetchMasterDataFromApi().then((fresh) {
+        HiveService.saveMasterData(fresh);
+      }).catchError((_) {});
 
       _loadPendingCount();
-      print('✅ Background refresh done');
+      print('✅ Background refresh done (parallel)');
     } catch (e) {
       print('⚠️ Background refresh: $e');
     }
@@ -155,12 +163,10 @@ class HomeController extends GetxController {
       final response = await HomeService.fetchHomeData();
       if (response != null) {
         homeData.value = response;
-        if (response.parentAccount.isNotEmpty) {
+        if (response.parentAccount.isNotEmpty)
           selectedParentAccountName.value = response.parentAccount;
-        }
-        if (response.location.isNotEmpty) {
+        if (response.location.isNotEmpty)
           selectedLocationName.value = response.location;
-        }
       }
     } catch (e) {
       print('Home fetch error: $e');
@@ -178,6 +184,7 @@ class HomeController extends GetxController {
     }
   }
 
+  // ✅ Pull-to-refresh — spinner ke saath
   Future<void> refreshHome() async {
     isLoading.value = true;
     try {
@@ -185,7 +192,46 @@ class HomeController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-  }  // ── SYN
+  }
+
+  // ✅ Account change ke baad — koi spinner nahi
+  Future<void> refreshHomeBackground() async {
+    try {
+      await _backgroundRefresh();
+    } catch (_) {}
+  }
+
+  // ✅ Instant — Hive cache + homeData update, koi API nahi
+  void updateSelectedAccount({
+    required String parentAccountName,
+    required String locationName,
+  }) {
+    selectedParentAccountName.value = parentAccountName;
+    selectedLocationName.value      = locationName;
+
+    final vCount = HiveService.vehicleCount;
+    final tCount = HiveService.tyreCount;
+    vehicleCount.value = vCount;
+    tyreCount.value    = tCount;
+
+    final current = homeData.value;
+    if (current != null) {
+      homeData.value = HomeModel(
+        username:            current.username,
+        parentAccount:       parentAccountName,
+        location:            locationName,
+        role:                current.role,
+        lastInspection:      current.lastInspection,
+        unsyncedInspections: current.unsyncedInspections,
+        syncedInspections:   current.syncedInspections,
+        totalTyres:          tCount,
+        vehicles:            vCount,
+        appVersion:          current.appVersion,
+        imageUrl:            current.imageUrl,
+      );
+    }
+  }
+
   Future<void> syncInspections() async {
     isLoading.value = true;
     try {
@@ -201,7 +247,6 @@ class HomeController extends GetxController {
       int syncedCount = 0;
       int failedCount = 0;
 
-      // Pending installs
       for (final install in HiveService.getPendingInstalls()) {
         try {
           final payload  = _parsePayload(install['payload'] as String);
@@ -218,13 +263,12 @@ class HomeController extends GetxController {
         }
       }
 
-      // Pending operations
       for (final op in HiveService.getPendingOperations()) {
         try {
           final payload  = _parsePayload(op['payload'] as String);
           final endpoint = op['endpoint'] as String;
           final response =
-              await ApiService.postApi(endpoint: endpoint, body: payload);
+          await ApiService.postApi(endpoint: endpoint, body: payload);
           if (response != null && response['didError'] != true) {
             await HiveService.markOperationSynced(op['_hiveKey']);
             syncedCount++;
@@ -241,14 +285,16 @@ class HomeController extends GetxController {
       _loadPendingCount();
 
       if (failedCount == 0) {
-        Get.snackbar('Sync Complete',
+        Get.snackbar(
+            'Sync Complete',
             syncedCount == 0 ? 'All data synced!' : 'Synced $syncedCount items!',
             snackPosition: SnackPosition.BOTTOM,
             backgroundColor: Colors.green,
             colorText: Colors.white,
             duration: const Duration(seconds: 3));
       } else {
-        Get.snackbar('Sync Partial', 'Synced: $syncedCount, Failed: $failedCount',
+        Get.snackbar(
+            'Sync Partial', 'Synced: $syncedCount, Failed: $failedCount',
             snackPosition: SnackPosition.BOTTOM,
             backgroundColor: Colors.orange,
             colorText: Colors.white,
@@ -280,23 +326,15 @@ class HomeController extends GetxController {
     if (l != null && l.isNotEmpty) selectedLocationName.value = l;
   }
 
-  void updateSelectedAccount({
-    required String parentAccountName,
-    required String locationName,
-  }) {
-    selectedParentAccountName.value = parentAccountName;
-    selectedLocationName.value      = locationName;
+  Future<void> loadTyreCountByAccount() async {
+    tyreCount.value = HiveService.tyreCount;
+  }
+
+  Future<void> loadVehicleCountByAccount() async {
+    vehicleCount.value = HiveService.vehicleCount;
   }
 
   Future<void> clearLocalStorage() async {
     await HiveService.clearAll();
-  }
-
-  Future<void> loadTyreCountByAccount() async {
-    tyreCount.value = HiveService.getAllTires().length;
-  }
-
-  Future<void> loadVehicleCountByAccount() async {
-    vehicleCount.value = HiveService.getVehicles().length;
   }
 }

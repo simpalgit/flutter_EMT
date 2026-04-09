@@ -1,241 +1,169 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SecureStorage {
-  static const _storage = FlutterSecureStorage();
+  static const _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true), // ✅ Android pe fast
+  );
 
-  static const _tokenKey = "auth_token";
-  static const _cookieKey = 'auth_cookie';
+  // ✅ In-memory cache — ek baar read, baad mein cache se lo
+  static Map<String, String?> _cache = {};
+  static bool _cacheLoaded = false;
+
+  // ✅ App start pe ek baar SAARI values ek saath load karo
+  static Future<void> loadAll() async {
+    if (_cacheLoaded) return;
+    try {
+      final all = await _storage.readAll();
+      _cache = Map<String, String?>.from(all);
+      _cacheLoaded = true;
+      print('⚡ SecureStorage: all keys loaded (${_cache.length} keys)');
+    } catch (e) {
+      print('⚠️ SecureStorage loadAll error: $e');
+    }
+  }
+
+  // ✅ Cache se instant read — 0ms
+  static String? _get(String key) => _cache[key];
+
+  // ✅ Write — storage + cache dono update
+  static Future<void> _write(String key, String value) async {
+    _cache[key] = value;
+    await _storage.write(key: key, value: value);
+  }
+
+  static Future<void> _delete(String key) async {
+    _cache.remove(key);
+    await _storage.delete(key: key);
+  }
+
+  // ─── TOKEN ───
+  static const _tokenKey      = 'auth_token';
+  static const _cookieKey     = 'auth_cookie';
   static const _accountTypeKey = 'account_type';
-  static final _storage_preferences = <String, String>{};
-  static Future<void> saveToken(String token) async {
-    await _storage.write(key: _tokenKey, value: token);
-  }
 
-  static Future<String?> getToken() async {
-    return await _storage.read(key: _tokenKey);
-  }
+  static Future<void> saveToken(String token) => _write(_tokenKey, token);
+  static Future<String?> getToken() async => _get(_tokenKey);
+  static Future<void> clearToken() => _delete(_tokenKey);
 
-  static Future<void> clearToken() async {
-    await _storage.delete(key: 'token');
-  }
+  // ─── COOKIE ───
+  static Future<void> saveCookie(String cookie) => _write(_cookieKey, cookie);
+  static Future<String?> getCookie() async => _get(_cookieKey);
+  static Future<void> clearCookie() => _delete(_cookieKey);
 
-  // set cookies
-  static Future<void> saveCookie(String cookie) async {
-    await _storage.write(key: _cookieKey, value: cookie);
-  }
+  // ─── XSRF TOKEN ───
+  static Future<void> saveXsrfToken(String token) => _write('xsrf_token', token);
+  static Future<String?> getXsrfToken() async => _get('xsrf_token');
+  static Future<void> clearXsrfToken() => _delete('xsrf_token');
 
-  static Future<String?> getCookie() async {
-    return await _storage.read(key: _cookieKey);
-  }
+  // ─── USERNAME ───
+  static Future<void> saveUserName(String username) => _write('username', username);
+  static Future<String?> getUserName() async => _get('username');
+  static Future<void> clearUserName() => _delete('username');
 
-  static Future<void> clearCookie() async {
-    await _storage.delete(key: _cookieKey);
-  }
+  // ─── USER PROFILE ───
+  static Future<void> saveUserProfileName(String username) =>
+      _write('userprofilename', username);
+  static Future<String?> getUserProfileName() async => _get('userprofilename');
 
-  // xsrf_token
-  static Future<void> saveXsrfToken(String token) async {
-    await _storage.write(key: 'xsrf_token', value: token);
-  }
+  static Future<void> saveUserProfileRole(String userRole) =>
+      _write('userprofilerole', userRole);
+  static Future<String?> getUserProfileRole() async => _get('userprofilerole');
 
-  static Future<String?> getXsrfToken() async {
-    return await _storage.read(key: 'xsrf_token');
-  }
+  // ─── LAST INSPECTION ───
+  static Future<void> saveLastInspectionDate(String date) =>
+      _write('last_inspection_date', date);
+  static Future<String?> getLastInspectionDate() async =>
+      _get('last_inspection_date');
 
-  static Future<void> clearXsrfToken() async {
-    await _storage.delete(key: 'xsrf_token');
-  }
+  // ─── ACCOUNT TYPE ───
+  static Future<void> saveAccountType(String type) =>
+      _write(_accountTypeKey, type);
+  static Future<String> getAccountType() async =>
+      _get(_accountTypeKey) ?? 'own';
+  static Future<void> clearAccountType() => _delete(_accountTypeKey);
 
-
-
-
-  //  USERNAME   ADD THIS
-  static Future<void> saveUserName(String username) async {
-    await _storage.write(key: 'username', value: username);
-  }
-  //
-
-  static Future<void> saveUserProfileName(String username) async {
-    await _storage.write(key: 'userprofilename', value: username);
-  }
-
-  static Future<String?> getUserProfileName() async {
-    return await _storage.read(key: 'userprofilename');
-  }
-
-  static Future<String?> getUserName() async {
-    return await _storage.read(key: 'username');
-  }
-
-  static Future<void> saveUserProfileRole(String userRole) async {
-    return await _storage.write(key: 'userprofilerole', value: userRole);
-  }
-
-
-  static Future<void> saveLastInspectionDate(String date) async {
-    await _storage.write(key: 'last_inspection_date', value: date);
-  }
-
-  static Future<String?> getLastInspectionDate() async {
-    return await _storage.read(key: 'last_inspection_date');
-  }
-
-  static Future<String?> getUserProfileRole() async {
-    return await _storage.read(key: 'userprofilerole');
-  }
-
-  static Future<void> clearUserName() async {
-    await _storage.delete(key: 'username');
-  }
-
-  // 🧹 CLEAR ALL
-  static Future<void> clearAll() async {
-    await _storage.deleteAll();
-  }
-
-  // preferences
-  static Future<void> savePreference(String key, String value) async {
-    _storage_preferences[key] = value;
-  }
-
-  static Future<String?> getPreference(String key) async {
-    return _storage_preferences[key];
-  }
-
-  /// Save account type (own / shared)
-  static Future<void> saveAccountType(String type) async {
-    await _storage.write(key: _accountTypeKey, value: type);
-  }
-
-  /// Get account type (default: own)
-  static Future<String> getAccountType() async {
-    return await _storage.read(key: _accountTypeKey) ?? 'own';
-  }
-
-  /// Clear account type
-  static Future<void> clearAccountType() async {
-    await _storage.delete(key: _accountTypeKey);
-  }
-
-  //  PARENT ACCOUNT
+  // ─── PARENT ACCOUNT ───
   static Future<void> saveParentAccount({
     required String id,
     required String name,
   }) async {
-    await _storage.write(key: 'parent_account_id', value: id);
-    await _storage.write(key: 'parent_account_name', value: name);
+    await Future.wait([
+      _write('parent_account_id',   id),
+      _write('parent_account_name', name),
+    ]);
   }
 
-  static Future<String?> getParentAccountName() async {
-    return await _storage.read(key: 'parent_account_name');
-  }
+  static Future<String?> getParentAccountName() async =>
+      _get('parent_account_name');
+  static Future<String?> getParentAccountId() async =>
+      _get('parent_account_id');
 
-  static Future<String?> getParentAccountId() async {
-    return await _storage.read(key: 'parent_account_id');
-  }
-
-  // LOCATION
+  // ─── LOCATION ───
   static Future<void> saveLocation({
     required String id,
     required String name,
   }) async {
-    await _storage.write(key: 'location_id', value: id);
-    await _storage.write(key: 'location_name', value: name);
+    await Future.wait([
+      _write('location_id',   id),
+      _write('location_name', name),
+    ]);
   }
 
-  static Future<String?> getLocationName() async {
-    return await _storage.read(key: 'location_name');
-  }
+  static Future<String?> getLocationName() async => _get('location_name');
+  static Future<String?> getLocationId()   async => _get('location_id');
 
-  static Future<String?> getLocationId() async {
-    return await _storage.read(key: 'location_id');
-  }
+  // ─── BOOL ───
+  static Future<void> saveBool(String key, bool value) =>
+      _write(key, value.toString());
 
-  /* ---------------- BOOL SAVE ---------------- */
-  static Future<void> saveBool(String key, bool value) async {
-    await _storage.write(
-      key: key,
-      value: value.toString(),
-    );
-  }
-
-  /* ---------------- BOOL GET ---------------- */
   static Future<bool?> getBool(String key) async {
-    final value = await _storage.read(key: key);
-    if (value == null) return null;
-    return value.toLowerCase() == 'true';
+    final v = _get(key);
+    if (v == null) return null;
+    return v.toLowerCase() == 'true';
   }
 
-  /* ---------------- BOOL DELETE (optional) ---------------- */
-  static Future<void> delete(String key) async {
-    await _storage.delete(key: key);
-  }
+  static Future<void> delete(String key) => _delete(key);
 
-  ///  AUTH HEADERS (YAHI TUMNE PUCHA THA)
+  // ─── AUTH HEADERS ───
   static Future<Map<String, String>> authHeaders() async {
-    final cookie = await getCookie();
-
+    final cookie = _get(_cookieKey);
     return {
       'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      if (cookie != null && cookie.isNotEmpty)
-        'Cookie': cookie, // 🔥 session cookie
+      'Accept':       'application/json',
+      if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
     };
   }
-  /* ================= search vehicle and tires ================= */
 
-  // VEHICLES
-  static Future<void> saveVehicle(String value) async {
-    await _storage.write(key: 'recent_vehicles', value: value);
-  }
+  // ─── SEARCH VEHICLE / TYRE ───
+  static Future<void> saveVehicle(String value) =>
+      _write('recent_vehicles', value);
+  static Future<String?> getVehicle() async => _get('recent_vehicles');
+  static Future<void> clearVehicle() => _delete('recent_vehicles');
 
-  static Future<String?> getVehicle() async {
-    return await _storage.read(key: 'recent_vehicles');
-  }
+  static Future<void> saveTyre(String value) =>
+      _write('recent_tyres', value);
+  static Future<String?> getTyre() async => _get('recent_tyres');
+  static Future<void> clearTyre() => _delete('recent_tyres');
 
-  static Future<void> clearVehicle() async {
-    await _storage.delete(key: 'recent_vehicles');
-  }
+  // ─── LAST VEHICLE / TYRE ───
+  static Future<void> saveLastVehicle(String v) => _write('last_vehicle', v);
+  static Future<String?> getLastVehicle() async => _get('last_vehicle');
+  static Future<void> clearLastVehicle() => _delete('last_vehicle');
 
-  // TYRES
-  static Future<void> saveTyre(String value) async {
-    await _storage.write(key: 'recent_tyres', value: value);
-  }
+  static Future<void> saveLastTyre(String t) => _write('last_tyre', t);
+  static Future<String?> getLastTyre() async => _get('last_tyre');
+  static Future<void> clearLastTyre() => _delete('last_tyre');
 
-  static Future<String?> getTyre() async {
-    return await _storage.read(key: 'recent_tyres');
-  }
+  // ─── PREFERENCES (in-memory only) ───
+  static final _prefs = <String, String>{};
+  static Future<void> savePreference(String key, String value) async =>
+      _prefs[key] = value;
+  static Future<String?> getPreference(String key) async => _prefs[key];
 
-  static Future<void> clearTyre() async {
-    await _storage.delete(key: 'recent_tyres');
-  }
-
-  //================Inscpection search Vehicle tire ===============
-  static Future<void> saveLastVehicle(String vehicle) async {
-    await _storage.write(key: 'last_vehicle', value: vehicle);
-  }
-
-  ///  Read last selected vehicle
-  static Future<String?> getLastVehicle() async {
-    return await _storage.read(key: 'last_vehicle');
-  }
-
-  /// Save last selected tyre
-  static Future<void> saveLastTyre(String tyre) async {
-    await _storage.write(key: 'last_tyre', value: tyre);
-  }
-
-  ///  Read last selected tyre
-  static Future<String?> getLastTyre() async {
-    return await _storage.read(key: 'last_tyre');
-  }
-
-  ///  Remove last selected vehicle
-  static Future<void> clearLastVehicle() async {
-    await _storage.delete(key: 'last_vehicle');
-  }
-
-  ///  Remove last selected tyre
-  static Future<void> clearLastTyre() async {
-    await _storage.delete(key: 'last_tyre');
+  // ─── CLEAR ALL ───
+  static Future<void> clearAll() async {
+    _cache.clear();
+    _cacheLoaded = false;
+    await _storage.deleteAll();
   }
 }

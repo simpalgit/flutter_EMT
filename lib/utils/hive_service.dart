@@ -2,16 +2,22 @@ import 'dart:convert';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class HiveService {
-  static const _tireBox      = 'tires';
-  static const _vehicleBox   = 'vehicles';
-  static const _masterBox    = 'master_data';
-  static const _accountBox   = 'accounts';
-  static const _locationBox  = 'locations';
-  static const _piBox        = 'pending_installs';
-  static const _poBox        = 'pending_operations';
-  static const _metaBox      = 'app_meta';
+  static const _tireBox     = 'tires';
+  static const _vehicleBox  = 'vehicles';
+  static const _masterBox   = 'master_data';
+  static const _accountBox  = 'accounts';
+  static const _locationBox = 'locations';
+  static const _piBox       = 'pending_installs';
+  static const _poBox       = 'pending_operations';
+  static const _metaBox     = 'app_meta';
 
-  //  Init
+  static int _cachedTyreCount    = 0;
+  static int _cachedVehicleCount = 0;
+
+  static int get tyreCount    => _cachedTyreCount;
+  static int get vehicleCount => _cachedVehicleCount;
+
+  // Init
   static Future<void> init() async {
     await Hive.initFlutter();
     await Future.wait([
@@ -24,7 +30,13 @@ class HiveService {
       Hive.openBox<Map>(_poBox),
       Hive.openBox<String>(_metaBox),
     ]);
+
+    // ✅ App start pe box.length se cache load — O(1), no JSON decode
+    _cachedTyreCount    = Hive.box<String>(_tireBox).length;
+    _cachedVehicleCount = Hive.box<String>(_vehicleBox).length;
+
     print('✅ Hive: all boxes opened');
+    print('⚡ Cached: $_cachedVehicleCount vehicles, $_cachedTyreCount tyres');
   }
 
   // TIRES
@@ -39,6 +51,7 @@ class HiveService {
       toWrite[key] = jsonEncode(t);
     }
     await box.putAll(toWrite);
+    _cachedTyreCount = box.length; // ✅ cache update
     print('✅ Hive: ${tires.length} tires saved');
   }
 
@@ -57,8 +70,7 @@ class HiveService {
           .toList();
     }
     if (locationId != null) {
-      result =
-          result.where((t) => t['locationId'] == locationId).toList();
+      result = result.where((t) => t['locationId'] == locationId).toList();
     }
     result.sort((a, b) =>
         (a['tireSerialNo'] ?? '').toString().compareTo(
@@ -88,13 +100,13 @@ class HiveService {
     int? locationId,
   }) {
     final q = query.toLowerCase();
-    var result =
-        getInventoryTires(parentAccountId: parentAccountId, locationId: locationId);
+    var result = getInventoryTires(
+        parentAccountId: parentAccountId, locationId: locationId);
     result = result.where((t) {
-      return (t['tireSerialNo'] ?? '').toString().toLowerCase().contains(q) ||
-          (t['sizeName'] ?? '').toString().toLowerCase().contains(q) ||
+      return (t['tireSerialNo']     ?? '').toString().toLowerCase().contains(q) ||
+          (t['sizeName']         ?? '').toString().toLowerCase().contains(q) ||
           (t['manufacturerName'] ?? '').toString().toLowerCase().contains(q) ||
-          (t['vehicleNumber'] ?? '').toString().toLowerCase().contains(q);
+          (t['vehicleNumber']    ?? '').toString().toLowerCase().contains(q);
     }).toList();
     print('🔎 Hive Search "$query": ${result.length} results');
     return result;
@@ -119,20 +131,19 @@ class HiveService {
     print('✅ Hive: tireId=$tireId disposition → $dispositionName');
   }
 
-  //  VEHICLES
+  // VEHICLES
 
-  static Future<void> saveVehicles(
-      List<Map<String, dynamic>> vehicles) async {
+  static Future<void> saveVehicles(List<Map<String, dynamic>> vehicles) async {
     final box = Hive.box<String>(_vehicleBox);
     await box.clear();
     final Map<String, String> toWrite = {};
     for (final v in vehicles) {
-      final key =
-          (v['vehicleId'] ?? v['id'] ?? '').toString();
+      final key = (v['vehicleId'] ?? v['id'] ?? '').toString();
       if (key.isEmpty) continue;
       toWrite[key] = jsonEncode(v);
     }
     await box.putAll(toWrite);
+    _cachedVehicleCount = box.length; // ✅ cache update
     print('✅ Hive: ${vehicles.length} vehicles saved');
   }
 
@@ -151,8 +162,7 @@ class HiveService {
           .toList();
     }
     if (locationId != null) {
-      result =
-          result.where((v) => v['locationId'] == locationId).toList();
+      result = result.where((v) => v['locationId'] == locationId).toList();
     }
     result.sort((a, b) =>
         (a['vehicleNumber'] ?? '').toString().compareTo(
@@ -169,10 +179,10 @@ class HiveService {
   }) {
     final q = query.toLowerCase();
     return getVehicles(
-            parentAccountId: parentAccountId, locationId: locationId)
+        parentAccountId: parentAccountId, locationId: locationId)
         .where((v) =>
-            (v['vehicleNumber'] ?? '').toString().toLowerCase().contains(q) ||
-            (v['vehicleType'] ?? '').toString().toLowerCase().contains(q))
+    (v['vehicleNumber'] ?? '').toString().toLowerCase().contains(q) ||
+        (v['vehicleType']   ?? '').toString().toLowerCase().contains(q))
         .toList();
   }
 
@@ -194,8 +204,7 @@ class HiveService {
 
   // ACCOUNTS
 
-  static Future<void> saveAccounts(
-      List<Map<String, dynamic>> accounts) async {
+  static Future<void> saveAccounts(List<Map<String, dynamic>> accounts) async {
     final box = Hive.box<String>(_accountBox);
     await box.clear();
     for (var i = 0; i < accounts.length; i++) {
@@ -214,9 +223,7 @@ class HiveService {
 
   // LOCATIONS
 
-
-  static Future<void> saveLocations(
-      List<Map<String, dynamic>> locations) async {
+  static Future<void> saveLocations(List<Map<String, dynamic>> locations) async {
     final box = Hive.box<String>(_locationBox);
     await box.clear();
     for (var i = 0; i < locations.length; i++) {
@@ -233,18 +240,18 @@ class HiveService {
         .toList();
   }
 
-  //  PENDING INSTALLS (offline queue)
-  static Future<void> addPendingInstall(
-      Map<String, dynamic> payload) async {
+  // PENDING INSTALLS
+
+  static Future<void> addPendingInstall(Map<String, dynamic> payload) async {
     final box = Hive.box<Map>(_piBox);
     final record = {
-      'payload':      jsonEncode(payload),
-      'tireId':       payload['tireId'],
-      'vehicleId':    payload['vehicleId'],
+      'payload':       jsonEncode(payload),
+      'tireId':        payload['tireId'],
+      'vehicleId':     payload['vehicleId'],
       'wheelPosition': payload['wheelPosition'],
-      'tireSerialNo': payload['tireSerialNo'],
-      'createdAt':    DateTime.now().toIso8601String(),
-      'syncStatus':   'pending',
+      'tireSerialNo':  payload['tireSerialNo'],
+      'createdAt':     DateTime.now().toIso8601String(),
+      'syncStatus':    'pending',
     };
     await box.add(record);
     print('✅ Hive: pending install added tire=${payload['tireId']}');
@@ -257,10 +264,10 @@ class HiveService {
         .entries
         .where((e) => e.value['syncStatus'] == 'pending')
         .map((e) {
-          final m = Map<String, dynamic>.from(e.value);
-          m['_hiveKey'] = e.key;
-          return m;
-        })
+      final m = Map<String, dynamic>.from(e.value);
+      m['_hiveKey'] = e.key;
+      return m;
+    })
         .toList();
   }
 
@@ -274,11 +281,9 @@ class HiveService {
     print('✅ Hive: pending_install key=$hiveKey marked synced');
   }
 
-  static int getPendingInstallsCount() {
-    return getPendingInstalls().length;
-  }
+  static int getPendingInstallsCount() => getPendingInstalls().length;
 
-  //  PENDING OPERATIONS (generic offline queue)
+  // PENDING OPERATIONS
 
   static Future<void> addPendingOperation({
     required String opType,
@@ -305,10 +310,10 @@ class HiveService {
         .entries
         .where((e) => e.value['syncStatus'] == 'pending')
         .map((e) {
-          final m = Map<String, dynamic>.from(e.value);
-          m['_hiveKey'] = e.key;
-          return m;
-        })
+      final m = Map<String, dynamic>.from(e.value);
+      m['_hiveKey'] = e.key;
+      return m;
+    })
         .toList();
   }
 
@@ -331,16 +336,13 @@ class HiveService {
     await box.put(hiveKey, updated);
   }
 
-  static int getPendingOperationsCount() {
-    return getPendingOperations().length;
-  }
+  static int getPendingOperationsCount() => getPendingOperations().length;
 
-  //  TOTAL PENDING
-  static int getTotalPendingCount() {
-    return getPendingInstallsCount() + getPendingOperationsCount();
-  }
+  // TOTAL PENDING
+  static int getTotalPendingCount() =>
+      getPendingInstallsCount() + getPendingOperationsCount();
 
-  //  META
+  // META
   static Future<void> _updateSyncTime() async {
     final box = Hive.box<String>(_metaBox);
     await box.put('lastSyncedAt', DateTime.now().toIso8601String());
@@ -351,7 +353,7 @@ class HiveService {
     return box.get('lastSyncedAt');
   }
 
-  //  CLEAR
+  // CLEAR
 
   static Future<void> clearDataOnly() async {
     await Hive.box<String>(_tireBox).clear();
@@ -359,7 +361,10 @@ class HiveService {
     await Hive.box<String>(_masterBox).clear();
     await Hive.box<String>(_accountBox).clear();
     await Hive.box<String>(_locationBox).clear();
-    print('✅ Hive: data cleared (tires, vehicles, master, accounts, locations)');
+    // ✅ Cache reset
+    _cachedTyreCount    = 0;
+    _cachedVehicleCount = 0;
+    print('✅ Hive: data cleared');
   }
 
   static Future<void> clearAll() async {
@@ -370,15 +375,12 @@ class HiveService {
     print('✅ Hive: ALL boxes cleared');
   }
 
-
-  // Backward-compat aliases (so old LocalDatabaseService callers work)
+  // Backward-compat aliases
   static Future<void> saveTiresCompat(List<Map<String, dynamic>> t) =>
       saveTires(t);
-
   static Future<void> saveVehiclesCompat(List<Map<String, dynamic>> v) =>
       saveVehicles(v);
 }
-
 
 // Extra lookup helpers
 extension HiveServiceLookup on HiveService {
