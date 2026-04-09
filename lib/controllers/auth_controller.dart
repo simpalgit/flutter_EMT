@@ -37,7 +37,7 @@ class AuthController extends GetxController {
       final UserModel? loggedUser = await AuthService.login(username, password);
 
       if (loggedUser == null) {
-        isLoading.value = false; // Stop loading if failed
+        isLoading.value = false;
         errorMessage.value = 'Invalid username or password';
 
         Get.snackbar(
@@ -57,22 +57,21 @@ class AuthController extends GetxController {
 
       await getUserProfile();
 
-      Get.snackbar(
-        'Success',
-        'Kindly wait...',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.blueAccent.withOpacity(0.9),
-        colorText: Colors.white,
-        icon: const Icon(Icons.sync, color: Colors.white),
-        duration: const Duration(seconds: 2),
-        showProgressIndicator: true,
-        margin: const EdgeInsets.only(top: 20, left: 15, right: 15),
-        borderRadius: 10,
-        isDismissible: false,
-        forwardAnimationCurve: Curves.easeOutBack,
-      );
+      // Get.snackbar(
+      //   'Success',
+      //   'Kindly wait...',
+      //   snackPosition: SnackPosition.TOP,
+      //   backgroundColor: Colors.blueAccent.withOpacity(0.9),
+      //   colorText: Colors.white,
+      //   icon: const Icon(Icons.sync, color: Colors.white),
+      //   duration: const Duration(seconds: 2),
+      //   showProgressIndicator: true,
+      //   margin: const EdgeInsets.only(top: 20, left: 15, right: 15),
+      //   borderRadius: 10,
+      //   isDismissible: false,
+      //   forwardAnimationCurve: Curves.easeOutBack,
+      // );
 
-      // 5. Short Delay for UX (Allows user to see the success message)
       await Future.delayed(const Duration(milliseconds: 1500));
 
       // 6. Navigate to Download Screen
