@@ -23,12 +23,10 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # ── Hive (local DB — replaces sqflite + shared_preferences) ──────────────
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   path_provider: ^2.1.2
 
-  # ── Offline support ────────────────────────────────────────────────────────
   connectivity_plus: ^6.0.3
 
 dev_dependencies:

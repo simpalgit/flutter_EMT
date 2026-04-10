@@ -16,18 +16,18 @@ class DownloadView extends StatelessWidget {
       child: Scaffold(
         backgroundColor: const Color(0xFFEEEEEE),
         appBar: AppBar(
-          backgroundColor: AppColors.primary,
+          backgroundColor: Colors.black,
+          elevation: 4,
           automaticallyImplyLeading: false,
-          title: const Text(
-            'Downloading...',
-            style: TextStyle(
+          title: Obx(() => Text(
+            ctrl.progress.value >= 0.85 ? 'Synchronization in progress...' : 'Downloading...',
+            style: const TextStyle(
               color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
+              fontSize: 18,
+              fontWeight: FontWeight.w400,
             ),
-          ),
-        ),
-        body: Center(
+          )),
+        ),        body: Center(
           child: Obx(() {
             if (ctrl.hasError.value) {
               return _ErrorCard(ctrl: ctrl);
@@ -47,65 +47,55 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 280,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      width: 300,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        boxShadow: const [
+        color: const Color(0xFFF5F5F5),
+        borderRadius: BorderRadius.circular(2),
+        boxShadow: [
           BoxShadow(
-            color: Colors.black12,
-            blurRadius: 6,
-            offset: Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Column(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Row (Spinner + Text)
-          Row(
-            children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColors.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              Expanded(
-                child: Obx(() => Text(
-                  '${(ctrl.progress.value * 100).toInt()}% Download Completed...',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.black87,
-                  ),
-                )),
-              ),
-            ],
+          // Spinner (Sart me)
+          const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.black54),
+            ),
           ),
+          const SizedBox(width: 20),
 
-          const SizedBox(height: 12),
+          // Percentage Text
+          Expanded(
+            child: Obx(() {
+              String displayStatus = ctrl.progress.value >= 0.85
+                  ? "Syncing Completed..."
+                  : "Download Completed...";
 
-          // Thin Progress Bar
-          Obx(() => LinearProgressIndicator(
-            value: ctrl.progress.value,
-            minHeight: 3,
-            backgroundColor: Color(0xFFE0E0E0),
-            valueColor:
-            AlwaysStoppedAnimation<Color>(AppColors.primary),
-          )),
+              return Text(
+                '${(ctrl.progress.value * 100).toInt()}% $displayStatus',
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: Colors.black87,
+                  letterSpacing: 0.5,
+                ),
+              );
+            }),
+          ),
         ],
       ),
     );
   }
-}
-// Error Card
+}// Error Card
 class _ErrorCard extends StatelessWidget {
   final DownloadController ctrl;
   const _ErrorCard({required this.ctrl});
