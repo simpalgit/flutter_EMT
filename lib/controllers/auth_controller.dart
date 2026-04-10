@@ -36,11 +36,14 @@ class AuthController extends GetxController {
 
       final UserModel? loggedUser = await AuthService.login(username, password);
 
-      LoadingHelper.hideLoading();
-
       if (loggedUser == null) {
-        Get.snackbar('Login Failed', 'Invalid username or password',
-            backgroundColor: Colors.redAccent, colorText: Colors.white);
+        LoadingHelper.hideLoading();
+        Get.snackbar(
+          'Login Failed',
+          'Invalid username or password',
+          backgroundColor: Colors.redAccent,
+          colorText: Colors.white,
+        );
         return null;
       }
 
@@ -49,14 +52,22 @@ class AuthController extends GetxController {
       await getUserProfile();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
-      return loggedUser;
 
+      await Future.delayed(const Duration(milliseconds: 300));
+      LoadingHelper.hideLoading();
+
+      return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
+      Get.snackbar(
+        'Error',
+        'Connection problem.',
+        backgroundColor: Colors.orange,
+      );
       return null;
     }
   }
+
   // --- PROFILE LOGIC ---
   Future<UserProfile?> getUserProfile() async {
     try {
@@ -69,8 +80,8 @@ class AuthController extends GetxController {
       );
 
       userRole.value = userData.userRole ?? '';
-      userName.value = '${userData.firstName ?? ''} ${userData.lastName ?? ''}'
-          .trim();
+      userName.value =
+          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
 
       return userData;
     } catch (e) {

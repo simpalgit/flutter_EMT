@@ -1,9 +1,12 @@
+import 'dart:convert';
+import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/change_account_service.dart';
 import 'package:emtrack/services/home_service.dart';
 import 'package:emtrack/services/master_data_service.dart';
 import 'package:emtrack/utils/hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
 import '../routes/app_pages.dart';
 
 
@@ -103,29 +106,95 @@ class DownloadController extends GetxController {
     }
   }
 
+  // ── Account + Location Setup ──────────────────────────────────────────────
+  // ✅ FIX: User ka assigned account dhundho — 3 step priority:
+  //   1. /api/Home API se account ID lo (user ka actual account)
+  //   2. Accounts list mein se pehla wala jo vehicle API pe 200 de
+  //   3. Last resort: accounts.first
   Future<void> _setupDefaultAccountAndLocation() async {
     try {
-      final svc      = ChangeAccountService();
-      final accounts = await svc.fetchParentAccounts();
-      if (accounts.isEmpty) return;
+      final svc    = ChangeAccountService();
+      final cookie = await SecureStorage.getCookie();
 
-      final first = accounts.first;
-      await SecureStorage.saveParentAccount(
-        id:   first.parentAccountId.toString(),
-        name: first.accountName,
-      );
+      // ── Step 1: /api/Home se user ka assigned account lo ─────────────────
+      print('🔍 Fetching user account from Home API...');
+      try {
+        final homeResp = await http.get(
+          Uri.parse('${ApiConstants.baseUrl}/api/Home'),
+          headers: {'Accept': 'application/json', 'Cookie': cookie ?? ''},
+        ).timeout(const Duration(seconds: 8));
 
-      final locs = await svc.fetchLocations(first.parentAccountId);
-      if (locs.isEmpty) {
-        await SecureStorage.saveLocation(id: '0', name: 'All Locations');
-      } else {
-        await SecureStorage.saveLocation(
-          id:   locs.first.locationId.toString(),
-          name: locs.first.locationName,
-        );
+        print('🏠 Home API status: ${homeResp.statusCode}');
+
+        if (homeResp.statusCode == 200) {
+          final decoded = jsonDecode(homeResp.body);
+          if (decoded is Map<String, dynamic>) {
+            final payload = decoded['data'] ?? decoded['model'] ?? decoded;
+            if (payload is Map<String, dynamic>) {
+              final accountId   = payload['parentAccountId']?.toString();
+              final accountName = (payload['parentAccount'] ?? payload['accountName'] ?? '').toString();
+              if (accountId != null && accountId.isNotEmpty && accountId != '0' && accountId != 'null') {
+                print('🏠✅ Home API account: $accountName ($accountId)');
+                await _saveAccountAndLocation(svc, accountId, accountName);
+                return;
+              }
+            }
+          }
+        }
+      } catch (e) {
+        print('⚠️ Home API failed: $e — trying accounts list');
       }
+
+      // ── Step 2: Accounts list mein se working account dhundho ────────────
+      print('🔍 Searching working account from list...');
+      final accounts = await svc.fetchParentAccounts();
+      print('📋 Total accounts: ${accounts.length}');
+
+      if (accounts.isEmpty) {
+        print('⚠️ No accounts found');
+        return;
+      }
+
+      for (final acc in accounts.take(15)) {
+        try {
+          final testResp = await http.get(
+            Uri.parse('${ApiConstants.baseUrl}/api/Vehicle/GetVehicleByUser/${acc.parentAccountId}/0?timeStamp=0'),
+            headers: {'Accept': 'application/json', 'Cookie': cookie ?? ''},
+          ).timeout(const Duration(seconds: 5));
+
+          if (testResp.statusCode == 200) {
+            final json = jsonDecode(testResp.body);
+            if (json['didError'] != true) {
+              print('✅ Working account found: ${acc.accountName} (${acc.parentAccountId})');
+              await _saveAccountAndLocation(svc, acc.parentAccountId.toString(), acc.accountName);
+              return;
+            }
+          }
+          print('⚠️ Account ${acc.parentAccountId} → ${testResp.statusCode} — skip');
+        } catch (_) {
+          continue;
+        }
+      }
+
+      // ── Step 3: Last resort ───────────────────────────────────────────────
+      final first = accounts.first;
+      print('⚠️ Fallback to: ${first.accountName}');
+      await _saveAccountAndLocation(svc, first.parentAccountId.toString(), first.accountName);
     } catch (e) {
-      print('⚠️ Account setup: $e');
+      print('⚠️ Account setup error: $e');
+    }
+  }
+
+  Future<void> _saveAccountAndLocation(ChangeAccountService svc, String accountId, String accountName) async {
+    await SecureStorage.saveParentAccount(id: accountId, name: accountName);
+    final parentIdInt = int.tryParse(accountId);
+    if (parentIdInt == null) return;
+    final locs = await svc.fetchLocations(parentIdInt);
+    print('📍 Locations for $accountId: ${locs.length}');
+    if (locs.isEmpty) {
+      await SecureStorage.saveLocation(id: '0', name: 'All Locations');
+    } else {
+      await SecureStorage.saveLocation(id: locs.first.locationId.toString(), name: locs.first.locationName);
     }
   }
 
