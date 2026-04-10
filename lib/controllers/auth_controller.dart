@@ -4,6 +4,7 @@ import 'package:emtrack/models/user_models.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import '../services/auth_service.dart';
+import '../utils/diolog_helper.dart';
 import '../utils/hive_service.dart';
 import '../utils/secure_storage.dart';
 
@@ -30,65 +31,32 @@ class AuthController extends GetxController {
   // --- LOGIN LOGIC ---
   Future<UserModel?> login(String username, String password) async {
     try {
-      isLoading.value = true;
+      LoadingHelper.showLoading();
       errorMessage.value = '';
 
-      // 1. API Call
       final UserModel? loggedUser = await AuthService.login(username, password);
 
-      if (loggedUser == null) {
-        isLoading.value = false;
-        errorMessage.value = 'Invalid username or password';
+      LoadingHelper.hideLoading();
 
-        Get.snackbar(
-          'Login Failed',
-          'Invalid username or password',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.redAccent.withOpacity(0.8),
-          colorText: Colors.white,
-          margin: const EdgeInsets.all(10),
-        );
+      if (loggedUser == null) {
+        Get.snackbar('Login Failed', 'Invalid username or password',
+            backgroundColor: Colors.redAccent, colorText: Colors.white);
         return null;
       }
 
-      // 2. Save Data & Fetch Profile
       await SecureStorage.saveUserName(username);
       await SecureStorage.saveToken('logged_in');
       await getUserProfile();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
-
-      Get.snackbar(
-        'Success',
-        'Kindly wait...',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.blueAccent.withOpacity(0.9),
-        colorText: Colors.white,
-        icon: const Icon(Icons.sync, color: Colors.white),
-        duration: const Duration(seconds: 4),
-        showProgressIndicator: true,
-        margin: const EdgeInsets.only(top: 20, left: 15, right: 15),
-        borderRadius: 10,
-        isDismissible: true,
-        forwardAnimationCurve: Curves.easeOutBack,
-      );
-
       return loggedUser;
+
     } catch (e) {
-      isLoading.value = false;
-      errorMessage.value = 'Something went wrong';
-
-      Get.snackbar(
-        'Error',
-        'Connection problem. Try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.orange,
-        colorText: Colors.white,
-      );
+      LoadingHelper.hideLoading();
+      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
       return null;
-    } finally {}
+    }
   }
-
   // --- PROFILE LOGIC ---
   Future<UserProfile?> getUserProfile() async {
     try {

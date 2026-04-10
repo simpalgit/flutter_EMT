@@ -50,13 +50,11 @@ class HomeController extends GetxController {
   }
 
   Future<void> _initHome() async {
-    await _loadFromHive();  // ✅ instant — cache se
+    await _loadFromHive();
     _loadPendingCount();
-    _backgroundRefresh();   // ✅ async — UI block nahi
+    _backgroundRefresh();
   }
 
-  // ✅ Sab values SecureStorage cache se — 0ms
-  // ✅ Counts HiveService cache se — 0ms, koi JSON decode nahi
   Future<void> _loadFromHive() async {
     final name         = await SecureStorage.getUserProfileName();
     final parentName   = await SecureStorage.getParentAccountName();
@@ -68,7 +66,6 @@ class HomeController extends GetxController {
     if (parentName   != null) selectedParentAccountName.value = parentName;
     if (locationName != null) selectedLocationName.value      = locationName;
 
-    // ✅ HiveService.vehicleCount / tyreCount = box.length — O(1), instant
     final vCount = HiveService.vehicleCount;
     final tCount = HiveService.tyreCount;
 
@@ -92,7 +89,6 @@ class HomeController extends GetxController {
     print('⚡ Instant load: $vCount vehicles, $tCount tyres');
   }
 
-  // ✅ Sab API parallel — total time = slowest single call
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -131,17 +127,17 @@ class HomeController extends GetxController {
       final rawV = results[2] as List<Map<String, dynamic>>?;
       if (rawV != null && rawV.isNotEmpty) {
         await HiveService.saveVehicles(rawV);
-        vehicleCount.value = HiveService.vehicleCount; // ✅ cached
+        vehicleCount.value = HiveService.vehicleCount;
       }
 
       // Tyres
       final rawT = results[3] as List<Map<String, dynamic>>?;
       if (rawT != null && rawT.isNotEmpty) {
         await HiveService.saveTires(rawT);
-        tyreCount.value = HiveService.tyreCount; // ✅ cached
+        tyreCount.value = HiveService.tyreCount;
       }
 
-      // Master data — fire and forget
+      // Master data fire and forget
       MasterDataService().fetchMasterDataFromApi().then((fresh) {
         HiveService.saveMasterData(fresh);
       }).catchError((_) {});
@@ -184,7 +180,6 @@ class HomeController extends GetxController {
     }
   }
 
-  // ✅ Pull-to-refresh — spinner ke saath
   Future<void> refreshHome() async {
     isLoading.value = true;
     try {
@@ -194,14 +189,12 @@ class HomeController extends GetxController {
     }
   }
 
-  // ✅ Account change ke baad — koi spinner nahi
   Future<void> refreshHomeBackground() async {
     try {
       await _backgroundRefresh();
     } catch (_) {}
   }
 
-  // ✅ Instant — Hive cache + homeData update, koi API nahi
   void updateSelectedAccount({
     required String parentAccountName,
     required String locationName,

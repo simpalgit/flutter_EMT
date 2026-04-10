@@ -128,54 +128,27 @@ class LoginView extends StatelessWidget {
 
                       SizedBox(height: 20),
 
-                      // LOGIN BUTTON (UPDATED)
                       Obx(
-                        () => InkWell(
+                            () => InkWell(
                           onTap: auth.isLoading.value
                               ? null
                               : () async {
-                                  if (!_formKey.currentState!.validate())
-                                    return;
-
-                                  // 1️⃣ Call login → returns UserModel?
-                                  final UserModel? user = await auth.login(
-                                    _userCtrl.text.trim(),
-                                    _passCtrl.text.trim(),
-                                  );
-
-                                  // 2️⃣ Convert to bool for snackbar
-                                  final bool success = user != null;
-
-                                  // 3️⃣ Show snackbar
-                                  Get.snackbar(
-                                    success ? "Login Success" : "Login Failed",
-                                    success
-                                        ? "You are logged in successfully"
-                                        : auth.errorMessage.value,
-                                    snackPosition: SnackPosition.BOTTOM,
-                                    backgroundColor: Colors.black,
-                                    colorText: Colors.white,
-                                  );
-                                },
-                          child: auth.isLoading.value
-                              ? const CircularProgressIndicator()
-                              : Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                    horizontal: 20,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(5),
-                                    color: Colors.red, // 🔴 UI COLOR SAME
-                                  ),
-                                  child: const Text(
-                                    "LOGIN",
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                ),
+                            if (!_formKey.currentState!.validate()) return;
+                            await auth.login(_userCtrl.text.trim(), _passCtrl.text.trim());
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(5),
+                              color:Colors.black,
+                            ),
+                            child: const Text(
+                              "Login",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ),                    ],
                   ),
                 ),
               ),
@@ -288,7 +261,7 @@ class _BottomText extends StatelessWidget {
           TextSpan(
             text: dot,
             style: TextStyle(
-              color: Colors.yellow, // DOT becomes yellow
+              color: Colors.yellow,
               fontWeight: FontWeight.bold,
               fontSize: 40,
             ),
