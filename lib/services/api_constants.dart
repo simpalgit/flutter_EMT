@@ -9,16 +9,17 @@ class ApiConstants {
   // ================= TYRE =================
   static const String createTyre = "/api/Tire";
   static const String getTyreById = "/api/Tire/GetById/";
-  static const String getTyresByAccount = "/api/Tire/GetTiresByAccount/";
+  // ✅ FIX: trailing slash hatayi — tyre_service mein URL concat karte waqt double slash aa rahi thi
+  static const String getTyresByAccount = "/api/Tire/GetTiresByAccount";
 
   // ================= VEHICLE =================
   static const String createVehicle = "/api/Vehicle/Create";
 
-  /// https://emtrackotrapi-staging.azurewebsites.net/api/Vehicle/GetVehicleByUser/11855/0.0?timeStamp=0.0
+  // ✅ FIX: timeStamp int rakha — double (0.0) se server "varchar to decimal" 500 error deta tha
   static String getVehicleByUser(
       int parentAccountId, {
         int pageNumber = 0,
-        double timeStamp = 0.0, // ✅ FIX: double — server varchar to decimal error fix
+        int timeStamp = 0,
       }) {
     return "/api/Vehicle/GetVehicleByUser/$parentAccountId/$pageNumber?timeStamp=$timeStamp";
   }

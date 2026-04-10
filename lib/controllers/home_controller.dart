@@ -96,6 +96,9 @@ class HomeController extends GetxController {
 
       final parentAccountId = await SecureStorage.getParentAccountId();
 
+      // DEBUG: Konsi ID ke liye data mang rahe hain
+      print('📡 Fetching data for ParentAccountID: $parentAccountId');
+
       final results = await Future.wait([
         HomeService.fetchHomeData(),
         HomeService.fetchReportDashboardHomeData(),
@@ -109,7 +112,7 @@ class HomeController extends GetxController {
           Future.value(null),
       ]);
 
-      // Home data
+      // 1. Home data
       final homeResp = results[0] as HomeModel?;
       if (homeResp != null) {
         homeData.value = homeResp;
@@ -119,22 +122,28 @@ class HomeController extends GetxController {
           selectedLocationName.value = homeResp.location;
       }
 
-      // Dashboard
+      // 2. Dashboard
       final dash = results[1] as DashboardModel?;
       if (dash != null) homeCount.value = dash;
 
-      // Vehicles
+      // 3. Vehicles - YAHAN COUNT CHECK KARO 🚗
       final rawV = results[2] as List<Map<String, dynamic>>?;
-      if (rawV != null && rawV.isNotEmpty) {
+      if (rawV != null) {
+        print('🚗 API RESPONSE: Vehicles Count = ${rawV.length}'); // <--- YE LINE DALI HAI
         await HiveService.saveVehicles(rawV);
         vehicleCount.value = HiveService.vehicleCount;
+      } else {
+        print('🚗 API RESPONSE: Vehicles list NULL mili');
       }
 
-      // Tyres
+      // 4. Tyres - YAHAN COUNT CHECK KARO ⭕
       final rawT = results[3] as List<Map<String, dynamic>>?;
-      if (rawT != null && rawT.isNotEmpty) {
+      if (rawT != null) {
+        print('⭕ API RESPONSE: Tyres Count = ${rawT.length}'); // <--- YE LINE DALI HAI
         await HiveService.saveTires(rawT);
         tyreCount.value = HiveService.tyreCount;
+      } else {
+        print('⭕ API RESPONSE: Tyres list NULL mili');
       }
 
       // Master data fire and forget
@@ -145,10 +154,9 @@ class HomeController extends GetxController {
       _loadPendingCount();
       print('✅ Background refresh done (parallel)');
     } catch (e) {
-      print('⚠️ Background refresh: $e');
+      print('⚠️ Background refresh ERROR: $e');
     }
   }
-
   void _loadPendingCount() {
     pendingCount.value = HiveService.getTotalPendingCount();
   }

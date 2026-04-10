@@ -22,7 +22,6 @@ class LoadingHelper {
                 ),
               ),
               const SizedBox(height: 25),
-
               const SizedBox(
                 height: 35,
                 width: 35,
@@ -38,6 +37,7 @@ class LoadingHelper {
       barrierDismissible: false,
     );
   }
+
   static void hideLoading() {
     if (Get.isDialogOpen!) Get.back();
   }
