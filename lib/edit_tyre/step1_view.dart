@@ -305,70 +305,71 @@ class Step1View extends StatelessWidget {
 
                     const Divider(height: 1),
 
-                    /// 🔘 ACTION BUTTONS
+                    /// ACTION BUTTONS
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           /// CLEAR
-                          TextButton(
-                            onPressed: () {
-                              c.registeredDate.text = '';
-                              c.registeredDateApi = null;
-                              Get.back();
-                            },
-                            child: const Text(
-                              "CLEAR",
-                              style: TextStyle(
-                                color: Colors.red,
-                                fontWeight: FontWeight.bold,
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () {
+                                c.registeredDate.text = '';
+                                c.registeredDateApi = null;
+                                Get.back();
+                              },
+                              child: const Text(
+                                "CLEAR",
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
 
-                          Row(
-                            children: [
-                              /// CANCEL
-                              TextButton(
-                                onPressed: () => Get.back(),
-                                child: const Text(
-                                  "CANCEL",
-                                  style: TextStyle(
-                                    color: Colors.red,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          /// CANCEL
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => Get.back(),
+                              child: const Text(
+                                "CANCEL",
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
+                            ),
+                          ),
 
-                              /// SET
-                              TextButton(
-                                onPressed: () {
-                                  /// UI VALUE
-                                  c.registeredDate.text =
-                                      "${selectedDate.day.toString().padLeft(2, '0')}/"
-                                      "${selectedDate.month.toString().padLeft(2, '0')}/"
-                                      "${selectedDate.year}";
+                          /// SET
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () {
+                                /// UI VALUE (dd-MM-yyyy format to match controller)
+                                c.registeredDate.text =
+                                    "${selectedDate.day.toString().padLeft(2, '0')}-"
+                                    "${selectedDate.month.toString().padLeft(2, '0')}-"
+                                    "${selectedDate.year}";
 
-                                  /// API VALUE (IMPORTANT 🔥)
-                                  c.registeredDateApi = selectedDate
-                                      .toUtc()
-                                      .toIso8601String();
+                                /// API VALUE (IMPORTANT)
+                                c.registeredDateApi = selectedDate
+                                    .toUtc()
+                                    .toIso8601String();
 
-                                  Get.back();
-                                },
-                                child: const Text(
-                                  "SET",
-                                  style: TextStyle(
-                                    color: Colors.red,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                Get.back();
+                              },
+                              child: const Text(
+                                "SET",
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
@@ -479,7 +480,7 @@ class Step1View extends StatelessWidget {
                                       fontSize: 16,
                                       color: isSelected
                                           ? selectedColor
-                                          : Colors.black,
+                                          : Colors.red,
                                       fontWeight: isSelected
                                           ? FontWeight.w600
                                           : FontWeight.normal,

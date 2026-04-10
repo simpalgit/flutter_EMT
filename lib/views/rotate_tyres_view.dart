@@ -69,26 +69,50 @@ class _RotateTyresViewState extends State<RotateTyresView> {
               ),
               SizedBox(height: 30),
               InkWell(
-                onTap: () {
+                onTap: () async {
                   final controller = TyreRotationController.instance;
+                  final ctx = context;
 
                   if (controller.bufferTyre != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(ctx).showSnackBar(
                       const SnackBar(
-                        content: Text("Please place the tyre in a slot before saving"),
+                        content: Text(
+                          "Please place the tyre in a slot before saving",
+                        ),
                         backgroundColor: Colors.red,
                       ),
                     );
                     return;
                   }
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("Tyre rotation saved successfully!"),
-                      backgroundColor: Colors.green,
+                  // Show loading indicator
+                  showDialog(
+                    context: ctx,
+                    barrierDismissible: false,
+                    builder: (context) => const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
                     ),
                   );
 
+                  // Simulate save operation (replace with actual API call)
+                  await Future.delayed(const Duration(seconds: 1));
+
+                  // Close loading dialog
+                  if (ctx.mounted) {
+                    Navigator.of(ctx).pop();
+
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(
+                        content: Text("Tyre rotation saved successfully!"),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  }
+
+                  // Navigate to vehicle inspection screen
+                  Future.delayed(const Duration(milliseconds: 500), () {
+                    Get.offAllNamed('/vehicle-inspec-view');
+                  });
                 },
                 child: Container(
                   padding: EdgeInsets.all(8),
@@ -111,7 +135,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
               SizedBox(height: 11),
               Center(
                 child: TextButton(
-                  onPressed: () => Get.back(),
+                  onPressed: () => Get.offAllNamed('/vehicle-inspec-view'),
                   child: Text(
                     "Cancel",
                     style: TextStyle(color: AppColors.buttonDanger),

@@ -14,17 +14,19 @@ class VehicleInspeController extends GetxController {
   RxList<InstalledTire> tires = <InstalledTire>[].obs;
   VehicleInspectionModel? model;
 
-  final TextEditingController commentsCtrl       = TextEditingController();
-  final TextEditingController vehicleNumberCtrl  = TextEditingController();
-  final TextEditingController vehicleIdCtrl      = TextEditingController();
-  final TextEditingController hoursCtrl          = TextEditingController();
+  final TextEditingController commentsCtrl = TextEditingController();
+  final TextEditingController vehicleNumberCtrl = TextEditingController();
+  final TextEditingController vehicleIdCtrl = TextEditingController();
+  final TextEditingController hoursCtrl = TextEditingController();
 
-  RxString vehicleId       = ''.obs;
-  RxString hours           = ''.obs;
-  RxBool isSubmitting      = false.obs;
-  RxBool showHourWarning   = true.obs;
+  RxString vehicleId = ''.obs;
+  RxString hours = ''.obs;
+  RxBool isSubmitting = false.obs;
+  RxBool showHourWarning = true.obs;
+  bool _isDisposed = false;
 
-  Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
+  Rxn<VehicleInspectionResponse> inspectionResponse =
+      Rxn<VehicleInspectionResponse>();
 
   @override
   void onInit() {
@@ -46,13 +48,18 @@ class VehicleInspeController extends GetxController {
 
       print("Installed Tires Count: ${tires.length}");
       for (var t in tires) {
-        print("Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}");
+        print(
+          "Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}",
+        );
       }
 
-      vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-      hours.value = model?.lastRecordedHours?.toString() ?? "";
-      hoursCtrl.text = hours.value;
-      commentsCtrl.text = model?.comments ?? "";
+      // Check if controllers are not disposed before using them
+      if (!_isDisposed) {
+        commentsCtrl.text = model?.comments ?? "";
+        vehicleNumberCtrl.text = model!.vehicleNumber.toString();
+        hours.value = model?.lastRecordedHours?.toString() ?? "";
+        hoursCtrl.text = hours.value;
+      }
 
       print("🔄 Refreshed Hours: ${hours.value}");
       print("✅ Inspection data loaded");
@@ -67,31 +74,33 @@ class VehicleInspeController extends GetxController {
   void addInstalledTyreLocally(TyreModel tyreModel) {
     try {
       tires.removeWhere(
-            (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
+        (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
       final installedTire = InstalledTire(
-        tireId:           tyreModel.tireId,
-        tireSerialNo:     tyreModel.tireSerialNo,
-        wheelPosition:    tyreModel.wheelPosition,
+        tireId: tyreModel.tireId,
+        tireSerialNo: tyreModel.tireSerialNo,
+        wheelPosition: tyreModel.wheelPosition,
         currentTreadDepth: tyreModel.currentTreadDepth,
-        currentPressure:  tyreModel.currentPressure,
-        currentHours:     tyreModel.currentHours,
-        outsideTread:     tyreModel.outsideTread,
-        insideTread:      tyreModel.insideTread,
-        dispositionId:    tyreModel.dispositionId,
+        currentPressure: tyreModel.currentPressure,
+        currentHours: tyreModel.currentHours,
+        outsideTread: tyreModel.outsideTread,
+        insideTread: tyreModel.insideTread,
+        dispositionId: tyreModel.dispositionId,
         casingConditionId: tyreModel.casingConditionId,
-        wearConditionId:  tyreModel.wearConditionId,
-        percentageWorn:   tyreModel.percentageWorn,
-        originalTread:    tyreModel.originalTread,
-        sizeName:         tyreModel.sizeName,
-        typeName:         tyreModel.typeName,
+        wearConditionId: tyreModel.wearConditionId,
+        percentageWorn: tyreModel.percentageWorn,
+        originalTread: tyreModel.originalTread,
+        sizeName: tyreModel.sizeName,
+        typeName: tyreModel.typeName,
         manufacturerName: tyreModel.manufacturerName,
       );
 
       tires.add(installedTire);
 
-      print("✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}");
+      print(
+        "✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}",
+      );
       print("📊 Total installed tires now: ${tires.length}");
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
@@ -107,9 +116,9 @@ class VehicleInspeController extends GetxController {
     try {
       isSubmitting.value = true;
 
-      final parentAccountId   = await SecureStorage.getParentAccountId();
+      final parentAccountId = await SecureStorage.getParentAccountId();
       final parentAccountName = await SecureStorage.getParentAccountName();
-      final locationId        = await SecureStorage.getLocationId();
+      final locationId = await SecureStorage.getLocationId();
 
       if (model == null) {
         Get.snackbar("Error", "Vehicle data not loaded");
@@ -123,46 +132,46 @@ class VehicleInspeController extends GetxController {
         return;
       }
 
-      bool allSuccess    = true;
+      bool allSuccess = true;
       List<String> failedTires = [];
 
       for (var tire in tires) {
         final String action = _getTireAction(tire);
 
         final vehicleData = {
-          "action":           action,
-          "inspectionDate":   DateTime.now().toIso8601String(),
-          "locationId":       int.tryParse(locationId ?? "0") ?? 0,
-          "parentAccountId":  int.tryParse(parentAccountId ?? "0") ?? 0,
-          "vehicleId":        model!.vehicleId ?? 0,
-          "inspectionId":     0,
-          "tireId":           tire.tireId ?? 0,
-          "currentHours":     double.tryParse(hoursCtrl.text) ?? 0.0,
-          "currentMiles":     tire.currentMiles ?? 0.0,
-          "imagesLocation":   "",
-          "tireSerialNo":     tire.tireSerialNo ?? "",
-          "brandNumber":      tire.brandNo ?? "",
-          "originalTread":    tire.originalTread ?? 0.0,
-          "removeAt":         tire.removeAt ?? 0.0,
-          "outsideTread":     tire.outsideTread ?? 0.0,
-          "middleTread":      tire.middleTread ?? 0.0,
-          "insideTread":      tire.insideTread ?? 0.0,
+          "action": action,
+          "inspectionDate": DateTime.now().toIso8601String(),
+          "locationId": int.tryParse(locationId ?? "0") ?? 0,
+          "parentAccountId": int.tryParse(parentAccountId ?? "0") ?? 0,
+          "vehicleId": model!.vehicleId ?? 0,
+          "inspectionId": 0,
+          "tireId": tire.tireId ?? 0,
+          "currentHours": double.tryParse(hoursCtrl.text) ?? 0.0,
+          "currentMiles": tire.currentMiles ?? 0.0,
+          "imagesLocation": "",
+          "tireSerialNo": tire.tireSerialNo ?? "",
+          "brandNumber": tire.brandNo ?? "",
+          "originalTread": tire.originalTread ?? 0.0,
+          "removeAt": tire.removeAt ?? 0.0,
+          "outsideTread": tire.outsideTread ?? 0.0,
+          "middleTread": tire.middleTread ?? 0.0,
+          "insideTread": tire.insideTread ?? 0.0,
           "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
-          "currentPressure":  tire.currentPressure ?? 0.0,
-          "pressureUnitId":   tire.pressureType ?? 0,
+          "currentPressure": tire.currentPressure ?? 0.0,
+          "pressureUnitId": tire.pressureType ?? 0,
           "casingConditionId": tire.casingConditionId ?? 0,
-          "wearConditionId":  tire.wearConditionId ?? 0,
-          "comments":         commentsCtrl.text.trim(),
-          "removalReasonId":  tire.removalReasonId ?? 0,
-          "dispositionId":    tire.dispositionId ?? 0,
+          "wearConditionId": tire.wearConditionId ?? 0,
+          "comments": commentsCtrl.text.trim(),
+          "removalReasonId": tire.removalReasonId ?? 0,
+          "dispositionId": tire.dispositionId ?? 0,
           "rimDispositionId": tire.dispositionId ?? 0,
-          "wheelPosition":    tire.wheelPosition ?? "",
-          "mountedRimId":     tire.mountedRimId ?? 0,
-          "createdBy":        parentAccountName ?? "",
-          "pressureType":     tire.pressureType ?? "",
+          "wheelPosition": tire.wheelPosition ?? "",
+          "mountedRimId": tire.mountedRimId ?? 0,
+          "createdBy": parentAccountName ?? "",
+          "pressureType": tire.pressureType ?? "",
           "hoursAdjustToTire": 0.0,
           "milesAdjustToTire": 0.0,
-          "isMobInstall":     false,
+          "isMobInstall": false,
         };
 
         bool result = await service.submitInspection(vehicleData: vehicleData);
@@ -176,14 +185,16 @@ class VehicleInspeController extends GetxController {
       if (allSuccess) {
         Get.toNamed(AppPages.HOME);
         Get.snackbar(
-          "Success", "Vehicle Inspection Submitted Successfully",
+          "Success",
+          "Vehicle Inspection Submitted Successfully",
           backgroundColor: Colors.green,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
         );
       } else {
         Get.snackbar(
-          "Partial Failure", "Failed tires: ${failedTires.join(', ')}",
+          "Partial Failure",
+          "Failed tires: ${failedTires.join(', ')}",
           backgroundColor: Colors.orange,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
@@ -198,11 +209,11 @@ class VehicleInspeController extends GetxController {
 
   Future<void> goToUpdateHours() async {
     final result = await Get.to(
-          () => UpdateHoursView(),
+      () => UpdateHoursView(),
       arguments: int.parse(vehicleId.value),
     );
 
-    if (result != null) {
+    if (result != null && !_isDisposed) {
       hours.value = result.toString();
       hoursCtrl.text = result.toString();
       model?.lastRecordedHours = result;
@@ -217,7 +228,10 @@ class VehicleInspeController extends GetxController {
   Future<void> pickImageMobile(ImageSource source) async {
     try {
       if (!Platform.isAndroid && !Platform.isIOS) return;
-      final XFile? image = await _picker.pickImage(source: source, imageQuality: 80);
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        imageQuality: 80,
+      );
       if (image != null) uploadedImages.add(File(image.path));
     } catch (e) {
       debugPrint('Mobile pick error: $e');
@@ -226,6 +240,7 @@ class VehicleInspeController extends GetxController {
 
   @override
   void onClose() {
+    _isDisposed = true;
     commentsCtrl.dispose();
     vehicleNumberCtrl.dispose();
     vehicleIdCtrl.dispose();
