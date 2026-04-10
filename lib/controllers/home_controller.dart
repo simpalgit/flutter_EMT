@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:hive/hive.dart';
 import '../models/home_model.dart';
 import '../models/statical_model.dart';
 import '../services/api_service.dart';
@@ -10,6 +11,7 @@ import '../utils/hive_service.dart';
 import '../utils/secure_storage.dart';
 
 class HomeController extends GetxController {
+
   var isLoading                = false.obs;
   var username                 = ''.obs;
   RxBool isCreateOpen          = false.obs;
@@ -17,14 +19,15 @@ class HomeController extends GetxController {
   RxBool isGrandparentMenuOpen = false.obs;
   RxBool isUserOpen            = false.obs;
 
-  var homeData  = Rxn<HomeModel>();
+
   var homeCount = Rxn<DashboardModel>();
+  RxInt tyreCount = 0.obs;
+  RxInt vehicleCount = 0.obs;
+  var homeData  = Rxn<HomeModel>();
 
   RxString selectedParentAccountName = ''.obs;
   RxString selectedLocationName      = ''.obs;
 
-  RxInt tyreCount    = 0.obs;
-  RxInt vehicleCount = 0.obs;
   RxInt pendingCount = 0.obs;
 
   String get role           => homeData.value?.role ?? '';
@@ -69,6 +72,17 @@ class HomeController extends GetxController {
     final vCount = HiveService.vehicleCount;
     final tCount = HiveService.tyreCount;
 
+    final parentAccountIdStr = await SecureStorage.getParentAccountId();
+    final int? pId = int.tryParse(parentAccountIdStr ?? '');
+
+    final vList = HiveService.getVehicles(parentAccountId: pId);
+    final tList = HiveService.getAllTires(parentAccountId: pId);
+
+    vehicleCount.value = vList.length;
+    tyreCount.value    = tList.length;
+
+    print('⚡ Instant load (Filtered): ${vehicleCount.value} vehicles');
+
     vehicleCount.value = vCount;
     tyreCount.value    = tCount;
 
@@ -96,9 +110,6 @@ class HomeController extends GetxController {
 
       final parentAccountId = await SecureStorage.getParentAccountId();
 
-      // DEBUG: Konsi ID ke liye data mang rahe hain
-      print('📡 Fetching data for ParentAccountID: $parentAccountId');
-
       final results = await Future.wait([
         HomeService.fetchHomeData(),
         HomeService.fetchReportDashboardHomeData(),
@@ -112,52 +123,42 @@ class HomeController extends GetxController {
           Future.value(null),
       ]);
 
-      // 1. Home data
-      final homeResp = results[0] as HomeModel?;
-      if (homeResp != null) {
-        homeData.value = homeResp;
-        if (homeResp.parentAccount.isNotEmpty)
-          selectedParentAccountName.value = homeResp.parentAccount;
-        if (homeResp.location.isNotEmpty)
-          selectedLocationName.value = homeResp.location;
+      final dash = results[1] as DashboardModel?;
+      if (dash != null) {
+        homeCount.value = dash;
+        tyreCount.value = dash.totalTiresCount ?? 0;
+        vehicleCount.value = dash.vehicleCount ?? 0;
+        print('✅ Dashboard counts synced with Website (Fixed)');
       }
 
-      // 2. Dashboard
-      final dash = results[1] as DashboardModel?;
-      if (dash != null) homeCount.value = dash;
-
-      // 3. Vehicles - YAHAN COUNT CHECK KARO 🚗
       final rawV = results[2] as List<Map<String, dynamic>>?;
       if (rawV != null) {
-        print('🚗 API RESPONSE: Vehicles Count = ${rawV.length}'); // <--- YE LINE DALI HAI
         await HiveService.saveVehicles(rawV);
-        vehicleCount.value = HiveService.vehicleCount;
-      } else {
-        print('🚗 API RESPONSE: Vehicles list NULL mili');
+
+        if (homeCount.value == null) {
+
+        }
+        print('✅ Vehicles list updated in Hive');
       }
 
-      // 4. Tyres - YAHAN COUNT CHECK KARO ⭕
       final rawT = results[3] as List<Map<String, dynamic>>?;
       if (rawT != null) {
-        print('⭕ API RESPONSE: Tyres Count = ${rawT.length}'); // <--- YE LINE DALI HAI
         await HiveService.saveTires(rawT);
-        tyreCount.value = HiveService.tyreCount;
-      } else {
-        print('⭕ API RESPONSE: Tyres list NULL mili');
+        if (homeCount.value == null) {
+          tyreCount.value = Hive.box<String>('tires').length;
+        }
+        print('✅ Tyres list updated in Hive');
       }
 
-      // Master data fire and forget
       MasterDataService().fetchMasterDataFromApi().then((fresh) {
         HiveService.saveMasterData(fresh);
       }).catchError((_) {});
 
       _loadPendingCount();
-      print('✅ Background refresh done (parallel)');
     } catch (e) {
       print('⚠️ Background refresh ERROR: $e');
     }
-  }
-  void _loadPendingCount() {
+  }  void _loadPendingCount() {
     pendingCount.value = HiveService.getTotalPendingCount();
   }
 
