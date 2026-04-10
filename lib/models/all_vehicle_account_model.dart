@@ -15,8 +15,8 @@ class AccountAccountVehicleModel {
       accountName: json['accountName'],
       locationList: json['locationList'] != null
           ? (json['locationList'] as List)
-              .map((e) => LocationModel.fromJson(e))
-              .toList()
+                .map((e) => LocationModel.fromJson(e))
+                .toList()
           : [],
     );
   }
@@ -42,8 +42,8 @@ class LocationModel {
       tireCount: json['tireCount'],
       vehicleList: json['vehicleList'] != null
           ? (json['vehicleList'] as List)
-              .map((e) => AccountVehicleModel.fromJson(e))
-              .toList()
+                .map((e) => AccountVehicleModel.fromJson(e))
+                .toList()
           : [],
     );
   }
@@ -60,6 +60,7 @@ class AccountVehicleModel {
   double? currentMiles;
   String? lastRead;
   String? assetNumber;
+  int? tireCount; // ← ADD TIRE COUNT
   int? locationId; // ← ADD THIS
 
   AccountVehicleModel({
@@ -73,6 +74,7 @@ class AccountVehicleModel {
     this.currentMiles,
     this.lastRead,
     this.assetNumber,
+    this.tireCount, // ← ADD TIRE COUNT
     this.locationId, // ← ADD THIS
   });
 
@@ -88,6 +90,7 @@ class AccountVehicleModel {
       currentMiles: (json['currentMiles'] ?? 0).toDouble(),
       lastRead: json['lastRead'],
       assetNumber: json['assetNumber'],
+      tireCount: json['tireCount'], // ← ADD TIRE COUNT FROM API
       locationId: json['locationId'], // ← ADD THIS
     );
   }
@@ -105,6 +108,7 @@ class AccountVehicleModel {
       'currentMiles': currentMiles,
       'lastRead': lastRead,
       'assetNumber': assetNumber,
+      'tireCount': tireCount, // ← ADD TIRE COUNT
       'locationId': locationId,
     };
   }

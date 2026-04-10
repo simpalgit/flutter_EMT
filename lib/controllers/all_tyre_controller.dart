@@ -19,13 +19,19 @@ class AllTyreController extends GetxController
   final RxBool isLoading = false.obs;
   final RxBool isOffline = false.obs;
 
-  final RxList<TyreModel> allTyres     = <TyreModel>[].obs;
+  final RxList<TyreModel> allTyres = <TyreModel>[].obs;
   final RxList<TyreModel> visibleTyres = <TyreModel>[].obs;
 
   final RxString searchText = ''.obs;
 
   final List<String> tabs = [
-    'All', 'Installed', 'Inventory', 'On Hold', 'Scrap', 'Repair', 'Retread',
+    'All',
+    'Installed',
+    'Inventory',
+    'On Hold',
+    'Scrap',
+    'Repair',
+    'Retread',
   ];
 
   @override
@@ -40,6 +46,7 @@ class AllTyreController extends GetxController
       }
     });
   }
+
   // Fetch data from network
   Future<void> fetchData(String tab) async {
     isLoading.value = true;
@@ -131,16 +138,34 @@ class AllTyreController extends GetxController
   //  TAB FILTER
   void _applyTabFilter(String tab) {
     if (tab.toLowerCase() == 'all') {
+      // All tab: Show all tires regardless of disposition
       visibleTyres.assignAll(allTyres);
+      print("All tab: ${visibleTyres.length} tires total");
+    } else if (tab.toLowerCase() == 'installed') {
+      // Installed tab: Show tires that are mounted on vehicles
+      visibleTyres.assignAll(
+        allTyres.where((t) {
+          // Check if tire has vehicle assigned (installed on vehicle)
+          return (t.vehicleId != null && t.vehicleId! > 0) ||
+              (t.vehicleNumber != null && t.vehicleNumber!.isNotEmpty) ||
+              (t.wheelPosition != null && t.wheelPosition!.isNotEmpty);
+        }).toList(),
+      );
+      print(
+        "Installed tab: ${visibleTyres.length} tires installed on vehicles",
+      );
     } else {
+      // Other tabs: Filter by disposition name
       visibleTyres.assignAll(
         allTyres.where((t) {
           final apiValue = (t.dispositionName ?? '').toLowerCase().trim();
           return apiValue == tab.toLowerCase().trim();
         }).toList(),
       );
+      print(
+        "${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'",
+      );
     }
-    print("🟡 Visible tyres (${tab}): ${visibleTyres.length}");
   }
 
   //  SEARCH
@@ -156,14 +181,13 @@ class AllTyreController extends GetxController
     final query = value.toLowerCase();
     visibleTyres.assignAll(
       allTyres.where((t) {
-        return (t.tireSerialNo      ?? '').toLowerCase().contains(query) ||
-            (t.sizeName          ?? '').toLowerCase().contains(query) ||
-            (t.vehicleNumber     ?? '').toLowerCase().contains(query) ||
-            (t.manufacturerName  ?? '').toLowerCase().contains(query);
+        return (t.tireSerialNo ?? '').toLowerCase().contains(query) ||
+            (t.sizeName ?? '').toLowerCase().contains(query) ||
+            (t.vehicleNumber ?? '').toLowerCase().contains(query) ||
+            (t.manufacturerName ?? '').toLowerCase().contains(query);
       }).toList(),
     );
   }
-
 
   // REFRESH
   Future<void> refresh() async {
@@ -172,6 +196,8 @@ class AllTyreController extends GetxController
 
   // BOTTOM SHEET
   void openBottomSheet(TyreModel tyre) {
+    final currentTab = tabs[tabController?.index ?? 0];
+
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.all(20),
@@ -182,7 +208,8 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if ((tyre.vehicleNumber ?? "").isNotEmpty)
+            // Show Inspect option only if NOT in "All" tab
+            if (currentTab.toLowerCase() != 'all')
               ListTile(
                 title: const Center(child: Text('Inspect')),
                 onTap: () {
@@ -217,54 +244,53 @@ class AllTyreController extends GetxController
     );
   }
 
-
   // HELPERS TyreModel Map
   Map<String, dynamic> _tyreToMap(TyreModel t) => {
-    'tireId':            t.tireId,
-    'tireSerialNo':      t.tireSerialNo,
-    'sizeName':          t.sizeName,
-    'typeName':          t.typeName,
-    'manufacturerName':  t.manufacturerName,
-    'dispositionId':     t.dispositionId,
-    'dispositionName':   t.dispositionName,
-    'vehicleNumber':     t.vehicleNumber,
-    'wheelPosition':     t.wheelPosition,
+    'tireId': t.tireId,
+    'tireSerialNo': t.tireSerialNo,
+    'sizeName': t.sizeName,
+    'typeName': t.typeName,
+    'manufacturerName': t.manufacturerName,
+    'dispositionId': t.dispositionId,
+    'dispositionName': t.dispositionName,
+    'vehicleNumber': t.vehicleNumber,
+    'wheelPosition': t.wheelPosition,
     'currentTreadDepth': t.currentTreadDepth,
-    'outsideTread':      t.outsideTread,
-    'insideTread':       t.insideTread,
-    'currentPressure':   t.currentPressure,
-    'currentHours':      t.currentHours,
-    'currentMiles':      t.currentMiles,
-    'originalTread':     t.originalTread,
-    'removeAt':          t.removeAt,
-    'locationId':        t.locationId,
-    'parentAccountId':   t.parentAccountId,
-    'tireStatusName':    t.tireStatusName,
-    'percentageWorn':    t.percentageWorn,
+    'outsideTread': t.outsideTread,
+    'insideTread': t.insideTread,
+    'currentPressure': t.currentPressure,
+    'currentHours': t.currentHours,
+    'currentMiles': t.currentMiles,
+    'originalTread': t.originalTread,
+    'removeAt': t.removeAt,
+    'locationId': t.locationId,
+    'parentAccountId': t.parentAccountId,
+    'tireStatusName': t.tireStatusName,
+    'percentageWorn': t.percentageWorn,
   };
 
   TyreModel _mapToTyre(Map<String, dynamic> r) => TyreModel(
-    tireId:            r['tireId'] as int?,
-    tireSerialNo:      r['tireSerialNo'] as String?,
-    sizeName:          r['sizeName'] as String?,
-    typeName:          r['typeName'] as String?,
-    manufacturerName:  r['manufacturerName'] as String?,
-    dispositionId:     r['dispositionId'] as int?,
-    dispositionName:   r['dispositionName'] as String?,
-    vehicleNumber:     r['vehicleNumber'] as String?,
-    wheelPosition:     r['wheelPosition'] as String?,
+    tireId: r['tireId'] as int?,
+    tireSerialNo: r['tireSerialNo'] as String?,
+    sizeName: r['sizeName'] as String?,
+    typeName: r['typeName'] as String?,
+    manufacturerName: r['manufacturerName'] as String?,
+    dispositionId: r['dispositionId'] as int?,
+    dispositionName: r['dispositionName'] as String?,
+    vehicleNumber: r['vehicleNumber'] as String?,
+    wheelPosition: r['wheelPosition'] as String?,
     currentTreadDepth: (r['currentTreadDepth'] as num?)?.toDouble(),
-    outsideTread:      (r['outsideTread'] as num?)?.toDouble(),
-    insideTread:       (r['insideTread'] as num?)?.toDouble(),
-    currentPressure:   (r['currentPressure'] as num?)?.toDouble(),
-    currentHours:      (r['currentHours'] as num?)?.toDouble(),
-    currentMiles:      (r['currentMiles'] as num?)?.toDouble(),
-    originalTread:     (r['originalTread'] as num?)?.toDouble(),
-    removeAt:          (r['removeAt'] as num?)?.toDouble(),
-    locationId:        r['locationId'] as int?,
-    parentAccountId:   r['parentAccountId'] as int?,
-    tireStatusName:    r['tireStatusName'] as String?,
-    percentageWorn:    (r['percentageWorn'] as num?)?.toDouble(),
+    outsideTread: (r['outsideTread'] as num?)?.toDouble(),
+    insideTread: (r['insideTread'] as num?)?.toDouble(),
+    currentPressure: (r['currentPressure'] as num?)?.toDouble(),
+    currentHours: (r['currentHours'] as num?)?.toDouble(),
+    currentMiles: (r['currentMiles'] as num?)?.toDouble(),
+    originalTread: (r['originalTread'] as num?)?.toDouble(),
+    removeAt: (r['removeAt'] as num?)?.toDouble(),
+    locationId: r['locationId'] as int?,
+    parentAccountId: r['parentAccountId'] as int?,
+    tireStatusName: r['tireStatusName'] as String?,
+    percentageWorn: (r['percentageWorn'] as num?)?.toDouble(),
   );
 
   @override
