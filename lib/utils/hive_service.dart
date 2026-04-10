@@ -31,6 +31,8 @@ class HiveService {
       Hive.openBox<String>(_metaBox),
     ]);
 
+
+
     // ✅ App start pe box.length se cache load — O(1), no JSON decode
     _cachedTyreCount    = Hive.box<String>(_tireBox).length;
     _cachedVehicleCount = Hive.box<String>(_vehicleBox).length;
@@ -40,20 +42,46 @@ class HiveService {
   }
 
   // TIRES
+// --- VEHICLES SAVE ---
+  static Future<void> saveVehicles(List<Map<String, dynamic>> vehicles) async {
+    final box = Hive.box<String>(_vehicleBox);
 
+    // 1. Purana kachra saaf karo (147 delete) ✅
+    await box.clear();
+
+    final Map<String, String> toWrite = {};
+    for (final v in vehicles) {
+      final key = (v['vehicleId'] ?? v['id'] ?? '').toString();
+      if (key.isEmpty) continue;
+      toWrite[key] = jsonEncode(v);
+    }
+
+    // 2. Naya fresh data daalo
+    await box.putAll(toWrite);
+    _cachedVehicleCount = box.length;
+    print('✅ Hive: ${vehicles.length} fresh vehicles saved.');
+  }
+
+  // --- TIRES SAVE ---
   static Future<void> saveTires(List<Map<String, dynamic>> tires) async {
     final box = Hive.box<String>(_tireBox);
+
+    // 1. Purana data clear ✅
     await box.clear();
+
     final Map<String, String> toWrite = {};
     for (final t in tires) {
       final key = (t['tireId'] ?? t['id'] ?? '').toString();
       if (key.isEmpty) continue;
       toWrite[key] = jsonEncode(t);
     }
+
     await box.putAll(toWrite);
-    _cachedTyreCount = box.length; // ✅ cache update
-    print('✅ Hive: ${tires.length} tires saved');
+    _cachedTyreCount = box.length;
+    print('✅ Hive: ${tires.length} fresh tires saved.');
   }
+
+
 
   static List<Map<String, dynamic>> getAllTires({
     int? parentAccountId,
@@ -131,21 +159,7 @@ class HiveService {
     print('✅ Hive: tireId=$tireId disposition → $dispositionName');
   }
 
-  // VEHICLES
 
-  static Future<void> saveVehicles(List<Map<String, dynamic>> vehicles) async {
-    final box = Hive.box<String>(_vehicleBox);
-    await box.clear();
-    final Map<String, String> toWrite = {};
-    for (final v in vehicles) {
-      final key = (v['vehicleId'] ?? v['id'] ?? '').toString();
-      if (key.isEmpty) continue;
-      toWrite[key] = jsonEncode(v);
-    }
-    await box.putAll(toWrite);
-    _cachedVehicleCount = box.length; // ✅ cache update
-    print('✅ Hive: ${vehicles.length} vehicles saved');
-  }
 
   static List<Map<String, dynamic>> getVehicles({
     int? parentAccountId,

@@ -10,8 +10,8 @@ import '../models/home_model.dart';
 
 class HomeService {
   static Future<List<Map<String, dynamic>>?> fetchVehicleRawList(
-    String parentAccountId,
-  ) async {
+      String parentAccountId,
+      ) async {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) return null;
@@ -39,8 +39,8 @@ class HomeService {
   }
 
   static Future<List<Map<String, dynamic>>?> fetchTyreRawList(
-    String parentAccountId,
-  ) async {
+      String parentAccountId,
+      ) async {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null) return null;
@@ -292,16 +292,13 @@ class HomeService {
       print("   Raw Location IDs: $getLocationId");
       print("   Parsed Location ID: $locationIdInt");
 
+      // FIX: Server string expect karta hai, array nahi
       final Map<String, dynamic> requestBody = {
-        "accountIds": [int.tryParse(parentAccountId ?? "0") ?? 0],
+        "accountIds": parentAccountId ?? "0",
+        "locationIds": (locationIdInt != null && locationIdInt > 0)
+            ? locationIdInt.toString()
+            : "0",
       };
-
-      // Add specific location if available
-      if (locationIdInt != null && locationIdInt > 0) {
-        requestBody["locationIds"] = [locationIdInt];
-      } else {
-        requestBody["locationIds"] = [];
-      }
 
       print("📤 Request Body: $requestBody");
 

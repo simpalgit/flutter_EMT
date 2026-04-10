@@ -272,17 +272,22 @@ class _HomeViewState extends State<HomeView> {
                                                   ),
                                                   const SizedBox(height: 6),
                                                   // ✅ tyreCount — local-first, network se update
-                                                  Obx(
-                                                        () => Text(
-                                                      ctrl.tyreCount.value.toString(),
+                                                  Obx(() {
+                                                    // Pehle Dashboard API ka count check karega (636), agar wo 0 hai toh local wala dikhayega
+                                                    final apiCount = ctrl.homeCount.value?.totalTiresCount;
+                                                    final displayCount = (apiCount != null && apiCount > 0)
+                                                        ? apiCount
+                                                        : ctrl.tyreCount.value;
+
+                                                    return Text(
+                                                      displayCount.toString(),
                                                       style: const TextStyle(
                                                         color: Colors.white,
                                                         fontSize: 26,
                                                         fontWeight: FontWeight.bold,
                                                       ),
-                                                    ),
-                                                  ),
-                                                ],
+                                                    );
+                                                  }),                                                ],
                                               ),
                                             ],
                                           ),
@@ -352,18 +357,21 @@ class _HomeViewState extends State<HomeView> {
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  // ✅ vehicleCount — local-first, network se update
-                                                  Obx(
-                                                        () => Text(
-                                                      ctrl.vehicleCount.value.toString(),
+                                                  Obx(() {
+                                                    final apiCount = ctrl.homeCount.value?.vehicleCount;
+                                                    final displayCount = (apiCount != null && apiCount > 0)
+                                                        ? apiCount
+                                                        : ctrl.vehicleCount.value;
+
+                                                    return Text(
+                                                      displayCount.toString(),
                                                       style: const TextStyle(
                                                         color: AppColors.textWhite,
                                                         fontSize: 26,
                                                         fontWeight: FontWeight.bold,
                                                       ),
-                                                    ),
-                                                  ),
-                                                ],
+                                                    );
+                                                  }),                                                ],
                                               ),
                                             ],
                                           ),
@@ -401,7 +409,6 @@ class _HomeViewState extends State<HomeView> {
                       ),
 
                       const SizedBox(height: 14),
-
                       // ─── Last Inspection + Sync ───
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
