@@ -59,7 +59,7 @@ class InspectTyreView extends StatelessWidget {
                         "Vehicle ID:",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      Text(m.vehicleId.toString() ?? '-'),
+                      Text(m.vehicleId?.toString() ?? 'N/A'),
                       const Divider(),
                       const Text(
                         "Tire Serial Number:",
@@ -148,7 +148,7 @@ class InspectTyreView extends StatelessWidget {
                   context: context,
                   //validator: _required,
                   selectedId:
-                      controller.selectedWearConditionsId,
+                  controller.selectedWearConditionsId,
                   idList: controller.wearConditionsIdList.toList(),
                 ),
                 searchDropdownDialog(
@@ -158,7 +158,7 @@ class InspectTyreView extends StatelessWidget {
                   context: context,
                   //validator: _required,
                   selectedId:
-                      controller.selectedCasingConditionId,
+                  controller.selectedCasingConditionId,
                   idList: controller.casingConditionIdList.toList(),
                 ),
 
@@ -199,7 +199,7 @@ class InspectTyreView extends StatelessWidget {
                   "Upload Images",
                   "Upload",
                   Icons.camera_alt,
-                  () => controller.pickImage(ImageSource.camera),
+                      () => controller.pickImage(ImageSource.camera),
                 ),
 
                 const SizedBox(height: 12),
@@ -209,12 +209,12 @@ class InspectTyreView extends StatelessWidget {
                   children: m.images
                       .map(
                         (e) => Image.file(
-                          File(e),
-                          width: 70,
-                          height: 70,
-                          fit: BoxFit.cover,
-                        ),
-                      )
+                      File(e),
+                      width: 70,
+                      height: 70,
+                      fit: BoxFit.cover,
+                    ),
+                  )
                       .toList(),
                 ),
 
@@ -285,11 +285,11 @@ class InspectTyreView extends StatelessWidget {
 
   // 🔹 Widgets
   Widget _counter(
-    String title,
-    String value,
-    VoidCallback minus,
-    VoidCallback plus,
-  ) {
+      String title,
+      String value,
+      VoidCallback minus,
+      VoidCallback plus,
+      ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -387,11 +387,11 @@ class InspectTyreView extends StatelessWidget {
   }
 
   Widget _textBox(
-    String label,
-    String value, {
-    bool enabled = true,
-    Function(String)? onChanged,
-  }) {
+      String label,
+      String value, {
+        bool enabled = true,
+        Function(String)? onChanged,
+      }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -409,11 +409,11 @@ class InspectTyreView extends StatelessWidget {
   }
 
   Widget _actionCard(
-    String title,
-    String btn,
-    IconData icon,
-    VoidCallback onTap,
-  ) {
+      String title,
+      String btn,
+      IconData icon,
+      VoidCallback onTap,
+      ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -462,7 +462,7 @@ class InspectTyreView extends StatelessWidget {
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   TextEditingController searchController =
-                      TextEditingController();
+                  TextEditingController();
                   String? selectedValue = controller.text.isEmpty
                       ? null
                       : controller.text;
@@ -495,13 +495,13 @@ class InspectTyreView extends StatelessWidget {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                              .where(
-                                                (item) =>
-                                                    item.toLowerCase().contains(
-                                                      value.toLowerCase(),
-                                                    ),
-                                              )
-                                              .toList();
+                                        .where(
+                                          (item) =>
+                                          item.toLowerCase().contains(
+                                            value.toLowerCase(),
+                                          ),
+                                    )
+                                        .toList();
                                   });
                                 },
                               ),
@@ -512,37 +512,37 @@ class InspectTyreView extends StatelessWidget {
                               child: filteredList.isEmpty
                                   ? const Center(child: Text("No data found"))
                                   : ListView.separated(
-                                      itemCount: filteredList.length,
-                                      separatorBuilder: (_, __) =>
-                                          const Divider(height: 1),
-                                      itemBuilder: (context, index) {
-                                        final item = filteredList[index];
-                                        final isSelected =
-                                            selectedValue == item;
+                                itemCount: filteredList.length,
+                                separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = filteredList[index];
+                                  final isSelected =
+                                      selectedValue == item;
 
-                                        return ListTile(
-                                          title: Text(
-                                            item,
-                                            style: TextStyle(
-                                              color: isSelected
-                                                  ? Colors.red
-                                                  : Colors.black,
-                                            ),
-                                          ),
-                                          trailing: isSelected
-                                              ? const Icon(
-                                                  Icons.check,
-                                                  color: Colors.red,
-                                                )
-                                              : null,
-                                          onTap: () {
-                                            setState(() {
-                                              selectedValue = item;
-                                            });
-                                          },
-                                        );
-                                      },
+                                  return ListTile(
+                                    title: Text(
+                                      item,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? Colors.red
+                                            : Colors.black,
+                                      ),
                                     ),
+                                    trailing: isSelected
+                                        ? const Icon(
+                                      Icons.check,
+                                      color: Colors.red,
+                                    )
+                                        : null,
+                                    onTap: () {
+                                      setState(() {
+                                        selectedValue = item;
+                                      });
+                                    },
+                                  );
+                                },
+                              ),
                             ),
 
                             /// 🔹 BOTTOM ACTIONS

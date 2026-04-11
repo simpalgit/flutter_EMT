@@ -89,21 +89,30 @@ class InspectTyreController extends GetxController {
       try {
         final data = await service.getTireById(tire.tireId!);
         model.value = InspectTyreModel.fromJson(data);
-
-        // Update dropdowns from the fetched model
         selectedCasingConditionId.value = model.value.casingConditionId ?? 0;
-        selectedWearConditionsId.value = model.value.wearConditionId ?? 0;
+        selectedWearConditionsId.value  = model.value.wearConditionId   ?? 0;
       } catch (e) {
         print("❌ API fallback: $e");
       }
     }
 
     model.update((m) {
-      m!.outsideTread = m.outsideTread ?? 0.0;
-      m.insideTread = m.insideTread ?? 0.0;
-      m.airPressure = m.airPressure ?? tire.currentPressure?.toDouble() ?? 0.0;
-      m.vehicleId = tire.vehicleId;
-      m.comments = tire.comments ?? "";
+      m!.outsideTread  = (m.outsideTread == 0.0 && tire.outsideTread != null)
+          ? tire.outsideTread! : m.outsideTread;
+      m.insideTread    = (m.insideTread == 0.0 && tire.insideTread != null)
+          ? tire.insideTread! : m.insideTread;
+      m.airPressure    = (m.airPressure == null || m.airPressure == 0)
+          ? (tire.currentPressure ?? 0.0) : m.airPressure;
+      m.vehicleId      = m.vehicleId   ?? tire.vehicleId;
+      m.wheelPosition  = (m.wheelPosition == null || m.wheelPosition!.isEmpty)
+          ? (tire.wheelPosition?.isNotEmpty == true ? tire.wheelPosition : 'N/A')
+          : m.wheelPosition;
+      m.tireSerialNo   = m.tireSerialNo  ?? tire.tireSerialNo;
+      m.currentHours   = m.currentHours  ?? tire.currentHours;
+      m.currentMiles   = m.currentMiles  ?? tire.currentMiles;
+      m.originalTread  = m.originalTread ?? tire.originalTread;
+      m.removeAt       = m.removeAt      ?? tire.removeAt;
+      m.comments       = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
     });
   }
   // =========================================================
@@ -189,7 +198,7 @@ class InspectTyreController extends GetxController {
 
         "locationId": locationId,
         "parentAccountId": parentAccountId,
-        "vehicleId": tire.vehicleId ?? model.value.vehicleId ?? 0,
+        "vehicleId": (tire.vehicleId != null && tire.vehicleId! > 0) ? tire.vehicleId : (model.value.vehicleId != null && model.value.vehicleId! > 0 ? model.value.vehicleId : null),
         "inspectionId": 0,
 
         "currentHours": tire.currentHours?.toInt() ?? 0,
@@ -243,7 +252,7 @@ class InspectTyreController extends GetxController {
       await service.submitInspection(payload);
 
       Get.back();
-      Get.snackbar("Success", "Inspection Submitted!");
+      Get.snackbar("Success", "Inspection Submitted!",backgroundColor: Colors.green);
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }

@@ -26,9 +26,19 @@ class DownloadController extends GetxController {
     try {
       hasError.value = false;
 
-      //  Default account + location
       _update(0.05, 'Setting up account...');
-      await _setupDefaultAccountAndLocation();
+      final existingAccountId  = await SecureStorage.getParentAccountId();
+      final existingLocationId = await SecureStorage.getLocationId();
+      final hasExistingAccount =
+          existingAccountId  != null && existingAccountId.isNotEmpty  && existingAccountId  != '0' &&
+              existingLocationId != null && existingLocationId.isNotEmpty && existingLocationId != '0';
+
+      if (!hasExistingAccount) {
+        await _setupDefaultAccountAndLocation();
+        print('✅ Fresh login: auto account setup done');
+      } else {
+        print('✅ Existing account $existingAccountId — keeping user selection');
+      }
       _update(0.2, 'Account ready ✓');
 
       //  Master data
@@ -54,10 +64,7 @@ class DownloadController extends GetxController {
       //  Step  Accounts + Locations cache
       _update(0.85, 'Finalising...');
       await _downloadAccountsAndLocations();
-
-      // ✅ Dashboard count cache — taaki home screen pe koi jump na ho
       await _cacheDashboardCounts();
-
       _update(1.0, 'All done! ✓');
 
       //  Navigate to HOME
@@ -110,17 +117,12 @@ class DownloadController extends GetxController {
     }
   }
 
-  // ── Account + Location Setup ──────────────────────────────────────────────
-  // ✅ FIX: User ka assigned account dhundho — 3 step priority:
-  //   1. /api/Home API se account ID lo (user ka actual account)
-  //   2. Accounts list mein se pehla wala jo vehicle API pe 200 de
-  //   3. Last resort: accounts.first
+
   Future<void> _setupDefaultAccountAndLocation() async {
     try {
       final svc    = ChangeAccountService();
       final cookie = await SecureStorage.getCookie();
 
-      // ── Step 1: /api/Home se user ka assigned account lo ─────────────────
       print('🔍 Fetching user account from Home API...');
       try {
         final homeResp = await http.get(
@@ -149,7 +151,6 @@ class DownloadController extends GetxController {
         print('⚠️ Home API failed: $e — trying accounts list');
       }
 
-      // ── Step 2: Accounts list mein se working account dhundho ────────────
       print('🔍 Searching working account from list...');
       final accounts = await svc.fetchParentAccounts();
       print('📋 Total accounts: ${accounts.length}');
@@ -180,7 +181,6 @@ class DownloadController extends GetxController {
         }
       }
 
-      // ── Step 3: Last resort ───────────────────────────────────────────────
       final first = accounts.first;
       print('⚠️ Fallback to: ${first.accountName}');
       await _saveAccountAndLocation(svc, first.parentAccountId.toString(), first.accountName);
@@ -199,22 +199,6 @@ class DownloadController extends GetxController {
       await SecureStorage.saveLocation(id: '0', name: 'All Locations');
     } else {
       await SecureStorage.saveLocation(id: locs.first.locationId.toString(), name: locs.first.locationName);
-    }
-  }
-
-
-  Future<void> _cacheDashboardCounts() async {
-    try {
-      final dash = await HomeService.fetchReportDashboardHomeData();
-      if (dash != null) {
-        await SecureStorage.saveDashboardCounts(
-          vehicleCount: dash.vehicleCount    ?? 0,
-          tyreCount:    dash.totalTiresCount ?? 0,
-        );
-        print('✅ Dashboard counts cached: ${dash.vehicleCount} vehicles, ${dash.totalTiresCount} tyres');
-      }
-    } catch (e) {
-      print('⚠️ Dashboard cache: $e');
     }
   }
 
@@ -245,6 +229,21 @@ class DownloadController extends GetxController {
       }
     } catch (e) {
       print('⚠️ Accounts/Locations: $e');
+    }
+  }
+
+  Future<void> _cacheDashboardCounts() async {
+    try {
+      final dash = await HomeService.fetchReportDashboardHomeData();
+      if (dash != null) {
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: dash.vehicleCount    ?? 0,
+          tyreCount:    dash.totalTiresCount ?? 0,
+        );
+        print('✅ Dashboard counts cached: ' + (dash.vehicleCount?.toString() ?? '0') + ' vehicles');
+      }
+    } catch (e) {
+      print('⚠️ Dashboard cache: ' + e.toString());
     }
   }
 

@@ -103,18 +103,18 @@ class SearchVehicleTyreController extends GetxController {
       visibleList.value = searchText.value.isEmpty
           ? vehicles
           : vehicles
-                .where(
-                  (v) =>
-                      v.vehicleNumber?.toString().contains(searchText.value) ??
-                      false,
-                )
-                .toList();
+          .where(
+            (v) =>
+        v.vehicleNumber?.toString().contains(searchText.value) ??
+            false,
+      )
+          .toList();
     } else {
       visibleList.value = searchText.value.isEmpty
           ? tyres
           : tyres
-                .where((t) => t.tireSerialNo.toString().contains(searchText.value))
-                .toList();
+          .where((t) => t.tireSerialNo.toString().contains(searchText.value))
+          .toList();
     }
   }
 
@@ -157,19 +157,46 @@ class SearchVehicleTyreController extends GetxController {
 
   void selectItem(dynamic item) {
     if (selectedTab.value == 0) {
+      // ✅ Vehicle — navigate to VehicleInspeView
+      final vehicle = item as VehicleItem;
+
+      if (!recentVehicles.any((e) => e.vehicleId == vehicle.vehicleId)) {
+        recentVehicles.add(vehicle);
+        _saveRecentVehicles();
+      }
+
+      if (!_isNavigating) {
+        _isNavigating = true;
+        Get.back(); // dialog band karo
+        Get.to(
+              () => VehicleInspeView(),
+          arguments: vehicle.vehicleId,
+        )?.then((_) => _isNavigating = false);
+      }
     } else {
-      final tyre = item;
+      // ✅ Tyre — poora data pass karo InstalledTire mein
+      final tyre = item as TireItem;
+
+      if (!recentTyres.any((e) => e.tireId == tyre.tireId)) {
+        recentTyres.add(tyre);
+        _saveRecentTyres();
+      }
 
       if (!_isNavigating) {
         _isNavigating = true;
 
         final passingData = InstalledTire(
-          tireId: tyre.tireId,
-          tireSerialNo: tyre.tireSerialNo,
-
-          vehicleId: 0,
+          tireId:           tyre.tireId,
+          tireSerialNo:     tyre.tireSerialNo,
+          wheelPosition:    tyre.wheelPosition,
+          currentHours:     tyre.currentHours,
+          currentMiles:     tyre.currentMiles,
+          currentTreadDepth: tyre.currentTreadDepth,
+          percentageWorn:   tyre.percentageWorn,
+          vehicleId:        0,
         );
 
+        Get.back(); // dialog band karo
         Get.to(() => InspectTyreView(), arguments: passingData)
             ?.then((_) => _isNavigating = false);
       }
