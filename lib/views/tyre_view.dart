@@ -9,12 +9,13 @@ class TyreView extends StatelessWidget {
 
   final controller = Get.put(TyreViewController());
   final selectController = Get.put(SelectedAccountController());
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text("View tire", style: TextStyle(color: Colors.white)),
+        title: const Text("View Tire", style: TextStyle(color: Colors.white)),
         leading: const BackButton(color: Colors.white),
       ),
       body: Obx(() {
@@ -49,36 +50,27 @@ class TyreView extends StatelessWidget {
   }
 
   Widget _header(TyreViewModel tyre) {
-    return FutureBuilder<String>(
-      future: controller.getParentAccountName(),
-      builder: (context, snapshot) {
-        final parentName = snapshot.data ?? "Loading...";
-        return Container(
-          padding: const EdgeInsets.all(16),
-          color: Colors.white,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text("Selected parent account and Location"),
-              const SizedBox(height: 4),
-              Text(
-                "${selectController.parentAccountName.value} - ${selectController.locationName.value}",
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              const Divider(),
-              const SizedBox(height: 4),
-              const Text("Vehicle Id:"),
-              const SizedBox(height: 4),
-              Text(
-                tyre.vehicleNumber.toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 20),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Selected Parent Account & Location"),
+          const SizedBox(height: 4),
+          Text(
+            "${selectController.parentAccountName.value} - ${selectController.locationName.value}",
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-        );
-      },
+          const Divider(),
+          const Text("Vehicle Number:"),
+          const SizedBox(height: 4),
+          Text(
+            tyre.vehicleNumber ?? '-',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
     );
   }
 
@@ -110,7 +102,7 @@ class TyreView extends StatelessWidget {
         Tab(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Tread Depth(/32)"),
+            child: Text("Tread Depth"),
           ),
         ),
         Tab(
@@ -125,50 +117,61 @@ class TyreView extends StatelessWidget {
 
   Widget _row(String title, String value, {String? subvalue}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title),
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 13)),
           const SizedBox(height: 3),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: Text(
+                  value.isEmpty ? '-' : value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
                 ),
               ),
               if (subvalue != null)
                 Text(
-                  "$subvalue % Worn",
+                  "$subvalue% Worn",
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    overflow: TextOverflow.ellipsis,
+                    color: Colors.red,
                   ),
                 ),
             ],
           ),
+          const Divider(height: 16),
         ],
       ),
     );
   }
 
   Widget _identificationTab(TyreViewModel tyre) {
+    String fmtDate(DateTime? d) {
+      if (d == null) return '-';
+      return "${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}";
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Tire Serial Number", tyre.tireSerialNo.toString()),
-        _row("Enter Brand Number", tyre.brandNo.toString()),
-        _row("Registered Date", tyre.registeredDate.toString()),
-        _row("Evaluation Number", tyre.evaluationNo.toString()),
-        _row("Purchase Order Number", tyre.purchaseCost.toString()),
-        _row("Lot Number", tyre.lotNo.toString()),
+        _row("Tire Serial Number", tyre.tireSerialNo ?? '-'),
+        _row("Brand Number", tyre.brandNo ?? '-'),
+        _row("Registered Date", fmtDate(tyre.registeredDate)),
+        _row("Evaluation Number", tyre.evaluationNo ?? '-'),
+        _row("Purchase Order Number", tyre.poNo ?? '-'),
+        _row("Lot Number", tyre.lotNo ?? '-'),
         _row("Disposition", controller.getDispositionName(tyre.dispositionId)),
         _row("Status", controller.getTireStatusName(tyre.tireStatusId)),
         _row("Tracking Method", controller.getTrackingMethod(tyre.mileageType)),
+        _row("Wheel Position", tyre.wheelPosition ?? '-'),
+        _row("Current Hours", _fmt(tyre.currentHours)),
+        _row("Current Miles", _fmt(tyre.currentMiles)),
       ],
     );
   }
@@ -181,7 +184,7 @@ class TyreView extends StatelessWidget {
           "Manufacturer",
           controller.getManufacturerName(tyre.manufacturerId ?? 0),
         ),
-        _row("Tyre Size", controller.getTireSizeName(tyre.sizeId ?? 0)),
+        _row("Tire Size", controller.getTireSizeName(tyre.sizeId ?? 0)),
         _row("Type", controller.getTypeName(tyre.typeId ?? 0)),
         _row(
           "Star Rating",
@@ -193,40 +196,44 @@ class TyreView extends StatelessWidget {
           "Load Rating",
           controller.getLoadRatingName(tyre.loadRatingId ?? 0),
         ),
+        _row(
+          "Speed Rating",
+          controller.getSpeedRatingName(tyre.speedRatingId ?? 0),
+        ),
       ],
     );
   }
 
   Widget _treadDepthTab(TyreViewModel tyre) {
-    int usd1 =
-        ((1 -
-                    (tyre.outsideTread! - tyre.removeAt!) /
-                        (tyre.originalTread! - tyre.removeAt!)) *
-                100)
-            .round();
+    String worn(double? tread) {
+      final orig = tyre.originalTread ?? 0;
+      final remove = tyre.removeAt ?? 0;
+      if (orig <= remove || tread == null) return '0';
+      final pct = ((1 - (tread - remove) / (orig - remove)) * 100).round();
+      return pct.clamp(0, 100).toString();
+    }
 
-    int usd2 =
-        ((1 -
-                    (tyre.insideTread! - tyre.removeAt!) /
-                        (tyre.originalTread! - tyre.removeAt!)) *
-                100)
-            .round();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Original Tread", tyre.originalTread.toString()),
-        _row("Remove At", tyre.removeAt.toString()),
-        _row("Purchase Tread", tyre.purchasedTread.toString()),
+        _row("Original Tread", _fmt(tyre.originalTread)),
+        _row("Remove At", _fmt(tyre.removeAt)),
+        _row("Purchased Tread", _fmt(tyre.purchasedTread)),
         _row(
-          "Outside(a)",
-          tyre.outsideTread.toString(),
-          subvalue: usd1.toString(),
+          "Outside Tread",
+          _fmt(tyre.outsideTread),
+          subvalue: worn(tyre.outsideTread),
         ),
         _row(
-          "Inside(c)",
-          tyre.insideTread.toString(),
-          subvalue: usd2.toString(),
+          "Inside Tread",
+          _fmt(tyre.insideTread),
+          subvalue: worn(tyre.insideTread),
         ),
+        _row("Middle Tread", _fmt(tyre.middleTread)),
+        _row("Current Tread Depth", _fmt(tyre.currentTreadDepth)),
+        _row("% Worn", "${_fmt(tyre.percentageWorn)}%"),
+        _row("Recommended Pressure", _fmt(tyre.recommendedPressure)),
+        _row("Current Pressure", _fmt(tyre.currentPressure)),
       ],
     );
   }
@@ -235,20 +242,24 @@ class TyreView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Purchase Cost", tyre.purchaseCost.toString()),
-        _row("Casing Value", tyre.casingValue.toString()),
+        _row("Purchase Cost", _fmt(tyre.purchaseCost)),
+        _row("Casing Value", _fmt(tyre.casingValue)),
         _row("Fill Type", controller.getFillTypeName(tyre.fillTypeId ?? 0)),
-        // _row("Fill Type", tyre.fillTypeId.toString()),
-        _row("Fill Cost", tyre.fillCost.toString()),
-        _row("Number Of Repairs", tyre.repairCount.toString()),
-        _row("Repair Cost", tyre.repairCost.toString()),
-        _row("Number of Retreads", tyre.retreadCount.toString()),
-        _row("Retread Cost", tyre.retreadCost.toString()),
-        _row("Warranty Adjustment", tyre.warrantyAdjustment.toString()),
-        _row("Cost Adjustment", tyre.costAdjustment.toString()),
-        _row("Sold Amount", tyre.soldAmount.toString()),
-        _row("Net Cost", tyre.netCost.toString()),
+        _row("Fill Cost", _fmt(tyre.fillCost)),
+        _row("Number of Repairs", (tyre.repairCount ?? 0).toString()),
+        _row("Repair Cost", _fmt(tyre.repairCost)),
+        _row("Number of Retreads", (tyre.retreadCount ?? 0).toString()),
+        _row("Retread Cost", _fmt(tyre.retreadCost)),
+        _row("Warranty Adjustment", _fmt(tyre.warrantyAdjustment)),
+        _row("Cost Adjustment", _fmt(tyre.costAdjustment)),
+        _row("Sold Amount", _fmt(tyre.soldAmount)),
+        _row("Net Cost", _fmt(tyre.netCost)),
       ],
     );
+  }
+
+  String _fmt(num? v) {
+    if (v == null) return '-';
+    return v % 1 == 0 ? v.toInt().toString() : v.toString();
   }
 }

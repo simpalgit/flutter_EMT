@@ -128,7 +128,7 @@ class HomeController extends GetxController {
         homeCount.value = dash;
         tyreCount.value = dash.totalTiresCount ?? 0;
         vehicleCount.value = dash.vehicleCount ?? 0;
-        print('✅ Dashboard counts synced with Website (Fixed)');
+        print(' Dashboard counts synced with Website (Fixed)');
       }
 
       final rawV = results[2] as List<Map<String, dynamic>>?;
@@ -138,7 +138,7 @@ class HomeController extends GetxController {
         if (homeCount.value == null) {
 
         }
-        print('✅ Vehicles list updated in Hive');
+        print(' Vehicles list updated in Hive');
       }
 
       final rawT = results[3] as List<Map<String, dynamic>>?;
@@ -147,7 +147,7 @@ class HomeController extends GetxController {
         if (homeCount.value == null) {
           tyreCount.value = Hive.box<String>('tires').length;
         }
-        print('✅ Tyres list updated in Hive');
+        print(' Tyres list updated in Hive');
       }
 
       MasterDataService().fetchMasterDataFromApi().then((fresh) {
@@ -156,7 +156,7 @@ class HomeController extends GetxController {
 
       _loadPendingCount();
     } catch (e) {
-      print('⚠️ Background refresh ERROR: $e');
+      print(' Background refresh ERROR: $e');
     }
   }  void _loadPendingCount() {
     pendingCount.value = HiveService.getTotalPendingCount();
