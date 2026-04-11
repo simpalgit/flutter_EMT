@@ -238,6 +238,7 @@ class _Step2ViewState extends State<Step2View> {
                             item,
                             style: TextStyle(
                               fontSize: 18,
+                              color: isSelected ? Colors.red : Colors.black,
                               fontWeight: isSelected
                                   ? FontWeight.bold
                                   : FontWeight.normal,
@@ -260,7 +261,7 @@ class _Step2ViewState extends State<Step2View> {
                       child: const Text(
                         "Cancel",
                         style: TextStyle(
-                          color: Colors.black,
+                          color: Colors.red,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -276,7 +277,7 @@ class _Step2ViewState extends State<Step2View> {
                       child: const Text(
                         "OK",
                         style: TextStyle(
-                          color: Colors.black,
+                          color: Colors.red,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -411,7 +412,7 @@ class _Step2ViewState extends State<Step2View> {
                               child: Text(
                                 "Cancel",
                                 style: TextStyle(
-                                  color: Colors.black,
+                                  color: Colors.red,
                                   fontSize: 16,
                                 ),
                               ),
@@ -434,7 +435,7 @@ class _Step2ViewState extends State<Step2View> {
                                 "OK",
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.black,
+                                  color: Colors.red,
                                   fontSize: 16,
                                 ),
                               ),

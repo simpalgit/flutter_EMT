@@ -11,7 +11,7 @@ class UserManagementListService {
       final response = await ApiService.getApi(
         endpoint: ApiConstants.getAllUserList,
       );
-      if (response['model'] != null || response['model'].length > 0) {
+      if (response['model'] != null && response['model'].length > 0) {
         final result = (response['model'] as List)
             .map((e) => UserlListModel.fromJson(e))
             .toList();

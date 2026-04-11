@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/views/inspect_tyre_view.dart';
+import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/search_tyre_vehicle/vehicle_item_model.dart';
 import 'package:emtrack/search_tyre_vehicle/tire_item_model.dart';
 import 'package:emtrack/search_tyre_vehicle/search_api_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
-
-import '../inspection/vehicle_inspe_model.dart';
 
 class SearchVehicleTyreController extends GetxController {
   final SearchApi api = SearchApi();
@@ -152,8 +151,6 @@ class SearchVehicleTyreController extends GetxController {
   //     }
   //   }
   // }
-
-
 
   void selectItem(dynamic item) {
     if (selectedTab.value == 0) {

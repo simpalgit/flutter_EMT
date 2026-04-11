@@ -37,7 +37,7 @@ class Step1View extends StatelessWidget {
             "Identification Details",
             style: TextStyle(
               fontSize: 20,
-              color: Colors.black,
+              color: Colors.red,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -288,7 +288,7 @@ class Step1View extends StatelessWidget {
                         colorScheme: const ColorScheme.light(
                           primary: Colors.red,
                           onPrimary: Colors.white,
-                          onSurface: Colors.black,
+                          onSurface: Colors.red,
                         ),
                       ),
                       child: CalendarDatePicker(
@@ -753,7 +753,7 @@ class Step1View extends StatelessWidget {
                                       fontSize: 16,
                                       color: isSelected
                                           ? selectedColor
-                                          : Colors.black,
+                                          : Colors.red,
                                       fontWeight: isSelected
                                           ? FontWeight.w600
                                           : FontWeight.normal,

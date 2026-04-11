@@ -74,7 +74,12 @@ class UserManagementService {
       _checkApiError(assignroleResponse, "Role Assignment Failed");
 
       /// ================= SUCCESS =================
-      Get.snackbar("Success", "Registration Completed Successfully");
+      Get.snackbar(
+        "Success",
+        "Registration Completed Successfully",
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
       Get.offAllNamed(AppPages.HOME);
 
       return true;

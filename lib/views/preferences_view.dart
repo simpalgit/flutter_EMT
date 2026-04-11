@@ -128,7 +128,7 @@ class PreferencesView extends GetView<PreferencesController> {
                                               country.countryId
                                           ? const Icon(
                                               Icons.check,
-                                              color: Colors.green,
+                                              color: Colors.red,
                                             )
                                           : null,
                                       onTap: () {
@@ -217,7 +217,7 @@ class PreferencesView extends GetView<PreferencesController> {
                           dense: true,
                           title: Text(e),
                           trailing: tempValue.value == e
-                              ? const Icon(Icons.check, color: Colors.green)
+                              ? const Icon(Icons.check, color: Colors.red)
                               : null,
                           onTap: () {
                             tempValue.value = e;
@@ -259,7 +259,7 @@ class PreferencesView extends GetView<PreferencesController> {
                             Get.back(); // ❌ Cancel → no change
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.black,
+                            foregroundColor: Colors.red,
                             shape: const RoundedRectangleBorder(
                               borderRadius: BorderRadius.only(
                                 bottomLeft: Radius.circular(12),
@@ -277,7 +277,7 @@ class PreferencesView extends GetView<PreferencesController> {
                             Get.back();
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.black,
+                            foregroundColor: Colors.red,
                             shape: const RoundedRectangleBorder(
                               borderRadius: BorderRadius.only(
                                 bottomRight: Radius.circular(12),
