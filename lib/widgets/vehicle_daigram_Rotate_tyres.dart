@@ -11,19 +11,20 @@ class VehicleDiagramRotateTyres extends StatefulWidget {
       _VehicleDiagramRotateTyresState();
 }
 
-/// ================= TYRE STATE =================
-
-class _VehicleDiagramRotateTyresState extends State<VehicleDiagramRotateTyres> {
-  /// ================= BUILD =================
-
+class _VehicleDiagramRotateTyresState
+    extends State<VehicleDiagramRotateTyres> {
   @override
   Widget build(BuildContext context) {
+    final controller = TyreRotationController.instance;
+    final totalSlots = controller.tyres.length;
+    final axleCount = (totalSlots / 2).ceil();
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         const SizedBox(height: 24),
 
-        /// L R
+        // L R labels
         const Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -35,7 +36,6 @@ class _VehicleDiagramRotateTyresState extends State<VehicleDiagramRotateTyres> {
                 color: Colors.blue,
               ),
             ),
-            SizedBox(width: 170),
             Text(
               'R',
               style: TextStyle(
@@ -49,65 +49,66 @@ class _VehicleDiagramRotateTyresState extends State<VehicleDiagramRotateTyres> {
 
         const SizedBox(height: 14),
 
-        /// AXLE 1
-        _axle(axleNo: '1', leftIndex: 0, rightIndex: 1),
-
-        const SizedBox(height: 26),
-
-        /// AXLE 2
-        _axle(axleNo: '2', leftIndex: 2, rightIndex: 3),
+        // ✅ Dynamic axles
+        for (int i = 0; i < axleCount; i++) ...[
+          _axle(
+            axleNo: '${i + 1}',
+            leftIndex: i * 2,
+            rightIndex: i * 2 + 1,
+            totalSlots: totalSlots,
+          ),
+          if (i < axleCount - 1) const SizedBox(height: 26),
+        ],
       ],
     );
   }
-
-  /// ================= AXLE =================
 
   Widget _axle({
     required String axleNo,
     required int leftIndex,
     required int rightIndex,
+    required int totalSlots,
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _tyreSlot(leftIndex),
+        leftIndex < totalSlots ? _tyreSlot(leftIndex) : _emptyTyre(),
         _axleCenter(axleNo),
-        _tyreSlot(rightIndex),
+        rightIndex < totalSlots ? _tyreSlot(rightIndex) : _emptyTyre(),
       ],
     );
   }
 
   Widget _tyreSlot(int index) {
     final controller = TyreRotationController.instance;
+
+    // ✅ Bounds check
+    if (index >= controller.tyres.length) return _emptyTyre();
+
     final data = controller.tyres[index];
 
     return DragTarget<TyreDragData>(
       onWillAccept: (drag) => drag != null && drag.slotIndex != index,
       onAccept: (drag) {
         setState(() {
-          final controller = TyreRotationController.instance;
+          final c = TyreRotationController.instance;
 
-          /// From buffer
+          // From buffer
           if (drag.slotIndex == -1) {
-            controller.placeFromBuffer(index);
+            c.placeFromBuffer(index);
             return;
           }
 
-          /// Swap
-          if (controller.tyres[index] != null) {
-            controller.swapTyres(drag.slotIndex, index);
-          }
-          /// Move
-          else {
-            controller.moveTyre(drag.slotIndex, index);
+          // Swap or Move
+          if (c.tyres[index] != null) {
+            c.swapTyres(drag.slotIndex, index);
+          } else {
+            c.moveTyre(drag.slotIndex, index);
           }
         });
       },
-
       builder: (context, candidateData, rejectedData) {
-        if (data == null) {
-          return _emptyTyre();
-        }
+        if (data == null) return _emptyTyre();
 
         return Draggable<TyreDragData>(
           data: TyreDragData(diagramIndex: 0, slotIndex: index),
@@ -121,8 +122,6 @@ class _VehicleDiagramRotateTyresState extends State<VehicleDiagramRotateTyres> {
       },
     );
   }
-
-  /// ================= TYRE UI =================
 
   Widget _tyreUI(d, {bool dragging = false}) {
     return Column(
@@ -168,11 +167,11 @@ class _VehicleDiagramRotateTyresState extends State<VehicleDiagramRotateTyres> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.grey, width: 2),
       ),
-      child: const Center(child: Icon(Icons.open_with, color: Colors.grey)),
+      child: const Center(
+        child: Icon(Icons.open_with, color: Colors.grey),
+      ),
     );
   }
-
-  /// ================= SMALL UI HELPERS =================
 
   Widget _serial(String text) {
     return Container(
@@ -235,5 +234,3 @@ class _VehicleDiagramRotateTyresState extends State<VehicleDiagramRotateTyres> {
     );
   }
 }
-
-/// ================= MODEL =================

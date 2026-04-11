@@ -15,8 +15,8 @@ class AccountAccountVehicleModel {
       accountName: json['accountName'],
       locationList: json['locationList'] != null
           ? (json['locationList'] as List)
-                .map((e) => LocationModel.fromJson(e))
-                .toList()
+          .map((e) => LocationModel.fromJson(e))
+          .toList()
           : [],
     );
   }
@@ -42,8 +42,8 @@ class LocationModel {
       tireCount: json['tireCount'],
       vehicleList: json['vehicleList'] != null
           ? (json['vehicleList'] as List)
-                .map((e) => AccountVehicleModel.fromJson(e))
-                .toList()
+          .map((e) => AccountVehicleModel.fromJson(e))
+          .toList()
           : [],
     );
   }
@@ -60,8 +60,8 @@ class AccountVehicleModel {
   double? currentMiles;
   String? lastRead;
   String? assetNumber;
-  int? tireCount; // ← ADD TIRE COUNT
-  int? locationId; // ← ADD THIS
+  int? tireCount;
+  int? locationId;
 
   AccountVehicleModel({
     this.vehicleId,
@@ -74,42 +74,48 @@ class AccountVehicleModel {
     this.currentMiles,
     this.lastRead,
     this.assetNumber,
-    this.tireCount, // ← ADD TIRE COUNT
-    this.locationId, // ← ADD THIS
+    this.tireCount,
+    this.locationId,
   });
 
   factory AccountVehicleModel.fromJson(Map<String, dynamic> json) {
     return AccountVehicleModel(
-      vehicleId: json['vehicleId'],
-      vehicleNumber: json['vehicleNumber'],
-      typeName: json['typeName'],
-      modelName: json['modelName'],
-      axleConfig: json['axleConfig'],
-      manufacturerName: json['manufacturerName'],
+      vehicleId:        json['vehicleId'],
+      vehicleNumber:    json['vehicleNumber'],
+      typeName:         json['typeName'],
+      modelName:        json['modelName'],
+      axleConfig:       json['axleConfig'],
+
+      manufacturerName: json['manufacturerName'] ?? json['manufacturer'],
+
       currentHours: (json['currentHours'] ?? 0).toDouble(),
       currentMiles: (json['currentMiles'] ?? 0).toDouble(),
-      lastRead: json['lastRead'],
-      assetNumber: json['assetNumber'],
-      tireCount: json['tireCount'], // ← ADD TIRE COUNT FROM API
-      locationId: json['locationId'], // ← ADD THIS
+      lastRead:     json['lastRead'],
+
+      assetNumber: json['assetNumber'] ?? json['vehicleIcon'],
+
+      tireCount:  json['tireCount'] ?? json['installedTireCount'],
+
+      locationId: json['locationId'],
     );
   }
 
-  // ← ADD THIS ENTIRE METHOD
   Map<String, dynamic> toJson() {
     return {
-      'vehicleId': vehicleId,
-      'vehicleNumber': vehicleNumber,
-      'typeName': typeName,
-      'modelName': modelName,
-      'axleConfig': axleConfig,
-      'manufacturerName': manufacturerName,
-      'currentHours': currentHours,
-      'currentMiles': currentMiles,
-      'lastRead': lastRead,
-      'assetNumber': assetNumber,
-      'tireCount': tireCount, // ← ADD TIRE COUNT
-      'locationId': locationId,
+      'vehicleId':         vehicleId,
+      'vehicleNumber':     vehicleNumber,
+      'typeName':          typeName,
+      'modelName':         modelName,
+      'axleConfig':        axleConfig,
+      'manufacturerName':  manufacturerName,
+      'manufacturer':      manufacturerName,
+      'currentHours':      currentHours,
+      'currentMiles':      currentMiles,
+      'lastRead':          lastRead,
+      'assetNumber':       assetNumber,
+      'vehicleIcon':       assetNumber,
+      'tireCount':         tireCount,
+      'installedTireCount': tireCount,
+      'locationId':        locationId,
     };
-  }
-}
+  }}

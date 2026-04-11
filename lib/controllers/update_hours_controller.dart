@@ -32,11 +32,13 @@ class UpdateHoursController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    vehicleModel = Get.arguments as VehicleInspectionModel?;
+
+    final args = Get.arguments;
 
     String currentDate = DateFormat("dd/MM/yyyy").format(DateTime.now());
 
-    if (vehicleModel != null) {
+    if (args is VehicleInspectionModel) {
+      vehicleModel = args;
       vehicleId.value = vehicleModel!.vehicleId ?? 0;
       lastRecordedHours.value = vehicleModel!.lastRecordedHours ?? 0.0;
       lastRecordedMiles.value = vehicleModel!.lastRecordedMiles ?? 0.0;
@@ -47,7 +49,29 @@ class UpdateHoursController extends GetxController {
       updateHoursController.clear();
       surveyDateController.text = currentDate;
       vehicleIdCtrl.text = vehicleId.value.toString();
+    } else if (args is int) {
+      vehicleId.value = args;
+      surveyDate.value = currentDate;
+      surveyDateController.text = currentDate;
+      vehicleIdCtrl.text = args.toString();
+
+      try {
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final inspeCtrl = Get.find<VehicleInspeController>();
+          vehicleModel = inspeCtrl.model;
+          if (vehicleModel != null) {
+            lastRecordedHours.value = vehicleModel!.lastRecordedHours ?? 0.0;
+            lastRecordedMiles.value = vehicleModel!.lastRecordedMiles ?? 0.0;
+            lastRecordedDate.value = formatDate(vehicleModel!.lastRecordedDate);
+            vehicleNumber.value = vehicleModel!.vehicleNumber ?? '';
+          }
+        }
+      } catch (e) {
+        print("⚠️ Could not read VehicleInspeController: $e");
+      }
     }
+
+    print("✅ UpdateHoursController init — vehicleId=${vehicleId.value}");
   }
 
   void pickSurveyDate(BuildContext context) async {
@@ -70,15 +94,10 @@ class UpdateHoursController extends GetxController {
       surveyDateController.text = formatted;
       surveyDate.value = formatted;
     } else if (result != null && result.isClear) {
-      // Clear the date
       surveyDateController.text = "";
       surveyDate.value = "";
     }
   }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // ✅ SUBMIT — Offline-first
-  // ════════════════════════════════════════════════════════════════════════════
 
   Future<void> submitUpdateHours() async {
     loading.value = true;
@@ -87,6 +106,11 @@ class UpdateHoursController extends GetxController {
       final error = validateHours();
       if (error != null) {
         updateHoursError.value = error;
+        return;
+      }
+
+      if (vehicleId.value == 0) {
+        Get.snackbar("Error", "Invalid Vehicle ID. Please go back and retry.");
         return;
       }
 
@@ -116,18 +140,15 @@ class UpdateHoursController extends GetxController {
 
       final payload = model.toJson();
 
-      // ── Internet check ────────────────────────────────────────────────────
       final conn = await Connectivity().checkConnectivity();
 
       if (conn == ConnectivityResult.none) {
-        // Offline — queue mein save karo
         await LocalDatabaseService.addPendingOperation(
           opType: 'update_hours',
           payload: payload,
           endpoint: '/api/Inspection/UpdateHoursForVehicle',
         );
 
-        // Local mein hours update karo taaki UI reflect kare
         _updateLocalVehicleHours(vehicleId.value, updatedHours);
 
         Get.snackbar(
@@ -139,12 +160,10 @@ class UpdateHoursController extends GetxController {
           duration: const Duration(seconds: 3),
         );
 
-        // Navigate to vehicle inspection screen
-        Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);
+        Get.back(result: updatedHours);
         return;
       }
 
-      // ── Online — API call ─────────────────────────────────────────────────
       final result = await updateHoursService.submitUpdate(model);
 
       if (result) {
@@ -157,17 +176,10 @@ class UpdateHoursController extends GetxController {
           duration: const Duration(seconds: 3),
         );
 
-        try {
-          final vehicleController = Get.find<VehicleInspeController>();
-          await vehicleController.fetchInspectionData();
-        } catch (e) {
-          print("VehicleInspeController not found: $e");
-        }
+        _updateLocalVehicleHours(vehicleId.value, updatedHours);
 
-        // Navigate to vehicle inspection screen
-        Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);
+        Get.back(result: updatedHours);
       } else {
-        // API fail — queue mein daalo
         await LocalDatabaseService.addPendingOperation(
           opType: 'update_hours',
           payload: payload,
@@ -182,8 +194,7 @@ class UpdateHoursController extends GetxController {
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
         );
-        // Navigate to vehicle inspection screen
-        Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);
+        Get.back(result: updatedHours);
       }
     } catch (e) {
       print("❌ submitUpdateHours error: $e");
@@ -193,12 +204,12 @@ class UpdateHoursController extends GetxController {
     }
   }
 
-  // ── Local vehicle hours update karo (vehicles table mein) ────────────────
   void _updateLocalVehicleHours(int vId, double hours) {
     try {
-      // VehicleInspeController mein live update karo
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
+        ctrl.hours.value = hours.toString();
+        ctrl.hoursCtrl.text = hours.toString();
         ctrl.inspectionResponse.update((val) {
           if (val?.model != null) {
             val!.model!.lastRecordedHours = hours;
@@ -209,10 +220,6 @@ class UpdateHoursController extends GetxController {
       print("⚠️ _updateLocalVehicleHours: $e");
     }
   }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // 🔍 VALIDATION
-  // ════════════════════════════════════════════════════════════════════════════
 
   String? validateHours() {
     if (updateHoursController.text.trim().isEmpty) {
@@ -234,14 +241,12 @@ class UpdateHoursController extends GetxController {
       return DateFormat("dd/MM/yyyy").format(DateTime.parse(apiDate));
     } catch (_) {}
     try {
-      return DateFormat(
-        "dd/MM/yyyy",
-      ).format(DateFormat("MM/dd/yyyy").parse(apiDate));
+      return DateFormat("dd/MM/yyyy")
+          .format(DateFormat("MM/dd/yyyy").parse(apiDate));
     } catch (_) {}
     try {
-      return DateFormat(
-        "dd/MM/yyyy",
-      ).format(DateFormat("dd/MM/yyyy").parse(apiDate));
+      return DateFormat("dd/MM/yyyy")
+          .format(DateFormat("dd/MM/yyyy").parse(apiDate));
     } catch (_) {}
     return apiDate;
   }

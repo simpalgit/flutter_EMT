@@ -2,14 +2,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SecureStorage {
   static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true), // ✅ Android pe fast
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
 
-  // ✅ In-memory cache — ek baar read, baad mein cache se lo
   static Map<String, String?> _cache = {};
   static bool _cacheLoaded = false;
 
-  // ✅ App start pe ek baar SAARI values ek saath load karo
   static Future<void> loadAll() async {
     if (_cacheLoaded) return;
     try {
@@ -22,10 +20,8 @@ class SecureStorage {
     }
   }
 
-  // ✅ Cache se instant read — 0ms
   static String? _get(String key) => _cache[key];
 
-  // ✅ Write — storage + cache dono update
   static Future<void> _write(String key, String value) async {
     _cache[key] = value;
     await _storage.write(key: key, value: value);
@@ -159,6 +155,26 @@ class SecureStorage {
   static Future<void> savePreference(String key, String value) async =>
       _prefs[key] = value;
   static Future<String?> getPreference(String key) async => _prefs[key];
+
+  static Future<void> saveDashboardCounts({
+    required int vehicleCount,
+    required int tyreCount,
+  }) async {
+    await Future.wait([
+      _write('dashboard_vehicle_count', vehicleCount.toString()),
+      _write('dashboard_tyre_count',    tyreCount.toString()),
+    ]);
+  }
+
+  static int? getLastVehicleCount() {
+    final v = _get('dashboard_vehicle_count');
+    return v != null ? int.tryParse(v) : null;
+  }
+
+  static int? getLastTyreCount() {
+    final v = _get('dashboard_tyre_count');
+    return v != null ? int.tryParse(v) : null;
+  }
 
   // ─── CLEAR ALL ───
   static Future<void> clearAll() async {
