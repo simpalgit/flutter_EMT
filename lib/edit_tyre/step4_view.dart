@@ -231,7 +231,7 @@ class Step4View extends StatelessWidget {
                           "INR",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                            color: Colors.red,
                           ),
                         ),
                       ),

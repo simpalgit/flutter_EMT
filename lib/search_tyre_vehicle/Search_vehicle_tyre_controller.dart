@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/views/inspect_tyre_view.dart';
+import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/search_tyre_vehicle/vehicle_item_model.dart';
 import 'package:emtrack/search_tyre_vehicle/tire_item_model.dart';
 import 'package:emtrack/search_tyre_vehicle/search_api_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
-
-import '../inspection/vehicle_inspe_model.dart';
 
 class SearchVehicleTyreController extends GetxController {
   final SearchApi api = SearchApi();
@@ -113,7 +112,9 @@ class SearchVehicleTyreController extends GetxController {
       visibleList.value = searchText.value.isEmpty
           ? tyres
           : tyres
-                .where((t) => t.tireSerialNo.toString().contains(searchText.value))
+                .where(
+                  (t) => t.tireSerialNo.toString().contains(searchText.value),
+                )
                 .toList();
     }
   }
@@ -153,12 +154,29 @@ class SearchVehicleTyreController extends GetxController {
   //   }
   // }
 
-
-
   void selectItem(dynamic item) {
     if (selectedTab.value == 0) {
+      final vehicle = item as VehicleItem;
+
+      if (!recentVehicles.any((e) => e.vehicleId == vehicle.vehicleId)) {
+        recentVehicles.add(vehicle);
+        _saveRecentVehicles();
+      }
+
+      if (!_isNavigating) {
+        _isNavigating = true;
+        Get.to(
+          () => VehicleInspeView(),
+          arguments: vehicle.vehicleId,
+        )?.then((_) => _isNavigating = false);
+      }
     } else {
-      final tyre = item;
+      final tyre = item as TireItem;
+
+      if (!recentTyres.any((e) => e.tireId == tyre.tireId)) {
+        recentTyres.add(tyre);
+        _saveRecentTyres();
+      }
 
       if (!_isNavigating) {
         _isNavigating = true;
@@ -166,12 +184,14 @@ class SearchVehicleTyreController extends GetxController {
         final passingData = InstalledTire(
           tireId: tyre.tireId,
           tireSerialNo: tyre.tireSerialNo,
-
+          wheelPosition: tyre.wheelPosition,
           vehicleId: 0,
         );
 
-        Get.to(() => InspectTyreView(), arguments: passingData)
-            ?.then((_) => _isNavigating = false);
+        Get.to(
+          () => InspectTyreView(),
+          arguments: passingData,
+        )?.then((_) => _isNavigating = false);
       }
     }
   }

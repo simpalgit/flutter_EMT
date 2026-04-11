@@ -129,26 +129,37 @@ class LoginView extends StatelessWidget {
                       SizedBox(height: 20),
 
                       Obx(
-                            () => InkWell(
+                        () => InkWell(
                           onTap: auth.isLoading.value
                               ? null
                               : () async {
-                            if (!_formKey.currentState!.validate()) return;
-                            await auth.login(_userCtrl.text.trim(), _passCtrl.text.trim());
-                          },
+                                  if (!_formKey.currentState!.validate())
+                                    return;
+                                  await auth.login(
+                                    _userCtrl.text.trim(),
+                                    _passCtrl.text.trim(),
+                                  );
+                                },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 20,
+                            ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(5),
-                              color:Colors.black,
+                              color: Colors.red,
                             ),
                             child: const Text(
                               "Login",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
-                      ),                    ],
+                      ),
+                    ],
                   ),
                 ),
               ),

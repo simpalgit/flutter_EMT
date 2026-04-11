@@ -230,7 +230,7 @@ class _Step2ViewState extends State<Step2View> {
                                             style: TextStyle(
                                               color: isSelected
                                                   ? Colors.red
-                                                  : Colors.black,
+                                                  : Colors.red,
                                             ),
                                           ),
                                           trailing: isSelected
@@ -413,7 +413,7 @@ class _Step2ViewState extends State<Step2View> {
                                             style: TextStyle(
                                               color: isSelected
                                                   ? Colors.red
-                                                  : Colors.black,
+                                                  : Colors.red,
                                             ),
                                           ),
                                           trailing: isSelected
@@ -612,7 +612,7 @@ class _Step2ViewState extends State<Step2View> {
 
                                 /// ✅ CHECK (RED)
                                 if (isSelected)
-                                  const Icon(Icons.check, color: Colors.orange),
+                                  const Icon(Icons.check, color: Colors.red),
                               ],
                             ),
                           ),

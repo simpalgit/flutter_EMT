@@ -235,7 +235,7 @@ class _Step3ViewState extends State<Step3View> {
                       ? "100% worn"
                       : "${percent.toInt()}% worn",
                   suffixStyle: const TextStyle(
-                    color: Colors.black, // ALWAYS BLACK
+                    color: Colors.red, // ALWAYS RED
                     fontWeight: FontWeight.bold,
                   ),
                 ),

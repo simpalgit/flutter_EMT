@@ -144,24 +144,21 @@ class GrandparentAccountView extends StatelessWidget {
               children: [
                 Expanded(
                   child: Obx(
-                        () => _bottomButtons(
+                    () => _bottomButtons(
                       onNext: c.grandparentName.value.trim().isEmpty
                           ? null
                           : () {
-                        if (c.createFormKey.currentState!.validate()) {
-                          c.createGrandparent();
-                        }
-                      },
+                              if (c.createFormKey.currentState!.validate()) {
+                                c.createGrandparent();
+                              }
+                            },
                       nextText: "Save",
                     ),
                   ),
                 ),
                 const SizedBox(width: 15),
                 Expanded(
-                  child: _bottomButtons(
-                    onNext: c.next,
-                    nextText: "Next",
-                  ),
+                  child: _bottomButtons(onNext: c.next, nextText: "Next"),
                 ),
               ],
             ),
@@ -169,7 +166,9 @@ class GrandparentAccountView extends StatelessWidget {
         ),
       ),
     );
-  }  Widget _assignAccount() {
+  }
+
+  Widget _assignAccount() {
     return Obx(
       () => Padding(
         padding: EdgeInsets.all(16),
@@ -237,14 +236,14 @@ class GrandparentAccountView extends StatelessWidget {
             child: OutlinedButton(
               onPressed: onPrevious,
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.red, width: 1),
+                side: const BorderSide(color: Colors.blue, width: 1),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
               child: const Text(
                 "PREVIOUS",
-                style: TextStyle(color: Colors.red),
+                style: TextStyle(color: Colors.blue),
               ),
             ),
           ),
