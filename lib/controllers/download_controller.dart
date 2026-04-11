@@ -54,6 +54,10 @@ class DownloadController extends GetxController {
       //  Step  Accounts + Locations cache
       _update(0.85, 'Finalising...');
       await _downloadAccountsAndLocations();
+
+      // ✅ Dashboard count cache — taaki home screen pe koi jump na ho
+      await _cacheDashboardCounts();
+
       _update(1.0, 'All done! ✓');
 
       //  Navigate to HOME
@@ -195,6 +199,22 @@ class DownloadController extends GetxController {
       await SecureStorage.saveLocation(id: '0', name: 'All Locations');
     } else {
       await SecureStorage.saveLocation(id: locs.first.locationId.toString(), name: locs.first.locationName);
+    }
+  }
+
+
+  Future<void> _cacheDashboardCounts() async {
+    try {
+      final dash = await HomeService.fetchReportDashboardHomeData();
+      if (dash != null) {
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: dash.vehicleCount    ?? 0,
+          tyreCount:    dash.totalTiresCount ?? 0,
+        );
+        print('✅ Dashboard counts cached: ${dash.vehicleCount} vehicles, ${dash.totalTiresCount} tyres');
+      }
+    } catch (e) {
+      print('⚠️ Dashboard cache: $e');
     }
   }
 

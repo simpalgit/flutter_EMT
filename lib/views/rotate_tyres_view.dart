@@ -20,8 +20,11 @@ class _RotateTyresViewState extends State<RotateTyresView> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
-        iconTheme: IconThemeData(color: Colors.white),
-        title: Text("Rotate Tyres", style: TextStyle(color: Colors.white)),
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          "Rotate Tyres",
+          style: TextStyle(color: Colors.white),
+        ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -31,27 +34,23 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Select Parent Account and Location:"),
-              Text(
-                "Daves Test-Daves Test",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-              ),
-
-              Divider(),
-              Text("Vehicle ID:"),
-              Text(
-                "#4032",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-              ),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  VehicleDiagramRotateTyres(),
-                  const SizedBox(width: 20),
-                  _centerBuffer(),
+                  Expanded(
+                    flex: 3,
+                    child: VehicleDiagramRotateTyres(),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 100,
+                    child: _centerBuffer(),
+                  ),
                 ],
               ),
-              SizedBox(height: 20),
+
+              const SizedBox(height: 20),
+
               Row(
                 children: [
                   _colorBox('N/I', Colors.grey.shade300),
@@ -67,55 +66,58 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                 'Tread Depth: (To) Outside (Ti) Inside (Tm) Middle\nPressure (P) Tyre Pressure',
                 textAlign: TextAlign.center,
               ),
-              SizedBox(height: 30),
+              const SizedBox(height: 30),
+
               InkWell(
                 onTap: () async {
                   final controller = TyreRotationController.instance;
-                  final ctx = context;
 
                   if (controller.bufferTyre != null) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          "Please place the tyre in a slot before saving",
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            "Please place the tyre in a slot before saving",
+                          ),
+                          backgroundColor: Colors.red,
                         ),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
+                      );
+                    }
                     return;
                   }
 
-                  // Show loading indicator
+                  if (!mounted) return;
+
+                  // Show loading dialog
                   showDialog(
-                    context: ctx,
+                    context: context,
                     barrierDismissible: false,
-                    builder: (context) => const Center(
+                    builder: (_) => const Center(
                       child: CircularProgressIndicator(color: Colors.white),
                     ),
                   );
 
-                  // Simulate save operation (replace with actual API call)
                   await Future.delayed(const Duration(seconds: 1));
 
-                  // Close loading dialog
-                  if (ctx.mounted) {
-                    Navigator.of(ctx).pop();
+                  if (mounted) {
+                    Navigator.of(context).pop(); // close loading
 
-                    ScaffoldMessenger.of(ctx).showSnackBar(
+                    ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text("Tyre rotation saved successfully!"),
                         backgroundColor: Colors.green,
                       ),
                     );
-                  }
 
-                  // Navigate to vehicle inspection screen
-                  Future.delayed(const Duration(milliseconds: 500), () {
-                    Get.offAllNamed('/vehicle-inspec-view');
-                  });
+                    await Future.delayed(const Duration(milliseconds: 300));
+
+                    if (mounted) {
+                      Get.back(result: true);
+                    }
+                  }
                 },
                 child: Container(
-                  padding: EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(8),
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: AppColors.buttonDanger,
@@ -132,17 +134,22 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   ),
                 ),
               ),
-              SizedBox(height: 11),
+
+              const SizedBox(height: 11),
+
               Center(
                 child: TextButton(
-                  onPressed: () => Get.offAllNamed('/vehicle-inspec-view'),
+                  onPressed: () {
+                    Get.back(result: false);
+                  },
                   child: Text(
                     "Cancel",
                     style: TextStyle(color: AppColors.buttonDanger),
                   ),
                 ),
               ),
-              SizedBox(height: 20),
+
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -166,14 +173,11 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
     return DragTarget<TyreDragData>(
       onWillAccept: (data) => controller.bufferTyre == null,
-
       onAccept: (data) {
         setState(() {
-          /// Move tyre from slot → buffer
           controller.moveToBuffer(data.slotIndex);
         });
       },
-
       builder: (context, candidateData, rejectedData) {
         final tyre = controller.bufferTyre;
 
@@ -188,30 +192,33 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           ),
           child: tyre != null
               ? Draggable<TyreDragData>(
-                  data: TyreDragData(
-                    diagramIndex: -1, // ⭐ means coming from buffer
-                    slotIndex: -1,
-                  ),
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: _bufferTyreUI(tyre, dragging: true),
-                  ),
-                  child: _bufferTyreUI(tyre),
-                )
+            data: TyreDragData(
+              diagramIndex: -1,
+              slotIndex: -1,
+            ),
+            feedback: Material(
+              color: Colors.transparent,
+              child: _bufferTyreUI(tyre, dragging: true),
+            ),
+            child: _bufferTyreUI(tyre),
+          )
               : Text.rich(
-                  TextSpan(
-                    text: "Rotate \n",
-                    style: const TextStyle(fontSize: 14, color: Colors.black),
-                    children: const [
-                      TextSpan(
-                        text: "Tire\n",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      TextSpan(text: "Position"),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
+            TextSpan(
+              text: "Rotate \n",
+              style: const TextStyle(
+                fontSize: 14,
+                color: Colors.black,
+              ),
+              children: const [
+                TextSpan(
+                  text: "Tire\n",
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+                TextSpan(text: "Position"),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
         );
       },
     );
@@ -263,15 +270,12 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text('P   ${d.p}', style: const TextStyle(color: Colors.white)),
-                Text(
-                  'To  ${d.to}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                Text(
-                  'Ti  ${d.ti}',
-                  style: const TextStyle(color: Colors.white),
-                ),
+                Text('P   ${d.p}',
+                    style: const TextStyle(color: Colors.white)),
+                Text('To  ${d.to}',
+                    style: const TextStyle(color: Colors.white)),
+                Text('Ti  ${d.ti}',
+                    style: const TextStyle(color: Colors.white)),
               ],
             ),
           ),

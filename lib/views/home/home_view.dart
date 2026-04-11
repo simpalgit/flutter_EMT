@@ -33,7 +33,7 @@ class _HomeViewState extends State<HomeView> {
 
     Future.delayed(Duration.zero, () async {
       final args = Get.arguments;
-      print("DEBUG: Home Arguments: $args");
+      print("DEBUG: Home Arguments: ${Get.arguments}");
 
       if (args == null || args["showSuccess"] != true) return;
 

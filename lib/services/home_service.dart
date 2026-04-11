@@ -72,10 +72,7 @@ class HomeService {
     }
   }
 
-  // ─── FETCH HOME DATA ─────────────────────────────────────────────────────────
-  // Server /api/Home kabhi plain GUID string deta hai (e.g. "8f9a513e-...")
-  // Jab plain string aaye tab SecureStorage se HomeModel build karo
-  // ─────────────────────────────────────────────────────────────────────────────
+
   static Future<HomeModel?> fetchHomeData() async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -106,7 +103,6 @@ class HomeService {
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body);
 
-        // ✅ Case 1: Plain GUID string — SecureStorage se HomeModel build karo
         if (decoded is String) {
           print(
             "⚠️ Home API returned plain GUID — building HomeModel from local storage",
@@ -114,7 +110,6 @@ class HomeService {
           return await _buildHomeModelFromLocal();
         }
 
-        // ✅ Case 2: Proper JSON Map
         if (decoded is Map<String, dynamic>) {
           final payload = decoded['data'] ?? decoded;
           if (payload is Map<String, dynamic>) {
@@ -132,7 +127,6 @@ class HomeService {
     }
   }
 
-  // ─── SecureStorage se HomeModel build karo ───────────────────────────────────
   static Future<HomeModel?> _buildHomeModelFromLocal() async {
     try {
       final accountName = await SecureStorage.getParentAccountName() ?? '';
@@ -195,7 +189,6 @@ class HomeService {
     }
   }
 
-  // ✅ FIX: timeStamp int 0 — float nahi
   static Future<int> fetchTyreCountByAccount(String parentAccountId) async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -229,13 +222,11 @@ class HomeService {
     }
   }
 
-  // ✅ FIX: timeStamp = 0 (int) in URL — float "0.0" se server 500 deta tha
   static Future<int> fetchVehicleCountByAccount(String parentAccountId) async {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) return 0;
 
-      // ✅ /0?timeStamp=0 — integer, float nahi
       final uri = Uri.parse(
         "${ApiConstants.baseUrl}/api/Vehicle/GetVehicleByUser/$parentAccountId/0?timeStamp=0",
       );
@@ -279,20 +270,17 @@ class HomeService {
 
       int? locationIdInt;
       if (getLocationId != null && getLocationId.isNotEmpty) {
-        // Extract first number from location string
         final match = RegExp(r'^(\d+)').firstMatch(getLocationId);
         if (match != null) {
           locationIdInt = int.tryParse(match.group(1)!);
         }
       }
 
-      // Debug: Print parameters to check what's being sent
-      print("🔍 Dashboard API Request:");
-      print("   Account IDs: $parentAccountId");
-      print("   Raw Location IDs: $getLocationId");
-      print("   Parsed Location ID: $locationIdInt");
+      // print("🔍 Dashboard API Request:");
+      // print("   Account IDs: $parentAccountId");
+      // print("   Raw Location IDs: $getLocationId");
+      // print("   Parsed Location ID: $locationIdInt");
 
-      // FIX: Server string expect karta hai, array nahi
       final Map<String, dynamic> requestBody = {
         "accountIds": parentAccountId ?? "0",
         "locationIds": (locationIdInt != null && locationIdInt > 0)
@@ -307,15 +295,14 @@ class HomeService {
         body: requestBody,
       );
 
-      // Debug: Print response
       print("📊 Dashboard API Response:");
       print("   Response: $resp");
 
       if (resp != null && resp['model'] != null) {
         final dashboard = DashboardModel.fromJson(resp["model"]);
-        print("✅ Dashboard Data:");
-        print("   Total Tires: ${dashboard.totalTiresCount}");
-        print("   Total Vehicles: ${dashboard.vehicleCount}");
+        // print("✅ Dashboard Data:");
+        // print("   Total Tires: ${dashboard.totalTiresCount}");
+        // print("   Total Vehicles: ${dashboard.vehicleCount}");
         return dashboard;
       } else {
         print("❌ No model data in response");

@@ -102,10 +102,7 @@ class AllVehicleListView extends StatelessWidget {
     );
   }
 
-  // 🚘 VEHICLE CARD (always show a default vehicle icon)
   Widget _buildVehicleImage() {
-    // assetNumber is not a URL; it’s just an identifier.
-    // Use the bundled PNG so we don’t run into Svg parsing/asset lookup issues.
     return Image.asset(
       'assets/images/IMG_Default.png',
       height: 70,
@@ -124,8 +121,8 @@ class AllVehicleListView extends StatelessWidget {
         margin: const EdgeInsets.all(10),
         shape: RoundedRectangleBorder(
           side: const BorderSide(
-            color: Colors.red, // border color
-            width: 1, // border width
+            color: Colors.red,
+            width: 1,
           ),
           borderRadius: BorderRadius.circular(12),
         ),
@@ -239,23 +236,20 @@ class AllVehicleListView extends StatelessWidget {
     );
   }
 
-  String formatAxleConfig(String value) {
-    // remove bracket part
+  String formatAxleConfig(String? value) {
+    if (value == null || value.isEmpty) return '';
     String result = value.replaceAll(RegExp(r'\s*\(.*?\)'), '');
 
-    // make Axles -> Axle
     result = result.replaceAll('Axles', 'Axle');
 
     return result.trim();
   }
 
-  // Calculate tire count from axle configuration
   int calculateTireCount(String? axleConfig) {
     if (axleConfig == null || axleConfig.isEmpty) return 0;
 
-    final config = axleConfig!; // Safe to use since we checked for null/empty
+    final config = axleConfig!;
 
-    // Extract number from axle config (e.g., "2 Axle 4 Tires")
     final RegExp regex = RegExp(r'(\d+)\s*Tires?');
     final match = regex.firstMatch(config);
 
@@ -263,7 +257,6 @@ class AllVehicleListView extends StatelessWidget {
       return int.tryParse(match.group(1) ?? '0') ?? 0;
     }
 
-    // Default calculation: 2 tires per axle
     final axleMatch = RegExp(r'(\d+)\s*Axle').firstMatch(config);
     if (axleMatch != null) {
       final axleCount = int.tryParse(axleMatch.group(1) ?? '0') ?? 0;
@@ -284,7 +277,7 @@ class AllVehicleListView extends StatelessWidget {
               child: InkWell(
                 onTap: () {
                   Get.to(
-                    () => VehicleInspeView(),
+                        () => VehicleInspeView(),
                     arguments: vehicle.vehicleId,
                   );
                 },
@@ -337,7 +330,7 @@ class AllVehicleListView extends StatelessWidget {
 
             /// 🔽 TYPE DROPDOWN
             Obx(
-              () => Column(
+                  () => Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -366,7 +359,7 @@ class AllVehicleListView extends StatelessWidget {
 
             /// 🔽 MAKE DROPDOWN
             Obx(
-              () => Column(
+                  () => Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -395,7 +388,7 @@ class AllVehicleListView extends StatelessWidget {
 
             /// 🔽 MODEL DROPDOWN
             Obx(
-              () => Column(
+                  () => Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -422,7 +415,6 @@ class AllVehicleListView extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            /// ✅ APPLY
             InkWell(
               onTap: () {
                 controller.applyFilter();
