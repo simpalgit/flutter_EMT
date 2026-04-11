@@ -23,58 +23,79 @@ class VehicleInspeController extends GetxController {
   RxString hours = ''.obs;
   RxBool isSubmitting = false.obs;
   RxBool showHourWarning = true.obs;
+
+  RxBool isInspectionLoading = true.obs;
+
   bool _isDisposed = false;
 
   Rxn<VehicleInspectionResponse> inspectionResponse =
-      Rxn<VehicleInspectionResponse>();
+  Rxn<VehicleInspectionResponse>();
 
   @override
   void onInit() {
     super.onInit();
-    var argVehicleId = Get.arguments;
-    vehicleId.value = argVehicleId.toString();
-    vehicleIdCtrl.text = argVehicleId.toString();
+    // ✅ Only use Get.arguments in onInit when called from VehicleInspeView
+    // VehicleView now calls initWithVehicleId() directly instead
+    final argVehicleId = Get.arguments;
+    if (argVehicleId != null) {
+      vehicleId.value = argVehicleId.toString();
+      vehicleIdCtrl.text = argVehicleId.toString();
+      fetchInspectionData();
+    }
+  }
+
+  // ✅ NEW: explicit init called from VehicleView so vehicleId is always correct
+  void initWithVehicleId(int id) {
+    vehicleId.value = id.toString();
+    vehicleIdCtrl.text = id.toString();
     fetchInspectionData();
   }
 
   Future<void> fetchInspectionData() async {
-    final response = await service.getInspectionRecord(vehicleId.value);
+    isInspectionLoading.value = true;
+    try {
+      final response = await service.getInspectionRecord(vehicleId.value);
 
-    if (response != null && response.didError == false) {
-      inspectionResponse.value = response;
-      model = response.model;
+      if (response != null && response.didError == false) {
+        inspectionResponse.value = response;
+        model = response.model;
 
-      tires.assignAll(model?.installedTires ?? []);
+        tires.assignAll(model?.installedTires ?? []);
 
-      print("Installed Tires Count: ${tires.length}");
-      for (var t in tires) {
-        print(
-          "Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}",
-        );
+        print("Installed Tires Count: ${tires.length}");
+        for (var t in tires) {
+          print("Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}");
+        }
+
+        if (!_isDisposed) {
+          commentsCtrl.text = model?.comments ?? "";
+          vehicleNumberCtrl.text = model!.vehicleNumber.toString();
+          hours.value = model?.lastRecordedHours?.toString() ?? "";
+          hoursCtrl.text = hours.value;
+        }
+
+        print("🔄 Refreshed Hours: ${hours.value}");
+        print("✅ Inspection data loaded");
+        print("VehicleId: ${model?.vehicleId}");
+        print("Hours: ${model?.lastRecordedHours}");
+        print("Date: ${model?.lastRecordedDate}");
+      } else {
+        // ✅ Backend 500 — clear response so UI shows fallback gracefully
+        inspectionResponse.value = null;
+        print("❌ Failed to load inspection data or didError = true");
       }
-
-      // Check if controllers are not disposed before using them
-      if (!_isDisposed) {
-        commentsCtrl.text = model?.comments ?? "";
-        vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-        hours.value = model?.lastRecordedHours?.toString() ?? "";
-        hoursCtrl.text = hours.value;
-      }
-
-      print("🔄 Refreshed Hours: ${hours.value}");
-      print("✅ Inspection data loaded");
-      print("VehicleId: ${model?.vehicleId}");
-      print("Hours: ${model?.lastRecordedHours}");
-      print("Date: ${model?.lastRecordedDate}");
-    } else {
-      print("❌ Failed to load inspection data or didError = true");
+    } catch (e) {
+      inspectionResponse.value = null;
+      print("❌ fetchInspectionData exception: $e");
+    } finally {
+      isInspectionLoading.value = false;
     }
   }
 
   void addInstalledTyreLocally(TyreModel tyreModel) {
     try {
       tires.removeWhere(
-        (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
+            (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
       final installedTire = InstalledTire(
@@ -98,9 +119,7 @@ class VehicleInspeController extends GetxController {
 
       tires.add(installedTire);
 
-      print(
-        "✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}",
-      );
+      print("✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}");
       print("📊 Total installed tires now: ${tires.length}");
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
@@ -158,7 +177,11 @@ class VehicleInspeController extends GetxController {
           "insideTread": tire.insideTread ?? 0.0,
           "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
           "currentPressure": tire.currentPressure ?? 0.0,
-          "pressureUnitId": tire.pressureType ?? 0,
+          // ✅ pressureUnitId must be int — pressureType is a string ("Hot","Cold","")
+          // Parse it if it's a numeric string, otherwise default to 0
+          "pressureUnitId": tire.pressureType is int
+              ? tire.pressureType
+              : int.tryParse(tire.pressureType?.toString() ?? '') ?? 0,
           "casingConditionId": tire.casingConditionId ?? 0,
           "wearConditionId": tire.wearConditionId ?? 0,
           "comments": commentsCtrl.text.trim(),
@@ -168,7 +191,8 @@ class VehicleInspeController extends GetxController {
           "wheelPosition": tire.wheelPosition ?? "",
           "mountedRimId": tire.mountedRimId ?? 0,
           "createdBy": parentAccountName ?? "",
-          "pressureType": tire.pressureType ?? "",
+          // ✅ pressureType is the string label ("Hot", "Cold", "")
+          "pressureType": tire.pressureType is int ? "" : (tire.pressureType?.toString() ?? ""),
           "hoursAdjustToTire": 0.0,
           "milesAdjustToTire": 0.0,
           "isMobInstall": false,
@@ -209,7 +233,7 @@ class VehicleInspeController extends GetxController {
 
   Future<void> goToUpdateHours() async {
     final result = await Get.to(
-      () => UpdateHoursView(),
+          () => UpdateHoursView(),
       arguments: int.parse(vehicleId.value),
     );
 

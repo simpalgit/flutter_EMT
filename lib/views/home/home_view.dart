@@ -33,7 +33,7 @@ class _HomeViewState extends State<HomeView> {
 
     Future.delayed(Duration.zero, () async {
       final args = Get.arguments;
-      print("DEBUG: Home Arguments: $args");
+      print("DEBUG: Home Arguments: ${Get.arguments}");
 
       if (args == null || args["showSuccess"] != true) return;
 
@@ -271,23 +271,15 @@ class _HomeViewState extends State<HomeView> {
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  // ✅ tyreCount — local-first, network se update
-                                                  Obx(() {
-                                                    // Pehle Dashboard API ka count check karega (636), agar wo 0 hai toh local wala dikhayega
-                                                    final apiCount = ctrl.homeCount.value?.totalTiresCount;
-                                                    final displayCount = (apiCount != null && apiCount > 0)
-                                                        ? apiCount
-                                                        : ctrl.tyreCount.value;
-
-                                                    return Text(
-                                                      displayCount.toString(),
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 26,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                    );
-                                                  }),                                                ],
+                                                  // ✅ Cached Dashboard count — instant sahi number, koi jump nahi
+                                                  Obx(() => Text(
+                                                    ctrl.tyreCount.value.toString(),
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 26,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  )),                                                ],
                                               ),
                                             ],
                                           ),
@@ -357,21 +349,15 @@ class _HomeViewState extends State<HomeView> {
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  Obx(() {
-                                                    final apiCount = ctrl.homeCount.value?.vehicleCount;
-                                                    final displayCount = (apiCount != null && apiCount > 0)
-                                                        ? apiCount
-                                                        : ctrl.vehicleCount.value;
-
-                                                    return Text(
-                                                      displayCount.toString(),
-                                                      style: const TextStyle(
-                                                        color: AppColors.textWhite,
-                                                        fontSize: 26,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                    );
-                                                  }),                                                ],
+                                                  // ✅ Cached Dashboard count — instant sahi number, koi jump nahi
+                                                  Obx(() => Text(
+                                                    ctrl.vehicleCount.value.toString(),
+                                                    style: const TextStyle(
+                                                      color: AppColors.textWhite,
+                                                      fontSize: 26,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  )),                                                ],
                                               ),
                                             ],
                                           ),

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../create_tyre/tyre_rotation_controller.dart';
 import '../views/rotate_tyres_view.dart';
 
 class VehicleInspeView extends StatelessWidget {
@@ -27,7 +28,6 @@ class VehicleInspeView extends StatelessWidget {
           onPressed: () {
             // Go back to HomeView
             Get.offAllNamed(AppPages.HOME);
-            // OR if you just want to pop safely: Get.back(closeOverlays: true);
           },
         ),
 
@@ -101,7 +101,7 @@ class VehicleInspeView extends StatelessWidget {
                         ElevatedButton(
                           //onPressed: c.onUpdateHours,
                           onPressed: () {
-                            Get.to(() => UpdateHoursView(), arguments: c.model);
+                            c.goToUpdateHours();
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
@@ -166,11 +166,7 @@ class VehicleInspeView extends StatelessWidget {
                 ),
               ),
               onPressed: () {
-                Get.to(
-                  () => UpdateHoursView(),
-                  arguments: c.model,
-                  // 👈 model pass karo
-                );
+                c.goToUpdateHours();
               },
               icon: const Icon(Icons.sync, color: Colors.red),
               label: const Text('Update', style: TextStyle(color: Colors.red)),
@@ -245,7 +241,7 @@ class VehicleInspeView extends StatelessWidget {
                 return const Center(child: Text(""));
               }
 
-              final tires = response.model?.installedTires ?? [];
+              final _ = response.model?.installedTires ?? [];
 
               return Column(
                 children: [
@@ -320,38 +316,44 @@ class VehicleInspeView extends StatelessWidget {
 
                   SizedBox(height: 11),
 
-                  // Show Rotate Tyre button only if at least one tyre is installed
                   Obx(() {
                     print("DEBUG: UI checking tires count: ${c.tires.length}");
                     return c.tires.isNotEmpty
                         ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: Colors.red, // 👉 outline color
-                                    width: 1.5,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  Get.to(() => RotateTyresView());
-                                },
-                                icon: const Icon(Icons.sync, color: Colors.red),
-                                label: const Text(
-                                  'Rotate Tyres',
-                                  style: TextStyle(color: Colors.red),
-                                ),
-                              ),
-                            ],
-                          )
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(
+                              color: Colors.red,
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          onPressed: () async {
+                            TyreRotationController.instance.loadFromInspection();
+
+                            final result = await Get.to(() => const RotateTyresView());
+
+                            if (result == true) {
+                              c.tires.refresh();
+                            }
+                          },
+                          icon: const Icon(Icons.sync, color: Colors.red),
+                          label: const Text(
+                            'Rotate Tyres',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    )
                         : const SizedBox.shrink();
                   }),
                   SizedBox(height: 11),
+
                 ],
               ),
             ),
@@ -369,12 +371,12 @@ class VehicleInspeView extends StatelessWidget {
                 children: [
                   Expanded(
                     child:
-                        // c.uploadedImages.isEmpty
-                        //     ?
-                        const Text(
-                          'Upload Images',
-                          style: TextStyle(fontSize: 16),
-                        ),
+                    // c.uploadedImages.isEmpty
+                    //     ?
+                    const Text(
+                      'Upload Images',
+                      style: TextStyle(fontSize: 16),
+                    ),
                     // : SizedBox(
                     //     height: 80,
                     //     child: ListView.builder(
@@ -430,7 +432,7 @@ class VehicleInspeView extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 8.0),
                     child: Stack(
                       clipBehavior:
-                          Clip.none, // ⭐ VERY IMPORTANT (allow outside)
+                      Clip.none, // ⭐ VERY IMPORTANT (allow outside)
                       children: [
                         /// IMAGE CARD
                         Container(
@@ -532,7 +534,7 @@ class VehicleInspeView extends StatelessWidget {
 
             /// SUBMIT
             Obx(
-              () => Container(
+                  () => Container(
                 width: double.infinity,
                 height: 50,
                 decoration: BoxDecoration(
@@ -544,20 +546,20 @@ class VehicleInspeView extends StatelessWidget {
                   child: Center(
                     child: c.isSubmitting.value
                         ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                         : const Text(
-                            'Submit',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                      'Submit',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -571,7 +573,7 @@ class VehicleInspeView extends StatelessWidget {
                   showConfirmDialog(
                     title: "Cancel Request",
                     message:
-                        "Are you sure you want to cancel? we wiil loose unsave data.",
+                    "Are you sure you want to cancel? we wiil loose unsave data.",
 
                     onOk: () {
                       Get.back(closeOverlays: true);
@@ -596,27 +598,6 @@ class VehicleInspeView extends StatelessWidget {
     );
   }
 
-  Widget _inputField({
-    required Function(String) onChanged,
-    String? initialValue,
-  }) {
-    return TextField(
-      onChanged: onChanged,
-      controller: TextEditingController(text: initialValue),
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: const Color(0xFFF3F3F3),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 16,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    );
-  }
 
   static Widget _colorBox(String text, Color color) {
     return Expanded(
