@@ -345,24 +345,31 @@ class Step4View extends StatelessWidget {
                                   ? Colors.grey.withOpacity(0.15)
                                   : Colors.transparent,
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 24,
-                                  vertical: 16
+                                horizontal: 24,
+                                vertical: 16,
                               ),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     item,
                                     style: TextStyle(
                                       fontSize: 16,
-                                      color: Colors.black,
+                                      color: isSelected
+                                          ? Colors.red
+                                          : Colors.black,
                                       fontWeight: isSelected
                                           ? FontWeight.bold
                                           : FontWeight.normal,
                                     ),
                                   ),
                                   if (isSelected)
-                                    const Icon(Icons.check, color: Colors.black, size: 20),
+                                    const Icon(
+                                      Icons.check,
+                                      color: Colors.red,
+                                      size: 20,
+                                    ),
                                 ],
                               ),
                             ),
@@ -388,15 +395,19 @@ class Step4View extends StatelessWidget {
                         child: const Text(
                           "Cancel",
                           style: TextStyle(
-                              color: Colors.black,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold
+                            color: Colors.red,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                     ),
                     // Beechu wali line (Vertical Divider)
-                    Container(width: 1, height: 50, color: Colors.grey.shade300),
+                    Container(
+                      width: 1,
+                      height: 50,
+                      color: Colors.grey.shade300,
+                    ),
                     // OK BUTTON
                     Expanded(
                       child: TextButton(
@@ -405,8 +416,10 @@ class Step4View extends StatelessWidget {
                             controller.text = tempSelected!;
                             // Controller IDs update karne ka logic
                             final indexInOriginal = list.indexOf(tempSelected!);
-                            if (indexInOriginal != -1 && indexInOriginal < c.fillTypeIdList.length) {
-                              c.selectedFillTypeId = c.fillTypeIdList[indexInOriginal];
+                            if (indexInOriginal != -1 &&
+                                indexInOriginal < c.fillTypeIdList.length) {
+                              c.selectedFillTypeId =
+                                  c.fillTypeIdList[indexInOriginal];
                             }
                           }
                           Navigator.pop(context);
@@ -417,9 +430,9 @@ class Step4View extends StatelessWidget {
                         child: const Text(
                           "OK",
                           style: TextStyle(
-                              color: Colors.black,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold
+                            color: Colors.red,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
@@ -432,7 +445,7 @@ class Step4View extends StatelessWidget {
         );
       },
     );
-  }  // void _fillTypeDialog({
+  } // void _fillTypeDialog({
   //   required BuildContext context,
   //   required String title,
   //   required List<String> list,

@@ -27,6 +27,6 @@ class AppColors {
   static const Color border = Colors.grey;
 
   // 🔹 Status
-  static const Color success = Colors.green;
-  static const Color error = Colors.red;
+  static const Color success = Colors.blue;
+  static const Color error = Colors.orange;
 }

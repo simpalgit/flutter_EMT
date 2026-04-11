@@ -217,7 +217,7 @@ class PreferencesView extends GetView<PreferencesController> {
                           dense: true,
                           title: Text(e),
                           trailing: tempValue.value == e
-                              ? const Icon(Icons.check, color: Colors.green)
+                              ? const Icon(Icons.check, color: Colors.red)
                               : null,
                           onTap: () {
                             tempValue.value = e;

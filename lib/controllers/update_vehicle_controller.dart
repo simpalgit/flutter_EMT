@@ -1,7 +1,6 @@
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
-import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/masterDataMobileModel/tire_size_model.dart';
@@ -387,7 +386,7 @@ class UpdateVehicleController extends GetxController {
       Get.find<AllVehicleController>().refreshVehicles();
     }
 
-    Get.offAll(() => HomeView());
+    Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);
     AppSnackbar.success(
       'Vehicle Updated Successfully',
       title: 'Vehicle Updated Successfully',
