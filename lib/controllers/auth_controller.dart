@@ -98,8 +98,6 @@ class AuthController extends GetxController {
       await SecureStorage.clearXsrfToken();
       await SecureStorage.saveUserProfileRole('');
       await SecureStorage.saveUserProfileName('');
-      await SecureStorage.saveParentAccount(id: '', name: '');
-      await SecureStorage.saveLocation(id: '', name: '');
 
       await HiveService.clearAll();
 
