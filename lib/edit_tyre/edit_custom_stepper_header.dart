@@ -80,12 +80,12 @@ class EditCustomStepperHeader extends StatelessWidget {
       child: isCompleted
           ? const Icon(Icons.check, color: Colors.white, size: 18)
           : Text(
-              (index + 1).toString(),
-              style: TextStyle(
-                color: isCurrent ? Colors.white : upcomingColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+        (index + 1).toString(),
+        style: TextStyle(
+          color: isCurrent ? Colors.white : upcomingColor,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

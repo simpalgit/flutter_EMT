@@ -29,7 +29,7 @@ class Step1View extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => Column(
+          () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 15),
@@ -208,24 +208,24 @@ class Step1View extends StatelessWidget {
           /// ❌ OPTIONAL CLOSE ICON
           suffixIcon: showClear
               ? ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: effectiveController,
-                  builder: (context, value, _) {
-                    if (value.text.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        if (onClear != null) {
-                          onClear(); // custom clear
-                        } else {
-                          effectiveController.clear(); // default clear
-                        }
-                        FocusScope.of(context).requestFocus(_focusNode);
-                      },
-                    );
-                  },
-                )
+            valueListenable: effectiveController,
+            builder: (context, value, _) {
+              if (value.text.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  if (onClear != null) {
+                    onClear(); // custom clear
+                  } else {
+                    effectiveController.clear(); // default clear
+                  }
+                  FocusScope.of(context).requestFocus(_focusNode);
+                },
+              );
+            },
+          )
               : null,
         ),
       ),
@@ -270,8 +270,8 @@ class Step1View extends StatelessWidget {
                           ),
                           Text(
                             "${_weekday(selectedDate.weekday)}, "
-                            "${selectedDate.day} "
-                            "${_month(selectedDate.month)}",
+                                "${selectedDate.day} "
+                                "${_month(selectedDate.month)}",
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,
@@ -351,7 +351,7 @@ class Step1View extends StatelessWidget {
                               onPressed: () {
                                 /// UI VALUE (dd-MM-yyyy format to match controller)
                                 c.registeredDate.text =
-                                    "${selectedDate.day.toString().padLeft(2, '0')}-"
+                                "${selectedDate.day.toString().padLeft(2, '0')}-"
                                     "${selectedDate.month.toString().padLeft(2, '0')}-"
                                     "${selectedDate.year}";
 
@@ -798,7 +798,7 @@ class Step1View extends StatelessWidget {
                           onTap: () {
                             selectedId.value = tempSelected; // save selected ID
                             textController.text =
-                                items[ids.indexOf(tempSelected)]; // show name
+                            items[ids.indexOf(tempSelected)]; // show name
                             Get.back();
                           },
                           child: Container(
@@ -873,12 +873,12 @@ class Step1View extends StatelessWidget {
   }
 
   String? validateField(
-    String? value, {
-    bool required = true,
-    bool numeric = false,
-    double? min,
-    double? max,
-  }) {
+      String? value, {
+        bool required = true,
+        bool numeric = false,
+        double? min,
+        double? max,
+      }) {
     /// REQUIRED CHECK
     if (required && (value == null || value.trim().isEmpty)) {
       return "This field is required";

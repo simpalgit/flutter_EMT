@@ -202,54 +202,54 @@ class Step4View extends StatelessWidget {
           ),
           hintText: hintText,
           suffixIcon:
-              clearIcon && controller != null && controller.text.isNotEmpty
+          clearIcon && controller != null && controller.text.isNotEmpty
               ? IntrinsicWidth(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, value, _) {
-                          if (value.text.trim().isEmpty) {
-                            return const SizedBox.shrink(); // 🔥 nothing when empty
-                          }
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, _) {
+                    if (value.text.trim().isEmpty) {
+                      return const SizedBox.shrink(); // 🔥 nothing when empty
+                    }
 
-                          return IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              controller.clear();
-                              onChanged?.call('');
-                              focusNode?.requestFocus();
-                            },
-                          );
-                        },
-                      ),
+                    return IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        controller.clear();
+                        onChanged?.call('');
+                        focusNode?.requestFocus();
+                      },
+                    );
+                  },
+                ),
 
-                      Padding(
-                        padding: EdgeInsetsGeometry.only(right: 25, left: 10),
-                        child: Text(
-                          "INR",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.only(top: 10.0),
+                Padding(
+                  padding: EdgeInsetsGeometry.only(right: 25, left: 10),
                   child: Text(
                     "INR",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: enabled == true && clearIcon == false
-                          ? Colors.black
-                          : Colors.grey,
+                      color: Colors.red,
                     ),
                   ),
                 ),
+              ],
+            ),
+          )
+              : Padding(
+            padding: const EdgeInsets.only(top: 10.0),
+            child: Text(
+              "INR",
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: enabled == true && clearIcon == false
+                    ? Colors.black
+                    : Colors.grey,
+              ),
+            ),
+          ),
 
           // IconButton(
           //     icon: const Icon(Icons.close),

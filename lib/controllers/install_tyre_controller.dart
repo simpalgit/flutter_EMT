@@ -25,6 +25,7 @@ class InstallTyreController extends GetxController {
   final RxBool isInitialLoading = false.obs;
 
   Rx<InstallTireModel> model = InstallTireModel().obs;
+  bool hasShownWarning = false;
 
   final wearConditionsList = <String>[].obs;
   final wearConditionsIdList = <int>[].obs;
@@ -130,33 +131,47 @@ class InstallTyreController extends GetxController {
     if (m!.currentPressure > 0) m.currentPressure--;
   });
   void incOutside() {
-    Get.dialog(
-      AlertDialog(
-        content: const Text(
-          'Warning, you are increasing\ntread past the tire\'s\noriginal tread value',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel', style: TextStyle(color: Colors.red)),
+    final m = model.value;
+
+    if (m.outsideTread >= safeOriginalTread && !hasShownWarning) {
+      hasShownWarning = true;
+
+      Get.dialog(
+        AlertDialog(
+          content: const Text(
+            'Warning, you are increasing\ntread past the tire\'s\noriginal tread value',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
-          TextButton(
-            onPressed: () {
-              model.update((m) {
-                m!.outsideTread++;
-                _avg(m);
-              });
-              Get.back();
-            },
-            child: const Text(
-              'Continue',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+          actions: [
+            TextButton(
+              onPressed: () => Get.back(),
+              child: const Text('Cancel', style: TextStyle(color: Colors.red)),
             ),
-          ),
-        ],
-      ),
-    );
+            TextButton(
+              onPressed: () {
+                model.update((m) {
+                  m!.outsideTread++;
+                  _avg(m);
+                });
+                Get.back();
+              },
+              child: const Text(
+                'Continue',
+                style: TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      model.update((m) {
+        m!.outsideTread++;
+        _avg(m);
+      });
+    }
   }
 
   void decOutside() => model.update((m) {

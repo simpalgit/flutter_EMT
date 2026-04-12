@@ -11,39 +11,52 @@ import '../utils/hive_service.dart';
 import '../utils/secure_storage.dart';
 
 class HomeController extends GetxController {
-
-  var isLoading                = false.obs;
-  var username                 = ''.obs;
-  RxBool isCreateOpen          = false.obs;
-  RxBool isUserMenuOpen        = false.obs;
+  var isLoading = false.obs;
+  var username = ''.obs;
+  RxBool isCreateOpen = false.obs;
+  RxBool isUserMenuOpen = false.obs;
   RxBool isGrandparentMenuOpen = false.obs;
-  RxBool isUserOpen            = false.obs;
+  RxBool isUserOpen = false.obs;
 
   var homeCount = Rxn<DashboardModel>();
-  RxInt tyreCount    = 0.obs;
+  RxInt tyreCount = 0.obs;
   RxInt vehicleCount = 0.obs;
-  var homeData  = Rxn<HomeModel>();
+  var homeData = Rxn<HomeModel>();
 
   RxString selectedParentAccountName = ''.obs;
-  RxString selectedLocationName      = ''.obs;
+  RxString selectedLocationName = ''.obs;
 
   RxInt pendingCount = 0.obs;
 
-  String get role           => homeData.value?.role ?? '';
-  String get parentAccount  => homeData.value?.parentAccount ?? '';
-  String get location       => homeData.value?.location ?? '';
-  String get imageUrl       => homeData.value?.imageUrl ?? '';
-  int    get totalTyres     => homeData.value?.totalTyres ?? 0;
-  int    get vehicles       => homeData.value?.vehicles ?? 0;
-  int    get unsynced       => homeData.value?.unsyncedInspections ?? 0;
-  int    get synced         => homeData.value?.syncedInspections ?? 0;
+  String get role => homeData.value?.role ?? '';
+  String get parentAccount => homeData.value?.parentAccount ?? '';
+  String get location => homeData.value?.location ?? '';
+  String get imageUrl => homeData.value?.imageUrl ?? '';
+  int get totalTyres => homeData.value?.totalTyres ?? 0;
+  int get vehicles => homeData.value?.vehicles ?? 0;
+  int get unsynced => homeData.value?.unsyncedInspections ?? 0;
+  int get synced => homeData.value?.syncedInspections ?? 0;
   String get lastInspection => homeData.value?.lastInspection ?? '—';
-  String get appVersion     => homeData.value?.appVersion ?? '1.0';
+  String get appVersion => homeData.value?.appVersion ?? '1.0';
 
-  void openUserMenu()    => isUserOpen.value = true;
-  void closeUserMenu()   => isUserOpen.value = false;
-  void openCreateMenu()  => isCreateOpen.value = true;
-  void closeCreateMenu() => isCreateOpen.value = false;
+  // ✅ FIX: Proper toggle logic
+  void openCreateMenu() {
+    isCreateOpen.value = true;
+    isUserOpen.value = false; // 👈 IMPORTANT
+  }
+
+  void closeCreateMenu() {
+    isCreateOpen.value = false;
+  }
+
+  void openUserMenu() {
+    isUserOpen.value = true;
+    isCreateOpen.value = false; // 👈 IMPORTANT
+  }
+
+  void closeUserMenu() {
+    isUserOpen.value = false;
+  }
 
   @override
   void onInit() {
@@ -61,49 +74,53 @@ class HomeController extends GetxController {
   /// Counts: pehle SecureStorage ka cached Dashboard count use karo
   /// (ye last baar API se aaya tha — sahi number hai, koi jump nahi)
   Future<void> _loadFromHive() async {
-    final name         = await SecureStorage.getUserProfileName();
-    final parentName   = await SecureStorage.getParentAccountName();
+    final name = await SecureStorage.getUserProfileName();
+    final parentName = await SecureStorage.getParentAccountName();
     final locationName = await SecureStorage.getLocationName();
-    final role         = await SecureStorage.getUserProfileRole() ?? '';
-    final lastInspe    = await SecureStorage.getLastInspectionDate();
+    final role = await SecureStorage.getUserProfileRole() ?? '';
+    final lastInspe = await SecureStorage.getLastInspectionDate();
 
-    if (name         != null && name.isNotEmpty) username.value = name;
-    if (parentName   != null) selectedParentAccountName.value   = parentName;
-    if (locationName != null) selectedLocationName.value        = locationName;
+    if (name != null && name.isNotEmpty) username.value = name;
+    if (parentName != null) selectedParentAccountName.value = parentName;
+    if (locationName != null) selectedLocationName.value = locationName;
 
     // ✅ SecureStorage mein last Dashboard API count cached hai
     // Pehli baar (fresh install) mein null aayega — tab Hive filtered count use karo
     final cachedVehicle = SecureStorage.getLastVehicleCount();
-    final cachedTyre    = SecureStorage.getLastTyreCount();
+    final cachedTyre = SecureStorage.getLastTyreCount();
 
     if (cachedVehicle != null && cachedTyre != null) {
       // ✅ Cached count — bilkul sahi, koi jump nahi hoga
       vehicleCount.value = cachedVehicle;
-      tyreCount.value    = cachedTyre;
-      print('⚡ Instant load (Cached Dashboard): $cachedVehicle vehicles, $cachedTyre tyres');
+      tyreCount.value = cachedTyre;
+      print(
+        '⚡ Instant load (Cached Dashboard): $cachedVehicle vehicles, $cachedTyre tyres',
+      );
     } else {
       // Fresh install — Hive filtered count fallback
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
-      final int? pId           = int.tryParse(parentAccountIdStr ?? '');
+      final int? pId = int.tryParse(parentAccountIdStr ?? '');
       final vList = HiveService.getVehicles(parentAccountId: pId);
       final tList = HiveService.getAllTires(parentAccountId: pId);
       vehicleCount.value = vList.length;
-      tyreCount.value    = tList.length;
-      print('⚡ Instant load (Hive fallback): ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
+      tyreCount.value = tList.length;
+      print(
+        '⚡ Instant load (Hive fallback): ${vehicleCount.value} vehicles, ${tyreCount.value} tyres',
+      );
     }
 
     homeData.value = HomeModel(
-      username:            name        ?? 'User',
-      parentAccount:       parentName  ?? '',
-      location:            locationName ?? '',
-      role:                role,
-      lastInspection:      lastInspe   ?? '--',
+      username: name ?? 'User',
+      parentAccount: parentName ?? '',
+      location: locationName ?? '',
+      role: role,
+      lastInspection: lastInspe ?? '--',
       unsyncedInspections: 0,
-      syncedInspections:   0,
-      totalTyres:          tyreCount.value,
-      vehicles:            vehicleCount.value,
-      appVersion:          '1.0',
-      imageUrl:            '',
+      syncedInspections: 0,
+      totalTyres: tyreCount.value,
+      vehicles: vehicleCount.value,
+      appVersion: '1.0',
+      imageUrl: '',
     );
   }
 
@@ -119,14 +136,14 @@ class HomeController extends GetxController {
 
       // Saare API calls parallel mein
       final results = await Future.wait([
-        HomeService.fetchHomeData(),                          // results[0]
-        HomeService.fetchReportDashboardHomeData(),          // results[1] ← primary count source
+        HomeService.fetchHomeData(), // results[0]
+        HomeService.fetchReportDashboardHomeData(), // results[1] ← primary count source
         if (parentAccountId != null && parentAccountId.isNotEmpty)
-          HomeService.fetchVehicleRawList(parentAccountId)  // results[2]
+          HomeService.fetchVehicleRawList(parentAccountId) // results[2]
         else
           Future.value(null),
         if (parentAccountId != null && parentAccountId.isNotEmpty)
-          HomeService.fetchTyreRawList(parentAccountId)     // results[3]
+          HomeService.fetchTyreRawList(parentAccountId) // results[3]
         else
           Future.value(null),
       ]);
@@ -134,33 +151,35 @@ class HomeController extends GetxController {
       // ─── Dashboard API → Final count (web portal ke saath match) ───────────
       final dash = results[1] as DashboardModel?;
       if (dash != null) {
-        homeCount.value    = dash;
+        homeCount.value = dash;
         // Ab sirf Dashboard API ka count use karo — ye web portal se match karta hai
-        vehicleCount.value = dash.vehicleCount    ?? vehicleCount.value;
-        tyreCount.value    = dash.totalTiresCount ?? tyreCount.value;
+        vehicleCount.value = dash.vehicleCount ?? vehicleCount.value;
+        tyreCount.value = dash.totalTiresCount ?? tyreCount.value;
 
         // homeData bhi sync karo
         final cur = homeData.value;
         if (cur != null) {
           homeData.value = HomeModel(
-            username:            cur.username,
-            parentAccount:       cur.parentAccount,
-            location:            cur.location,
-            role:                cur.role,
-            lastInspection:      cur.lastInspection,
+            username: cur.username,
+            parentAccount: cur.parentAccount,
+            location: cur.location,
+            role: cur.role,
+            lastInspection: cur.lastInspection,
             unsyncedInspections: cur.unsyncedInspections,
-            syncedInspections:   cur.syncedInspections,
-            totalTyres:          dash.totalTiresCount ?? cur.totalTyres,
-            vehicles:            dash.vehicleCount    ?? cur.vehicles,
-            appVersion:          cur.appVersion,
-            imageUrl:            cur.imageUrl,
+            syncedInspections: cur.syncedInspections,
+            totalTyres: dash.totalTiresCount ?? cur.totalTyres,
+            vehicles: dash.vehicleCount ?? cur.vehicles,
+            appVersion: cur.appVersion,
+            imageUrl: cur.imageUrl,
           );
         }
-        print('✅ Dashboard counts synced: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
+        print(
+          '✅ Dashboard counts synced: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres',
+        );
         // ✅ SecureStorage mein save karo — agla app open instant sahi count dikhayega
         await SecureStorage.saveDashboardCounts(
           vehicleCount: vehicleCount.value,
-          tyreCount:    tyreCount.value,
+          tyreCount: tyreCount.value,
         );
       }
 
@@ -182,9 +201,12 @@ class HomeController extends GetxController {
       }
 
       // MasterData background refresh
-      MasterDataService().fetchMasterDataFromApi().then((fresh) {
-        HiveService.saveMasterData(fresh);
-      }).catchError((_) {});
+      MasterDataService()
+          .fetchMasterDataFromApi()
+          .then((fresh) {
+            HiveService.saveMasterData(fresh);
+          })
+          .catchError((_) {});
 
       _loadPendingCount();
     } catch (e) {
@@ -218,9 +240,9 @@ class HomeController extends GetxController {
     try {
       final response = await HomeService.fetchReportDashboardHomeData();
       if (response != null) {
-        homeCount.value    = response;
-        vehicleCount.value = response.vehicleCount    ?? vehicleCount.value;
-        tyreCount.value    = response.totalTiresCount ?? tyreCount.value;
+        homeCount.value = response;
+        vehicleCount.value = response.vehicleCount ?? vehicleCount.value;
+        tyreCount.value = response.totalTiresCount ?? tyreCount.value;
       }
     } catch (e) {
       print('Dashboard fetch error: $e');
@@ -247,22 +269,22 @@ class HomeController extends GetxController {
     required String locationName,
   }) {
     selectedParentAccountName.value = parentAccountName;
-    selectedLocationName.value      = locationName;
+    selectedLocationName.value = locationName;
 
     final cur = homeData.value;
     if (cur != null) {
       homeData.value = HomeModel(
-        username:            cur.username,
-        parentAccount:       parentAccountName,
-        location:            locationName,
-        role:                cur.role,
-        lastInspection:      cur.lastInspection,
+        username: cur.username,
+        parentAccount: parentAccountName,
+        location: locationName,
+        role: cur.role,
+        lastInspection: cur.lastInspection,
         unsyncedInspections: cur.unsyncedInspections,
-        syncedInspections:   cur.syncedInspections,
-        totalTyres:          cur.totalTyres,
-        vehicles:            cur.vehicles,
-        appVersion:          cur.appVersion,
-        imageUrl:            cur.imageUrl,
+        syncedInspections: cur.syncedInspections,
+        totalTyres: cur.totalTyres,
+        vehicles: cur.vehicles,
+        appVersion: cur.appVersion,
+        imageUrl: cur.imageUrl,
       );
     }
   }
@@ -272,10 +294,13 @@ class HomeController extends GetxController {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) {
-        Get.snackbar('Sync Failed', 'Session expired. Please login again.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.red,
-            colorText: Colors.white);
+        Get.snackbar(
+          'Sync Failed',
+          'Session expired. Please login again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
         return;
       }
 
@@ -284,9 +309,11 @@ class HomeController extends GetxController {
 
       for (final install in HiveService.getPendingInstalls()) {
         try {
-          final payload  = _parsePayload(install['payload'] as String);
+          final payload = _parsePayload(install['payload'] as String);
           final response = await ApiService.postApi(
-              endpoint: '/api/Tire/InstallTire', body: payload);
+            endpoint: '/api/Tire/InstallTire',
+            body: payload,
+          );
           if (response != null && response['didError'] != true) {
             await HiveService.markInstallSynced(install['_hiveKey']);
             syncedCount++;
@@ -300,10 +327,12 @@ class HomeController extends GetxController {
 
       for (final op in HiveService.getPendingOperations()) {
         try {
-          final payload  = _parsePayload(op['payload'] as String);
+          final payload = _parsePayload(op['payload'] as String);
           final endpoint = op['endpoint'] as String;
-          final response =
-          await ApiService.postApi(endpoint: endpoint, body: payload);
+          final response = await ApiService.postApi(
+            endpoint: endpoint,
+            body: payload,
+          );
           if (response != null && response['didError'] != true) {
             await HiveService.markOperationSynced(op['_hiveKey']);
             syncedCount++;
@@ -321,25 +350,31 @@ class HomeController extends GetxController {
 
       if (failedCount == 0) {
         Get.snackbar(
-            'Sync Complete',
-            syncedCount == 0 ? 'All data synced!' : 'Synced $syncedCount items!',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green,
-            colorText: Colors.white,
-            duration: const Duration(seconds: 3));
+          'Sync Complete',
+          syncedCount == 0 ? 'All data synced!' : 'Synced $syncedCount items!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
       } else {
         Get.snackbar(
-            'Sync Partial', 'Synced: $syncedCount, Failed: $failedCount',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.orange,
-            colorText: Colors.white,
-            duration: const Duration(seconds: 3));
+          'Sync Partial',
+          'Synced: $syncedCount, Failed: $failedCount',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
       }
     } catch (e) {
-      Get.snackbar('Sync Failed', 'Something went wrong. Try again.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white);
+      Get.snackbar(
+        'Sync Failed',
+        'Something went wrong. Try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }
@@ -347,8 +382,7 @@ class HomeController extends GetxController {
 
   Map<String, dynamic> _parsePayload(String s) {
     try {
-      return Map<String, dynamic>.from(
-          s.startsWith('{') ? jsonDecode(s) : {});
+      return Map<String, dynamic>.from(s.startsWith('{') ? jsonDecode(s) : {});
     } catch (_) {
       return {};
     }
