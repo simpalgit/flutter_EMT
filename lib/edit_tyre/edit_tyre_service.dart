@@ -5,7 +5,6 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class EditTyreService {
-  // ================= UPDATE TYRE =================
   static Future<void> updateTyre(EditTyreModel model) async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -18,7 +17,6 @@ class EditTyreService {
       print("🟢 UPDATE API => $url");
 
       final Map<String, dynamic> payload = model.toJson();
-      // Don't send vehicleId/vehicleNumber when invalid to avoid backend 500
       if (payload['vehicleId'] == null || payload['vehicleId'] == 0) {
         payload.remove('vehicleId');
       }
@@ -58,27 +56,26 @@ class EditTyreService {
     }
   }
 
-  // ================= GET BY ID (already working) =================
   static Future<EditTyreModel> getTyreById(int tireId) async {
     final cookie = await SecureStorage.getCookie();
 
     final url = "${ApiConstants.baseUrl}/api/Tire/GetById/$tireId";
 
-    print("🟢 GET Tyre URL => $url"); // 🔹 Debug URL
+    print("🟢 GET Tyre URL => $url");
 
     final response = await http.get(
       Uri.parse(url),
       headers: {"Accept": "application/json", "Cookie": cookie!},
     );
 
-    print("🟡 RESPONSE STATUS => ${response.statusCode}"); // 🔹 HTTP status
-    print("🟡 RESPONSE BODY => ${response.body}"); // 🔹 Full response
+    print("🟡 RESPONSE STATUS => ${response.statusCode}");
+    print("🟡 RESPONSE BODY => ${response.body}");
 
     final decoded = jsonDecode(response.body);
-    print("🔵 DECODED JSON => $decoded"); // 🔹 decoded map
+    print("🔵 DECODED JSON => $decoded");
 
     final modelJson = decoded['model'];
-    print("🔵 MODEL JSON => $modelJson"); // 🔹 sirf model part
+    print("🔵 MODEL JSON => $modelJson");
 
     final tyreModel = EditTyreModel.fromJson(modelJson);
     print(

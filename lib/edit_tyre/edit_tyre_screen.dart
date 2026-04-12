@@ -31,7 +31,7 @@ class EditTyreScreen extends StatelessWidget {
           child: Form(
             key: c.formKey,
             child: Obx(
-              () => SingleChildScrollView(
+                  () => SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

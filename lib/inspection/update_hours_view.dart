@@ -21,6 +21,9 @@ class UpdateHoursView extends StatelessWidget {
         iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
           "Update Hours",
+
+
+
           style: TextStyle(color: Colors.white),
         ),
         backgroundColor: Colors.black,
@@ -67,11 +70,8 @@ class UpdateHoursView extends StatelessWidget {
             // ─── Last Recorded Date ───
             _label("Last Recorded Date"),
             const SizedBox(height: 10),
-            // ✅ FIX: Shows formatted dd/MM/yyyy via formatDate()
             Obx(() => _disabledField(updatectrl.lastRecordedDate.value)),
-
             const SizedBox(height: 20),
-
             // ─── Survey Date ───
             _requiredLabel("Survey Date"),
             const SizedBox(height: 10),
@@ -120,7 +120,6 @@ class UpdateHoursView extends StatelessWidget {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                // ✅ FIX: onChanged now correctly calls validateHours
                 onChanged: (v) {
                   updatectrl.updateHoursError.value = updatectrl
                       .validateHours();

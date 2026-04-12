@@ -252,7 +252,7 @@ class InspectTyreController extends GetxController {
       await service.submitInspection(payload);
 
       Get.back();
-      Get.snackbar("Success", "Inspection Submitted!",backgroundColor: Colors.green);
+      Get.snackbar("Success", "Inspection Submitted!",backgroundColor: Colors.green,colorText: Colors.white);
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }
