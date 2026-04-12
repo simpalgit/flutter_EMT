@@ -205,6 +205,9 @@ class UpdateHoursController extends GetxController {
   }
 
   void _updateLocalVehicleHours(int vId, double hours) {
+    // ✅ SIRF YEH EK LINE ADD KI HAI — lastRecordedHours UI update hoga
+    lastRecordedHours.value = hours;
+
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
