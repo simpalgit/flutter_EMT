@@ -34,7 +34,6 @@ class UpdateHoursController extends GetxController {
     super.onInit();
 
     final args = Get.arguments;
-
     String currentDate = DateFormat("dd/MM/yyyy").format(DateTime.now());
 
     if (args is VehicleInspectionModel) {
@@ -139,10 +138,10 @@ class UpdateHoursController extends GetxController {
       );
 
       final payload = model.toJson();
-
       final conn = await Connectivity().checkConnectivity();
 
       if (conn == ConnectivityResult.none) {
+        // ────────────── OFFLINE ──────────────
         await LocalDatabaseService.addPendingOperation(
           opType: 'update_hours',
           payload: payload,
@@ -151,6 +150,9 @@ class UpdateHoursController extends GetxController {
 
         _updateLocalVehicleHours(vehicleId.value, updatedHours);
 
+        Get.back(result: {'hours': updatedHours, 'isOffline': true});
+
+        await Future.delayed(const Duration(milliseconds: 300));
         Get.snackbar(
           "Saved Offline",
           "Hours updated locally. Will sync when online.",
@@ -158,27 +160,33 @@ class UpdateHoursController extends GetxController {
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
           duration: const Duration(seconds: 3),
+          margin: const EdgeInsets.all(12),
+          borderRadius: 10,
+          icon: const Icon(Icons.wifi_off, color: Colors.white),
         );
-
-        Get.back(result: updatedHours);
         return;
       }
 
+      // ────────────── ONLINE ──────────────
       final result = await updateHoursService.submitUpdate(model);
 
       if (result) {
+        _updateLocalVehicleHours(vehicleId.value, updatedHours);
+
+        Get.back(result: {'hours': updatedHours, 'isOffline': false});
+
+        await Future.delayed(const Duration(milliseconds: 300));
         Get.snackbar(
           "Success",
-          "Hours updated successfully on Vehicle",
-          backgroundColor: Colors.green,
+          "Hours updated successfully on Vehicle ${vehicleNumber.value}",
+          backgroundColor: Colors.green.shade700,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
           duration: const Duration(seconds: 3),
+          margin: const EdgeInsets.all(12),
+          borderRadius: 10,
+          icon: const Icon(Icons.check_circle_outline, color: Colors.white),
         );
-
-        _updateLocalVehicleHours(vehicleId.value, updatedHours);
-
-        Get.back(result: updatedHours);
       } else {
         await LocalDatabaseService.addPendingOperation(
           opType: 'update_hours',
@@ -187,25 +195,37 @@ class UpdateHoursController extends GetxController {
         );
         _updateLocalVehicleHours(vehicleId.value, updatedHours);
 
+        Get.back(result: {'hours': updatedHours, 'isOffline': true});
+
+        await Future.delayed(const Duration(milliseconds: 300));
         Get.snackbar(
           "Saved Offline",
           "Hours saved locally. Will sync automatically.",
           backgroundColor: Colors.orange,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
+          margin: const EdgeInsets.all(12),
+          borderRadius: 10,
+          icon: const Icon(Icons.sync, color: Colors.white),
         );
-        Get.back(result: updatedHours);
       }
     } catch (e) {
       print("❌ submitUpdateHours error: $e");
-      Get.snackbar("Error", "Something went wrong");
+      Get.snackbar(
+        "Error",
+        "Something went wrong. Please try again.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        margin: const EdgeInsets.all(12),
+        borderRadius: 10,
+      );
     } finally {
       loading.value = false;
     }
   }
 
   void _updateLocalVehicleHours(int vId, double hours) {
-    // ✅ SIRF YEH EK LINE ADD KI HAI — lastRecordedHours UI update hoga
     lastRecordedHours.value = hours;
 
     try {
