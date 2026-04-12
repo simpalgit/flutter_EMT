@@ -21,6 +21,9 @@ class UpdateHoursView extends StatelessWidget {
         iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
           "Update Hours",
+
+
+
           style: TextStyle(color: Colors.white),
         ),
         backgroundColor: Colors.black,
