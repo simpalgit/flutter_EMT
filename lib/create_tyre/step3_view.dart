@@ -122,8 +122,6 @@ class _Step3ViewState extends State<Step3View> {
                 borderSide: BorderSide(color: Colors.grey, width: 2),
               ),
               hintText: "Remove At",
-              // ✅ FIX 2: X icon visible & value visible — driven by
-              // _removeAtText which is kept in sync via addListener
               suffixIcon: _removeAtText.isNotEmpty
                   ? IconButton(
                 icon: const Icon(Icons.close, color: Colors.black),
