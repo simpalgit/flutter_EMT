@@ -9,6 +9,8 @@ import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../utils/app_snackbar.dart';
+
 class VehicleInspeController extends GetxController {
   final VehicleInspeService service = VehicleInspeService();
   RxList<InstalledTire> tires = <InstalledTire>[].obs;
@@ -174,8 +176,7 @@ class VehicleInspeController extends GetxController {
           "insideTread": tire.insideTread ?? 0.0,
           "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
           "currentPressure": tire.currentPressure ?? 0.0,
-          // ✅ pressureUnitId must be int — pressureType is a string ("Hot","Cold","")
-          // Parse it if it's a numeric string, otherwise default to 0
+
           "pressureUnitId": tire.pressureType is int
               ? tire.pressureType
               : int.tryParse(tire.pressureType?.toString() ?? '') ?? 0,
@@ -188,7 +189,6 @@ class VehicleInspeController extends GetxController {
           "wheelPosition": tire.wheelPosition ?? "",
           "mountedRimId": tire.mountedRimId ?? 0,
           "createdBy": parentAccountName ?? "",
-          // ✅ pressureType is the string label ("Hot", "Cold", "")
           "pressureType": tire.pressureType is int ? "" : (tire.pressureType?.toString() ?? ""),
           "hoursAdjustToTire": 0.0,
           "milesAdjustToTire": 0.0,
@@ -204,13 +204,13 @@ class VehicleInspeController extends GetxController {
       }
 
       if (allSuccess) {
-        Get.toNamed(AppPages.HOME);
-        Get.snackbar(
-          "Success",
-          "Vehicle Inspection Submitted Successfully",
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+        Get.offAllNamed(AppPages.HOME);
+
+        String vId = model?.vehicleId?.toString() ?? vehicleId.value;
+
+        AppSnackbar.success(
+          "Vehicle with ID: Vehicle $vId Inspected successfully",
+          title: "Vehicle Inspection Successful.",
         );
       } else {
         Get.snackbar(

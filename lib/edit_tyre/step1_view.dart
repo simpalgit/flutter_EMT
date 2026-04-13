@@ -236,28 +236,37 @@ class Step1View extends StatelessWidget {
   Future<void> pickDate(BuildContext context) async {
     DateTime selectedDate = DateTime.now();
 
+    if (c.registeredDate.text.isNotEmpty) {
+      try {
+        var parts = c.registeredDate.text.split('-');
+        selectedDate = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+      } catch (e) {
+        selectedDate = DateTime.now();
+      }
+    }
+
     await showDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
             return Dialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 40),
+              backgroundColor: const Color(0xFF1E1E1E), // Dark Background
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              clipBehavior: Clip.antiAlias,
               child: SizedBox(
-                width: 340,
+                width: 330,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    /// 🔴 TOP HEADER (NOW REACTIVE)
+                    /// 🔴 HEADER (Deep Red Background)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+                      padding: const EdgeInsets.all(20),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFB71C1C), // Deep Red Header
                       ),
-                      color: Colors.red,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -265,17 +274,16 @@ class Step1View extends StatelessWidget {
                             "${selectedDate.year}",
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
+                          const SizedBox(height: 8),
                           Text(
-                            "${_weekday(selectedDate.weekday)}, "
-                                "${selectedDate.day} "
-                                "${_month(selectedDate.month)}",
+                            "${_weekday(selectedDate.weekday)}, ${selectedDate.day} ${_month(selectedDate.month)}",
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 22,
+                              fontSize: 30, // Bold White Date
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -283,95 +291,53 @@ class Step1View extends StatelessWidget {
                       ),
                     ),
 
-                    /// 📅 CALENDAR
-                    Theme(
-                      data: Theme.of(context).copyWith(
-                        colorScheme: const ColorScheme.light(
-                          primary: Colors.red,
-                          onPrimary: Colors.white,
-                          onSurface: Colors.red,
+                    /// 📅 CALENDAR BODY (Red Accents)
+                    Container(
+                      color: const Color(0xFF1E1E1E),
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          colorScheme: const ColorScheme.dark(
+                            primary: Color(0xFFD32F2F), // Red Selection Circle
+                            onPrimary: Colors.white,
+                            surface: Color(0xFF1E1E1E),
+                            onSurface: Colors.white,
+                          ),
+                          dividerColor: Colors.transparent,
                         ),
-                      ),
-                      child: CalendarDatePicker(
-                        initialDate: selectedDate,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2100),
-                        onDateChanged: (date) {
-                          setState(() {
-                            selectedDate = date;
-                          });
-                        },
+                        child: CalendarDatePicker(
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                          onDateChanged: (date) {
+                            setState(() => selectedDate = date);
+                          },
+                        ),
                       ),
                     ),
 
-                    const Divider(height: 1),
-
-                    /// ACTION BUTTONS
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
+                    /// 🔘 ACTIONS (Red Buttons)
+                    Container(
+                      color: const Color(0xFF1E1E1E),
+                      padding: const EdgeInsets.only(right: 16, bottom: 12, left: 16),
                       child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          /// CLEAR
-                          Expanded(
-                            child: TextButton(
-                              onPressed: () {
-                                c.registeredDate.text = '';
-                                c.registeredDateApi = null;
-                                Get.back();
-                              },
-                              child: const Text(
-                                "CLEAR",
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          /// CANCEL
-                          Expanded(
-                            child: TextButton(
-                              onPressed: () => Get.back(),
-                              child: const Text(
-                                "CANCEL",
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          /// SET
-                          Expanded(
-                            child: TextButton(
-                              onPressed: () {
-                                /// UI VALUE (dd-MM-yyyy format to match controller)
-                                c.registeredDate.text =
-                                "${selectedDate.day.toString().padLeft(2, '0')}-"
-                                    "${selectedDate.month.toString().padLeft(2, '0')}-"
-                                    "${selectedDate.year}";
-
-                                /// API VALUE (IMPORTANT)
-                                c.registeredDateApi = selectedDate
-                                    .toUtc()
-                                    .toIso8601String();
-
-                                Get.back();
-                              },
-                              child: const Text(
-                                "SET",
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _calBtn("CLEAR", () {
+                            c.registeredDate.clear();
+                            c.registeredDateApi = null;
+                            Get.back();
+                          }),
+                          const SizedBox(width: 8),
+                          _calBtn("CANCEL", () => Get.back()),
+                          const SizedBox(width: 8),
+                          _calBtn("SET", () {
+                            c.registeredDate.text =
+                            "${selectedDate.day.toString().padLeft(2, '0')}-"
+                                "${selectedDate.month.toString().padLeft(2, '0')}-"
+                                "${selectedDate.year}";
+                            c.registeredDateApi = selectedDate.toIso8601String();
+                            Get.back();
+                          }),
                         ],
                       ),
                     ),
@@ -385,7 +351,22 @@ class Step1View extends StatelessWidget {
     );
   }
 
-  // ✅ FIX: Tracking Method dropdown — Obx se currentValue aata hai, key se rebuild hota hai
+// Helper Widget update (Teal to Red)
+  Widget _calBtn(String text, VoidCallback onTap) {
+    return TextButton(
+      onPressed: onTap,
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Color(0xFFEF5350), // Lighter Red for visibility on dark background
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+// Helper Widget for matching button style
   Widget _dropdownTFTracking({
     required String label,
     required String currentValue,
@@ -407,8 +388,8 @@ class Step1View extends StatelessWidget {
         },
         child: AbsorbPointer(
           child: TextFormField(
-            key: ValueKey(currentValue), // ✅ force rebuild on value change
-            initialValue: currentValue,  // ✅ initialValue instead of controller
+            key: ValueKey(currentValue),
+            initialValue: currentValue,
             readOnly: true,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),

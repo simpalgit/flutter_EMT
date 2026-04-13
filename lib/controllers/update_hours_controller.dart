@@ -73,31 +73,133 @@ class UpdateHoursController extends GetxController {
     print("✅ UpdateHoursController init — vehicleId=${vehicleId.value}");
   }
 
+  Future<DateTime?> showCustomDatePicker(BuildContext context, DateTime initialDate) async {
+    DateTime selectedDate = initialDate;
+
+    return await showDialog<DateTime>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => Dialog(
+          backgroundColor: const Color(0xFF1E1E1E), // Darker background for better contrast
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), // Slightly rounded
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // --- HEADER (RED THEME) ---
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFB71C1C), // Deep Red Header
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(8),
+                    topRight: Radius.circular(8),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${selectedDate.year}",
+                      style: const TextStyle(color: Colors.white70, fontSize: 16),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      DateFormat("EEE, d MMM").format(selectedDate),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // --- CALENDAR (RED THEME ACCENTS) ---
+              Theme(
+                data: ThemeData.dark().copyWith(
+                  colorScheme: const ColorScheme.dark(
+                    surface: Color(0xFF1E1E1E),
+                    onSurface: Colors.white,
+                    primary: Color(0xFFD32F2F), // Red Selection Circle
+                    secondary: Color(0xFFD32F2F),
+                  ),
+                  dialogBackgroundColor: const Color(0xFF1E1E1E),
+                  textButtonTheme: TextButtonThemeData(
+                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  ),
+                ),
+                child: SizedBox(
+                  height: 320,
+                  child: CalendarDatePicker(
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.now(),
+                    onDateChanged: (d) {
+                      setState(() => selectedDate = d);
+                    },
+                  ),
+                ),
+              ),
+
+              // --- ACTION BUTTONS (RED ACCENTS) ---
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, DateTime(1900)),
+                      child: const Text("CLEAR",
+                          style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold)),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("CANCEL",
+                          style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(width: 8),
+                    // "SET" Button can be a bit bolder
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, selectedDate),
+                      child: const Text("SET",
+                          style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
   void pickSurveyDate(BuildContext context) async {
-    DateTime? initialDate;
+    DateTime initialDate;
     try {
       initialDate = DateFormat("dd/MM/yyyy").parse(surveyDate.value);
     } catch (_) {
       initialDate = DateTime.now();
     }
 
-    final result = await showUpdateHoursDatePicker(
-      context,
-      initialDate: initialDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-    );
+    // Calling our custom UI dialog
+    final result = await showCustomDatePicker(context, initialDate);
 
-    if (result != null && !result.isCancel && !result.isClear) {
-      final formatted = DateFormat("dd/MM/yyyy").format(result.date!);
-      surveyDateController.text = formatted;
-      surveyDate.value = formatted;
-    } else if (result != null && result.isClear) {
-      surveyDateController.text = "";
-      surveyDate.value = "";
+    if (result != null) {
+      if (result.year == 1900) {
+        // Clear logic
+        surveyDateController.text = "";
+        surveyDate.value = "";
+      } else {
+        // Set logic
+        final formatted = DateFormat("dd/MM/yyyy").format(result);
+        surveyDateController.text = formatted;
+        surveyDate.value = formatted;
+      }
     }
   }
-
   Future<void> submitUpdateHours() async {
     loading.value = true;
 
@@ -177,8 +279,8 @@ class UpdateHoursController extends GetxController {
 
         await Future.delayed(const Duration(milliseconds: 300));
         Get.snackbar(
-          "Success",
-          "Hours updated successfully on Vehicle ${vehicleNumber.value}",
+          "Hours Update Successfully.",
+          "Hours updated successfully on Vehicle",
           backgroundColor: Colors.green.shade700,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,

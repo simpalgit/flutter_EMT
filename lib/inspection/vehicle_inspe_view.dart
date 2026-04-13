@@ -460,13 +460,53 @@ class VehicleInspeView extends StatelessWidget {
                         ),
 
                         /// DELETE ICON (FLOATING OUTSIDE)
+                        /// DELETE ICON (FLOATING OUTSIDE)
                         Positioned(
-                          top: 0, // ⭐ move outside
-                          right: -10, // ⭐ move outside
+                          top: 0,
+                          right: -10,
                           child: GestureDetector(
                             onTap: () {
-                              c.uploadedImages.removeAt(i);
-                              c.update(); // if using GetX ⭐ important
+                              // ✅ Confirm dialog show karo
+                              Get.dialog(
+                                AlertDialog(
+                                  title: const Text(
+                                    'Confirm remove',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 20,
+                                    ),
+                                  ),
+                                  content: const Text(
+                                    'Are you sure to remove this image?',
+                                    style: TextStyle(color: Colors.grey, fontSize: 15),
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () {
+                                        Get.back(); // dialog band karo
+                                        c.uploadedImages.removeAt(i); // ✅ delete karo
+                                      },
+                                      child: const Text(
+                                        'YES',
+                                        style: TextStyle(
+                                          color: Colors.blue,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Get.back(), // sirf dialog band
+                                      child: const Text(
+                                        'NO',
+                                        style: TextStyle(
+                                          color: Colors.blue,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
                             },
                             child: Container(
                               padding: const EdgeInsets.all(6),
@@ -487,8 +527,7 @@ class VehicleInspeView extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ),                      ],
                     ),
                     //  Stack(
                     //   children: [

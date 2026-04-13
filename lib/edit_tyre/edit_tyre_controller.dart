@@ -133,15 +133,19 @@ class EditTyreController extends GetxController {
   }
 
   @override
-  void onInit() async {
+  void onInit() {
     super.onInit();
+    _initController();
+  }
 
+  Future<void> _initController() async {
     final arg = Get.arguments as int?;
     print("🔵 EditTyreController | ARGUMENTS => $arg");
     tireId = arg;
 
+    // ✅ FIX: onInit() ko async nahi banana chahiye GetX mein
+    // Sequential await ensure karta hai master data pehle aaye, phir tyre details
     await loadMasterData();
-    // ✅ FIX: loadTyreDetails sets registeredDate from API — do NOT overwrite after
     await loadTyreDetails();
 
     manufacturerId.addListener(checkStarEnable);
@@ -151,7 +155,7 @@ class EditTyreController extends GetxController {
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
       registeredDate.text =
-          "${now.day.toString().padLeft(2, '0')}/"
+      "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
       registeredDateApi = now.toUtc().toIso8601String();
@@ -365,7 +369,7 @@ class EditTyreController extends GetxController {
   // ✅ Cascading dropdown helpers
   void filterTireSizesByManufacturer(int mfgId) {
     final filtered =
-        allTireSizes.where((e) => e['tireManufacturerId'] == mfgId).toList();
+    allTireSizes.where((e) => e['tireManufacturerId'] == mfgId).toList();
     tireSizeList
         .assignAll(filtered.map((e) => e['tireSizeName'].toString()).toList());
     tireSizeIdList
@@ -374,7 +378,7 @@ class EditTyreController extends GetxController {
 
   Future<void> getTireTypes(int tireSizeId) async {
     final filtered =
-        allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
+    allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
   }
@@ -446,7 +450,7 @@ class EditTyreController extends GetxController {
       // ✅ FIX: Set registeredDate from API — onInit will NOT overwrite
       final dt = DateTime.parse(tyre.registeredDate.toString());
       registeredDate.text =
-          "${dt.day.toString().padLeft(2, '0')}-"
+      "${dt.day.toString().padLeft(2, '0')}-"
           "${dt.month.toString().padLeft(2, '0')}-"
           "${dt.year}";
       registeredDateApi = dt.toUtc().toIso8601String();

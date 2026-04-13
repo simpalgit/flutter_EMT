@@ -376,7 +376,7 @@ class VehicleController extends GetxController {
     bool isValid = true;
 
     if (vehicleNumber.value.trim().isEmpty) {
-      vehicleNumberError.value = "VEHICLE ID is required";
+      vehicleNumberError.value = "Vehicle ID is required.";
       isValid = false;
     } else {
       if (Get.isRegistered<AllVehicleController>()) {
@@ -387,45 +387,45 @@ class VehicleController extends GetxController {
               vehicleNumber.value.trim().toLowerCase(),
         );
         if (isDuplicate) {
-          vehicleNumberError.value = "VEHICLE Number is already taken";
+          vehicleNumberError.value = "Vehicle number is already taken.";
           isValid = false;
         }
       }
     }
 
     if (trackingMethodText.value.trim().isEmpty) {
-      trackingMethodError.value = "PLEASE select tracking method";
+      trackingMethodError.value = "Please select tracking method.";
       isValid = false;
     }
 
     if (currentHours.value.trim().isEmpty) {
-      currentHoursError.value = "CURRENT hours is required";
+      currentHoursError.value = "Current hours is required.";
       isValid = false;
     } else if (double.tryParse(currentHours.value) == null) {
-      currentHoursError.value = "ONLY numeric value allowed";
+      currentHoursError.value = "Only numeric value is allowed.";
       isValid = false;
     } else if (double.parse(currentHours.value) < 0) {
-      currentHoursError.value = "CURRENT hours cannot be negative";
+      currentHoursError.value = "Current hours cannot be negative.";
       isValid = false;
     }
 
     if (manufacturerId.value == 0) {
-      manufacturerError.value = "THIS is a required field.";
+      manufacturerError.value = "This is a required field.";
       isValid = false;
     }
 
     if (typeId.value == 0) {
-      typeError.value = "VEHICLE type is required.";
+      typeError.value = "Vehicle type is required.";
       isValid = false;
     }
 
     if (modelId.value == 0) {
-      modelError.value = "VEHICLE model is required.";
+      modelError.value = "Vehicle model is required.";
       isValid = false;
     }
 
     if (tireSizeId.value == 0) {
-      tyreSizeError.value = "VEHICLE tire size is required.";
+      tyreSizeError.value = "Vehicle tire size is required.";
       isValid = false;
     }
 

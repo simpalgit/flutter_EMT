@@ -664,67 +664,135 @@ class _Step1ViewState extends State<Step1View> {
   );
 
   Future<void> pickDate(BuildContext context) async {
-    DateTime selectedDate = DateTime.now();
-    await showDialog(
+    DateTime initialDate = DateTime.now();
+
+    // Custom dark date picker call karein
+    final result = await showCustomDarkDatePicker(context, initialDate);
+
+    if (result != null) {
+      if (result.year == 1900) {
+        // CLEAR logic
+        c.registeredDate.clear();
+        c.registeredDateApi = null;
+      } else {
+        // SET logic
+        c.registeredDate.text =
+        "${result.day.toString().padLeft(2, '0')}/${result.month.toString().padLeft(2, '0')}/${result.year}";
+        c.registeredDateApi = result.toUtc().toIso8601String();
+      }
+    }
+  }
+
+  Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
+    DateTime selectedDate = initialDate;
+
+    return await showDialog<DateTime>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Dialog(
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          // Background color ko thoda aur deep charcoal rakha hai red ke sath contrast ke liye
+          backgroundColor: const Color(0xFF1E1E1E),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // --- HEADER SECTION (RED BACKGROUND) ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                color: Colors.red,
-                child: Text(
-                  "${selectedDate.day} ${_month(selectedDate.month)}, ${selectedDate.year}",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                padding: const EdgeInsets.all(20),
+                // Yahan Deep Red color use kiya hai header ke liye
+                decoration: const BoxDecoration(
+                  color: Color(0xFFB71C1C),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(4),
+                    topRight: Radius.circular(4),
                   ),
                 ),
-              ),
-              CalendarDatePicker(
-                initialDate: selectedDate,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-                onDateChanged: (d) => setState(() => selectedDate = d),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Get.back(),
-                    child: const Text(
-                      "CANCEL",
-                      style: TextStyle(color: Colors.red),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${selectedDate.year}",
+                      style: const TextStyle(color: Colors.white70, fontSize: 16),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      c.registeredDate.text =
-                      "${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}";
-                      c.registeredDateApi =
-                          selectedDate.toUtc().toIso8601String();
-                      Get.back();
-                    },
-                    child: const Text(
-                      "SET",
-                      style: TextStyle(
-                        color: Colors.red,
+                    const SizedBox(height: 5),
+                    Text(
+                      "${_getDayName(selectedDate.weekday)}, ${selectedDate.day} ${_getMonthName(selectedDate.month)}",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 30,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                  ],
+                ),
+              ),
+
+              // --- CALENDAR SECTION (RED ACCENTS) ---
+              Theme(
+                data: ThemeData.dark().copyWith(
+                  colorScheme: const ColorScheme.dark(
+                    surface: Color(0xFF1E1E1E),
+                    onSurface: Colors.white,
+                    // Selection circle ka color ab Red hoga
+                    primary: Color(0xFFD32F2F),
                   ),
-                ],
+                  dividerColor: Colors.transparent,
+                ),
+                child: SizedBox(
+                  height: 320,
+                  child: CalendarDatePicker(
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                    onDateChanged: (d) => setState(() => selectedDate = d),
+                  ),
+                ),
+              ),
+
+              // --- ACTION BUTTONS (RED TEXT) ---
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, DateTime(1900)),
+                      child: const Text("CLEAR",
+                          style: TextStyle(
+                              color: Color(0xFFEF5350), // Soft Red for buttons
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16
+                          )),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("CANCEL",
+                          style: TextStyle(
+                              color: Color(0xFFEF5350),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16
+                          )),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, selectedDate),
+                      child: const Text("SET",
+                          style: TextStyle(
+                              color: Color(0xFFEF5350),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16
+                          )),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
     );
-  }
+  }// Helpers for the Header
+  String _getDayName(int day) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
+  String _getMonthName(int month) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+
 }

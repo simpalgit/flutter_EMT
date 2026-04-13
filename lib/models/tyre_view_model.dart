@@ -11,6 +11,13 @@ class TyreViewModel {
   double? currentHours;
   int? dispositionId;
   int? tireStatusId;
+  String? tireStatusName;
+  String? dispositionName;
+  String? manufacturerName;
+  String? sizeName;
+  String? typeName;
+  String? compoundName;
+  String? ratingName;
   String? wheelPosition;
   bool? isMountToRim;
   int? mountedRimId;
@@ -71,6 +78,13 @@ class TyreViewModel {
     this.currentHours,
     this.dispositionId,
     this.tireStatusId,
+    this.tireStatusName,
+    this.dispositionName,
+    this.manufacturerName,
+    this.sizeName,
+    this.typeName,
+    this.compoundName,
+    this.ratingName,
     this.wheelPosition,
     this.isMountToRim,
     this.mountedRimId,
@@ -144,6 +158,13 @@ class TyreViewModel {
       currentHours: safeDoubleZero(json['currentHours']),
       dispositionId: json['dispositionId'],
       tireStatusId: json['tireStatusId'],
+      tireStatusName: json['tireStatusName']?.toString(),
+      dispositionName: json['dispositionName']?.toString(),
+      manufacturerName: json['manufacturerName']?.toString(),
+      sizeName: json['sizeName']?.toString(),
+      typeName: json['typeName']?.toString(),
+      compoundName: json['compoundName']?.toString(),
+      ratingName: json['ratingName']?.toString(),
       wheelPosition: json['wheelPosition'],
       isMountToRim: json['isMountToRim'] is bool
           ? json['isMountToRim']

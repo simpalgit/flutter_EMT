@@ -4,11 +4,31 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tyre_view_controller.dart';
 
-class TyreView extends StatelessWidget {
-  TyreView({super.key});
+class TyreView extends StatefulWidget {
+  const TyreView({super.key});
 
-  final controller = Get.put(TyreViewController());
-  final selectController = Get.put(SelectedAccountController());
+  @override
+  State<TyreView> createState() => _TyreViewState();
+}
+
+class _TyreViewState extends State<TyreView> {
+  late final TyreViewController controller;
+  late final SelectedAccountController selectController;
+
+  @override
+  void initState() {
+    super.initState();
+    // ✅ FIX: initState mein controller banao — tab Get.arguments available hota hai
+    final int? tireId = Get.arguments is int ? Get.arguments as int : null;
+    controller = Get.put(TyreViewController(tireId: tireId));
+    selectController = Get.put(SelectedAccountController());
+  }
+
+  @override
+  void dispose() {
+    Get.delete<TyreViewController>(force: true);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,15 +76,16 @@ class TyreView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Selected Parent Account & Location", style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const Text("Selected Parent Account & Location",
+              style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 4),
-          // Yahan OBX lagana zaroori hai
           Obx(() => Text(
             "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
             style: const TextStyle(fontWeight: FontWeight.bold),
           )),
           const Divider(),
-          const Text("Vehicle Number:", style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const Text("Vehicle Number:",
+              style: TextStyle(fontSize: 12, color: Colors.grey)),
           Text(
             tyre.vehicleNumber != null && tyre.vehicleNumber!.isNotEmpty
                 ? tyre.vehicleNumber!
@@ -75,6 +96,7 @@ class TyreView extends StatelessWidget {
       ),
     );
   }
+
   Widget _tabBar() {
     return TabBar(
       padding: const EdgeInsets.symmetric(horizontal: 0),
@@ -88,30 +110,10 @@ class TyreView extends StatelessWidget {
       labelColor: Colors.white,
       unselectedLabelColor: Colors.black,
       tabs: const [
-        Tab(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Identification"),
-          ),
-        ),
-        Tab(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Description"),
-          ),
-        ),
-        Tab(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Tread Depth"),
-          ),
-        ),
-        Tab(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Costs"),
-          ),
-        ),
+        Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text("Identification"))),
+        Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text("Description"))),
+        Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text("Tread Depth"))),
+        Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: Text("Costs"))),
       ],
     );
   }
@@ -130,19 +132,13 @@ class TyreView extends StatelessWidget {
               Expanded(
                 child: Text(
                   value.isEmpty ? '-' : value,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
               if (subvalue != null)
                 Text(
                   "$subvalue% Worn",
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red),
                 ),
             ],
           ),
@@ -167,8 +163,13 @@ class TyreView extends StatelessWidget {
         _row("Evaluation Number", tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
         _row("Lot Number", tyre.lotNo ?? '-'),
-        _row("Disposition", controller.getDispositionName(tyre.dispositionId)),
-        _row("Status", controller.getTireStatusName(tyre.tireStatusId)),
+        // ✅ FIX: fallbackName pass karo — list Hive data mein string available hai
+        _row("Disposition",
+            controller.getDispositionName(tyre.dispositionId,
+                fallbackName: tyre.dispositionName)),
+        _row("Status",
+            controller.getTireStatusName(tyre.tireStatusId,
+                fallbackName: tyre.tireStatusName)),
         _row("Tracking Method", controller.getTrackingMethod(tyre.mileageType)),
         _row("Wheel Position", tyre.wheelPosition ?? '-'),
         _row("Current Hours", _fmt(tyre.currentHours)),
@@ -181,26 +182,29 @@ class TyreView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row(
-          "Manufacturer",
-          controller.getManufacturerName(tyre.manufacturerId ?? 0),
-        ),
-        _row("Tire Size", controller.getTireSizeName(tyre.sizeId ?? 0)),
-        _row("Type", controller.getTypeName(tyre.typeId ?? 0)),
-        _row(
-          "Star Rating",
-          controller.getStarRatingName(tyre.starRatingId ?? 0),
-        ),
-        _row("Ind. Code", controller.getIndCodeName(tyre.indCodeId ?? 0)),
-        _row("Compound", controller.getCompoundName(tyre.compoundId ?? 0)),
-        _row(
-          "Load Rating",
-          controller.getLoadRatingName(tyre.loadRatingId ?? 0),
-        ),
-        _row(
-          "Speed Rating",
-          controller.getSpeedRatingName(tyre.speedRatingId ?? 0),
-        ),
+        // ✅ FIX: fallbackName from model strings (available in list/Hive data)
+        _row("Manufacturer",
+            controller.getManufacturerName(tyre.manufacturerId ?? 0,
+                fallbackName: tyre.manufacturerName)),
+        _row("Tire Size",
+            controller.getTireSizeName(tyre.sizeId ?? 0,
+                fallbackName: tyre.sizeName)),
+        _row("Type",
+            controller.getTypeName(tyre.typeId ?? 0,
+                fallbackName: tyre.typeName)),
+        // ✅ FIX: ratingName from model as fallback for star rating
+        _row("Star Rating",
+            controller.getStarRatingName(tyre.starRatingId ?? 0,
+                fallbackName: tyre.ratingName)),
+        _row("Ind. Code",
+            controller.getIndCodeName(tyre.indCodeId ?? 0)),
+        _row("Compound",
+            controller.getCompoundName(tyre.compoundId ?? 0,
+                fallbackName: tyre.compoundName)),
+        _row("Load Rating",
+            controller.getLoadRatingName(tyre.loadRatingId ?? 0)),
+        _row("Speed Rating",
+            controller.getSpeedRatingName(tyre.speedRatingId ?? 0)),
       ],
     );
   }
@@ -220,16 +224,8 @@ class TyreView extends StatelessWidget {
         _row("Original Tread", _fmt(tyre.originalTread)),
         _row("Remove At", _fmt(tyre.removeAt)),
         _row("Purchased Tread", _fmt(tyre.purchasedTread)),
-        _row(
-          "Outside Tread",
-          _fmt(tyre.outsideTread),
-          subvalue: worn(tyre.outsideTread),
-        ),
-        _row(
-          "Inside Tread",
-          _fmt(tyre.insideTread),
-          subvalue: worn(tyre.insideTread),
-        ),
+        _row("Outside Tread", _fmt(tyre.outsideTread), subvalue: worn(tyre.outsideTread)),
+        _row("Inside Tread", _fmt(tyre.insideTread), subvalue: worn(tyre.insideTread)),
         _row("Middle Tread", _fmt(tyre.middleTread)),
         _row("Current Tread Depth", _fmt(tyre.currentTreadDepth)),
         _row("% Worn", "${_fmt(tyre.percentageWorn)}%"),

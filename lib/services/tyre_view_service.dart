@@ -14,24 +14,32 @@ class TyreViewService {
   final String masterBaseUrl =
       "https://emtrackotrapi-staging.azurewebsites.net/api/MasterData";
 
-  /// Fetch tyre details by ID — Hive first, API fallback
+  /// Fetch tyre details by ID
+  /// ✅ FIX: Hive (list data) has PARTIAL fields — tireStatusId, poNo,
+  /// warrantyAdjustment, soldAmount, netCost, middleTread etc. are MISSING.
+  /// So View screen MUST always call GetById API for complete data.
+  /// Hive is only used as offline fallback.
   Future<TyreViewModel> fetchTyreDetailsById(int tireId) async {
-    // ── 1. Try Hive first (works offline too) ────────────────────────────
+    final online = await OfflineManager.isOnline();
+
+    // ── 1. Online: always fetch FULL detail from API ──────────────────────
+    if (online) {
+      try {
+        print('📦 TyreViewService: tireId=$tireId fetching full detail from API');
+        return await _fetchTyreFromApi(tireId);
+      } catch (e) {
+        print('⚠️ TyreViewService: API failed, trying Hive fallback: $e');
+      }
+    }
+
+    // ── 2. Offline fallback — Hive (partial data, better than nothing) ───
     final hiveRaw = HiveServiceLookup.getTireById(tireId);
     if (hiveRaw != null) {
-      print('📦 TyreViewService: tireId=$tireId from Hive');
-      // Background refresh only if online
-      _refreshTyreInBackground(tireId);
+      print('📦 TyreViewService: tireId=$tireId from Hive (offline fallback — some fields may be missing)');
       return TyreViewModel.fromJson(hiveRaw);
     }
 
-    // ── 2. Offline with no cache ─────────────────────────────────────────
-    final online = await OfflineManager.isOnline();
-    if (!online) {
-      throw Exception("Offline — tyre data not cached yet. Please sync first.");
-    }
-
-    return await _fetchTyreFromApi(tireId);
+    throw Exception("Offline — tyre data not cached yet. Please sync first.");
   }
 
   Future<TyreViewModel> _fetchTyreFromApi(int tireId) async {
@@ -48,8 +56,9 @@ class TyreViewService {
     if (response.statusCode == 200) {
       final jsonMap = json.decode(response.body);
       final model = jsonMap['model'] as Map<String, dynamic>;
-      // Cache in Hive for offline
+      // Save full detail back to Hive — replaces partial list data
       await HiveService.saveOfflineTyre(Map<String, dynamic>.from(model));
+      print('✅ TyreViewService: tireId=$tireId full detail saved to Hive');
       return TyreViewModel.fromJson(model);
     } else if (response.statusCode == 401 || response.statusCode == 403) {
       Get.find<GlobalLogoutHandler>().forceLogout();
@@ -59,16 +68,7 @@ class TyreViewService {
     }
   }
 
-  void _refreshTyreInBackground(int tireId) async {
-    try {
-      final online = await OfflineManager.isOnline();
-      if (!online) return;
-      await _fetchTyreFromApi(tireId);
-      print('✅ TyreViewService: tireId=$tireId refreshed in background');
-    } catch (_) {}
-  }
-
-  /// Fetch master data — Hive cache first, API fallback
+  /// Fetch master data — Hive cache first, API in background
   Future<MasterModel> fetchMasterData() async {
     final cached = HiveService.getMasterData();
     if (cached != null && cached.isNotEmpty) {
