@@ -119,7 +119,10 @@ class SearchVehicleTyreView extends StatelessWidget {
                                         vehicleId: 0,
                                       );
 
-                                      Get.to(() => InspectTyreView(), arguments: installedTire);
+                                      Get.to(
+                                        () => InspectTyreView(),
+                                        arguments: installedTire,
+                                      );
                                     },
                                     title: e.tireId.toString(),
                                     onRemove: () =>
@@ -378,9 +381,6 @@ class SearchVehicleTyreView extends StatelessWidget {
     );
   }
 
-
-
-
   Future<bool?> confirmRemoveDialog(
     BuildContext context, {
     String title = "Confirm remove",
@@ -419,7 +419,7 @@ class SearchVehicleTyreView extends StatelessWidget {
                         "YES",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.blue,
+                          color: Colors.red,
                         ),
                       ),
                     ),
@@ -431,7 +431,7 @@ class SearchVehicleTyreView extends StatelessWidget {
                         "NO",
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Colors.blue,
+                          color: Colors.red,
                         ),
                       ),
                     ),

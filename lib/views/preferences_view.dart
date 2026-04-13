@@ -215,7 +215,14 @@ class PreferencesView extends GetView<PreferencesController> {
                       return Obx(
                         () => ListTile(
                           dense: true,
-                          title: Text(e),
+                          title: Text(
+                            e,
+                            style: TextStyle(
+                              color: tempValue.value == e
+                                  ? Colors.red
+                                  : Colors.black,
+                            ),
+                          ),
                           trailing: tempValue.value == e
                               ? const Icon(Icons.check, color: Colors.red)
                               : null,

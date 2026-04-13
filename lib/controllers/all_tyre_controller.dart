@@ -196,8 +196,6 @@ class AllTyreController extends GetxController
 
   // BOTTOM SHEET
   void openBottomSheet(TyreModel tyre) {
-    final currentTab = tabs[tabController?.index ?? 0];
-
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.all(20),
@@ -208,15 +206,14 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Show Inspect option only if NOT in "All" tab
-            if (currentTab.toLowerCase() != 'all')
-              ListTile(
-                title: const Center(child: Text('Inspect')),
-                onTap: () {
-                  Get.back();
-                  Get.to(() => VehicleInspeView(), arguments: tyre.vehicleId);
-                },
-              ),
+            // Show Inspect option in all tabs including "All"
+            ListTile(
+              title: const Center(child: Text('Inspect')),
+              onTap: () {
+                Get.back();
+                Get.to(() => VehicleInspeView(), arguments: tyre.vehicleId);
+              },
+            ),
             ListTile(
               title: const Center(child: Text('View')),
               onTap: () {
