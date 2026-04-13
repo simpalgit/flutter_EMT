@@ -185,8 +185,6 @@ class AllTyreController extends GetxController
   }
 
   void openBottomSheet(TyreModel tyre) {
-    final currentTab = tabs[tabController?.index ?? 0];
-
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.all(20),
