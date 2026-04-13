@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/controllers/search_install_tire_controller.dart';
 import 'package:emtrack/models/install_tyre_model.dart';
@@ -8,6 +10,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/tyre_model.dart';
 import '../services/tyre_service.dart';
+import '../utils/app_snackbar.dart';
 import '../utils/local_db.dart';
 
 class InstallTyreController extends GetxController {
@@ -330,15 +333,9 @@ class InstallTyreController extends GetxController {
     }
   }
 
-  // ════════════════════════════════════════════════════════════
-  // SUBMIT
-  // ✅ FIX: tyreList ready hone ke baad diagram mein
-  //         real data (tread, pressure, serial) dikhega
-  // ════════════════════════════════════════════════════════════
   Future<void> submit() async {
     if (isSubmitting.value) return;
 
-    // ✅ FIX: Loading abhi bhi chal rahi hai — user ko rok do
     if (isInitialLoading.value) {
       Get.snackbar(
         'Please Wait',
@@ -394,9 +391,6 @@ class InstallTyreController extends GetxController {
         '🔵 LOCAL install: $wheelPos | serial=$tireSerialNo | outside=$outside | inside=$inside | pressure=${m.currentPressure}',
       );
 
-      // ════════════════════════════════════════════════════
-      // STEP 1: SQLite  disposition → INSTALLED
-      // ════════════════════════════════════════════════════
       await LocalDatabaseService.updateTireDisposition(
         tireId: m.tireId!,
         dispositionId: installedDispositionId.value,
@@ -418,16 +412,12 @@ class InstallTyreController extends GetxController {
       Get.back();
       Get.back();
 
-      Get.snackbar(
-        '✅ Installed',
-        '$tireSerialNo → $wheelPos (Locally Saved)',
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 3),
-        snackPosition: SnackPosition.TOP,
+      AppSnackbar.success(
+        'Tire with Serial No: $tireSerialNo \nInstalled successfully on Vehicle at $wheelPos',
+        title: 'Tire Installed Successfully.',
       );
+
     } catch (e) {
-      print('❌ Install error: $e');
       Get.snackbar(
         'Error',
         'Failed: $e',
@@ -438,7 +428,6 @@ class InstallTyreController extends GetxController {
       isSubmitting.value = false;
     }
   }
-
   void _updateDiagram({
     required InstallTireModel m,
     required TyreModel? tyreData,

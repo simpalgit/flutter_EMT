@@ -12,6 +12,7 @@ class EditTyreScreen extends StatelessWidget {
   EditTyreScreen({super.key});
   final c = Get.put(EditTyreController());
   final selectedCtrl = Get.put(SelectedAccountController());
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -20,10 +21,7 @@ class EditTyreScreen extends StatelessWidget {
         centerTitle: true,
         backgroundColor: Colors.black,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          "Edit New Tire",
-          style: TextStyle(color: Colors.white),
-        ),
+        title: const Text("Edit Tire", style: TextStyle(color: Colors.white)),
       ),
       body: SafeArea(
         child: Padding(
@@ -31,28 +29,27 @@ class EditTyreScreen extends StatelessWidget {
           child: Form(
             key: c.formKey,
             child: Obx(
-                  () => SingleChildScrollView(
+              () => SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: 11),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8.0),
-                      child: const Text("Select parent account & Location"),
+                    const SizedBox(height: 11),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8.0),
+                      child: Text("Select parent account & Location"),
                     ),
                     Padding(
                       padding: const EdgeInsets.only(left: 8.0),
                       child: Text(
                         "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Colors.red,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 8),
                     EditCustomStepperHeader(),
                     Obx(() {

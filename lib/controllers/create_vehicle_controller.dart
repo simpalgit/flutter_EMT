@@ -1,6 +1,7 @@
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
+import 'package:emtrack/controllers/home_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/masterDataMobileModel/tire_size_model.dart';
@@ -270,12 +271,12 @@ class VehicleController extends GetxController {
     }
   }
 
-  /* ---------------- SUBMIT ---------------- */
+/* ---------------- SUBMIT ---------------- */
   Future<void> submitForm() async {
     if (!_validateForm()) return;
 
     try {
-      isSubmitting.value = true; // ✅ Submit loading shuru
+      isSubmitting.value = true;
 
       final String? parentAccountId = await SecureStorage.getParentAccountId();
       final String? locationId = await SecureStorage.getLocationId();
@@ -325,13 +326,27 @@ class VehicleController extends GetxController {
 
       int? vehicleId = await _vehicleService.createVehicle(vehicle);
 
-      if (Get.isRegistered<AllVehicleController>()) {
-        Get.find<AllVehicleController>().refreshVehicles();
-      }
-
       if (vehicleId == null) {
         Get.snackbar('Error', 'VEHICLE creation failed');
         return;
+      }
+
+      final bool savedOffline = vehicleId < 0;
+
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().incrementVehicleCount();
+      } else {
+        final curV = SecureStorage.getLastVehicleCount() ?? 0;
+        final curT = SecureStorage.getLastTyreCount() ?? 0;
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: curV + 1,
+          tyreCount: curT,
+        );
+      }
+
+      // ─── Vehicle list refresh ──────────────────────────────────────────
+      if (Get.isRegistered<AllVehicleController>()) {
+        Get.find<AllVehicleController>().refreshVehicles();
       }
 
       final String vehicleNoToSend = vehicleNumber.value;
@@ -345,23 +360,23 @@ class VehicleController extends GetxController {
           "module": "vehicle",
           "vehicleNo": vehicleNoToSend,
           "vehicleId": vehicleId,
+          "savedOffline": savedOffline,
         },
       );
     } catch (e) {
       print("❌ Submit error: $e");
       Get.snackbar('Error', 'Something went wrong. Please try again.');
     } finally {
-      isSubmitting.value = false; // ✅ Submit loading khatam
+      isSubmitting.value = false;
     }
   }
-
   /* ---------------- VALIDATION ---------------- */
   bool _validateForm() {
     _clearErrors();
     bool isValid = true;
 
     if (vehicleNumber.value.trim().isEmpty) {
-      vehicleNumberError.value = "VEHICLE ID is required";
+      vehicleNumberError.value = "Vehicle ID is required.";
       isValid = false;
     } else {
       if (Get.isRegistered<AllVehicleController>()) {
@@ -372,45 +387,45 @@ class VehicleController extends GetxController {
               vehicleNumber.value.trim().toLowerCase(),
         );
         if (isDuplicate) {
-          vehicleNumberError.value = "VEHICLE Number is already taken";
+          vehicleNumberError.value = "Vehicle number is already taken.";
           isValid = false;
         }
       }
     }
 
     if (trackingMethodText.value.trim().isEmpty) {
-      trackingMethodError.value = "PLEASE select tracking method";
+      trackingMethodError.value = "Please select tracking method.";
       isValid = false;
     }
 
     if (currentHours.value.trim().isEmpty) {
-      currentHoursError.value = "CURRENT hours is required";
+      currentHoursError.value = "Current hours is required.";
       isValid = false;
     } else if (double.tryParse(currentHours.value) == null) {
-      currentHoursError.value = "ONLY numeric value allowed";
+      currentHoursError.value = "Only numeric value is allowed.";
       isValid = false;
     } else if (double.parse(currentHours.value) < 0) {
-      currentHoursError.value = "CURRENT hours cannot be negative";
+      currentHoursError.value = "Current hours cannot be negative.";
       isValid = false;
     }
 
     if (manufacturerId.value == 0) {
-      manufacturerError.value = "THIS is a required field.";
+      manufacturerError.value = "This is a required field.";
       isValid = false;
     }
 
     if (typeId.value == 0) {
-      typeError.value = "VEHICLE type is required.";
+      typeError.value = "Vehicle type is required.";
       isValid = false;
     }
 
     if (modelId.value == 0) {
-      modelError.value = "VEHICLE model is required.";
+      modelError.value = "Vehicle model is required.";
       isValid = false;
     }
 
     if (tireSizeId.value == 0) {
-      tyreSizeError.value = "VEHICLE tire size is required.";
+      tyreSizeError.value = "Vehicle tire size is required.";
       isValid = false;
     }
 

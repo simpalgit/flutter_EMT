@@ -18,12 +18,8 @@ class _Step3ViewState extends State<Step3View> {
   bool outsideWarn = false;
   bool insideWarn = false;
 
-  // Dedicated FocusNode for Remove At so X button can re-focus it
   final FocusNode _removeAtFocusNode = FocusNode();
 
-  // Local state value for Remove At so we can rebuild suffix icon reactively
-  // without nesting TextFormField inside ValueListenableBuilder
-  // (which caused a rebuild loop in the previous version).
   String _removeAtText = "";
 
   @override
@@ -109,9 +105,7 @@ class _Step3ViewState extends State<Step3View> {
 
         // ── Remove At ────────────────────────────────────────────────
         _label("Remove At", required: true),
-        // FIX 2: suffix X icon correctly shows/hides using listener-based
-        // local state (_removeAtText) instead of ValueListenableBuilder
-        // wrapping the TextFormField (which caused rebuild loops).
+        //
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: TextFormField(
@@ -128,8 +122,6 @@ class _Step3ViewState extends State<Step3View> {
                 borderSide: BorderSide(color: Colors.grey, width: 2),
               ),
               hintText: "Remove At",
-              // ✅ FIX 2: X icon visible & value visible — driven by
-              // _removeAtText which is kept in sync via addListener
               suffixIcon: _removeAtText.isNotEmpty
                   ? IconButton(
                 icon: const Icon(Icons.close, color: Colors.black),

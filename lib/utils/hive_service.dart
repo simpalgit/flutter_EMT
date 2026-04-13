@@ -7,9 +7,10 @@ class HiveService {
   static const _masterBox   = 'master_data';
   static const _accountBox  = 'accounts';
   static const _locationBox = 'locations';
-  static const _piBox       = 'pending_installs';
-  static const _poBox       = 'pending_operations';
-  static const _metaBox     = 'app_meta';
+  static const _piBox           = 'pending_installs';
+  static const _poBox           = 'pending_operations';
+  static const _metaBox         = 'app_meta';
+  static const _inspectionBox   = 'inspections_cache';
 
   static int _cachedTyreCount    = 0;
   static int _cachedVehicleCount = 0;
@@ -29,6 +30,7 @@ class HiveService {
       Hive.openBox<Map>(_piBox),
       Hive.openBox<Map>(_poBox),
       Hive.openBox<String>(_metaBox),
+      Hive.openBox<String>(_inspectionBox),
     ]);
 
 
@@ -387,6 +389,94 @@ class HiveService {
     await Hive.box<Map>(_poBox).clear();
     await Hive.box<String>(_metaBox).clear();
     print('✅ Hive: ALL boxes cleared');
+  }
+
+  // ─── OFFLINE VEHICLE (single record, temp negative ID) ──────────────────
+  static Future<void> saveOfflineVehicle(Map<String, dynamic> vehicle) async {
+    final box = Hive.box<String>(_vehicleBox);
+    final key = (vehicle['vehicleId'] ?? vehicle['_tempId']).toString();
+    await box.put(key, jsonEncode(vehicle));
+    _cachedVehicleCount = box.length;
+    print('📦 Hive: offline vehicle saved key=$key');
+  }
+
+  /// Remove offline vehicle by tempId (called after successful API sync)
+  static Future<void> removeOfflineVehicle(int tempId) async {
+    final box = Hive.box<String>(_vehicleBox);
+    await box.delete(tempId.toString());
+    _cachedVehicleCount = box.length;
+    print('✅ Hive: offline vehicle removed tempId=$tempId');
+  }
+
+  // ─── OFFLINE TYRE (single record, temp negative ID) ─────────────────────
+  static Future<void> saveOfflineTyre(Map<String, dynamic> tyre) async {
+    final box = Hive.box<String>(_tireBox);
+    final key = (tyre['tireId'] ?? tyre['_tempId']).toString();
+    await box.put(key, jsonEncode(tyre));
+    _cachedTyreCount = box.length;
+    print('📦 Hive: offline tyre saved key=$key');
+  }
+
+  /// Remove offline tyre by tempId (called after successful API sync)
+  static Future<void> removeOfflineTyre(int tempId) async {
+    final box = Hive.box<String>(_tireBox);
+    await box.delete(tempId.toString());
+    _cachedTyreCount = box.length;
+    print('✅ Hive: offline tyre removed tempId=$tempId');
+  }
+
+  // ─── GET OFFLINE PENDING VEHICLES ───────────────────────────────────────
+  static List<Map<String, dynamic>> getOfflinePendingVehicles() {
+    final box = Hive.box<String>(_vehicleBox);
+    return box.values
+        .map((v) => Map<String, dynamic>.from(jsonDecode(v) as Map))
+        .where((v) => v['_offlineStatus'] == 'pending_create')
+        .toList();
+  }
+
+  // ─── GET OFFLINE PENDING TYRES ───────────────────────────────────────────
+  static List<Map<String, dynamic>> getOfflinePendingTyres() {
+    final box = Hive.box<String>(_tireBox);
+    return box.values
+        .map((v) => Map<String, dynamic>.from(jsonDecode(v) as Map))
+        .where((v) => v['_offlineStatus'] == 'pending_create')
+        .toList();
+  }
+
+  // ─── UPDATE VEHICLE AFTER SYNC (replace temp with real ID) ──────────────
+  static Future<void> replaceOfflineVehicleWithReal({
+    required int tempId,
+    required int realId,
+    required Map<String, dynamic> realData,
+  }) async {
+    final box = Hive.box<String>(_vehicleBox);
+    // Delete temp entry
+    await box.delete(tempId.toString());
+    // Save real entry
+    final cleaned = Map<String, dynamic>.from(realData);
+    cleaned.remove('_offlineStatus');
+    cleaned.remove('_tempId');
+    cleaned.remove('_createdAt');
+    await box.put(realId.toString(), jsonEncode(cleaned));
+    _cachedVehicleCount = box.length;
+    print('✅ Hive: offline vehicle replaced tempId=$tempId → realId=$realId');
+  }
+
+  // ─── UPDATE TYRE AFTER SYNC (replace temp with real ID) ─────────────────
+  static Future<void> replaceOfflineTyreWithReal({
+    required int tempId,
+    required int realId,
+    required Map<String, dynamic> realData,
+  }) async {
+    final box = Hive.box<String>(_tireBox);
+    await box.delete(tempId.toString());
+    final cleaned = Map<String, dynamic>.from(realData);
+    cleaned.remove('_offlineStatus');
+    cleaned.remove('_tempId');
+    cleaned.remove('_createdAt');
+    await box.put(realId.toString(), jsonEncode(cleaned));
+    _cachedTyreCount = box.length;
+    print('✅ Hive: offline tyre replaced tempId=$tempId → realId=$realId');
   }
 
   // Backward-compat aliases

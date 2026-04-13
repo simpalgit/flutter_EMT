@@ -42,9 +42,6 @@ class _Step1ViewState extends State<Step1View> {
     "Dec",
   ][m - 1];
 
-  String _weekday(int d) =>
-      const ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][d - 1];
-
   @override
   Widget build(BuildContext context) {
     return Obx(() {
@@ -73,7 +70,7 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
                 Obx(
-                  () => Padding(
+                      () => Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
@@ -105,13 +102,13 @@ class _Step1ViewState extends State<Step1View> {
                           final allTyres =
                               Get.find<AllTyreController>().allTyres;
                           final isDuplicate = allTyres.any(
-                            (t) =>
-                                t.tireSerialNo?.toLowerCase() ==
+                                (t) =>
+                            t.tireSerialNo?.toLowerCase() ==
                                 v.trim().toLowerCase(),
                           );
                           if (isDuplicate) {
                             c.tireSerialNoError.value =
-                                "This serial number already exists";
+                            "This serial number already exists";
                           }
                         }
                       },
@@ -167,12 +164,17 @@ class _Step1ViewState extends State<Step1View> {
                   value: c.selectedstatus.value,
                   items: c.statusList,
                 ),
+
                 const Row(children: [Text("Tracking Method ")]),
-                _dropdownTF(
-                  label: "Tracking Method",
-                  value: c.trackingMethodText.value,
-                  items: ["Hours", "Distance", "Both"],
-                ),
+
+                // ✅ FIX: Obx wrap + trackingMethodText.value directly use
+                Obx(() {
+                  return _dropdownTFTracking(
+                    label: "Tracking Method",
+                    currentValue: c.trackingMethodText.value,
+                    items: const ["Hours", "Distance", "Both"],
+                  );
+                }),
 
                 Row(
                   children: [
@@ -272,9 +274,7 @@ class _Step1ViewState extends State<Step1View> {
     );
   }
 
-  // ── Perfect Selection Dialog ──
-  // ── Optimized & Instant Selection Dialog ──
-  // ── Optimized & Instant Selection Dialog ──
+  // ── Selection Dialog (Status & other simple lists) ──
   Future<String?> _showSelectionDialog({
     required String label,
     required List<String> items,
@@ -411,33 +411,42 @@ class _Step1ViewState extends State<Step1View> {
       ),
       barrierDismissible: false,
     );
-  } // ── Dropdown Helpers ──
+  }
 
-  Widget _dropdownTF({
+  // ── ✅ FIX: Tracking Method Dropdown — Obx se bahar nikalke
+  //    currentValue parameter leta hai jo Obx ke andar se aata hai ──
+  Widget _dropdownTFTracking({
     required String label,
-    TextEditingController? controller,
-    dynamic value,
+    required String currentValue,
     required List<String> items,
   }) {
-    final TextEditingController ec =
-        controller ?? TextEditingController(text: value?.toString() ?? "");
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
-          final res = await _showSelectionDialog(
-            selectedValue: c.selectedTrackingMethod,
+          final res = await _showTrackingDialog(
             label: label,
             items: items,
+            currentValue: currentValue,
           );
-          if (res != null) ec.text = res;
+          if (res != null) {
+            // ✅ Dono RxString update karo
+            c.trackingMethodText.value = res;
+            c.selectedTrackingMethod.value = res;
+          }
         },
         child: AbsorbPointer(
           child: TextFormField(
-            controller: ec,
+            // ✅ KEY FIX: controller nahi, initialValue use karo
+            // ya naya controller banao har baar — yahan initialValue safest hai
+            key: ValueKey(currentValue), // rebuild force karta hai jab value change ho
+            initialValue: currentValue,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               hintText: label,
+              focusedBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: Colors.grey, width: 2),
+              ),
               suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
             ),
           ),
@@ -446,6 +455,143 @@ class _Step1ViewState extends State<Step1View> {
     );
   }
 
+  // ── Tracking Method ke liye alag dialog (RxString nahi, direct callback) ──
+  Future<String?> _showTrackingDialog({
+    required String label,
+    required List<String> items,
+    required String currentValue,
+  }) async {
+    String tempSelected = currentValue;
+
+    return await Get.dialog<String>(
+      StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            contentPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.symmetric(vertical: 20),
+            title: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                color: Colors.black,
+              ),
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 300,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(height: 1, thickness: 1),
+                  Expanded(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        final isSelected = item == tempSelected;
+
+                        return InkWell(
+                          onTap: () {
+                            setDialogState(() {
+                              tempSelected = item;
+                            });
+                          },
+                          child: Container(
+                            color: isSelected
+                                ? Colors.grey.withOpacity(0.15)
+                                : Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  item,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: isSelected
+                                        ? Colors.red
+                                        : Colors.black87,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                                if (isSelected)
+                                  const Icon(
+                                    Icons.check,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, thickness: 1),
+                ],
+              ),
+            ),
+            actionsPadding: EdgeInsets.zero,
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 50, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(result: tempSelected),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        "OK",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+      barrierDismissible: false,
+    );
+  }
+
+  // ── Status Dropdown ──
   Widget _dropdownTFStatus({
     required String label,
     TextEditingController? controller,
@@ -486,7 +632,8 @@ class _Step1ViewState extends State<Step1View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape:
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -504,78 +651,148 @@ class _Step1ViewState extends State<Step1View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape:
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style:
+        const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );
 
   Future<void> pickDate(BuildContext context) async {
-    DateTime selectedDate = DateTime.now();
-    await showDialog(
+    DateTime initialDate = DateTime.now();
+
+    // Custom dark date picker call karein
+    final result = await showCustomDarkDatePicker(context, initialDate);
+
+    if (result != null) {
+      if (result.year == 1900) {
+        // CLEAR logic
+        c.registeredDate.clear();
+        c.registeredDateApi = null;
+      } else {
+        // SET logic
+        c.registeredDate.text =
+        "${result.day.toString().padLeft(2, '0')}/${result.month.toString().padLeft(2, '0')}/${result.year}";
+        c.registeredDateApi = result.toUtc().toIso8601String();
+      }
+    }
+  }
+
+  Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
+    DateTime selectedDate = initialDate;
+
+    return await showDialog<DateTime>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          // Background color ko thoda aur deep charcoal rakha hai red ke sath contrast ke liye
+          backgroundColor: const Color(0xFF1E1E1E),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // --- HEADER SECTION (RED BACKGROUND) ---
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                color: Colors.red,
-                child: Text(
-                  "${selectedDate.day} ${_month(selectedDate.month)}, ${selectedDate.year}",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                padding: const EdgeInsets.all(20),
+                // Yahan Deep Red color use kiya hai header ke liye
+                decoration: const BoxDecoration(
+                  color: Color(0xFFB71C1C),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(4),
+                    topRight: Radius.circular(4),
                   ),
                 ),
-              ),
-              CalendarDatePicker(
-                initialDate: selectedDate,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-                onDateChanged: (d) => setState(() => selectedDate = d),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Get.back(),
-                    child: const Text(
-                      "CANCEL",
-                      style: TextStyle(color: Colors.red),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${selectedDate.year}",
+                      style: const TextStyle(color: Colors.white70, fontSize: 16),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      c.registeredDate.text =
-                          "${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}/${selectedDate.year}";
-                      c.registeredDateApi = selectedDate
-                          .toUtc()
-                          .toIso8601String();
-                      Get.back();
-                    },
-                    child: const Text(
-                      "SET",
-                      style: TextStyle(
-                        color: Colors.red,
+                    const SizedBox(height: 5),
+                    Text(
+                      "${_getDayName(selectedDate.weekday)}, ${selectedDate.day} ${_getMonthName(selectedDate.month)}",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 30,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                  ],
+                ),
+              ),
+
+              // --- CALENDAR SECTION (RED ACCENTS) ---
+              Theme(
+                data: ThemeData.dark().copyWith(
+                  colorScheme: const ColorScheme.dark(
+                    surface: Color(0xFF1E1E1E),
+                    onSurface: Colors.white,
+                    // Selection circle ka color ab Red hoga
+                    primary: Color(0xFFD32F2F),
                   ),
-                ],
+                  dividerColor: Colors.transparent,
+                ),
+                child: SizedBox(
+                  height: 320,
+                  child: CalendarDatePicker(
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                    onDateChanged: (d) => setState(() => selectedDate = d),
+                  ),
+                ),
+              ),
+
+              // --- ACTION BUTTONS (RED TEXT) ---
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, DateTime(1900)),
+                      child: const Text("CLEAR",
+                          style: TextStyle(
+                              color: Color(0xFFEF5350), // Soft Red for buttons
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16
+                          )),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("CANCEL",
+                          style: TextStyle(
+                              color: Color(0xFFEF5350),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16
+                          )),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, selectedDate),
+                      child: const Text("SET",
+                          style: TextStyle(
+                              color: Color(0xFFEF5350),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16
+                          )),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
     );
-  }
+  }// Helpers for the Header
+  String _getDayName(int day) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
+  String _getMonthName(int month) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+
 }

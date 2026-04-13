@@ -33,22 +33,17 @@ class TyreRotationController {
 
     final axleConfig = inspeController.model?.axleConfig ?? '';
 
-    // ✅ Total slots axle config se nikalo e.g. "22" = 4, "222" = 6
     int totalSlots = 0;
     for (int i = 0; i < axleConfig.length; i++) {
       totalSlots += int.tryParse(axleConfig[i]) ?? 0;
     }
 
-    // ✅ Fallback agar axleConfig nahi hai
     if (totalSlots == 0) totalSlots = tireList.length;
 
-    // ✅ Ensure enough slots for all tires
     if (totalSlots < tireList.length) totalSlots = tireList.length;
 
-    // ✅ Saare slots null se initialize karo
     tyres = List<TyreData?>.filled(totalSlots, null, growable: true);
 
-    // ✅ Wheel position se index map karo
     bool anyMapped = false;
     for (var tire in tireList) {
       final pos = tire.wheelPosition ?? '';
@@ -59,7 +54,6 @@ class TyreRotationController {
       }
     }
 
-    // ✅ Agar position map nahi hua toh sequentially add karo
     if (!anyMapped) {
       print("⚠️ Position mapping failed — adding sequentially");
       for (int i = 0; i < tireList.length && i < totalSlots; i++) {
@@ -71,8 +65,6 @@ class TyreRotationController {
         "${tyres.where((t) => t != null).length} tires mapped");
   }
 
-  /// ✅ WheelPosition → index mapping
-  /// Format: 1L=0, 1R=1, 2L=2, 2R=3, 3L=4, 3R=5
   int _positionToIndex(String position, String axleConfig) {
     if (position.isEmpty || position.length < 2) return -1;
 

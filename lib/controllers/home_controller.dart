@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hive/hive.dart';
 import '../models/home_model.dart';
 import '../models/statical_model.dart';
 import '../services/api_service.dart';
@@ -25,7 +24,6 @@ class HomeController extends GetxController {
 
   RxString selectedParentAccountName = ''.obs;
   RxString selectedLocationName = ''.obs;
-
   RxInt pendingCount = 0.obs;
 
   String get role => homeData.value?.role ?? '';
@@ -39,24 +37,19 @@ class HomeController extends GetxController {
   String get lastInspection => homeData.value?.lastInspection ?? '—';
   String get appVersion => homeData.value?.appVersion ?? '1.0';
 
-  // ✅ FIX: Proper toggle logic
   void openCreateMenu() {
     isCreateOpen.value = true;
-    isUserOpen.value = false; // 👈 IMPORTANT
+    isUserOpen.value = false;
   }
 
-  void closeCreateMenu() {
-    isCreateOpen.value = false;
-  }
+  void closeCreateMenu() => isCreateOpen.value = false;
 
   void openUserMenu() {
     isUserOpen.value = true;
-    isCreateOpen.value = false; // 👈 IMPORTANT
+    isCreateOpen.value = false;
   }
 
-  void closeUserMenu() {
-    isUserOpen.value = false;
-  }
+  void closeUserMenu() => isUserOpen.value = false;
 
   @override
   void onInit() {
@@ -70,9 +63,7 @@ class HomeController extends GetxController {
     _backgroundRefresh();
   }
 
-  /// ─── Step 1: Hive se instant load (sirf account-filtered data) ─────────────
-  /// Counts: pehle SecureStorage ka cached Dashboard count use karo
-  /// (ye last baar API se aaya tha — sahi number hai, koi jump nahi)
+  // ─── STEP 1: Hive + SecureStorage se instant load ───────────────────────────
   Future<void> _loadFromHive() async {
     final name = await SecureStorage.getUserProfileName();
     final parentName = await SecureStorage.getParentAccountName();
@@ -84,30 +75,23 @@ class HomeController extends GetxController {
     if (parentName != null) selectedParentAccountName.value = parentName;
     if (locationName != null) selectedLocationName.value = locationName;
 
-    // ✅ SecureStorage mein last Dashboard API count cached hai
-    // Pehli baar (fresh install) mein null aayega — tab Hive filtered count use karo
-    final cachedVehicle = SecureStorage.getLastVehicleCount();
-    final cachedTyre = SecureStorage.getLastTyreCount();
+    final parentAccountIdStr = await SecureStorage.getParentAccountId();
+    final int? pId = int.tryParse(parentAccountIdStr ?? '');
+    final vList = HiveService.getVehicles(parentAccountId: pId);
+    final tList = HiveService.getAllTires(parentAccountId: pId);
+    final hiveVehicleCount = vList.length;
+    final hiveTyreCount = tList.length;
 
-    if (cachedVehicle != null && cachedTyre != null) {
-      // ✅ Cached count — bilkul sahi, koi jump nahi hoga
-      vehicleCount.value = cachedVehicle;
-      tyreCount.value = cachedTyre;
-      print(
-        '⚡ Instant load (Cached Dashboard): $cachedVehicle vehicles, $cachedTyre tyres',
-      );
-    } else {
-      // Fresh install — Hive filtered count fallback
-      final parentAccountIdStr = await SecureStorage.getParentAccountId();
-      final int? pId = int.tryParse(parentAccountIdStr ?? '');
-      final vList = HiveService.getVehicles(parentAccountId: pId);
-      final tList = HiveService.getAllTires(parentAccountId: pId);
-      vehicleCount.value = vList.length;
-      tyreCount.value = tList.length;
-      print(
-        '⚡ Instant load (Hive fallback): ${vehicleCount.value} vehicles, ${tyreCount.value} tyres',
-      );
-    }
+    final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
+    final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
+
+    vehicleCount.value =
+    hiveVehicleCount > cachedVehicle ? hiveVehicleCount : cachedVehicle;
+    tyreCount.value =
+    hiveTyreCount > cachedTyre ? hiveTyreCount : cachedTyre;
+
+    print(
+        '⚡ Load: Hive($hiveVehicleCount v, $hiveTyreCount t) | Cache($cachedVehicle v, $cachedTyre t) → showing(${vehicleCount.value} v, ${tyreCount.value} t)');
 
     homeData.value = HomeModel(
       username: name ?? 'User',
@@ -124,9 +108,7 @@ class HomeController extends GetxController {
     );
   }
 
-  /// ─── Step 2: Background API se fresh data — single source of truth ─────────
-  /// Dashboard API → vehicleCount + tyreCount update
-  /// Vehicle/Tyre list API → Hive update (for next app open)
+  // ─── STEP 2: Normal background refresh (app start pe) ───────────────────────
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -134,84 +116,203 @@ class HomeController extends GetxController {
 
       final parentAccountId = await SecureStorage.getParentAccountId();
 
-      // Saare API calls parallel mein
       final results = await Future.wait([
-        HomeService.fetchHomeData(), // results[0]
-        HomeService.fetchReportDashboardHomeData(), // results[1] ← primary count source
+        HomeService.fetchHomeData(),
+        HomeService.fetchReportDashboardHomeData(),
         if (parentAccountId != null && parentAccountId.isNotEmpty)
-          HomeService.fetchVehicleRawList(parentAccountId) // results[2]
+          HomeService.fetchVehicleRawList(parentAccountId)
         else
           Future.value(null),
         if (parentAccountId != null && parentAccountId.isNotEmpty)
-          HomeService.fetchTyreRawList(parentAccountId) // results[3]
+          HomeService.fetchTyreRawList(parentAccountId)
         else
           Future.value(null),
       ]);
 
-      // ─── Dashboard API → Final count (web portal ke saath match) ───────────
       final dash = results[1] as DashboardModel?;
       if (dash != null) {
         homeCount.value = dash;
-        // Ab sirf Dashboard API ka count use karo — ye web portal se match karta hai
-        vehicleCount.value = dash.vehicleCount ?? vehicleCount.value;
-        tyreCount.value = dash.totalTiresCount ?? tyreCount.value;
 
-        // homeData bhi sync karo
-        final cur = homeData.value;
-        if (cur != null) {
-          homeData.value = HomeModel(
-            username: cur.username,
-            parentAccount: cur.parentAccount,
-            location: cur.location,
-            role: cur.role,
-            lastInspection: cur.lastInspection,
-            unsyncedInspections: cur.unsyncedInspections,
-            syncedInspections: cur.syncedInspections,
-            totalTyres: dash.totalTiresCount ?? cur.totalTyres,
-            vehicles: dash.vehicleCount ?? cur.vehicles,
-            appVersion: cur.appVersion,
-            imageUrl: cur.imageUrl,
-          );
-        }
-        print(
-          '✅ Dashboard counts synced: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres',
-        );
-        // ✅ SecureStorage mein save karo — agla app open instant sahi count dikhayega
+        final apiVehicle = dash.vehicleCount ?? 0;
+        final apiTyre = dash.totalTiresCount ?? 0;
+
+        // Normal refresh — offline created items bhi ho sakte hain
+        // isliye max lo
+        if (apiVehicle > vehicleCount.value) vehicleCount.value = apiVehicle;
+        if (apiTyre > tyreCount.value) tyreCount.value = apiTyre;
+
+        _updateHomeDataCounts();
+
         await SecureStorage.saveDashboardCounts(
           vehicleCount: vehicleCount.value,
           tyreCount: tyreCount.value,
         );
+
+        print(
+            '✅ Dashboard refresh: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
       }
 
-      // ─── Vehicle list → Hive save (next app open ke liye) ──────────────────
       final rawV = results[2] as List<Map<String, dynamic>>?;
       if (rawV != null && rawV.isNotEmpty) {
         await HiveService.saveVehicles(rawV);
-        print('✅ Vehicles list updated in Hive: ${rawV.length}');
-        // Agar Dashboard API nahi aya toh Hive count use karo
-        if (dash == null) vehicleCount.value = rawV.length;
+        if (dash == null && rawV.length > vehicleCount.value) {
+          vehicleCount.value = rawV.length;
+        }
       }
 
-      // ─── Tyre list → Hive save ───────────────────────────────────────────────
       final rawT = results[3] as List<Map<String, dynamic>>?;
       if (rawT != null && rawT.isNotEmpty) {
         await HiveService.saveTires(rawT);
-        print('✅ Tyres list updated in Hive: ${rawT.length}');
-        if (dash == null) tyreCount.value = rawT.length;
+        if (dash == null && rawT.length > tyreCount.value) {
+          tyreCount.value = rawT.length;
+        }
       }
 
-      // MasterData background refresh
       MasterDataService()
           .fetchMasterDataFromApi()
-          .then((fresh) {
-            HiveService.saveMasterData(fresh);
-          })
+          .then((fresh) => HiveService.saveMasterData(fresh))
           .catchError((_) {});
 
       _loadPendingCount();
     } catch (e) {
       print('❌ Background refresh ERROR: $e');
     }
+  }
+
+  // ─── STEP 3: Account change pe fresh refresh — counts RESET hote hain ───────
+  /// Yeh method sirf ChangeAccountController call karta hai
+  /// newAccountId aur newLocationId directly pass karo — SecureStorage race avoid
+  Future<void> refreshForNewAccount({
+    required String newAccountId,
+    required String newLocationId,
+    required String newAccountName,
+    required String newLocationName,
+  }) async {
+    isLoading.value = true;
+    try {
+      // ✅ FIX 1: Pehle counts ZERO karo — naye account ka fresh data aayega
+      vehicleCount.value = 0;
+      tyreCount.value = 0;
+
+      // ✅ FIX 2: UI pe naya account name turant dikhao
+      selectedParentAccountName.value = newAccountName;
+      selectedLocationName.value = newLocationName;
+
+      final cur = homeData.value;
+      if (cur != null) {
+        homeData.value = HomeModel(
+          username: cur.username,
+          parentAccount: newAccountName,
+          location: newLocationName,
+          role: cur.role,
+          lastInspection: cur.lastInspection,
+          unsyncedInspections: cur.unsyncedInspections,
+          syncedInspections: cur.syncedInspections,
+          totalTyres: 0,
+          vehicles: 0,
+          appVersion: cur.appVersion,
+          imageUrl: cur.imageUrl,
+        );
+      }
+
+      // ✅ FIX 3: Naye IDs directly use karo — SecureStorage pe depend mat karo
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) return;
+
+      final locationIdInt = int.tryParse(newLocationId) ?? 0;
+
+      print('🔄 Account changed → fetching fresh data for account: $newAccountId');
+
+      final results = await Future.wait([
+        HomeService.fetchHomeData(),
+        HomeService.fetchReportDashboardHomeDataWithIds(
+          accountId: newAccountId,
+          locationId: locationIdInt > 0 ? newLocationId : '0',
+        ),
+        HomeService.fetchVehicleRawList(newAccountId),
+        HomeService.fetchTyreRawList(newAccountId),
+      ]);
+
+      final dash = results[1] as DashboardModel?;
+      if (dash != null) {
+        homeCount.value = dash;
+
+        // ✅ FIX 4: Direct SET karo — compare mat karo
+        // (naya account chota bhi ho sakta hai)
+        vehicleCount.value = dash.vehicleCount ?? 0;
+        tyreCount.value = dash.totalTiresCount ?? 0;
+
+        _updateHomeDataCounts();
+
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: vehicleCount.value,
+          tyreCount: tyreCount.value,
+        );
+
+        print(
+            '✅ New account dashboard: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
+      }
+
+      final rawV = results[2] as List<Map<String, dynamic>>?;
+      if (rawV != null && rawV.isNotEmpty) {
+        await HiveService.saveVehicles(rawV);
+        // Agar dashboard nahi aaya toh rawV se count lo
+        if (dash == null) vehicleCount.value = rawV.length;
+        print('✅ Vehicles saved for new account: ${rawV.length}');
+      }
+
+      final rawT = results[3] as List<Map<String, dynamic>>?;
+      if (rawT != null && rawT.isNotEmpty) {
+        await HiveService.saveTires(rawT);
+        if (dash == null) tyreCount.value = rawT.length;
+        print('✅ Tyres saved for new account: ${rawT.length}');
+      }
+
+      _loadPendingCount();
+    } catch (e) {
+      print('❌ refreshForNewAccount ERROR: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  // ─── Helper: homeData ke counts update karo ─────────────────────────────────
+  void _updateHomeDataCounts() {
+    final cur = homeData.value;
+    if (cur != null) {
+      homeData.value = HomeModel(
+        username: cur.username,
+        parentAccount: cur.parentAccount,
+        location: cur.location,
+        role: cur.role,
+        lastInspection: cur.lastInspection,
+        unsyncedInspections: cur.unsyncedInspections,
+        syncedInspections: cur.syncedInspections,
+        totalTyres: tyreCount.value,
+        vehicles: vehicleCount.value,
+        appVersion: cur.appVersion,
+        imageUrl: cur.imageUrl,
+      );
+    }
+  }
+
+  // ✅ PUBLIC METHOD — create_vehicle_controller aur create_tyre_controller call karenge
+  void incrementVehicleCount() {
+    vehicleCount.value = vehicleCount.value + 1;
+    SecureStorage.saveDashboardCounts(
+      vehicleCount: vehicleCount.value,
+      tyreCount: tyreCount.value,
+    );
+    print('📊 vehicleCount → ${vehicleCount.value}');
+  }
+
+  void incrementTyreCount() {
+    tyreCount.value = tyreCount.value + 1;
+    SecureStorage.saveDashboardCounts(
+      vehicleCount: vehicleCount.value,
+      tyreCount: tyreCount.value,
+    );
+    print('📊 tyreCount → ${tyreCount.value}');
   }
 
   void _loadPendingCount() {
@@ -241,8 +342,10 @@ class HomeController extends GetxController {
       final response = await HomeService.fetchReportDashboardHomeData();
       if (response != null) {
         homeCount.value = response;
-        vehicleCount.value = response.vehicleCount ?? vehicleCount.value;
-        tyreCount.value = response.totalTiresCount ?? tyreCount.value;
+        final apiV = response.vehicleCount ?? 0;
+        final apiT = response.totalTiresCount ?? 0;
+        if (apiV > vehicleCount.value) vehicleCount.value = apiV;
+        if (apiT > tyreCount.value) tyreCount.value = apiT;
       }
     } catch (e) {
       print('Dashboard fetch error: $e');
@@ -270,7 +373,6 @@ class HomeController extends GetxController {
   }) {
     selectedParentAccountName.value = parentAccountName;
     selectedLocationName.value = locationName;
-
     final cur = homeData.value;
     if (cur != null) {
       homeData.value = HomeModel(
@@ -294,13 +396,10 @@ class HomeController extends GetxController {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) {
-        Get.snackbar(
-          'Sync Failed',
-          'Session expired. Please login again.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Sync Failed', 'Session expired. Please login again.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red,
+            colorText: Colors.white);
         return;
       }
 
@@ -311,9 +410,7 @@ class HomeController extends GetxController {
         try {
           final payload = _parsePayload(install['payload'] as String);
           final response = await ApiService.postApi(
-            endpoint: '/api/Tire/InstallTire',
-            body: payload,
-          );
+              endpoint: '/api/Tire/InstallTire', body: payload);
           if (response != null && response['didError'] != true) {
             await HiveService.markInstallSynced(install['_hiveKey']);
             syncedCount++;
@@ -327,16 +424,67 @@ class HomeController extends GetxController {
 
       for (final op in HiveService.getPendingOperations()) {
         try {
-          final payload = _parsePayload(op['payload'] as String);
+          final opType = op['opType'] as String? ?? '';
+          final rawPayload = _parsePayload(op['payload'] as String);
           final endpoint = op['endpoint'] as String;
-          final response = await ApiService.postApi(
-            endpoint: endpoint,
-            body: payload,
-          );
+
+          final payload = Map<String, dynamic>.from(rawPayload);
+          payload.remove('_offlineStatus');
+          payload.remove('_tempId');
+          payload.remove('_createdAt');
+
+          if (opType == 'create_vehicle') {
+            final tempId = payload['vehicleId'];
+            if (tempId is int && tempId < 0) payload.remove('vehicleId');
+          }
+          if (opType == 'create_tyre') {
+            final tempId = payload['tireId'];
+            if (tempId is int && tempId < 0) payload.remove('tireId');
+          }
+
+          final response =
+          await ApiService.postApi(endpoint: endpoint, body: payload);
+
           if (response != null && response['didError'] != true) {
             await HiveService.markOperationSynced(op['_hiveKey']);
             syncedCount++;
+
+            if (opType == 'create_vehicle') {
+              final tempId = rawPayload['_tempId'] ?? rawPayload['vehicleId'];
+              final realId = response['insertedId'];
+              if (tempId != null && realId != null) {
+                final realData = Map<String, dynamic>.from(rawPayload);
+                realData['vehicleId'] = realId;
+                await HiveService.replaceOfflineVehicleWithReal(
+                  tempId: tempId is int
+                      ? tempId
+                      : int.parse(tempId.toString()),
+                  realId: realId is int
+                      ? realId
+                      : int.parse(realId.toString()),
+                  realData: realData,
+                );
+              }
+            }
+            if (opType == 'create_tyre') {
+              final tempId = rawPayload['_tempId'] ?? rawPayload['tireId'];
+              final realId = response['insertedId'] ?? response['tireId'];
+              if (tempId != null && realId != null) {
+                final realData = Map<String, dynamic>.from(rawPayload);
+                realData['tireId'] = realId;
+                await HiveService.replaceOfflineTyreWithReal(
+                  tempId: tempId is int
+                      ? tempId
+                      : int.parse(tempId.toString()),
+                  realId: realId is int
+                      ? realId
+                      : int.parse(realId.toString()),
+                  realData: realData,
+                );
+              }
+            }
           } else {
+            await HiveService.incrementRetryCount(op['_hiveKey']);
             failedCount++;
           }
         } catch (_) {
@@ -368,13 +516,10 @@ class HomeController extends GetxController {
         );
       }
     } catch (e) {
-      Get.snackbar(
-        'Sync Failed',
-        'Something went wrong. Try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Sync Failed', 'Something went wrong. Try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white);
     } finally {
       isLoading.value = false;
     }
@@ -382,7 +527,8 @@ class HomeController extends GetxController {
 
   Map<String, dynamic> _parsePayload(String s) {
     try {
-      return Map<String, dynamic>.from(s.startsWith('{') ? jsonDecode(s) : {});
+      return Map<String, dynamic>.from(
+          s.startsWith('{') ? jsonDecode(s) : {});
     } catch (_) {
       return {};
     }
@@ -396,17 +542,18 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadTyreCountByAccount() async {
-    // Dashboard API se fresh count lo
     final dash = await HomeService.fetchReportDashboardHomeData();
     if (dash != null) {
-      tyreCount.value = dash.totalTiresCount ?? tyreCount.value;
+      final apiT = dash.totalTiresCount ?? 0;
+      if (apiT > tyreCount.value) tyreCount.value = apiT;
     }
   }
 
   Future<void> loadVehicleCountByAccount() async {
     final dash = await HomeService.fetchReportDashboardHomeData();
     if (dash != null) {
-      vehicleCount.value = dash.vehicleCount ?? vehicleCount.value;
+      final apiV = dash.vehicleCount ?? 0;
+      if (apiV > vehicleCount.value) vehicleCount.value = apiV;
     }
   }
 
