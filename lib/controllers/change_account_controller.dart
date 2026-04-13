@@ -21,9 +21,8 @@ class ChangeAccountController extends GetxController {
   Rx<ParentAccountModel?> selectedAccount = Rx<ParentAccountModel?>(null);
   Rx<LocationModel?> selectedLocation = Rx<LocationModel?>(null);
 
-  // Search logic for dialogs
-  RxString accountSearchQuery = "".obs;
-  RxString locationSearchQuery = "".obs;
+  RxString accountSearchQuery = ''.obs;
+  RxString locationSearchQuery = ''.obs;
 
   @override
   void onInit() {
@@ -56,7 +55,8 @@ class ChangeAccountController extends GetxController {
   Future<void> _restoreParentAndLocation() async {
     final savedParentId = await SecureStorage.getParentAccountId();
     if (savedParentId != null && accounts.isNotEmpty) {
-      final parent = accounts.firstWhereOrNull((e) => e.parentAccountId.toString() == savedParentId);
+      final parent = accounts.firstWhereOrNull(
+              (e) => e.parentAccountId.toString() == savedParentId);
       if (parent != null) {
         selectedAccount.value = parent;
         await loadLocations(parent.parentAccountId);
@@ -64,7 +64,8 @@ class ChangeAccountController extends GetxController {
     }
     final savedLocationId = await SecureStorage.getLocationId();
     if (savedLocationId != null && locations.isNotEmpty) {
-      selectedLocation.value = locations.firstWhereOrNull((e) => e.locationId.toString() == savedLocationId);
+      selectedLocation.value = locations.firstWhereOrNull(
+              (e) => e.locationId.toString() == savedLocationId);
     }
   }
 
@@ -83,9 +84,9 @@ class ChangeAccountController extends GetxController {
     }
   }
 
-  void submit() async {
+  Future<void> submit() async {
     if (selectedAccount.value == null || selectedLocation.value == null) {
-      Get.snackbar("Error", "Please select both account and location",
+      Get.snackbar('Error', 'Please select both account and location',
           backgroundColor: Colors.red, colorText: Colors.white);
       return;
     }
@@ -93,44 +94,77 @@ class ChangeAccountController extends GetxController {
     isLoading.value = true;
 
     try {
-      // Parallel saving for speed
+      // ✅ FIX 1: Naye IDs local variables mein store karo
+      final newAccountId =
+      selectedAccount.value!.parentAccountId.toString();
+      final newLocationId =
+      selectedLocation.value!.locationId.toString();
+      final newAccountName = selectedAccount.value!.accountName;
+      final newLocationName = selectedLocation.value!.locationName;
+
+      // ✅ FIX 2: Pehle SecureStorage mein save karo — await karo poori tarah
       await Future.wait([
         SecureStorage.saveParentAccount(
-          id: selectedAccount.value!.parentAccountId.toString(),
-          name: selectedAccount.value!.accountName,
+          id: newAccountId,
+          name: newAccountName,
         ),
         SecureStorage.saveLocation(
-          id: selectedLocation.value!.locationId.toString(),
-          name: selectedLocation.value!.locationName,
+          id: newLocationId,
+          name: newLocationName,
         ),
         SecureStorage.saveBool('own_selected', ownSelected.value),
         SecureStorage.saveBool('shared_selected', sharedSelected.value),
       ]);
 
+      // ✅ FIX 3: Pehle back jao — taaki AllVehicle/AllTyre controllers
+      //    onInit() se purana data load na kare
       Get.back(result: true);
-      _refreshAllInBackground();
 
-      Get.snackbar("Success", "Account updated", backgroundColor: Colors.green, colorText: Colors.white);
+      // ✅ FIX 4: Naye IDs directly pass karo — SecureStorage race avoid
+      _refreshAllForNewAccount(
+        newAccountId: newAccountId,
+        newLocationId: newLocationId,
+        newAccountName: newAccountName,
+        newLocationName: newLocationName,
+      );
+
+      Get.snackbar('Success', 'Account updated',
+          backgroundColor: Colors.green, colorText: Colors.white);
     } catch (e) {
-      Get.snackbar("Error", "Failed: $e", backgroundColor: Colors.red);
+      Get.snackbar('Error', 'Failed: $e', backgroundColor: Colors.red);
     } finally {
       isLoading.value = false;
     }
   }
 
-  void _refreshAllInBackground() {
+  void _refreshAllForNewAccount({
+    required String newAccountId,
+    required String newLocationId,
+    required String newAccountName,
+    required String newLocationName,
+  }) {
+    // ✅ HomeController — naya method call karo jo counts reset karta hai
     if (Get.isRegistered<HomeController>()) {
-      final h = Get.find<HomeController>();
-      h.updateSelectedAccount(
-        parentAccountName: selectedAccount.value!.accountName,
-        locationName: selectedLocation.value!.locationName,
+      Get.find<HomeController>().refreshForNewAccount(
+        newAccountId: newAccountId,
+        newLocationId: newLocationId,
+        newAccountName: newAccountName,
+        newLocationName: newLocationName,
       );
-      h.refreshHome();
     }
-    if (Get.isRegistered<AllVehicleController>()) Get.find<AllVehicleController>().loadVehicles();
-    if (Get.isRegistered<AllTyreController>()) {
-      final t = Get.find<AllTyreController>();
-      if (t.tabController != null) t.fetchData(t.tabs[t.tabController!.index]);
-    }
+
+    // ✅ FIX 5: 400ms delay do — SecureStorage settle hone do
+    //    phir vehicle aur tyre list refresh karo
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (Get.isRegistered<AllVehicleController>()) {
+        Get.find<AllVehicleController>().loadVehicles();
+      }
+      if (Get.isRegistered<AllTyreController>()) {
+        final t = Get.find<AllTyreController>();
+        if (t.tabController != null) {
+          t.fetchData(t.tabs[t.tabController!.index]);
+        }
+      }
+    });
   }
 }

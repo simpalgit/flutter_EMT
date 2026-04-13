@@ -75,7 +75,6 @@ class HomeController extends GetxController {
     if (parentName != null) selectedParentAccountName.value = parentName;
     if (locationName != null) selectedLocationName.value = locationName;
 
-    // Hive se actual count lo — offline created items bhi include honge
     final parentAccountIdStr = await SecureStorage.getParentAccountId();
     final int? pId = int.tryParse(parentAccountIdStr ?? '');
     final vList = HiveService.getVehicles(parentAccountId: pId);
@@ -83,15 +82,16 @@ class HomeController extends GetxController {
     final hiveVehicleCount = vList.length;
     final hiveTyreCount = tList.length;
 
-    // Cached API count bhi dekho
     final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
     final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
 
-    // ✅ DONO MEIN SE BADA LO — offline created items Hive mein hain
-    vehicleCount.value = hiveVehicleCount > cachedVehicle ? hiveVehicleCount : cachedVehicle;
-    tyreCount.value = hiveTyreCount > cachedTyre ? hiveTyreCount : cachedTyre;
+    vehicleCount.value =
+    hiveVehicleCount > cachedVehicle ? hiveVehicleCount : cachedVehicle;
+    tyreCount.value =
+    hiveTyreCount > cachedTyre ? hiveTyreCount : cachedTyre;
 
-    print('⚡ Load: Hive($hiveVehicleCount v, $hiveTyreCount t) | Cache($cachedVehicle v, $cachedTyre t) → showing(${vehicleCount.value} v, ${tyreCount.value} t)');
+    print(
+        '⚡ Load: Hive($hiveVehicleCount v, $hiveTyreCount t) | Cache($cachedVehicle v, $cachedTyre t) → showing(${vehicleCount.value} v, ${tyreCount.value} t)');
 
     homeData.value = HomeModel(
       username: name ?? 'User',
@@ -108,7 +108,7 @@ class HomeController extends GetxController {
     );
   }
 
-  // ─── STEP 2: Background API refresh ─────────────────────────────────────────
+  // ─── STEP 2: Normal background refresh (app start pe) ───────────────────────
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -136,33 +136,20 @@ class HomeController extends GetxController {
         final apiVehicle = dash.vehicleCount ?? 0;
         final apiTyre = dash.totalTiresCount ?? 0;
 
-        // ✅ API count se compare — agar local zyada hai (offline items) toh local rakho
+        // Normal refresh — offline created items bhi ho sakte hain
+        // isliye max lo
         if (apiVehicle > vehicleCount.value) vehicleCount.value = apiVehicle;
         if (apiTyre > tyreCount.value) tyreCount.value = apiTyre;
 
-        final cur = homeData.value;
-        if (cur != null) {
-          homeData.value = HomeModel(
-            username: cur.username,
-            parentAccount: cur.parentAccount,
-            location: cur.location,
-            role: cur.role,
-            lastInspection: cur.lastInspection,
-            unsyncedInspections: cur.unsyncedInspections,
-            syncedInspections: cur.syncedInspections,
-            totalTyres: tyreCount.value,
-            vehicles: vehicleCount.value,
-            appVersion: cur.appVersion,
-            imageUrl: cur.imageUrl,
-          );
-        }
+        _updateHomeDataCounts();
 
         await SecureStorage.saveDashboardCounts(
           vehicleCount: vehicleCount.value,
           tyreCount: tyreCount.value,
         );
 
-        print('✅ Dashboard refresh: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
+        print(
+            '✅ Dashboard refresh: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
       }
 
       final rawV = results[2] as List<Map<String, dynamic>>?;
@@ -189,6 +176,123 @@ class HomeController extends GetxController {
       _loadPendingCount();
     } catch (e) {
       print('❌ Background refresh ERROR: $e');
+    }
+  }
+
+  // ─── STEP 3: Account change pe fresh refresh — counts RESET hote hain ───────
+  /// Yeh method sirf ChangeAccountController call karta hai
+  /// newAccountId aur newLocationId directly pass karo — SecureStorage race avoid
+  Future<void> refreshForNewAccount({
+    required String newAccountId,
+    required String newLocationId,
+    required String newAccountName,
+    required String newLocationName,
+  }) async {
+    isLoading.value = true;
+    try {
+      // ✅ FIX 1: Pehle counts ZERO karo — naye account ka fresh data aayega
+      vehicleCount.value = 0;
+      tyreCount.value = 0;
+
+      // ✅ FIX 2: UI pe naya account name turant dikhao
+      selectedParentAccountName.value = newAccountName;
+      selectedLocationName.value = newLocationName;
+
+      final cur = homeData.value;
+      if (cur != null) {
+        homeData.value = HomeModel(
+          username: cur.username,
+          parentAccount: newAccountName,
+          location: newLocationName,
+          role: cur.role,
+          lastInspection: cur.lastInspection,
+          unsyncedInspections: cur.unsyncedInspections,
+          syncedInspections: cur.syncedInspections,
+          totalTyres: 0,
+          vehicles: 0,
+          appVersion: cur.appVersion,
+          imageUrl: cur.imageUrl,
+        );
+      }
+
+      // ✅ FIX 3: Naye IDs directly use karo — SecureStorage pe depend mat karo
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) return;
+
+      final locationIdInt = int.tryParse(newLocationId) ?? 0;
+
+      print('🔄 Account changed → fetching fresh data for account: $newAccountId');
+
+      final results = await Future.wait([
+        HomeService.fetchHomeData(),
+        HomeService.fetchReportDashboardHomeDataWithIds(
+          accountId: newAccountId,
+          locationId: locationIdInt > 0 ? newLocationId : '0',
+        ),
+        HomeService.fetchVehicleRawList(newAccountId),
+        HomeService.fetchTyreRawList(newAccountId),
+      ]);
+
+      final dash = results[1] as DashboardModel?;
+      if (dash != null) {
+        homeCount.value = dash;
+
+        // ✅ FIX 4: Direct SET karo — compare mat karo
+        // (naya account chota bhi ho sakta hai)
+        vehicleCount.value = dash.vehicleCount ?? 0;
+        tyreCount.value = dash.totalTiresCount ?? 0;
+
+        _updateHomeDataCounts();
+
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: vehicleCount.value,
+          tyreCount: tyreCount.value,
+        );
+
+        print(
+            '✅ New account dashboard: ${vehicleCount.value} vehicles, ${tyreCount.value} tyres');
+      }
+
+      final rawV = results[2] as List<Map<String, dynamic>>?;
+      if (rawV != null && rawV.isNotEmpty) {
+        await HiveService.saveVehicles(rawV);
+        // Agar dashboard nahi aaya toh rawV se count lo
+        if (dash == null) vehicleCount.value = rawV.length;
+        print('✅ Vehicles saved for new account: ${rawV.length}');
+      }
+
+      final rawT = results[3] as List<Map<String, dynamic>>?;
+      if (rawT != null && rawT.isNotEmpty) {
+        await HiveService.saveTires(rawT);
+        if (dash == null) tyreCount.value = rawT.length;
+        print('✅ Tyres saved for new account: ${rawT.length}');
+      }
+
+      _loadPendingCount();
+    } catch (e) {
+      print('❌ refreshForNewAccount ERROR: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  // ─── Helper: homeData ke counts update karo ─────────────────────────────────
+  void _updateHomeDataCounts() {
+    final cur = homeData.value;
+    if (cur != null) {
+      homeData.value = HomeModel(
+        username: cur.username,
+        parentAccount: cur.parentAccount,
+        location: cur.location,
+        role: cur.role,
+        lastInspection: cur.lastInspection,
+        unsyncedInspections: cur.unsyncedInspections,
+        syncedInspections: cur.syncedInspections,
+        totalTyres: tyreCount.value,
+        vehicles: vehicleCount.value,
+        appVersion: cur.appVersion,
+        imageUrl: cur.imageUrl,
+      );
     }
   }
 
@@ -352,8 +456,12 @@ class HomeController extends GetxController {
                 final realData = Map<String, dynamic>.from(rawPayload);
                 realData['vehicleId'] = realId;
                 await HiveService.replaceOfflineVehicleWithReal(
-                  tempId: tempId is int ? tempId : int.parse(tempId.toString()),
-                  realId: realId is int ? realId : int.parse(realId.toString()),
+                  tempId: tempId is int
+                      ? tempId
+                      : int.parse(tempId.toString()),
+                  realId: realId is int
+                      ? realId
+                      : int.parse(realId.toString()),
                   realData: realData,
                 );
               }
@@ -365,8 +473,12 @@ class HomeController extends GetxController {
                 final realData = Map<String, dynamic>.from(rawPayload);
                 realData['tireId'] = realId;
                 await HiveService.replaceOfflineTyreWithReal(
-                  tempId: tempId is int ? tempId : int.parse(tempId.toString()),
-                  realId: realId is int ? realId : int.parse(realId.toString()),
+                  tempId: tempId is int
+                      ? tempId
+                      : int.parse(tempId.toString()),
+                  realId: realId is int
+                      ? realId
+                      : int.parse(realId.toString()),
                   realData: realData,
                 );
               }
@@ -415,7 +527,8 @@ class HomeController extends GetxController {
 
   Map<String, dynamic> _parsePayload(String s) {
     try {
-      return Map<String, dynamic>.from(s.startsWith('{') ? jsonDecode(s) : {});
+      return Map<String, dynamic>.from(
+          s.startsWith('{') ? jsonDecode(s) : {});
     } catch (_) {
       return {};
     }

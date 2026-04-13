@@ -33,9 +33,16 @@ class _Step2ViewState extends State<Step2View> {
           controller: c.manufacturerId,
           list: c.manufacturerList,
           context: context,
-          selectedId: c.selectedManufacturerId, // 🔥 pass RxInt here
-          idList: c.manufacturerIdList
-              .toList(), // 🔥 pass corresponding ID list
+          selectedId: c.selectedManufacturerId,
+          idList: c.manufacturerIdList.toList(),
+          onChanged: (id, name) {
+            // ✅ FIX: Filter sizes when manufacturer changes
+            c.filterTireSizesByManufacturer(id);
+            c.sizeId.clear();
+            c.selectedSizeId.value = 0;
+            c.typeId.clear();
+            c.selectedTypeId.value = 0;
+          },
         ),
 
         Row(
@@ -49,8 +56,14 @@ class _Step2ViewState extends State<Step2View> {
           controller: c.sizeId,
           list: c.tireSizeList,
           context: context,
-          selectedId: c.selectedSizeId, // 🔥 RxInt update
+          selectedId: c.selectedSizeId,
           idList: c.tireSizeIdList.toList(),
+          onChanged: (id, name) {
+            // ✅ FIX: Load types when size changes
+            c.getTireTypes(id);
+            c.typeId.clear();
+            c.selectedTypeId.value = 0;
+          },
         ),
         Row(children: [Text("Star Rating")]),
         // _dropdownTF(
@@ -328,6 +341,7 @@ class _Step2ViewState extends State<Step2View> {
     required BuildContext context,
     RxInt? selectedId, // 🔥 Pass RxInt to update
     List<int>? idList, // 🔥 Corresponding IDs for each item
+    void Function(int id, String name)? onChanged, // ✅ cascade callback
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -476,6 +490,10 @@ class _Step2ViewState extends State<Step2View> {
                                               index >= 0 &&
                                               index < idList.length) {
                                             selectedId.value = idList[index];
+                                            // ✅ Trigger cascade callback
+                                            if (onChanged != null) {
+                                              onChanged(idList[index], selectedValue!);
+                                            }
                                           }
                                         }
                                         Navigator.pop(context);
@@ -553,28 +571,26 @@ class _Step2ViewState extends State<Step2View> {
     showDialog(
       context: context,
       builder: (_) {
-        return GetBuilder<EditTyreController>(
-          builder: (c) {
+        int localStar = c.starRating.value; // ✅ local state track karo
+
+        return StatefulBuilder( // ✅ YEH ADD KARO
+          builder: (context, setDialogState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               titlePadding: const EdgeInsets.only(top: 12),
               contentPadding: EdgeInsets.zero,
-
               title: const Center(
                 child: Text(
                   "Star Rating",
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Divider(height: 11),
-
-                  /// ⭐ STAR LIST
                   SizedBox(
                     height: 200,
                     width: double.maxFinite,
@@ -582,10 +598,13 @@ class _Step2ViewState extends State<Step2View> {
                       itemCount: 5,
                       itemBuilder: (_, index) {
                         final starValue = index + 1;
-                        final isSelected = c.starRating.value == starValue;
+                        final isSelected = localStar == starValue; // ✅ localStar use karo
+
                         return InkWell(
                           onTap: () {
-                            c.setStarRating(starValue); // 🔥
+                            setDialogState(() { // ✅ dialog ko rebuild karo
+                              localStar = starValue;
+                            });
                           },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -594,7 +613,6 @@ class _Step2ViewState extends State<Step2View> {
                             ),
                             child: Row(
                               children: [
-                                /// ⭐ STARS
                                 Row(
                                   children: List.generate(
                                     starValue,
@@ -607,10 +625,7 @@ class _Step2ViewState extends State<Step2View> {
                                     ),
                                   ),
                                 ),
-
                                 const Spacer(),
-
-                                /// ✅ CHECK (RED)
                                 if (isSelected)
                                   const Icon(Icons.check, color: Colors.red),
                               ],
@@ -620,10 +635,7 @@ class _Step2ViewState extends State<Step2View> {
                       },
                     ),
                   ),
-
                   const Divider(height: 1),
-
-                  /// 🍏 ACTIONS
                   SizedBox(
                     height: 48,
                     child: Row(
@@ -632,29 +644,24 @@ class _Step2ViewState extends State<Step2View> {
                           child: InkWell(
                             onTap: () => Navigator.pop(context),
                             child: const Center(
-                              child: Text(
-                                "Cancel",
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              child: Text("Cancel",
+                                  style: TextStyle(color: Colors.red, fontSize: 16)),
                             ),
                           ),
                         ),
                         Container(width: 0.5, color: Colors.grey),
                         Expanded(
                           child: InkWell(
-                            onTap: () => Navigator.pop(context),
+                            onTap: () {
+                              c.setStarRating(localStar); // ✅ OK pe controller update karo
+                              Navigator.pop(context);
+                            },
                             child: const Center(
-                              child: Text(
-                                "OK",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              child: Text("OK",
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.red,
+                                      fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ),
@@ -669,7 +676,6 @@ class _Step2ViewState extends State<Step2View> {
       },
     );
   }
-
   // ===================================================================
   Widget _dropdownTF({
     required String hintText,

@@ -120,6 +120,12 @@ class TyreViewModel {
   });
 
   factory TyreViewModel.fromJson(Map<String, dynamic> json) {
+    double? safeDouble(dynamic v) =>
+        v == null ? null : (v as num).toDouble();
+
+    double safeDoubleZero(dynamic v) =>
+        v == null ? 0.0 : (v as num).toDouble();
+
     return TyreViewModel(
       tireId: json['tireId'],
       tireSerialNo: json['tireSerialNo'],
@@ -127,33 +133,32 @@ class TyreViewModel {
       locationId: json['locationId'],
       parentAccountId: json['parentAccountId'],
       brandNo: json['brandNo'],
-      registeredDate: DateTime.parse(json['registeredDate']),
+
+      registeredDate: json['registeredDate'] != null
+          ? DateTime.tryParse(json['registeredDate'].toString())
+          : null,
+
       mileageType: json['mileageType'],
-      currentMiles: (json['currentMiles'] as num).toDouble(),
-      currentHours: (json['currentHours'] as num).toDouble(),
+
+      currentMiles: safeDoubleZero(json['currentMiles']),
+      currentHours: safeDoubleZero(json['currentHours']),
       dispositionId: json['dispositionId'],
       tireStatusId: json['tireStatusId'],
       wheelPosition: json['wheelPosition'],
       isMountToRim: json['isMountToRim'],
       mountedRimId: json['mountedRimId'],
       mountedRimSerialNo: json['mountedRimSerialNo'],
-      originalTread: (json['originalTread'] as num).toDouble(),
-      purchasedTread: (json['purchasedTread'] as num).toDouble(),
-      removeAt: (json['removeAt'] as num).toDouble(),
-      outsideTread: (json['outsideTread'] as num).toDouble(),
-      middleTread: (json['middleTread'] as num).toDouble(),
-      insideTread: (json['insideTread'] as num).toDouble(),
-      averageTreadDepth: json['averageTreadDepth'] != null
-          ? (json['averageTreadDepth'] as num).toDouble()
-          : null,
-      recommendedPressure: json['recommendedPressure'] != null
-          ? (json['recommendedPressure'] as num).toDouble()
-          : null,
-      currentTreadDepth: (json['currentTreadDepth'] as num).toDouble(),
-      currentPressure: json['currentPressure'] != null
-          ? (json['currentPressure'] as num).toDouble()
-          : null,
-      percentageWorn: (json['percentageWorn'] as num).toDouble(),
+      originalTread: safeDoubleZero(json['originalTread']),
+      purchasedTread: safeDoubleZero(json['purchasedTread']),
+      removeAt: safeDoubleZero(json['removeAt']),
+      outsideTread: safeDoubleZero(json['outsideTread']),
+      middleTread: safeDoubleZero(json['middleTread']),
+      insideTread: safeDoubleZero(json['insideTread']),
+      averageTreadDepth: safeDouble(json['averageTreadDepth']),
+      recommendedPressure: safeDouble(json['recommendedPressure']),
+      currentTreadDepth: safeDoubleZero(json['currentTreadDepth']),
+      currentPressure: safeDouble(json['currentPressure']),
+      percentageWorn: safeDoubleZero(json['percentageWorn']),
       manufacturerId: json['manufacturerId'],
       sizeId: json['sizeId'],
       starRatingId: json['starRatingId'],
@@ -163,21 +168,22 @@ class TyreViewModel {
       compoundId: json['compoundId'],
       loadRatingId: json['loadRatingId'],
       speedRatingId: json['speedRatingId'],
-      purchaseCost: (json['purchaseCost'] as num).toDouble(),
-      casingValue: (json['casingValue'] as num).toDouble(),
+      purchaseCost: safeDoubleZero(json['purchaseCost']),
+      casingValue: safeDoubleZero(json['casingValue']),
       fillTypeId: json['fillTypeId'],
-      fillCost: (json['fillCost'] as num).toDouble(),
-      repairCost: (json['repairCost'] as num).toDouble(),
-      retreadCost: (json['retreadCost'] as num).toDouble(),
+      fillCost: safeDoubleZero(json['fillCost']),
+      repairCost: safeDoubleZero(json['repairCost']),
+      retreadCost: safeDoubleZero(json['retreadCost']),
       repairCount: json['repairCount'],
       retreadCount: json['retreadCount'],
-      costAdjustment: (json['costAdjustment'] as num).toDouble(),
-      warrantyAdjustment: json['warrantyAdjustment'] != null
-          ? (json['warrantyAdjustment'] as num).toDouble()
+      costAdjustment: safeDoubleZero(json['costAdjustment']),
+      warrantyAdjustment: safeDouble(json['warrantyAdjustment']),
+      soldAmount: safeDoubleZero(json['soldAmount']),
+      netCost: safeDoubleZero(json['netCost']),
+      tireGraphData: json['tireGraphData'] != null
+          ? TireGraphData.fromJson(
+          json['tireGraphData'] as Map<String, dynamic>)
           : null,
-      soldAmount: (json['soldAmount'] as num).toDouble(),
-      netCost: (json['netCost'] as num).toDouble(),
-      tireGraphData: TireGraphData.fromJson(json['tireGraphData']),
       vehicleNumber: json['vehicleNumber'],
       tireHistory: json['tireHistory'],
       tireHistory1: List<dynamic>.from(json['tireHistory1'] ?? []),
@@ -188,8 +194,7 @@ class TyreViewModel {
       poNo: json['poNo'],
       imagesLocation: json['imagesLocation'],
     );
-  }
-}
+  }}
 
 class TireGraphData {
   List<dynamic>? treadDepthList;

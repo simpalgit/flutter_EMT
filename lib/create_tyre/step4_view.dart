@@ -418,7 +418,8 @@ class Step4View extends StatelessWidget {
                             final indexInOriginal = list.indexOf(tempSelected!);
                             if (indexInOriginal != -1 &&
                                 indexInOriginal < c.fillTypeIdList.length) {
-                              c.selectedFillTypeId =
+                              // ✅ FIX: selectedFillTypeId is now RxInt
+                              c.selectedFillTypeId.value =
                                   c.fillTypeIdList[indexInOriginal];
                             }
                           }

@@ -138,38 +138,29 @@ class AllTyreController extends GetxController
   //  TAB FILTER
   void _applyTabFilter(String tab) {
     if (tab.toLowerCase() == 'all') {
-      // All tab: Show all tires regardless of disposition
       visibleTyres.assignAll(allTyres);
       print("All tab: ${visibleTyres.length} tires total");
     } else if (tab.toLowerCase() == 'installed') {
-      // Installed tab: Show tires that are mounted on vehicles
       visibleTyres.assignAll(
         allTyres.where((t) {
-          // Check if tire has vehicle assigned (installed on vehicle)
           return (t.vehicleId != null && t.vehicleId! > 0) ||
               (t.vehicleNumber != null && t.vehicleNumber!.isNotEmpty) ||
               (t.wheelPosition != null && t.wheelPosition!.isNotEmpty);
         }).toList(),
       );
-      print(
-        "Installed tab: ${visibleTyres.length} tires installed on vehicles",
-      );
+      print("Installed tab: ${visibleTyres.length} tires installed on vehicles");
     } else {
-      // Other tabs: Filter by disposition name
       visibleTyres.assignAll(
         allTyres.where((t) {
           final apiValue = (t.dispositionName ?? '').toLowerCase().trim();
           return apiValue == tab.toLowerCase().trim();
         }).toList(),
       );
-      print(
-        "${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'",
-      );
+      print("${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'");
     }
   }
 
   //  SEARCH
-
   void onSearch(String value) {
     searchText.value = value;
 
@@ -194,7 +185,7 @@ class AllTyreController extends GetxController
     await fetchData(tabs[tabController?.index ?? 0]);
   }
 
-  // BOTTOM SHEET
+  // BOTTOM SHEET — simple, no icons, centered text only
   void openBottomSheet(TyreModel tyre) {
     final currentTab = tabs[tabController?.index ?? 0];
 

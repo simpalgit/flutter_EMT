@@ -314,4 +314,38 @@ class HomeService {
       return null;
     }
   }
+
+  // ✅ NEW METHOD — Account change pe direct IDs pass karo
+  // SecureStorage pe depend nahi — race condition avoid
+  static Future<DashboardModel?> fetchReportDashboardHomeDataWithIds({
+    required String accountId,
+    required String locationId,
+  }) async {
+    try {
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) return null;
+
+      final Map<String, dynamic> requestBody = {
+        "accountIds": accountId,
+        "locationIds": locationId,
+      };
+
+      print("📤 New Account Dashboard Request: $requestBody");
+
+      final resp = await ApiService.postApi(
+        endpoint: "/api/Report/GetReportDashboardData",
+        body: requestBody,
+      );
+
+      print("📊 New Account Dashboard Response: $resp");
+
+      if (resp != null && resp['model'] != null) {
+        return DashboardModel.fromJson(resp["model"]);
+      }
+      return null;
+    } catch (e) {
+      print('❌ fetchReportDashboardHomeDataWithIds error: $e');
+      return null;
+    }
+  }
 }
