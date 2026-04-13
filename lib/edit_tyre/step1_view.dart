@@ -122,11 +122,12 @@ class Step1View extends StatelessWidget {
           ),
 
           Row(children: [Text("Tracking Method ")]),
-          _dropdownTF(
+          // ✅ FIX: Obx wrap so it rebuilds when trackingMethodText changes
+          Obx(() => _dropdownTFTracking(
             label: "Tracking Method",
-            value: c.trackingMethodText.value,
-            items: ["Hours", "Distance", "Both"],
-          ),
+            currentValue: c.trackingMethodText.value,
+            items: const ["Hours", "Distance", "Both"],
+          )),
           Row(
             children: [
               Text("Current Hours "),
@@ -381,6 +382,42 @@ class Step1View extends StatelessWidget {
           },
         );
       },
+    );
+  }
+
+  // ✅ FIX: Tracking Method dropdown — Obx se currentValue aata hai, key se rebuild hota hai
+  Widget _dropdownTFTracking({
+    required String label,
+    required String currentValue,
+    required List<String> items,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GestureDetector(
+        onTap: () async {
+          final selected = await _showTrackingSelectionDialog(
+            selectedValue: c.selectedTrackingMethod,
+            label: label,
+            items: items,
+          );
+          if (selected != null) {
+            c.trackingMethodText.value = selected;
+            c.selectedTrackingMethod.value = selected;
+          }
+        },
+        child: AbsorbPointer(
+          child: TextFormField(
+            key: ValueKey(currentValue), // ✅ force rebuild on value change
+            initialValue: currentValue,  // ✅ initialValue instead of controller
+            readOnly: true,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: label,
+              suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

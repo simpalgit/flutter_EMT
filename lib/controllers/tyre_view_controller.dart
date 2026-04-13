@@ -19,17 +19,32 @@ class TyreViewController extends GetxController
   TyreViewController({this.tireId});
 
   @override
+  @override
   void onInit() {
     super.onInit();
     tabController = TabController(length: 4, vsync: this);
-    final id = tireId ?? Get.arguments as int?;
-    if (id != null) {
-      fetchData(id);
+
+    // Arguments check fix
+    final dynamic args = Get.arguments;
+    if (args != null && args is int) {
+      fetchData(args);
     } else {
-      Get.snackbar('Error', 'Tire ID not provided');
+      // Agar id null hai toh loading band karke error dikhao
+      isLoading.value = false;
+      print("Error: Tire ID is null or not an int");
     }
   }
 
+// Har Mapping method mein MasterData check lagao (Example):
+  String getTireStatusName(int? id) {
+    if (masterData.value == null || id == null || id == 0) return "-";
+    try {
+      final match = masterData.value!.tireStatus.where((e) => e.statusId == id);
+      return match.isEmpty ? "-" : match.first.statusName.toString();
+    } catch (e) {
+      return "-";
+    }
+  }
   Future<void> fetchData(int tireId) async {
     isLoading.value = true;
     try {
@@ -121,12 +136,12 @@ class TyreViewController extends GetxController
     return match.first.fillTypeName;
   }
 
-  String getTireStatusName(int? id) {
-    if (masterData.value == null || id == null || id == 0) return "-";
-    final match = masterData.value!.tireStatus.where((e) => e.statusId == id);
-    if (match.isEmpty) return "-";
-    return match.first.statusName.toString();
-  }
+  // String getTireStatusName(int? id) {
+  //   if (masterData.value == null || id == null || id == 0) return "-";
+  //   final match = masterData.value!.tireStatus.where((e) => e.statusId == id);
+  //   if (match.isEmpty) return "-";
+  //   return match.first.statusName.toString();
+  // }
 
   String getDispositionName(int? id) {
     if (masterData.value == null || id == null || id == 0) return "-";

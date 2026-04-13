@@ -83,7 +83,6 @@ class AllTyreController extends GetxController
 
       isOffline.value = false;
 
-      // Fresh data to api
       isLoading.value = true;
       final tyres = await service.getTyresByAccount(int.parse(parentAccountId));
       print("🟢 API tyres: ${tyres.length}");
@@ -185,7 +184,6 @@ class AllTyreController extends GetxController
     await fetchData(tabs[tabController?.index ?? 0]);
   }
 
-  // BOTTOM SHEET — simple, no icons, centered text only
   void openBottomSheet(TyreModel tyre) {
     final currentTab = tabs[tabController?.index ?? 0];
 
@@ -199,7 +197,6 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Show Inspect option only if NOT in "All" tab
             if (currentTab.toLowerCase() != 'all')
               ListTile(
                 title: const Center(child: Text('Inspect')),
@@ -214,8 +211,7 @@ class AllTyreController extends GetxController
                 Get.back();
                 Get.to(() => TyreView(), arguments: tyre.tireId);
               },
-            ),
-            ListTile(
+            ),            ListTile(
               title: const Center(child: Text('Edit')),
               onTap: () {
                 Get.back();
@@ -235,53 +231,122 @@ class AllTyreController extends GetxController
     );
   }
 
-  // HELPERS TyreModel Map
   Map<String, dynamic> _tyreToMap(TyreModel t) => {
     'tireId': t.tireId,
     'tireSerialNo': t.tireSerialNo,
+    'vehicleId': t.vehicleId,
+    'vehicleNumber': t.vehicleNumber,
+    'locationId': t.locationId,
+    'locationName': t.locationName,
+    'parentAccountId': t.parentAccountId,
+    'brandNo': t.brandNo,
+    'typeId': t.typeId,
+    'sizeId': t.sizeId,
     'sizeName': t.sizeName,
     'typeName': t.typeName,
+    'manufacturerId': t.manufacturerId,
     'manufacturerName': t.manufacturerName,
-    'dispositionId': t.dispositionId,
-    'dispositionName': t.dispositionName,
-    'vehicleNumber': t.vehicleNumber,
-    'wheelPosition': t.wheelPosition,
-    'currentTreadDepth': t.currentTreadDepth,
-    'outsideTread': t.outsideTread,
-    'insideTread': t.insideTread,
-    'currentPressure': t.currentPressure,
     'currentHours': t.currentHours,
     'currentMiles': t.currentMiles,
-    'originalTread': t.originalTread,
-    'removeAt': t.removeAt,
-    'locationId': t.locationId,
-    'parentAccountId': t.parentAccountId,
-    'tireStatusName': t.tireStatusName,
+    'currentTreadDepth': t.currentTreadDepth,
+    'averageTreadDepth': t.averageTreadDepth,
     'percentageWorn': t.percentageWorn,
+    'originalTread': t.originalTread,
+    'purchasedTread': t.purchasedTread,
+    'removeAt': t.removeAt,
+    'mileageType': t.mileageType,
+    'dispositionId': t.dispositionId,
+    'dispositionName': t.dispositionName,
+    'tireStatusName': t.tireStatusName,
+    'dispositionGroupId': t.dispositionGroupId,
+    'isMountToRim': t.isMountToRim == true ? 1 : 0,
+    'compoundId': t.compoundId,
+    'compoundName': t.compoundName,
+    'compoundCode': t.compoundCode,
+    'recommendedPressure': t.recommendedPressure,
+    'currentPressure': t.currentPressure,
+    'wheelPosition': t.wheelPosition,
+    'lotNo': t.lotNo,
+    'evaluationNo': t.evaluationNo,
+    'ratingName': t.ratingName,
+    'plyId': t.plyId,
+    'loadRatingId': t.loadRatingId,
+    'speedRatingId': t.speedRatingId,
+    'starRatingId': t.starRatingId,
+    'costAdjustment': t.costAdjustment,
+    'purchaseCost': t.purchaseCost,
+    'casingValue': t.casingValue,
+    'fillCost': t.fillCost,
+    'repairCost': t.repairCost,
+    'retreadCost': t.retreadCost,
+    'repairCount': t.repairCount,
+    'retreadCount': t.retreadCount,
+    'fillTypeId': t.fillTypeId,
+    'typeOfTire': t.typeOfTire,
+    'outsideTread': t.outsideTread,
+    'insideTread': t.insideTread,
+    'comments': t.comments,
+    'casingConditionId': t.casingConditionId,
+    'wearConditionId': t.wearConditionId,
   };
 
   TyreModel _mapToTyre(Map<String, dynamic> r) => TyreModel(
     tireId: r['tireId'] as int?,
     tireSerialNo: r['tireSerialNo'] as String?,
+    vehicleId: r['vehicleId'] as int?,
+    vehicleNumber: r['vehicleNumber'] as String?,
+    locationId: r['locationId'] as int?,
+    locationName: r['locationName'] as String?,
+    parentAccountId: r['parentAccountId'] as int?,
+    brandNo: r['brandNo'] as String?,
+    typeId: r['typeId'] as int?,
+    sizeId: r['sizeId'] as int?,
     sizeName: r['sizeName'] as String?,
     typeName: r['typeName'] as String?,
+    manufacturerId: r['manufacturerId'] as int?,
     manufacturerName: r['manufacturerName'] as String?,
-    dispositionId: r['dispositionId'] as int?,
-    dispositionName: r['dispositionName'] as String?,
-    vehicleNumber: r['vehicleNumber'] as String?,
-    wheelPosition: r['wheelPosition'] as String?,
-    currentTreadDepth: (r['currentTreadDepth'] as num?)?.toDouble(),
-    outsideTread: (r['outsideTread'] as num?)?.toDouble(),
-    insideTread: (r['insideTread'] as num?)?.toDouble(),
-    currentPressure: (r['currentPressure'] as num?)?.toDouble(),
     currentHours: (r['currentHours'] as num?)?.toDouble(),
     currentMiles: (r['currentMiles'] as num?)?.toDouble(),
-    originalTread: (r['originalTread'] as num?)?.toDouble(),
-    removeAt: (r['removeAt'] as num?)?.toDouble(),
-    locationId: r['locationId'] as int?,
-    parentAccountId: r['parentAccountId'] as int?,
-    tireStatusName: r['tireStatusName'] as String?,
+    currentTreadDepth: (r['currentTreadDepth'] as num?)?.toDouble(),
+    averageTreadDepth: (r['averageTreadDepth'] as num?)?.toDouble(),
     percentageWorn: (r['percentageWorn'] as num?)?.toDouble(),
+    originalTread: (r['originalTread'] as num?)?.toDouble(),
+    purchasedTread: (r['purchasedTread'] as num?)?.toDouble(),
+    removeAt: (r['removeAt'] as num?)?.toDouble(),
+    mileageType: r['mileageType'] as String?,
+    dispositionId: r['dispositionId'] as int?,
+    dispositionName: r['dispositionName'] as String?,
+    tireStatusName: r['tireStatusName'] as String?,
+    dispositionGroupId: r['dispositionGroupId'] as int?,
+    isMountToRim: r['isMountToRim'] == 1 || r['isMountToRim'] == true,
+    compoundId: r['compoundId'] as int?,
+    compoundName: r['compoundName'] as String?,
+    compoundCode: r['compoundCode'] as String?,
+    recommendedPressure: (r['recommendedPressure'] as num?)?.toDouble(),
+    currentPressure: (r['currentPressure'] as num?)?.toDouble(),
+    wheelPosition: r['wheelPosition'] as String?,
+    lotNo: r['lotNo'] as String?,
+    evaluationNo: r['evaluationNo'] as String?,
+    ratingName: r['ratingName'] as String?,
+    plyId: r['plyId'] as int?,
+    loadRatingId: r['loadRatingId'] as int?,
+    speedRatingId: r['speedRatingId'] as int?,
+    starRatingId: r['starRatingId'] as int?,
+    costAdjustment: (r['costAdjustment'] as num?)?.toDouble(),
+    purchaseCost: (r['purchaseCost'] as num?)?.toDouble(),
+    casingValue: (r['casingValue'] as num?)?.toDouble(),
+    fillCost: (r['fillCost'] as num?)?.toDouble(),
+    repairCost: (r['repairCost'] as num?)?.toDouble(),
+    retreadCost: (r['retreadCost'] as num?)?.toDouble(),
+    repairCount: r['repairCount'] as int?,
+    retreadCount: r['retreadCount'] as int?,
+    fillTypeId: r['fillTypeId'] as int?,
+    typeOfTire: r['typeOfTire'] as int?,
+    outsideTread: (r['outsideTread'] as num?)?.toDouble(),
+    insideTread: (r['insideTread'] as num?)?.toDouble(),
+    comments: r['comments'] as String?,
+    casingConditionId: r['casingConditionId'] as int?,
+    wearConditionId: r['wearConditionId'] as int?,
   );
 
   @override

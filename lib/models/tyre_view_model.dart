@@ -145,8 +145,9 @@ class TyreViewModel {
       dispositionId: json['dispositionId'],
       tireStatusId: json['tireStatusId'],
       wheelPosition: json['wheelPosition'],
-      isMountToRim: json['isMountToRim'],
-      mountedRimId: json['mountedRimId'],
+      isMountToRim: json['isMountToRim'] is bool
+          ? json['isMountToRim']
+          : (json['isMountToRim'] == 1),      mountedRimId: json['mountedRimId'],
       mountedRimSerialNo: json['mountedRimSerialNo'],
       originalTread: safeDoubleZero(json['originalTread']),
       purchasedTread: safeDoubleZero(json['purchasedTread']),

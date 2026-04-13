@@ -56,24 +56,25 @@ class TyreView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Selected Parent Account & Location"),
+          const Text("Selected Parent Account & Location", style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 4),
-          Text(
-            "${selectController.parentAccountName.value} - ${selectController.locationName.value}",
+          // Yahan OBX lagana zaroori hai
+          Obx(() => Text(
+            "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
             style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
+          )),
           const Divider(),
-          const Text("Vehicle Number:"),
-          const SizedBox(height: 4),
+          const Text("Vehicle Number:", style: TextStyle(fontSize: 12, color: Colors.grey)),
           Text(
-            tyre.vehicleNumber ?? '-',
+            tyre.vehicleNumber != null && tyre.vehicleNumber!.isNotEmpty
+                ? tyre.vehicleNumber!
+                : 'Not Mounted',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ],
       ),
     );
   }
-
   Widget _tabBar() {
     return TabBar(
       padding: const EdgeInsets.symmetric(horizontal: 0),
