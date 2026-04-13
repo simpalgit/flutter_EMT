@@ -3,6 +3,7 @@ import 'package:emtrack/create_tyre/create_tyre_model.dart';
 import 'package:emtrack/create_tyre/create_tyre_service.dart';
 import 'package:emtrack/models/view_tyre_response.dart' as viewtyre;
 import 'package:emtrack/services/master_data_service.dart';
+import 'package:emtrack/controllers/home_controller.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
@@ -174,7 +175,7 @@ class CreateTyreController extends GetxController {
     final now = DateTime.now();
 
     registeredDate.text =
-        "${now.day.toString().padLeft(2, '0')}/"
+    "${now.day.toString().padLeft(2, '0')}/"
         "${now.month.toString().padLeft(2, '0')}/"
         "${now.year}";
 
@@ -314,26 +315,16 @@ class CreateTyreController extends GetxController {
       return;
     }
 
-    if (Get.isRegistered<AllTyreController>()) {
-      final allTyres = Get.find<AllTyreController>().allTyres;
-      final isDuplicate = allTyres.any(
-        (t) =>
-            t.tireSerialNo?.toLowerCase() ==
-            tireSerialNo.text.trim().toLowerCase(),
+    if (Get.isRegistered<HomeController>()) {
+      Get.find<HomeController>().incrementTyreCount();
+    } else {
+      final curV = SecureStorage.getLastVehicleCount() ?? 0;
+      final curT = SecureStorage.getLastTyreCount() ?? 0;
+      await SecureStorage.saveDashboardCounts(
+        vehicleCount: curV,
+        tyreCount: curT + 1,
       );
-      if (isDuplicate) {
-        tireSerialNoError.value = "This serial number already exists";
-        Get.snackbar(
-          "Error",
-          "This serial number already exists",
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.BOTTOM,
-        );
-        return;
-      }
-    }
-    try {
+    }    try {
       AppLoader.show();
 
       final String? parentAccountId = await SecureStorage.getParentAccountId();
@@ -350,17 +341,29 @@ class CreateTyreController extends GetxController {
       await bindToModel();
       model.parentAccountId = int.parse(parentAccountId);
 
-      await CreateTyreService.saveTyre(model);
+      final bool savedOnline = await CreateTyreService.saveTyre(model);
+      final bool savedOffline = !savedOnline;
 
       AppLoader.hide();
 
+      // ─── Dashboard count turant +1 ─────────────────────────────────────
+      if (Get.isRegistered<HomeController>()) {
+        final hc = Get.find<HomeController>();
+        hc.tyreCount.value = hc.tyreCount.value + 1;
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: hc.vehicleCount.value,
+          tyreCount: hc.tyreCount.value,
+        );
+      }
+
       Get.offAll(
-        () => HomeView(),
+            () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
           "module": "tyre",
           "type": "Create",
+          "savedOffline": savedOffline,
         },
       );
     } catch (e) {
@@ -373,7 +376,7 @@ class CreateTyreController extends GetxController {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
       message:
-          'Are you sure you want to cancel? You will \n lose unsaved data.',
+      'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -561,6 +564,16 @@ class CreateTyreController extends GetxController {
 
       await CreateTyreService.saveTyre(model);
 
+      // ─── Dashboard count turant +1 (clone bhi ek naya tyre hai) ─────────
+      if (Get.isRegistered<HomeController>()) {
+        final hc = Get.find<HomeController>();
+        hc.tyreCount.value = hc.tyreCount.value + 1;
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: hc.vehicleCount.value,
+          tyreCount: hc.tyreCount.value,
+        );
+      }
+
       AppLoader.hide();
 
       Get.snackbar(
@@ -659,7 +672,7 @@ class CreateTyreController extends GetxController {
 
     final dt = DateTime.parse(tyre.registeredDate.toString());
     registeredDate.text =
-        "${dt.day.toString().padLeft(2, '0')}-"
+    "${dt.day.toString().padLeft(2, '0')}-"
         "${dt.month.toString().padLeft(2, '0')}-"
         "${dt.year}";
     registeredDateApi = dt.toUtc().toIso8601String();
@@ -790,7 +803,7 @@ class CreateTyreController extends GetxController {
       if (selectedId != null) selectedId.value = 0;
       print(
         "⚠️ setDropdownById: index $index out of range for nameList "
-        "(length ${nameList.length}). idList.length=${idList.length}, id=$id",
+            "(length ${nameList.length}). idList.length=${idList.length}, id=$id",
       );
       return;
     }

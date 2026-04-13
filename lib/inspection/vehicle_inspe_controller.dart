@@ -34,8 +34,6 @@ class VehicleInspeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // ✅ Only use Get.arguments in onInit when called from VehicleInspeView
-    // VehicleView now calls initWithVehicleId() directly instead
     final argVehicleId = Get.arguments;
     if (argVehicleId != null) {
       vehicleId.value = argVehicleId.toString();
@@ -44,7 +42,6 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // ✅ NEW: explicit init called from VehicleView so vehicleId is always correct
   void initWithVehicleId(int id) {
     vehicleId.value = id.toString();
     vehicleIdCtrl.text = id.toString();

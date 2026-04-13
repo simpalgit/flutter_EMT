@@ -22,14 +22,11 @@ class SearchInstallView extends StatelessWidget {
     SearchInstallTireController(),
   );
 
-  // ✅ Helper — InstallTyreController ko arguments ke saath navigate karo
   void _goToInstallView({required int tireId, required String serialNo}) {
-    // Purana controller delete karo taaki fresh onInit() chale
     if (Get.isRegistered<InstallTyreController>()) {
       Get.delete<InstallTyreController>(force: true);
     }
 
-    // ✅ Arguments Set KARO — Get.toNamed ke saath
     Get.toNamed(
       AppPages.INSTALL_TYRE_VIEW,
       arguments: {

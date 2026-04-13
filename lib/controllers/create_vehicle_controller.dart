@@ -1,6 +1,7 @@
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
+import 'package:emtrack/controllers/home_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/masterDataMobileModel/tire_size_model.dart';
@@ -270,12 +271,12 @@ class VehicleController extends GetxController {
     }
   }
 
-  /* ---------------- SUBMIT ---------------- */
+/* ---------------- SUBMIT ---------------- */
   Future<void> submitForm() async {
     if (!_validateForm()) return;
 
     try {
-      isSubmitting.value = true; // ✅ Submit loading shuru
+      isSubmitting.value = true;
 
       final String? parentAccountId = await SecureStorage.getParentAccountId();
       final String? locationId = await SecureStorage.getLocationId();
@@ -325,13 +326,27 @@ class VehicleController extends GetxController {
 
       int? vehicleId = await _vehicleService.createVehicle(vehicle);
 
-      if (Get.isRegistered<AllVehicleController>()) {
-        Get.find<AllVehicleController>().refreshVehicles();
-      }
-
       if (vehicleId == null) {
         Get.snackbar('Error', 'VEHICLE creation failed');
         return;
+      }
+
+      final bool savedOffline = vehicleId < 0;
+
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().incrementVehicleCount();
+      } else {
+        final curV = SecureStorage.getLastVehicleCount() ?? 0;
+        final curT = SecureStorage.getLastTyreCount() ?? 0;
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: curV + 1,
+          tyreCount: curT,
+        );
+      }
+
+      // ─── Vehicle list refresh ──────────────────────────────────────────
+      if (Get.isRegistered<AllVehicleController>()) {
+        Get.find<AllVehicleController>().refreshVehicles();
       }
 
       final String vehicleNoToSend = vehicleNumber.value;
@@ -345,16 +360,16 @@ class VehicleController extends GetxController {
           "module": "vehicle",
           "vehicleNo": vehicleNoToSend,
           "vehicleId": vehicleId,
+          "savedOffline": savedOffline,
         },
       );
     } catch (e) {
       print("❌ Submit error: $e");
       Get.snackbar('Error', 'Something went wrong. Please try again.');
     } finally {
-      isSubmitting.value = false; // ✅ Submit loading khatam
+      isSubmitting.value = false;
     }
   }
-
   /* ---------------- VALIDATION ---------------- */
   bool _validateForm() {
     _clearErrors();

@@ -46,3 +46,19 @@ class AppSnackbar {
   }
 
 }
+  // ─── Added for offline support ──────────────────────────────────────────────
+  // extension AppSnackbarOffline on AppSnackbar {
+  //   static void warning(String message, {String title = "Saved Offline"}) {
+  //     Get.snackbar(
+  //       title,
+  //       message,
+  //       backgroundColor: Colors.orange,
+  //       colorText: Colors.white,
+  //       snackPosition: SnackPosition.TOP,
+  //       margin: const EdgeInsets.all(10),
+  //       borderRadius: 8,
+  //       duration: const Duration(seconds: 4),
+  //       icon: const Icon(Icons.cloud_off, color: Colors.white),
+  //     );
+  //   }
+  // }
