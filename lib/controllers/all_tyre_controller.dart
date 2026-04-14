@@ -34,6 +34,9 @@ class AllTyreController extends GetxController
     'Retread',
   ];
 
+  // ✅ Fix: currentTab getter
+  String get currentTab => tabs[tabController?.index ?? 0];
+
   @override
   void onInit() {
     super.onInit();
@@ -57,7 +60,7 @@ class AllTyreController extends GetxController
         return;
       }
 
-      //  To local instantly
+      // Load locally instantly
       await _loadFromLocal(parentAccountId);
       if (allTyres.isNotEmpty) {
         _applyTabFilter(tab);
@@ -82,8 +85,8 @@ class AllTyreController extends GetxController
       }
 
       isOffline.value = false;
-
       isLoading.value = true;
+
       final tyres = await service.getTyresByAccount(int.parse(parentAccountId));
       print("🟢 API tyres: ${tyres.length}");
 
@@ -98,7 +101,6 @@ class AllTyreController extends GetxController
       _applyTabFilter(tab);
     } catch (e) {
       print("🔴 fetchData error: $e");
-      // locally error handle
       if (allTyres.isEmpty) {
         final parentAccountId = await SecureStorage.getParentAccountId();
         if (parentAccountId != null) await _loadFromLocal(parentAccountId);
@@ -134,7 +136,7 @@ class AllTyreController extends GetxController
     }
   }
 
-  //  TAB FILTER
+  // TAB FILTER
   void _applyTabFilter(String tab) {
     if (tab.toLowerCase() == 'all') {
       visibleTyres.assignAll(allTyres);
@@ -159,7 +161,7 @@ class AllTyreController extends GetxController
     }
   }
 
-  //  SEARCH
+  // SEARCH
   void onSearch(String value) {
     searchText.value = value;
 
@@ -195,6 +197,7 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // ✅ Fix: currentTab getter use ho raha hai
             if (currentTab.toLowerCase() != 'all')
               ListTile(
                 title: const Center(child: Text('Inspect')),
@@ -209,7 +212,8 @@ class AllTyreController extends GetxController
                 Get.back();
                 Get.to(() => TyreView(), arguments: tyre.tireId);
               },
-            ),            ListTile(
+            ),
+            ListTile(
               title: const Center(child: Text('Edit')),
               onTap: () {
                 Get.back();
