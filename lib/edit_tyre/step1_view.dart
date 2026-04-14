@@ -29,7 +29,7 @@ class Step1View extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(
-          () => Column(
+      () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 15),
@@ -123,11 +123,13 @@ class Step1View extends StatelessWidget {
 
           Row(children: [Text("Tracking Method ")]),
           // ✅ FIX: Obx wrap so it rebuilds when trackingMethodText changes
-          Obx(() => _dropdownTFTracking(
-            label: "Tracking Method",
-            currentValue: c.trackingMethodText.value,
-            items: const ["Hours", "Distance", "Both"],
-          )),
+          Obx(
+            () => _dropdownTFTracking(
+              label: "Tracking Method",
+              currentValue: c.trackingMethodText.value,
+              items: const ["Hours", "Distance", "Both"],
+            ),
+          ),
           Row(
             children: [
               Text("Current Hours "),
@@ -209,24 +211,24 @@ class Step1View extends StatelessWidget {
           /// ❌ OPTIONAL CLOSE ICON
           suffixIcon: showClear
               ? ValueListenableBuilder<TextEditingValue>(
-            valueListenable: effectiveController,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  if (onClear != null) {
-                    onClear(); // custom clear
-                  } else {
-                    effectiveController.clear(); // default clear
-                  }
-                  FocusScope.of(context).requestFocus(_focusNode);
-                },
-              );
-            },
-          )
+                  valueListenable: effectiveController,
+                  builder: (context, value, _) {
+                    if (value.text.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        if (onClear != null) {
+                          onClear(); // custom clear
+                        } else {
+                          effectiveController.clear(); // default clear
+                        }
+                        FocusScope.of(context).requestFocus(_focusNode);
+                      },
+                    );
+                  },
+                )
               : null,
         ),
       ),
@@ -239,7 +241,11 @@ class Step1View extends StatelessWidget {
     if (c.registeredDate.text.isNotEmpty) {
       try {
         var parts = c.registeredDate.text.split('-');
-        selectedDate = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+        selectedDate = DateTime(
+          int.parse(parts[2]),
+          int.parse(parts[1]),
+          int.parse(parts[0]),
+        );
       } catch (e) {
         selectedDate = DateTime.now();
       }
@@ -253,7 +259,9 @@ class Step1View extends StatelessWidget {
             return Dialog(
               insetPadding: const EdgeInsets.symmetric(horizontal: 40),
               backgroundColor: const Color(0xFF1E1E1E), // Dark Background
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
                 width: 330,
@@ -318,7 +326,11 @@ class Step1View extends StatelessWidget {
                     /// 🔘 ACTIONS (Red Buttons)
                     Container(
                       color: const Color(0xFF1E1E1E),
-                      padding: const EdgeInsets.only(right: 16, bottom: 12, left: 16),
+                      padding: const EdgeInsets.only(
+                        right: 16,
+                        bottom: 12,
+                        left: 16,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -332,10 +344,11 @@ class Step1View extends StatelessWidget {
                           const SizedBox(width: 8),
                           _calBtn("SET", () {
                             c.registeredDate.text =
-                            "${selectedDate.day.toString().padLeft(2, '0')}-"
+                                "${selectedDate.day.toString().padLeft(2, '0')}-"
                                 "${selectedDate.month.toString().padLeft(2, '0')}-"
                                 "${selectedDate.year}";
-                            c.registeredDateApi = selectedDate.toIso8601String();
+                            c.registeredDateApi = selectedDate
+                                .toIso8601String();
                             Get.back();
                           }),
                         ],
@@ -351,14 +364,16 @@ class Step1View extends StatelessWidget {
     );
   }
 
-// Helper Widget update (Teal to Red)
+  // Helper Widget update (Teal to Red)
   Widget _calBtn(String text, VoidCallback onTap) {
     return TextButton(
       onPressed: onTap,
       child: Text(
         text,
         style: const TextStyle(
-          color: Color(0xFFEF5350), // Lighter Red for visibility on dark background
+          color: Color(
+            0xFFEF5350,
+          ), // Lighter Red for visibility on dark background
           fontWeight: FontWeight.bold,
           fontSize: 15,
           letterSpacing: 1.2,
@@ -366,7 +381,8 @@ class Step1View extends StatelessWidget {
       ),
     );
   }
-// Helper Widget for matching button style
+
+  // Helper Widget for matching button style
   Widget _dropdownTFTracking({
     required String label,
     required String currentValue,
@@ -816,7 +832,7 @@ class Step1View extends StatelessWidget {
                           onTap: () {
                             selectedId.value = tempSelected; // save selected ID
                             textController.text =
-                            items[ids.indexOf(tempSelected)]; // show name
+                                items[ids.indexOf(tempSelected)]; // show name
                             Get.back();
                           },
                           child: Container(
@@ -891,12 +907,12 @@ class Step1View extends StatelessWidget {
   }
 
   String? validateField(
-      String? value, {
-        bool required = true,
-        bool numeric = false,
-        double? min,
-        double? max,
-      }) {
+    String? value, {
+    bool required = true,
+    bool numeric = false,
+    double? min,
+    double? max,
+  }) {
     /// REQUIRED CHECK
     if (required && (value == null || value.trim().isEmpty)) {
       return "This field is required";

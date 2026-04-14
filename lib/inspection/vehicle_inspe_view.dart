@@ -320,40 +320,42 @@ class VehicleInspeView extends StatelessWidget {
                     print("DEBUG: UI checking tires count: ${c.tires.length}");
                     return c.tires.isNotEmpty
                         ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                              color: Colors.red,
-                              width: 1.5,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          onPressed: () async {
-                            TyreRotationController.instance.loadFromInspection();
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(
+                                    color: Colors.red,
+                                    width: 1.5,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                ),
+                                onPressed: () async {
+                                  TyreRotationController.instance
+                                      .loadFromInspection();
 
-                            final result = await Get.to(() => const RotateTyresView());
+                                  final result = await Get.to(
+                                    () => const RotateTyresView(),
+                                  );
 
-                            if (result == true) {
-                              c.tires.refresh();
-                            }
-                          },
-                          icon: const Icon(Icons.sync, color: Colors.red),
-                          label: const Text(
-                            'Rotate Tyres',
-                            style: TextStyle(color: Colors.red),
-                          ),
-                        ),
-                      ],
-                    )
+                                  if (result == true) {
+                                    c.tires.refresh();
+                                  }
+                                },
+                                icon: const Icon(Icons.sync, color: Colors.red),
+                                label: const Text(
+                                  'Rotate Tyres',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ),
+                            ],
+                          )
                         : const SizedBox.shrink();
                   }),
                   SizedBox(height: 11),
-
                 ],
               ),
             ),
@@ -371,12 +373,12 @@ class VehicleInspeView extends StatelessWidget {
                 children: [
                   Expanded(
                     child:
-                    // c.uploadedImages.isEmpty
-                    //     ?
-                    const Text(
-                      'Upload Images',
-                      style: TextStyle(fontSize: 16),
-                    ),
+                        // c.uploadedImages.isEmpty
+                        //     ?
+                        const Text(
+                          'Upload Images',
+                          style: TextStyle(fontSize: 16),
+                        ),
                     // : SizedBox(
                     //     height: 80,
                     //     child: ListView.builder(
@@ -432,7 +434,7 @@ class VehicleInspeView extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 8.0),
                     child: Stack(
                       clipBehavior:
-                      Clip.none, // ⭐ VERY IMPORTANT (allow outside)
+                          Clip.none, // ⭐ VERY IMPORTANT (allow outside)
                       children: [
                         /// IMAGE CARD
                         Container(
@@ -478,13 +480,18 @@ class VehicleInspeView extends StatelessWidget {
                                   ),
                                   content: const Text(
                                     'Are you sure to remove this image?',
-                                    style: TextStyle(color: Colors.grey, fontSize: 15),
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 15,
+                                    ),
                                   ),
                                   actions: [
                                     TextButton(
                                       onPressed: () {
                                         Get.back(); // dialog band karo
-                                        c.uploadedImages.removeAt(i); // ✅ delete karo
+                                        c.uploadedImages.removeAt(
+                                          i,
+                                        ); // ✅ delete karo
                                       },
                                       child: const Text(
                                         'YES',
@@ -495,7 +502,8 @@ class VehicleInspeView extends StatelessWidget {
                                       ),
                                     ),
                                     TextButton(
-                                      onPressed: () => Get.back(), // sirf dialog band
+                                      onPressed: () =>
+                                          Get.back(), // sirf dialog band
                                       child: const Text(
                                         'NO',
                                         style: TextStyle(
@@ -527,7 +535,8 @@ class VehicleInspeView extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ),                      ],
+                        ),
+                      ],
                     ),
                     //  Stack(
                     //   children: [
@@ -573,7 +582,7 @@ class VehicleInspeView extends StatelessWidget {
 
             /// SUBMIT
             Obx(
-                  () => Container(
+              () => Container(
                 width: double.infinity,
                 height: 50,
                 decoration: BoxDecoration(
@@ -585,20 +594,20 @@ class VehicleInspeView extends StatelessWidget {
                   child: Center(
                     child: c.isSubmitting.value
                         ? const SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Text(
-                      'Submit',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                            'Submit',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -612,7 +621,7 @@ class VehicleInspeView extends StatelessWidget {
                   showConfirmDialog(
                     title: "Cancel Request",
                     message:
-                    "Are you sure you want to cancel? we wiil loose unsave data.",
+                        "Are you sure you want to cancel? we wiil loose unsave data.",
 
                     onOk: () {
                       Get.back(closeOverlays: true);
@@ -636,7 +645,6 @@ class VehicleInspeView extends StatelessWidget {
       ),
     );
   }
-
 
   static Widget _colorBox(String text, Color color) {
     return Expanded(

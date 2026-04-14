@@ -181,14 +181,14 @@ class _Step3ViewState extends State<Step3View> {
           hintText: label,
           suffixIcon: clearIcon && controller.text.isNotEmpty
               ? IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () {
-              controller.clear();
-              focusNode?.requestFocus();
-              setState(() {});
-              _calculate();
-            },
-          )
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    controller.clear();
+                    focusNode?.requestFocus();
+                    setState(() {});
+                    _calculate();
+                  },
+                )
               : null,
         ),
       ),

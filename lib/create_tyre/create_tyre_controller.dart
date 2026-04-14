@@ -238,8 +238,9 @@ class CreateTyreController extends GetxController {
     model.registeredDate = registeredDateApi != null
         ? DateTime.parse(registeredDateApi!).toUtc()
         : DateTime.now().toUtc();
-    model.evaluationNo =
-        evaluationNo.text.trim().isEmpty ? null : evaluationNo.text.trim();
+    model.evaluationNo = evaluationNo.text.trim().isEmpty
+        ? null
+        : evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim().isEmpty ? null : lotNo.text.trim();
     model.poNo = poNo.text.trim().isEmpty ? null : poNo.text.trim();
     model.currentHours = double.tryParse(currentHours.text) ?? 0;
@@ -311,9 +312,15 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> submitTyre() async {
+    print("DEBUG: Form key state: ${formKey.currentState}");
+    print("DEBUG: Form validation result: ${formKey.currentState!.validate()}");
+
     if (!formKey.currentState!.validate()) {
-      Get.snackbar("Invalid Form", "PLEASE fix the errors before submitting.",
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        "Invalid Form",
+        "PLEASE fix the errors before submitting.",
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
@@ -323,7 +330,9 @@ class CreateTyreController extends GetxController {
       final curV = SecureStorage.getLastVehicleCount() ?? 0;
       final curT = SecureStorage.getLastTyreCount() ?? 0;
       await SecureStorage.saveDashboardCounts(
-          vehicleCount: curV, tyreCount: curT + 1);
+        vehicleCount: curV,
+        tyreCount: curT + 1,
+      );
     }
 
     try {
@@ -331,8 +340,11 @@ class CreateTyreController extends GetxController {
       final String? parentAccountId = await SecureStorage.getParentAccountId();
       if (parentAccountId == null || parentAccountId.isEmpty) {
         AppLoader.hide();
-        Get.snackbar("Error", "PARENT Account not selected.",
-            snackPosition: SnackPosition.BOTTOM);
+        Get.snackbar(
+          "Error",
+          "PARENT Account not selected.",
+          snackPosition: SnackPosition.BOTTOM,
+        );
         return;
       }
 
@@ -346,16 +358,21 @@ class CreateTyreController extends GetxController {
         final hc = Get.find<HomeController>();
         hc.tyreCount.value = hc.tyreCount.value + 1;
         await SecureStorage.saveDashboardCounts(
-            vehicleCount: hc.vehicleCount.value, tyreCount: hc.tyreCount.value);
+          vehicleCount: hc.vehicleCount.value,
+          tyreCount: hc.tyreCount.value,
+        );
       }
 
-      Get.offAll(() => HomeView(), arguments: {
-        "showSuccess": true,
-        "serialNo": tireSerialNo.text,
-        "module": "tyre",
-        "type": "Create",
-        "savedOffline": savedOffline,
-      });
+      Get.offAll(
+        () => HomeView(),
+        arguments: {
+          "showSuccess": true,
+          "serialNo": tireSerialNo.text,
+          "module": "tyre",
+          "type": "Create",
+          "savedOffline": savedOffline,
+        },
+      );
     } catch (e) {
       AppLoader.hide();
       Get.snackbar("Error", e.toString(), snackPosition: SnackPosition.BOTTOM);
@@ -365,7 +382,8 @@ class CreateTyreController extends GetxController {
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
-      message: 'Are you sure you want to cancel? You will \n lose unsaved data.',
+      message:
+          'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -392,7 +410,8 @@ class CreateTyreController extends GetxController {
         selectedstatus.value = statusList.last;
       }
       statusIdList.assignAll(
-          (data['tireStatus'] as List).map((e) => e['statusId'] as int));
+        (data['tireStatus'] as List).map((e) => e['statusId'] as int),
+      );
 
       manufacturerList.assignAll(
         (data['tireManufacturers'] as List)
@@ -477,17 +496,21 @@ class CreateTyreController extends GetxController {
   }
 
   void filterTireSizesByManufacturer(int mfgId) {
-    final filtered =
-        allTireSizes.where((e) => e['tireManufacturerId'] == mfgId).toList();
-    tireSizeList
-        .assignAll(filtered.map((e) => e['tireSizeName'].toString()).toList());
-    tireSizeIdList
-        .assignAll(filtered.map((e) => e['tireSizeId'] as int).toList());
+    final filtered = allTireSizes
+        .where((e) => e['tireManufacturerId'] == mfgId)
+        .toList();
+    tireSizeList.assignAll(
+      filtered.map((e) => e['tireSizeName'].toString()).toList(),
+    );
+    tireSizeIdList.assignAll(
+      filtered.map((e) => e['tireSizeId'] as int).toList(),
+    );
   }
 
   Future<void> getTireTypes(int tireSizeId) async {
-    final filtered =
-        allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
+    final filtered = allTypeList
+        .where((e) => e["tireSizeId"] == tireSizeId)
+        .toList();
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
   }
@@ -508,9 +531,15 @@ class CreateTyreController extends GetxController {
 
   // ========================== SAVE AND CLONE ==========================
   Future<void> saveAndClone() async {
+    print("DEBUG: Form key state: ${formKey.currentState}");
+    print("DEBUG: Form validation result: ${formKey.currentState!.validate()}");
+
     if (!formKey.currentState!.validate()) {
-      Get.snackbar("Invalid Form", "PLEASE fix the errors before saving.",
-          snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        "Invalid Form",
+        "PLEASE fix the errors before saving.",
+        snackPosition: SnackPosition.BOTTOM,
+      );
       return;
     }
 
@@ -519,8 +548,11 @@ class CreateTyreController extends GetxController {
       final String? parentAccountId = await SecureStorage.getParentAccountId();
       if (parentAccountId == null || parentAccountId.isEmpty) {
         AppLoader.hide();
-        Get.snackbar("Error", "PARENT Account not selected.",
-            snackPosition: SnackPosition.BOTTOM);
+        Get.snackbar(
+          "Error",
+          "PARENT Account not selected.",
+          snackPosition: SnackPosition.BOTTOM,
+        );
         return;
       }
 
@@ -532,13 +564,15 @@ class CreateTyreController extends GetxController {
         final hc = Get.find<HomeController>();
         hc.tyreCount.value = hc.tyreCount.value + 1;
         await SecureStorage.saveDashboardCounts(
-            vehicleCount: hc.vehicleCount.value, tyreCount: hc.tyreCount.value);
+          vehicleCount: hc.vehicleCount.value,
+          tyreCount: hc.tyreCount.value,
+        );
       }
 
       AppLoader.hide();
       Get.snackbar(
-        "Success",
-        "TIRE saved.\nNow enter a new Serial Number for the next clone.",
+        "Tire cloned successfully.",
+        "Tire with serial no: ${tireSerialNo.text} created successfully.",
         backgroundColor: Colors.green,
         colorText: Colors.white,
         snackPosition: SnackPosition.TOP,
@@ -552,9 +586,11 @@ class CreateTyreController extends GetxController {
       currentStep.value = 0;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        pageScrollController.animateTo(0,
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOut);
+        pageScrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
       });
     } catch (e) {
       AppLoader.hide();

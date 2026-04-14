@@ -363,7 +363,7 @@ class _Step2ViewState extends State<Step2View> {
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   TextEditingController searchController =
-                  TextEditingController();
+                      TextEditingController();
                   String? selectedValue = controller.text.isEmpty
                       ? null
                       : controller.text;
@@ -396,13 +396,13 @@ class _Step2ViewState extends State<Step2View> {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                        .where(
-                                          (item) =>
-                                          item.toLowerCase().contains(
-                                            value.toLowerCase(),
-                                          ),
-                                    )
-                                        .toList();
+                                              .where(
+                                                (item) =>
+                                                    item.toLowerCase().contains(
+                                                      value.toLowerCase(),
+                                                    ),
+                                              )
+                                              .toList();
                                   });
                                 },
                               ),
@@ -413,37 +413,37 @@ class _Step2ViewState extends State<Step2View> {
                               child: filteredList.isEmpty
                                   ? const Center(child: Text("No data found"))
                                   : ListView.separated(
-                                itemCount: filteredList.length,
-                                separatorBuilder: (_, __) =>
-                                const Divider(height: 1),
-                                itemBuilder: (context, index) {
-                                  final item = filteredList[index];
-                                  final isSelected =
-                                      selectedValue == item;
+                                      itemCount: filteredList.length,
+                                      separatorBuilder: (_, __) =>
+                                          const Divider(height: 1),
+                                      itemBuilder: (context, index) {
+                                        final item = filteredList[index];
+                                        final isSelected =
+                                            selectedValue == item;
 
-                                  return ListTile(
-                                    title: Text(
-                                      item,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? Colors.red
-                                            : Colors.red,
-                                      ),
+                                        return ListTile(
+                                          title: Text(
+                                            item,
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.red
+                                                  : Colors.red,
+                                            ),
+                                          ),
+                                          trailing: isSelected
+                                              ? const Icon(
+                                                  Icons.check,
+                                                  color: Colors.red,
+                                                )
+                                              : null,
+                                          onTap: () {
+                                            setState(() {
+                                              selectedValue = item;
+                                            });
+                                          },
+                                        );
+                                      },
                                     ),
-                                    trailing: isSelected
-                                        ? const Icon(
-                                      Icons.check,
-                                      color: Colors.red,
-                                    )
-                                        : null,
-                                    onTap: () {
-                                      setState(() {
-                                        selectedValue = item;
-                                      });
-                                    },
-                                  );
-                                },
-                              ),
                             ),
 
                             /// 🔹 BOTTOM ACTIONS
@@ -492,7 +492,10 @@ class _Step2ViewState extends State<Step2View> {
                                             selectedId.value = idList[index];
                                             // ✅ Trigger cascade callback
                                             if (onChanged != null) {
-                                              onChanged(idList[index], selectedValue!);
+                                              onChanged(
+                                                idList[index],
+                                                selectedValue!,
+                                              );
                                             }
                                           }
                                         }
@@ -552,15 +555,15 @@ class _Step2ViewState extends State<Step2View> {
             child: starCount == 0
                 ? Text("Select", style: TextStyle(color: Colors.grey))
                 : Row(
-              children: List.generate(
-                starCount,
-                    (_) => const Icon(
-                  Icons.star,
-                  color: Colors.orange,
-                  size: 14,
-                ),
-              ),
-            ),
+                    children: List.generate(
+                      starCount,
+                      (_) => const Icon(
+                        Icons.star,
+                        color: Colors.orange,
+                        size: 14,
+                      ),
+                    ),
+                  ),
           ),
         );
       },
@@ -573,7 +576,8 @@ class _Step2ViewState extends State<Step2View> {
       builder: (_) {
         int localStar = c.starRating.value; // ✅ local state track karo
 
-        return StatefulBuilder( // ✅ YEH ADD KARO
+        return StatefulBuilder(
+          // ✅ YEH ADD KARO
           builder: (context, setDialogState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
@@ -598,11 +602,13 @@ class _Step2ViewState extends State<Step2View> {
                       itemCount: 5,
                       itemBuilder: (_, index) {
                         final starValue = index + 1;
-                        final isSelected = localStar == starValue; // ✅ localStar use karo
+                        final isSelected =
+                            localStar == starValue; // ✅ localStar use karo
 
                         return InkWell(
                           onTap: () {
-                            setDialogState(() { // ✅ dialog ko rebuild karo
+                            setDialogState(() {
+                              // ✅ dialog ko rebuild karo
                               localStar = starValue;
                             });
                           },
@@ -616,7 +622,7 @@ class _Step2ViewState extends State<Step2View> {
                                 Row(
                                   children: List.generate(
                                     starValue,
-                                        (_) => Icon(
+                                    (_) => Icon(
                                       Icons.star,
                                       color: isSelected
                                           ? Colors.orange
@@ -644,8 +650,13 @@ class _Step2ViewState extends State<Step2View> {
                           child: InkWell(
                             onTap: () => Navigator.pop(context),
                             child: const Center(
-                              child: Text("Cancel",
-                                  style: TextStyle(color: Colors.red, fontSize: 16)),
+                              child: Text(
+                                "Cancel",
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 16,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -653,15 +664,20 @@ class _Step2ViewState extends State<Step2View> {
                         Expanded(
                           child: InkWell(
                             onTap: () {
-                              c.setStarRating(localStar); // ✅ OK pe controller update karo
+                              c.setStarRating(
+                                localStar,
+                              ); // ✅ OK pe controller update karo
                               Navigator.pop(context);
                             },
                             child: const Center(
-                              child: Text("OK",
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.red,
-                                      fontWeight: FontWeight.bold)),
+                              child: Text(
+                                "OK",
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -676,6 +692,7 @@ class _Step2ViewState extends State<Step2View> {
       },
     );
   }
+
   // ===================================================================
   Widget _dropdownTF({
     required String hintText,
