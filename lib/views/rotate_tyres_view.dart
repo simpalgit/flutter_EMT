@@ -100,8 +100,8 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   await Future.delayed(const Duration(seconds: 1));
 
                   if (mounted) {
-                    Navigator.of(context).pop(); // close loading
-
+                    Navigator.of(context).pop();
+                    TyreRotationController.instance.applyRotationToInspection();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text("Tyre rotation saved successfully!"),

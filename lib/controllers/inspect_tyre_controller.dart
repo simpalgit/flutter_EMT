@@ -1,4 +1,4 @@
-import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
+import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/models/inspect_tyre_model.dart';
 import 'package:emtrack/models/tyre_model.dart';
@@ -41,7 +41,6 @@ class InspectTyreController extends GetxController {
     super.onInit();
 
     tire = Get.arguments as InstalledTire;
-
     await loadMasterData();
     await loadTireData();
   }
@@ -115,10 +114,10 @@ class InspectTyreController extends GetxController {
       m.comments       = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
     });
   }
+
   // =========================================================
   // COUNTERS
   // =========================================================
-
   void incAir() => model.update((m) {
     m!.airPressure = (m.airPressure ?? 0) + 1;
   });
@@ -128,6 +127,7 @@ class InspectTyreController extends GetxController {
       m.airPressure = m.airPressure! - 1;
     }
   });
+
   void incOutside() => model.update((m) {
     m!.outsideTread++;
     _calcAverage(m);
@@ -147,8 +147,6 @@ class InspectTyreController extends GetxController {
     if (m!.insideTread > 0) m.insideTread--;
     _calcAverage(m);
   });
-
-
 
   void _calcAverage(InspectTyreModel m) {
     m.averageTread = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);
@@ -189,70 +187,109 @@ class InspectTyreController extends GetxController {
         return;
       }
 
+      // ✅ vehicleId — tire se lo, fallback model se
+      final int? resolvedVehicleId =
+      (tire.vehicleId != null && tire.vehicleId! > 0)
+          ? tire.vehicleId
+          : (model.value.vehicleId != null && model.value.vehicleId! > 0
+          ? model.value.vehicleId
+          : null);
+
+      // ✅ tireId — tire se lo, fallback model se
+      final int? resolvedTireId =
+      (tire.tireId != null && tire.tireId! > 0)
+          ? tire.tireId
+          : (model.value.tireId != null && model.value.tireId! > 0
+          ? model.value.tireId
+          : null);
+
+      if (resolvedTireId == null || resolvedTireId <= 0) {
+        Get.snackbar(
+          "Error",
+          "Tire ID missing. Cannot submit inspection.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
+
+      print('🔍 Submit: vehicleId=$resolvedVehicleId | tireId=$resolvedTireId');
+
       final outside = model.value.outsideTread ?? 0;
-      final inside = model.value.insideTread ?? 0;
+      final inside  = model.value.insideTread  ?? 0;
 
       final payload = {
         "action": "Inspect",
         "inspectionDate": DateTime.now().toIso8601String(),
 
-        "locationId": locationId,
+        "locationId":      locationId,
         "parentAccountId": parentAccountId,
-        "vehicleId": (tire.vehicleId != null && tire.vehicleId! > 0) ? tire.vehicleId : (model.value.vehicleId != null && model.value.vehicleId! > 0 ? model.value.vehicleId : null),
-        "inspectionId": 0,
+        "vehicleId":       resolvedVehicleId,
+        "inspectionId":    0,
 
-        "currentHours": tire.currentHours?.toInt() ?? 0,
-        "currentMiles": tire.currentMiles?.toInt() ?? 0,
+        "tireId":          resolvedTireId,
+
+        "currentHours": (tire.currentHours ?? 0).toDouble(),
+        "currentMiles": (tire.currentMiles ?? 0).toDouble(),
 
         "imagesLocation": "",
 
         "tireSerialNo": tire.tireSerialNo ?? "",
-        "brandNumber": tire.brandNo ?? "",
+        "brandNumber":  tire.brandNo      ?? "",
 
         "originalTread": (tire.originalTread ?? 0).toDouble(),
-        "removeAt": (tire.removeAt ?? 0).toDouble(),
+        "removeAt":      (tire.removeAt      ?? 0).toDouble(),
 
-        "outsideTread": outside,
-        "middleTread": 0,
-        "insideTread": inside,
+        "outsideTread": outside.toDouble(),
+        "middleTread":  0.0,
+        "insideTread":  inside.toDouble(),
 
         "currentTreadDepth": ((outside + inside) / 2).toDouble(),
 
-        "currentPressure": model.value.airPressure?.toDouble() ?? 0,
+        "currentPressure": (model.value.airPressure ?? 0).toDouble(),
 
         "pressureUnitId": 1,
 
         "casingConditionId": selectedCasingConditionId.value,
-        "wearConditionId": selectedWearConditionsId.value,
+        "wearConditionId":   selectedWearConditionsId.value,
 
         "comments": model.value.comments ?? "",
 
-        "removalReasonId": 0,
-        "dispositionId": 0,
-        "rimDispositionId": 0,
+        "removalReasonId":   0,
+        "dispositionId":     0,
+        "rimDispositionId":  0,
 
         "wheelPosition": tire.wheelPosition ?? "",
-        "mountedRimId": tire.mountedRimId ?? 0,
+        "mountedRimId":  tire.mountedRimId  ?? 0,
 
-        "createdBy": "mobile",
+        "createdBy":   "mobile",
         "pressureType": "Hot",
 
-        "hoursAdjustToTire": 0,
-        "milesAdjustToTire": 0,
+        "hoursAdjustToTire": 0.0,
+        "milesAdjustToTire": 0.0,
 
         "isMobInstall": false,
       };
 
-      if (tire.tireId != null && tire.tireId! > 0) {
-        payload["tireId"] = tire.tireId;
-      }
-
       print("📤 PAYLOAD => $payload");
 
       await service.submitInspection(payload);
-
+      try {
+        if (Get.isRegistered<AllVehicleController>()) {
+          print("🔄 Refreshing vehicle list after inspection submit...");
+          await Get.find<AllVehicleController>().refreshVehicles();
+          print("✅ Vehicle list refreshed successfully");
+        }
+      } catch (refreshError) {
+        print("⚠️ Vehicle list refresh failed (non-critical): $refreshError");
+      }
       Get.back();
-      Get.snackbar("Success", "Inspection Submitted!",backgroundColor: Colors.green,colorText: Colors.white);
+      Get.snackbar(
+        "Success",
+        "Inspection Submitted!",
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }

@@ -97,6 +97,10 @@ class VehicleInspeController extends GetxController {
             (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
+      // ✅ BUG FIX: vehicleId set karo InstalledTire mein
+      // Bina iske InspectTyre screen pe vehicleId null aata tha aur submit fail hota tha
+      final int? currentVehicleId = int.tryParse(vehicleId.value);
+
       final installedTire = InstalledTire(
         tireId: tyreModel.tireId,
         tireSerialNo: tyreModel.tireSerialNo,
@@ -114,12 +118,14 @@ class VehicleInspeController extends GetxController {
         sizeName: tyreModel.sizeName,
         typeName: tyreModel.typeName,
         manufacturerName: tyreModel.manufacturerName,
+        vehicleId: currentVehicleId,   // ✅ FIX: vehicleId ab set hoga
       );
 
       tires.add(installedTire);
 
       print("✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}");
       print("📊 Total installed tires now: ${tires.length}");
+      print("🆔 vehicleId set on InstalledTire: $currentVehicleId");
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
     }
@@ -234,10 +240,25 @@ class VehicleInspeController extends GetxController {
       arguments: int.parse(vehicleId.value),
     );
 
+    // ✅ BUG FIX: UpdateHoursController returns Map {'hours': double, 'isOffline': bool}
+    // pehle code directly double assign karta tha jisse crash hota tha
     if (result != null && !_isDisposed) {
-      hours.value = result.toString();
-      hoursCtrl.text = result.toString();
-      model?.lastRecordedHours = result;
+      double? updatedHours;
+
+      if (result is Map) {
+        // Normal case: {'hours': 67.0, 'isOffline': false}
+        updatedHours = (result['hours'] as num?)?.toDouble();
+      } else if (result is num) {
+        // Fallback: agar directly number return ho
+        updatedHours = result.toDouble();
+      }
+
+      if (updatedHours != null) {
+        hours.value = updatedHours.toString();
+        hoursCtrl.text = updatedHours.toString();
+        model?.lastRecordedHours = updatedHours;
+        print('✅ Hours updated to: $updatedHours');
+      }
     }
   }
 

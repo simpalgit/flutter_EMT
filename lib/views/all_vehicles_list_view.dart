@@ -37,7 +37,7 @@ class AllVehicleListView extends StatelessWidget {
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    focusedBorder: OutlineInputBorder(
+                    focusedBorder: const OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.red, width: 2),
                     ),
                   ),
@@ -97,8 +97,6 @@ class AllVehicleListView extends StatelessWidget {
           ),
         ),
       ),
-
-      // _createVehicleFAB(),
     );
   }
 
@@ -109,6 +107,24 @@ class AllVehicleListView extends StatelessWidget {
       width: 70,
       fit: BoxFit.contain,
     );
+  }
+
+  // =========================================================
+  // ✅ FIX: Tire count properly get karo
+  // Priority: tireCount field > axleConfig calculation > 'N/A'
+  // =========================================================
+  String _getTireCount(dynamic vehicle) {
+    // Priority 1: Direct tireCount field available hai aur > 0 hai
+    if (vehicle.tireCount != null && vehicle.tireCount > 0) {
+      return vehicle.tireCount.toString();
+    }
+
+    // Priority 2: axleConfig se calculate karo
+    final count = calculateTireCount(vehicle.axleConfig);
+    if (count > 0) return count.toString();
+
+    // Priority 3: Kuch nahi mila — N/A dikhao, 0 nahi
+    return 'N/A';
   }
 
   // 🚘 VEHICLE CARD
@@ -148,19 +164,12 @@ class AllVehicleListView extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Text("Make: ${vehicle.manufacturerName} "),
-                          // Text(
-                          //   vehicle.manufacturer ?? "",
-                          //   style: TextStyle(
-                          //     color: AppColors.primary,
-                          //     fontWeight: FontWeight.bold,
-                          //   ),
-                          // ),
+                          Text("Make: ${vehicle.manufacturerName ?? ''} "),
                         ],
                       ),
                       Row(
                         children: [
-                          Text("Model: "),
+                          const Text("Model: "),
                           Text(
                             vehicle.modelName ?? "",
                             style: TextStyle(
@@ -172,10 +181,9 @@ class AllVehicleListView extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Text("Axel: "),
+                          const Text("Axel: "),
                           Text(
                             formatAxleConfig(vehicle.axleConfig),
-                            //" ${vehicle.axleConfig ?? 0}",
                             style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,
@@ -183,12 +191,13 @@ class AllVehicleListView extends StatelessWidget {
                           ),
                         ],
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
-                          Text("Tires: "),
+                          const Text("Tires: "),
+                          // ✅ FIX: _getTireCount() helper use karo
                           Text(
-                            "${vehicle.tireCount ?? calculateTireCount(vehicle.axleConfig)}",
+                            _getTireCount(vehicle),
                             style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,
@@ -198,14 +207,12 @@ class AllVehicleListView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  // Image.network(vehicle.vehicleIcon, height: 40),
                   Image.network(
                     Uri.encodeFull(vehicle.assetNumber ?? ""),
                     height: 40,
                     fit: BoxFit.fill,
                     errorBuilder: (context, error, stackTrace) {
                       return _buildVehicleImage();
-                      //const Icon(Icons.directions_car, size: 40);
                     },
                     loadingBuilder: (context, child, loadingProgress) {
                       if (loadingProgress == null) return child;
@@ -218,8 +225,6 @@ class AllVehicleListView extends StatelessWidget {
                       );
                     },
                   ),
-
-                  // Icon(Icons.car_rental, size: 40),
                 ],
               ),
               Align(
@@ -239,16 +244,14 @@ class AllVehicleListView extends StatelessWidget {
   String formatAxleConfig(String? value) {
     if (value == null || value.isEmpty) return '';
     String result = value.replaceAll(RegExp(r'\s*\(.*?\)'), '');
-
     result = result.replaceAll('Axles', 'Axle');
-
     return result.trim();
   }
 
   int calculateTireCount(String? axleConfig) {
     if (axleConfig == null || axleConfig.isEmpty) return 0;
 
-    final config = axleConfig!;
+    final config = axleConfig;
 
     final RegExp regex = RegExp(r'(\d+)\s*Tires?');
     final match = regex.firstMatch(config);
@@ -281,27 +284,27 @@ class AllVehicleListView extends StatelessWidget {
                     arguments: vehicle.vehicleId,
                   );
                 },
-                child: Text('Inspect', style: TextStyle(color: Colors.red)),
+                child: const Text('Inspect', style: TextStyle(color: Colors.red)),
               ),
             ),
           ),
-          Divider(),
+          const Divider(),
           ListTile(
             title: Center(
               child: InkWell(
                 onTap: () {
                   Get.to(() => VehicleView(), arguments: vehicle.vehicleId);
                 },
-                child: Text('View', style: TextStyle(color: Colors.red)),
+                child: const Text('View', style: TextStyle(color: Colors.red)),
               ),
             ),
           ),
-          Divider(),
+          const Divider(),
           ListTile(
             onTap: () {
               Get.to(() => UpdateVehicleView(), arguments: vehicle.vehicleId);
             },
-            title: Center(
+            title: const Center(
               child: Text('Edit', style: TextStyle(color: Colors.red)),
             ),
           ),
@@ -334,10 +337,10 @@ class AllVehicleListView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Type:"),
-                  SizedBox(height: 11),
+                  const Text("Type:"),
+                  const SizedBox(height: 11),
                   DropdownButtonFormField<String>(
-                    initialValue: controller.selectedType.value.isEmpty
+                    value: controller.selectedType.value.isEmpty
                         ? null
                         : controller.selectedType.value,
                     decoration: const InputDecoration(
@@ -363,10 +366,10 @@ class AllVehicleListView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Make:"),
-                  SizedBox(height: 11),
+                  const Text("Make:"),
+                  const SizedBox(height: 11),
                   DropdownButtonFormField<String>(
-                    initialValue: controller.selectedMake.value.isEmpty
+                    value: controller.selectedMake.value.isEmpty
                         ? null
                         : controller.selectedMake.value,
                     decoration: const InputDecoration(
@@ -392,10 +395,10 @@ class AllVehicleListView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Model:"),
-                  SizedBox(height: 11),
+                  const Text("Model:"),
+                  const SizedBox(height: 11),
                   DropdownButtonFormField<String>(
-                    initialValue: controller.selectedModel.value.isEmpty
+                    value: controller.selectedModel.value.isEmpty
                         ? null
                         : controller.selectedModel.value,
                     decoration: const InputDecoration(
@@ -421,13 +424,13 @@ class AllVehicleListView extends StatelessWidget {
                 Get.back();
               },
               child: Container(
-                padding: EdgeInsets.all(10),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   color: AppColors.buttonDanger,
                 ),
-                child: Center(
-                  child: const Text(
+                child: const Center(
+                  child: Text(
                     'Apply Filters',
                     style: TextStyle(
                       color: Colors.white,
@@ -437,6 +440,8 @@ class AllVehicleListView extends StatelessWidget {
                 ),
               ),
             ),
+
+            const SizedBox(height: 8),
 
             /// ❌ CANCEL
             Center(

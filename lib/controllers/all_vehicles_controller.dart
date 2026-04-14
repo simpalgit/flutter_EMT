@@ -12,18 +12,18 @@ import '../models/all_vehicle_account_model.dart';
 class AllVehicleController extends GetxController {
   final AllVehicleService _service = AllVehicleService();
 
-  final RxList<AccountVehicleModel> vehicleList  = <AccountVehicleModel>[].obs;
+  final RxList<AccountVehicleModel> vehicleList = <AccountVehicleModel>[].obs;
   final RxList<AccountVehicleModel> filteredList = <AccountVehicleModel>[].obs;
 
-  final RxString searchText      = ''.obs;
-  final RxBool   isFilterApplied = false.obs;
-  final RxBool   isLoading       = false.obs;
-  final RxBool   isOffline       = false.obs;
+  final RxString searchText = ''.obs;
+  final RxBool isFilterApplied = false.obs;
+  final RxBool isLoading = false.obs;
+  final RxBool isOffline = false.obs;
 
-  final RxString selectedType  = ''.obs;
-  final RxString selectedMake  = ''.obs;
+  final RxString selectedType = ''.obs;
+  final RxString selectedMake = ''.obs;
   final RxString selectedModel = ''.obs;
-  final RxString tempValue     = ''.obs;
+  final RxString tempValue = ''.obs;
 
   @override
   void onInit() {
@@ -46,12 +46,14 @@ class AllVehicleController extends GetxController {
         return;
       }
 
+      // ✅ Step 1: Local cache se instant load
       await _loadFromHive(parentId);
       filteredList.assignAll(vehicleList);
       print("⚡ Instant local load: ${vehicleList.length} vehicles");
 
       if (vehicleList.isNotEmpty) isLoading.value = false;
 
+      // ✅ Step 2: Connectivity check
       final conn = await Connectivity().checkConnectivity();
       if (conn == ConnectivityResult.none) {
         isOffline.value = true;
@@ -60,6 +62,7 @@ class AllVehicleController extends GetxController {
       }
       isOffline.value = false;
 
+      // ✅ Step 3: API se fresh data fetch
       try {
         final data = await _service.getVehiclesByAccount(
           parentAccountId: parentId,
@@ -68,12 +71,15 @@ class AllVehicleController extends GetxController {
 
         if (data.isNotEmpty) {
           final rawList = data.map((v) => _vehicleToMap(v, parentId)).toList();
+
+          // ✅ Teeno storage mein save karo
           await HiveService.saveVehicles(rawList);
           await LocalDatabaseService.saveVehicles(rawList);
           await LocalStorageService.saveVehicles(rawList);
 
           vehicleList.assignAll(data);
 
+          // ✅ Current filter/search maintain karo
           if (searchText.value.isNotEmpty) {
             onSearch(searchText.value);
           } else if (isFilterApplied.value) {
@@ -93,59 +99,88 @@ class AllVehicleController extends GetxController {
     }
   }
 
+  // =========================================================
+  // ✅ FIX: Hive/SQLite/SharedPrefs se load karte waqt
+  //    'data' field ke andar full JSON parse karo
+  // =========================================================
   Future<void> _loadFromHive(int parentId) async {
     try {
+      // --- Hive ---
       final hiveRows = HiveService.getVehicles(parentAccountId: parentId);
       if (hiveRows.isNotEmpty) {
-        final vehicles = hiveRows.map((r) {
-          try {
-            return AccountVehicleModel.fromJson(r);
-          } catch (_) {
-            return AccountVehicleModel(
-              vehicleId:     r['vehicleId'] as int? ?? 0,
-              vehicleNumber: r['vehicleNumber'] as String? ?? '',
-            );
-          }
-        }).where((v) => v.vehicleId != 0).toList();
+        final vehicles = hiveRows
+            .map((r) {
+              try {
+                // ✅ FIX: 'data' field mein full JSON hai — isko parse karo
+                if (r['data'] != null && (r['data'] as String).isNotEmpty) {
+                  final map =
+                      jsonDecode(r['data'] as String) as Map<String, dynamic>;
+                  return AccountVehicleModel.fromJson(map);
+                }
+                // fallback: direct row se parse karo
+                return AccountVehicleModel.fromJson(r);
+              } catch (_) {
+                return AccountVehicleModel(
+                  vehicleId: r['vehicleId'] as int? ?? 0,
+                  vehicleNumber: r['vehicleNumber'] as String? ?? '',
+                );
+              }
+            })
+            .where((v) => v.vehicleId != 0)
+            .toList();
 
         vehicleList.assignAll(vehicles);
         print("📦 Hive vehicles: ${vehicles.length}");
         return;
       }
 
-      // SQLite fallback
+      // --- SQLite fallback ---
       final rows = await LocalDatabaseService.getVehicles(
         parentAccountId: parentId,
       );
       if (rows.isNotEmpty) {
-        final vehicles = rows.map((r) {
-          if (r['data'] != null) {
-            try {
-              final map = jsonDecode(r['data'] as String) as Map<String, dynamic>;
-              return AccountVehicleModel.fromJson(map);
-            } catch (_) {}
-          }
-          return AccountVehicleModel(
-            vehicleId:     r['vehicleId'] as int? ?? 0,
-            vehicleNumber: r['vehicleNumber'] as String? ?? '',
-          );
-        }).toList();
+        final vehicles = rows
+            .map((r) {
+              // ✅ FIX: SQLite mein bhi 'data' field se parse karo
+              if (r['data'] != null && (r['data'] as String).isNotEmpty) {
+                try {
+                  final map =
+                      jsonDecode(r['data'] as String) as Map<String, dynamic>;
+                  return AccountVehicleModel.fromJson(map);
+                } catch (_) {}
+              }
+              return AccountVehicleModel(
+                vehicleId: r['vehicleId'] as int? ?? 0,
+                vehicleNumber: r['vehicleNumber'] as String? ?? '',
+              );
+            })
+            .where((v) => v.vehicleId != 0)
+            .toList();
 
         vehicleList.assignAll(vehicles);
         print("📦 SQLite vehicles: ${vehicles.length}");
         return;
       }
 
-      // SharedPrefs fallback
+      // --- SharedPrefs fallback ---
       final prefs = await LocalStorageService.getVehicles();
       if (prefs.isNotEmpty) {
-        final vehicles = prefs.map((r) {
-          try {
-            return AccountVehicleModel.fromJson(r);
-          } catch (_) {
-            return AccountVehicleModel(vehicleId: 0, vehicleNumber: '');
-          }
-        }).where((v) => v.vehicleId != 0).toList();
+        final vehicles = prefs
+            .map((r) {
+              try {
+                // ✅ FIX: SharedPrefs mein bhi 'data' field se parse karo
+                if (r['data'] != null && (r['data'] as String).isNotEmpty) {
+                  final map =
+                      jsonDecode(r['data'] as String) as Map<String, dynamic>;
+                  return AccountVehicleModel.fromJson(map);
+                }
+                return AccountVehicleModel.fromJson(r);
+              } catch (_) {
+                return AccountVehicleModel(vehicleId: 0, vehicleNumber: '');
+              }
+            })
+            .where((v) => v.vehicleId != 0)
+            .toList();
 
         vehicleList.assignAll(vehicles);
         print("📦 SharedPrefs vehicles: ${vehicles.length}");
@@ -158,16 +193,18 @@ class AllVehicleController extends GetxController {
   Future<void> refreshVehicles() async => await loadVehicles();
 
   void onSearch(String value) {
-    searchText.value      = value.toLowerCase();
+    searchText.value = value.toLowerCase();
     isFilterApplied.value = value.isNotEmpty;
     filteredList.assignAll(
       vehicleList.where((v) {
         return v.vehicleId.toString().contains(searchText.value) ||
-            (v.vehicleNumber    ?? '').toLowerCase().contains(searchText.value) ||
-            (v.manufacturerName ?? '').toLowerCase().contains(searchText.value) ||
-            (v.modelName        ?? '').toLowerCase().contains(searchText.value) ||
-            (v.axleConfig       ?? '').toLowerCase().contains(searchText.value) ||
-            (v.typeName         ?? '').toLowerCase().contains(searchText.value);
+            (v.vehicleNumber ?? '').toLowerCase().contains(searchText.value) ||
+            (v.manufacturerName ?? '').toLowerCase().contains(
+              searchText.value,
+            ) ||
+            (v.modelName ?? '').toLowerCase().contains(searchText.value) ||
+            (v.axleConfig ?? '').toLowerCase().contains(searchText.value) ||
+            (v.typeName ?? '').toLowerCase().contains(searchText.value);
       }).toList(),
     );
   }
@@ -176,18 +213,24 @@ class AllVehicleController extends GetxController {
     isFilterApplied.value = true;
     filteredList.assignAll(
       vehicleList.where((v) {
-        final typeMatch  = selectedType.value.isEmpty  || (v.typeName         ?? '') == selectedType.value;
-        final makeMatch  = selectedMake.value.isEmpty  || (v.manufacturerName ?? '') == selectedMake.value;
-        final modelMatch = selectedModel.value.isEmpty || (v.modelName        ?? '') == selectedModel.value;
+        final typeMatch =
+            selectedType.value.isEmpty ||
+            (v.typeName ?? '') == selectedType.value;
+        final makeMatch =
+            selectedMake.value.isEmpty ||
+            (v.manufacturerName ?? '') == selectedMake.value;
+        final modelMatch =
+            selectedModel.value.isEmpty ||
+            (v.modelName ?? '') == selectedModel.value;
         return typeMatch && makeMatch && modelMatch;
       }).toList(),
     );
   }
 
   void clearFilter() {
-    selectedType.value    = '';
-    selectedMake.value    = '';
-    selectedModel.value   = '';
+    selectedType.value = '';
+    selectedMake.value = '';
+    selectedModel.value = '';
     isFilterApplied.value = false;
     filteredList.assignAll(vehicleList);
   }
@@ -206,20 +249,27 @@ class AllVehicleController extends GetxController {
         content: SizedBox(
           height: 250,
           child: Obx(
-                () => ListView(
-              children: items.map((e) => RadioListTile<String>(
-                title: Text(e),
-                value: e,
-                groupValue: tempValue.value,
-                onChanged: (val) => tempValue.value = val ?? '',
-              )).toList(),
+            () => ListView(
+              children: items
+                  .map(
+                    (e) => RadioListTile<String>(
+                      title: Text(e),
+                      value: e,
+                      groupValue: tempValue.value,
+                      onChanged: (val) => tempValue.value = val ?? '',
+                    ),
+                  )
+                  .toList(),
             ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
           ElevatedButton(
-            onPressed: () { selectedValue.value = tempValue.value; Get.back(); },
+            onPressed: () {
+              selectedValue.value = tempValue.value;
+              Get.back();
+            },
             child: const Text('OK'),
           ),
         ],
@@ -227,16 +277,31 @@ class AllVehicleController extends GetxController {
     );
   }
 
-  List<String> get typeList  => vehicleList.map((e) => e.typeName         ?? '').where((e) => e.isNotEmpty).toSet().toList();
-  List<String> get makeList  => vehicleList.map((e) => e.manufacturerName ?? '').where((e) => e.isNotEmpty).toSet().toList();
-  List<String> get modelList => vehicleList.map((e) => e.modelName        ?? '').where((e) => e.isNotEmpty).toSet().toList();
+  List<String> get typeList => vehicleList
+      .map((e) => e.typeName ?? '')
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
+  List<String> get makeList => vehicleList
+      .map((e) => e.manufacturerName ?? '')
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
+  List<String> get modelList => vehicleList
+      .map((e) => e.modelName ?? '')
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
 
+  // ✅ FIX: _vehicleToMap mein tireCount bhi save karo
   Map<String, dynamic> _vehicleToMap(AccountVehicleModel v, int parentId) => {
-    'vehicleId':       v.vehicleId,
-    'vehicleNumber':   v.vehicleNumber ?? '',
-    'vehicleType':     v.typeName ?? '',
-    'locationId':      v.locationId,
+    'vehicleId': v.vehicleId,
+    'vehicleNumber': v.vehicleNumber ?? '',
+    'vehicleType': v.typeName ?? '',
+    'locationId': v.locationId,
     'parentAccountId': parentId,
-    'data':            jsonEncode(v.toJson()),
+    'tireCount': v.tireCount ?? 0, // ✅ ADD: tireCount explicitly save karo
+    'axleConfig': v.axleConfig ?? '', // ✅ ADD: axleConfig explicitly save karo
+    'data': jsonEncode(v.toJson()), // full JSON bhi save rahega
   };
 }

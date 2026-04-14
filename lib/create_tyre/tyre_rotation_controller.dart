@@ -12,11 +12,19 @@ class TyreRotationController {
   int? bufferIndex;
   List<TyreData?> tyres = [];
 
+  // ✅ FIX: Original InstalledTire objects store karo
+  // Sirf TyreData (display) nahi — poora tire object chahiye wapas likhne ke liye
+  List<InstalledTire?> _originalTires = [];
+  InstalledTire? _bufferOriginalTire;
+  String _axleConfig = '';
+
   /// ✅ Load real data from VehicleInspeController — NO API call
   void loadFromInspection() {
     tyres.clear();
+    _originalTires.clear();
     bufferTyre = null;
     bufferIndex = null;
+    _bufferOriginalTire = null;
 
     if (!Get.isRegistered<VehicleInspeController>()) {
       print("⚠️ VehicleInspeController not registered");
@@ -31,25 +39,26 @@ class TyreRotationController {
       return;
     }
 
-    final axleConfig = inspeController.model?.axleConfig ?? '';
+    _axleConfig = inspeController.model?.axleConfig ?? '';
 
     int totalSlots = 0;
-    for (int i = 0; i < axleConfig.length; i++) {
-      totalSlots += int.tryParse(axleConfig[i]) ?? 0;
+    for (int i = 0; i < _axleConfig.length; i++) {
+      totalSlots += int.tryParse(_axleConfig[i]) ?? 0;
     }
 
     if (totalSlots == 0) totalSlots = tireList.length;
-
     if (totalSlots < tireList.length) totalSlots = tireList.length;
 
     tyres = List<TyreData?>.filled(totalSlots, null, growable: true);
+    _originalTires = List<InstalledTire?>.filled(totalSlots, null, growable: true);
 
     bool anyMapped = false;
     for (var tire in tireList) {
       final pos = tire.wheelPosition ?? '';
-      final idx = _positionToIndex(pos, axleConfig);
+      final idx = _positionToIndex(pos, _axleConfig);
       if (idx >= 0 && idx < totalSlots) {
         tyres[idx] = _mapTireToTyreData(tire);
+        _originalTires[idx] = tire;         // ✅ Original tire bhi store karo
         anyMapped = true;
       }
     }
@@ -58,11 +67,86 @@ class TyreRotationController {
       print("⚠️ Position mapping failed — adding sequentially");
       for (int i = 0; i < tireList.length && i < totalSlots; i++) {
         tyres[i] = _mapTireToTyreData(tireList[i]);
+        _originalTires[i] = tireList[i];    // ✅ Sequential bhi store karo
       }
     }
 
     print("✅ RotationController loaded: ${tyres.length} slots, "
         "${tyres.where((t) => t != null).length} tires mapped");
+  }
+
+  // ✅ FIX: Ye method Save button ke baad call karo
+  // Naye positions se VehicleInspeController.tires update karta hai
+  void applyRotationToInspection() {
+    if (!Get.isRegistered<VehicleInspeController>()) {
+      print("⚠️ VehicleInspeController not found — cannot apply rotation");
+      return;
+    }
+
+    final inspeController = Get.find<VehicleInspeController>();
+    final List<InstalledTire> updatedTires = [];
+
+    for (int i = 0; i < _originalTires.length; i++) {
+      final tire = _originalTires[i];
+      if (tire == null) continue;
+
+      // Index se naya wheelPosition calculate karo
+      final newPosition = _indexToPosition(i, _axleConfig);
+
+      // InstalledTire ka wheelPosition update karo
+      final updatedTire = InstalledTire(
+        tireId:           tire.tireId,
+        tireSerialNo:     tire.tireSerialNo,
+        wheelPosition:    newPosition,        // ✅ Naya position
+        currentTreadDepth: tire.currentTreadDepth,
+        currentPressure:  tire.currentPressure,
+        currentHours:     tire.currentHours,
+        currentMiles:     tire.currentMiles,
+        outsideTread:     tire.outsideTread,
+        middleTread:      tire.middleTread,
+        insideTread:      tire.insideTread,
+        dispositionId:    tire.dispositionId,
+        casingConditionId: tire.casingConditionId,
+        wearConditionId:  tire.wearConditionId,
+        percentageWorn:   tire.percentageWorn,
+        originalTread:    tire.originalTread,
+        removeAt:         tire.removeAt,
+        sizeName:         tire.sizeName,
+        typeName:         tire.typeName,
+        manufacturerName: tire.manufacturerName,
+        vehicleId:        tire.vehicleId,
+        brandNo:          tire.brandNo,
+        removalReasonId:  tire.removalReasonId,
+        mountedRimId:     tire.mountedRimId,
+        pressureType:     tire.pressureType,
+        comments:         tire.comments,
+      );
+
+      updatedTires.add(updatedTire);
+      print("🔄 Rotation: slot $i → position $newPosition (serial: ${tire.tireSerialNo})");
+    }
+
+    // VehicleInspeController ki tires list update karo
+    inspeController.tires.assignAll(updatedTires);
+    print("✅ Rotation applied: ${updatedTires.length} tires updated in VehicleInspeController");
+  }
+
+  // Index → wheelPosition (e.g. 0→1L, 1→1R, 2→2L, 3→2R)
+  String _indexToPosition(int index, String axleConfig) {
+    int offset = 0;
+    for (int axle = 0; axle < axleConfig.length; axle++) {
+      final slots = int.tryParse(axleConfig[axle]) ?? 2;
+      if (index < offset + slots) {
+        final posInAxle = index - offset;
+        final side = (posInAxle % 2 == 0) ? 'L' : 'R';
+        return '${axle + 1}$side';
+      }
+      offset += slots;
+    }
+    // Fallback agar axleConfig empty ho
+    final axleNum = (index ~/ 2) + 1;
+    final side = (index % 2 == 0) ? 'L' : 'R';
+    return '$axleNum$side';
   }
 
   int _positionToIndex(String position, String axleConfig) {
@@ -73,13 +157,11 @@ class TyreRotationController {
       final axleNum =
           int.tryParse(position.substring(0, position.length - 1)) ?? 1;
 
-      // Count slots before this axle
       int offset = 0;
       for (int i = 0; i < axleNum - 1 && i < axleConfig.length; i++) {
         offset += int.tryParse(axleConfig[i]) ?? 2;
       }
 
-      // L = left (even index), R = right (odd index)
       return side == 'L' ? offset : offset + 1;
     } catch (_) {
       return -1;
@@ -125,6 +207,9 @@ class TyreRotationController {
     if (from >= tyres.length || to >= tyres.length) return;
     tyres[to] = tyres[from];
     tyres[from] = null;
+    // ✅ FIX: originalTires bhi sync karo
+    _originalTires[to] = _originalTires[from];
+    _originalTires[from] = null;
   }
 
   void swapTyres(int from, int to) {
@@ -132,6 +217,10 @@ class TyreRotationController {
     final temp = tyres[to];
     tyres[to] = tyres[from];
     tyres[from] = temp;
+    // ✅ FIX: originalTires bhi sync karo
+    final tempOrig = _originalTires[to];
+    _originalTires[to] = _originalTires[from];
+    _originalTires[from] = tempOrig;
   }
 
   void moveToBuffer(int index) {
@@ -139,6 +228,9 @@ class TyreRotationController {
     bufferTyre = tyres[index];
     bufferIndex = index;
     tyres[index] = null;
+    // ✅ FIX: originalTire bhi buffer mein rakh lo
+    _bufferOriginalTire = _originalTires[index];
+    _originalTires[index] = null;
   }
 
   void placeFromBuffer(int index) {
@@ -146,5 +238,8 @@ class TyreRotationController {
     tyres[index] = bufferTyre;
     bufferTyre = null;
     bufferIndex = null;
+    // ✅ FIX: originalTire buffer se wapas rakh do
+    _originalTires[index] = _bufferOriginalTire;
+    _bufferOriginalTire = null;
   }
 }
