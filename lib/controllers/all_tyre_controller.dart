@@ -149,7 +149,9 @@ class AllTyreController extends GetxController
               (t.wheelPosition != null && t.wheelPosition!.isNotEmpty);
         }).toList(),
       );
-      print("Installed tab: ${visibleTyres.length} tires installed on vehicles");
+      print(
+        "Installed tab: ${visibleTyres.length} tires installed on vehicles",
+      );
     } else {
       visibleTyres.assignAll(
         allTyres.where((t) {
@@ -157,7 +159,9 @@ class AllTyreController extends GetxController
           return apiValue == tab.toLowerCase().trim();
         }).toList(),
       );
-      print("${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'");
+      print(
+        "${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'",
+      );
     }
   }
 
@@ -197,15 +201,13 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ✅ Fix: currentTab getter use ho raha hai
-            if (currentTab.toLowerCase() != 'all')
-              ListTile(
-                title: const Center(child: Text('Inspect')),
-                onTap: () {
-                  Get.back();
-                  Get.to(() => VehicleInspeView(), arguments: tyre.vehicleId);
-                },
-              ),
+            ListTile(
+              title: const Center(child: Text('Inspect')),
+              onTap: () {
+                Get.back();
+                Get.to(() => VehicleInspeView(), arguments: tyre.vehicleId);
+              },
+            ),
             ListTile(
               title: const Center(child: Text('View')),
               onTap: () {
