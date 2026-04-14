@@ -40,22 +40,22 @@ class _HomeViewState extends State<HomeView> {
       final bool isTyre = args["module"] == "tyre";
       final bool savedOffline = args["savedOffline"] == true;
 
-      final String message = isTyre
-          ? (args["type"] == "update"
-                ? "Tire updated successfully"
-                : savedOffline
-                ? "Tire saved offline — will sync when online"
-                : "New Tire Created Successfully")
-          : (args["type"] == "update"
-                ? "Vehicle updated successfully"
-                : savedOffline
-                ? "Vehicle saved offline — will sync when online"
-                : "New Vehicle Created Successfully.");
-
       final String serialNo = (args["serialNo"] ?? '-').toString();
       final String vehicleNo = (args["vehicleNo"] ?? '-').toString();
 
-      final String numberText = isTyre
+      final String title = isTyre
+          ? (args["type"] == "update"
+                ? "Tire Updated Successfully"
+                : savedOffline
+                ? "Tire Saved Offline"
+                : "New Tire Created Successfully")
+          : (args["type"] == "update"
+                ? "Vehicle Updated Successfully"
+                : savedOffline
+                ? "Vehicle Saved Offline"
+                : "New Vehicle Created Successfully");
+
+      final String message = isTyre
           ? "Tire with Serial No: $serialNo created successfully"
           : "Vehicle with Id: Vehicle $vehicleNo Created Successfully.";
 
@@ -75,9 +75,9 @@ class _HomeViewState extends State<HomeView> {
       }
 
       if (savedOffline) {
-        AppSnackbar.success("$message\n$numberText");
+        AppSnackbar.success(message, title: title);
       } else {
-        AppSnackbar.success("$message\n$numberText");
+        AppSnackbar.success(message, title: title);
       }
 
       if (!savedOffline) {

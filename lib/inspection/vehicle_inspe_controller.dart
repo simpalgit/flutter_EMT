@@ -31,7 +31,7 @@ class VehicleInspeController extends GetxController {
   bool _isDisposed = false;
 
   Rxn<VehicleInspectionResponse> inspectionResponse =
-  Rxn<VehicleInspectionResponse>();
+      Rxn<VehicleInspectionResponse>();
 
   @override
   void onInit() {
@@ -63,7 +63,9 @@ class VehicleInspeController extends GetxController {
 
         print("Installed Tires Count: ${tires.length}");
         for (var t in tires) {
-          print("Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}");
+          print(
+            "Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}",
+          );
         }
 
         if (!_isDisposed) {
@@ -94,7 +96,7 @@ class VehicleInspeController extends GetxController {
   void addInstalledTyreLocally(TyreModel tyreModel) {
     try {
       tires.removeWhere(
-            (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
+        (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
       final installedTire = InstalledTire(
@@ -118,7 +120,9 @@ class VehicleInspeController extends GetxController {
 
       tires.add(installedTire);
 
-      print("✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}");
+      print(
+        "✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}",
+      );
       print("📊 Total installed tires now: ${tires.length}");
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
@@ -189,7 +193,9 @@ class VehicleInspeController extends GetxController {
           "wheelPosition": tire.wheelPosition ?? "",
           "mountedRimId": tire.mountedRimId ?? 0,
           "createdBy": parentAccountName ?? "",
-          "pressureType": tire.pressureType is int ? "" : (tire.pressureType?.toString() ?? ""),
+          "pressureType": tire.pressureType is int
+              ? ""
+              : (tire.pressureType?.toString() ?? ""),
           "hoursAdjustToTire": 0.0,
           "milesAdjustToTire": 0.0,
           "isMobInstall": false,
@@ -204,14 +210,16 @@ class VehicleInspeController extends GetxController {
       }
 
       if (allSuccess) {
-        Get.offAllNamed(AppPages.HOME);
-
         String vId = model?.vehicleId?.toString() ?? vehicleId.value;
 
         AppSnackbar.success(
           "Vehicle with ID: Vehicle $vId Inspected successfully",
           title: "Vehicle Inspection Successful.",
         );
+
+        // Delay navigation to allow snackbar to be seen
+        await Future.delayed(const Duration(seconds: 2));
+        Get.offAllNamed(AppPages.HOME);
       } else {
         Get.snackbar(
           "Partial Failure",
@@ -230,7 +238,7 @@ class VehicleInspeController extends GetxController {
 
   Future<void> goToUpdateHours() async {
     final result = await Get.to(
-          () => UpdateHoursView(),
+      () => UpdateHoursView(),
       arguments: int.parse(vehicleId.value),
     );
 

@@ -514,7 +514,7 @@ class Step1View extends StatelessWidget {
                                       fontSize: 16,
                                       color: isSelected
                                           ? selectedColor
-                                          : Colors.red,
+                                          : Colors.black,
                                       fontWeight: isSelected
                                           ? FontWeight.w600
                                           : FontWeight.normal,
@@ -787,7 +787,7 @@ class Step1View extends StatelessWidget {
                                       fontSize: 16,
                                       color: isSelected
                                           ? selectedColor
-                                          : Colors.red,
+                                          : Colors.black,
                                       fontWeight: isSelected
                                           ? FontWeight.w600
                                           : FontWeight.normal,

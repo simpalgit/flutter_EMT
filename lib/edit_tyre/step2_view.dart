@@ -243,7 +243,7 @@ class _Step2ViewState extends State<Step2View> {
                                             style: TextStyle(
                                               color: isSelected
                                                   ? Colors.red
-                                                  : Colors.red,
+                                                  : Colors.black,
                                             ),
                                           ),
                                           trailing: isSelected
@@ -427,7 +427,7 @@ class _Step2ViewState extends State<Step2View> {
                                             style: TextStyle(
                                               color: isSelected
                                                   ? Colors.red
-                                                  : Colors.red,
+                                                  : Colors.black,
                                             ),
                                           ),
                                           trailing: isSelected
