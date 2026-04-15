@@ -104,7 +104,9 @@ class _VehicleViewState extends State<VehicleView> {
             ),
             _buildInfoRow(
               "Current Hours",
-              "${vehicle!.currentHours ?? '-'}",
+              vehicle!.currentHours == null
+                  ? '-'
+                  : vehicle!.currentHours!.toInt().toString(),
             ),
             _buildInfoRow("Manufacturer", vehicle!.manufacturer ?? "-"),
             _buildInfoRow("Type", vehicle!.typeName ?? "-"),
@@ -112,7 +114,9 @@ class _VehicleViewState extends State<VehicleView> {
             _buildInfoRow("Tyre Size", vehicle!.tireSize ?? "-"),
             _buildInfoRow(
               "Removal Tread",
-              "${vehicle!.removalTread ?? '-'}",
+              vehicle!.removalTread == null
+                  ? '-'
+                  : vehicle!.removalTread!.toInt().toString(),
             ),
             _buildInfoRow(
               "Vehicle Comments",

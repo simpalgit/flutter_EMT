@@ -50,176 +50,163 @@ class AllTyresView extends StatelessWidget {
           ),
 
           // TAB VIEW + LIST
+// TAB VIEW + LIST
           Expanded(
             child: TabBarView(
               controller: controller.tabController,
               children: controller.tabs.map((_) {
                 return Obx(() {
-                  // LOADING
-                  if (controller.isLoading.value &&
-                      controller.allTyres.isEmpty) {
+                  // LOADING CASE
+                  if (controller.isLoading.value && controller.allTyres.isEmpty) {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  //  EMPTY
+                  // EMPTY CASE
                   if (controller.visibleTyres.isEmpty) {
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(
-                          Icons.search_off,
-                          size: 80,
-                          color: AppColors.primary,
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          'No Data To Display',
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    );
+                    return const Center(child: Text('No Data To Display')); // Shortened for clarity
                   }
 
-                  //  LIST
-                  return ListView.builder(
-                    itemCount: controller.visibleTyres.length,
-                    itemBuilder: (_, i) {
-                      final tyre = controller.visibleTyres[i];
-
-                      return GestureDetector(
-                        onTap: () => controller.openBottomSheet(tyre),
-                        child: Card(
-                          color: Colors.red.shade50.withOpacity(0.9),
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          shape: RoundedSuperellipseBorder(
-                            side: const BorderSide(
-                              color: Colors.red,
-                              width: 1,
+                  // ✅ SAHI JAGAH: Yahan ListView ko RefreshIndicator se wrap karein
+                  return RefreshIndicator(
+                    onRefresh: () => controller.refresh(), // Controller ka refresh call hoga
+                    color: Colors.red, // Pull-to-refresh circle ka color
+                    child: ListView.builder(
+                      // Important: Physics zaroori hai taaki empty list par bhi refresh chale
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: controller.visibleTyres.length,
+                      itemBuilder: (_, i) {
+                        final tyre = controller.visibleTyres[i];
+                        return GestureDetector(
+                          onTap: () => controller.openBottomSheet(tyre),
+                          child:Card(
+                            color: Colors.red.shade50.withOpacity(0.9),
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
                             ),
-                          ),
-                          child: ListTile(
-                            title: Text(
-                              (tyre.brandNo != null)
-                                  ? "${tyre.tireSerialNo ?? '-'} / ${tyre.brandNo}"
-                                  : (tyre.tireSerialNo ?? '-'),
-                              style: const TextStyle(
-                                color: AppColors.buttonDanger,
-                                fontWeight: FontWeight.bold,
+                            shape: RoundedSuperellipseBorder(
+                              side: const BorderSide(
+                                color: Colors.red,
+                                width: 1,
                               ),
                             ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      'Vehicle Id:',
-                                      style: TextStyle(fontSize: 12),
-                                    ),
-                                    SizedBox(width: 3),
-                                    Text(
-                                      tyre.vehicleNumber ?? '-',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                            child: ListTile(
+                              title: Text(
+                                (tyre.brandNo != null)
+                                    ? "${tyre.tireSerialNo ?? '-'} / ${tyre.brandNo}"
+                                    : (tyre.tireSerialNo ?? '-'),
+                                style: const TextStyle(
+                                  color: AppColors.buttonDanger,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Vehicle Id:',
+                                        style: TextStyle(fontSize: 12),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: 5),
-                                Row(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'Size: ',
-                                          style: TextStyle(fontSize: 12),
+                                      SizedBox(width: 3),
+                                      Text(
+                                        tyre.vehicleNumber ?? '-',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
                                         ),
-                                        Text(
-                                          ' ${tyre.sizeName ?? '-'}  ',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    SizedBox(height: 5),
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'Type:',
-                                          style: TextStyle(fontSize: 12),
-                                        ),
-                                        Text(
-                                          ' ${tyre.typeName ?? '-'}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: 5),
-                                Row(
-                                  children: [
-                                    Text(
-                                      'Status: ',
-                                      style: TextStyle(fontSize: 12),
-                                    ),
-                                    Text(
-                                      tyre.tireStatusName ?? " ",
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            trailing: Column(
-                              children: [
-                                SvgPicture.asset(
-                                  'assets/svgImage/tire.svg',
-                                  color: Colors.red,
-                                  height: 30,
-                                ),
-
-                                // const Icon(
-                                //   Icons.settings,
-                                //   color: AppColors.buttonDanger,
-                                //   size: 34,
-                                // ),
-                                Text(
-                                  "${formatNum(tyre.currentTreadDepth)}${_preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm"}",
-
-                                  //${formatNum(tyre.percentageWorn)}",
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                    ],
                                   ),
-                                ),
-                              ],
+                                  SizedBox(height: 5),
+                                  Row(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Text(
+                                            'Size: ',
+                                            style: TextStyle(fontSize: 12),
+                                          ),
+                                          Text(
+                                            ' ${tyre.sizeName ?? '-'}  ',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      SizedBox(height: 5),
+                                      Row(
+                                        children: [
+                                          Text(
+                                            'Type:',
+                                            style: TextStyle(fontSize: 12),
+                                          ),
+                                          Text(
+                                            ' ${tyre.typeName ?? '-'}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  SizedBox(height: 5),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Status: ',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                      Text(
+                                        tyre.tireStatusName ?? " ",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              trailing: Column(
+                                children: [
+                                  SvgPicture.asset(
+                                    'assets/svgImage/tire.svg',
+                                    color: Colors.red,
+                                    height: 30,
+                                  ),
+
+                                  // const Icon(
+                                  //   Icons.settings,
+                                  //   color: AppColors.buttonDanger,
+                                  //   size: 34,
+                                  // ),
+                                  Text(
+                                    "${formatNum(tyre.currentTreadDepth)}${_preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm"}",
+
+                                    //${formatNum(tyre.percentageWorn)}",
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   );
                 });
               }).toList(),
             ),
-          ),
-        ],
+          ),        ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Material(

@@ -528,152 +528,137 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
+  // ── Star Rating Field — create_tyre jaisi same UI, hamesha enabled ──
   Widget starRatingField(BuildContext context) {
-    return GetBuilder<EditTyreController>(
-      builder: (c) {
-        final enabled = c.isStarEnabled.value;
-        final starCount = c.starRating.value;
+    return Obx(() {
+      final currentVal = c.starRating.value;
+      final List<String> starOptions = ["**", "***", "****", "*/**", "***/****"];
+      String displayText = (currentVal > 0 && currentVal <= 5)
+          ? starOptions[currentVal - 1]
+          : "Select";
 
-        return InkWell(
-          onTap: enabled ? () => _starDialog(context) : null,
-          child: InputDecorator(
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: enabled ? Colors.white : Colors.grey.shade50,
-              hintText: "Select",
-              suffixIcon: Icon(
-                Icons.arrow_drop_down,
-                color: enabled ? Colors.black : Colors.grey,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: starCount == 0
-                ? Text("Select", style: TextStyle(color: Colors.grey))
-                : Row(
-              children: List.generate(
-                starCount,
-                    (_) => const Icon(
-                  Icons.star,
-                  color: Colors.orange,
-                  size: 14,
-                ),
-              ),
+      return InkWell(
+        onTap: () => _starDialog(context), // disabled check hataya — hamesha tappable
+        child: InputDecorator(
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: Colors.white,
+            suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.black),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child: Text(
+            displayText,
+            style: TextStyle(
+              color: currentVal == 0 ? Colors.grey : Colors.black,
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
             ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
   }
 
+  // ── Star Dialog — create_tyre jaisi same dialog UI ──
   void _starDialog(BuildContext context) {
+    final List<String> starOptions = ["**", "***", "****", "*/**", "***/****"];
+    int tempIndex = (c.starRating.value > 0 ? c.starRating.value - 1 : -1);
+
     showDialog(
       context: context,
-      builder: (_) {
-        int localStar = c.starRating.value; // ✅ local state track karo
-
-        return StatefulBuilder( // ✅ YEH ADD KARO
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              titlePadding: const EdgeInsets.only(top: 12),
-              contentPadding: EdgeInsets.zero,
-              title: const Center(
-                child: Text(
-                  "Star Rating",
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Divider(height: 11),
-                  SizedBox(
-                    height: 200,
-                    width: double.maxFinite,
-                    child: ListView.builder(
-                      itemCount: 5,
-                      itemBuilder: (_, index) {
-                        final starValue = index + 1;
-                        final isSelected = localStar == starValue; // ✅ localStar use karo
-
-                        return InkWell(
-                          onTap: () {
-                            setDialogState(() { // ✅ dialog ko rebuild karo
-                              localStar = starValue;
-                            });
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 10,
-                              horizontal: 16,
-                            ),
-                            child: Row(
-                              children: [
-                                Row(
-                                  children: List.generate(
-                                    starValue,
-                                        (_) => Icon(
-                                      Icons.star,
-                                      color: isSelected
-                                          ? Colors.orange
-                                          : Colors.black,
-                                      size: 14,
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-                                if (isSelected)
-                                  const Icon(Icons.check, color: Colors.red),
-                              ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            contentPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.symmetric(vertical: 20),
+            title: const Text(
+              "Star Rating",
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Divider(height: 1),
+                SizedBox(
+                  width: double.maxFinite,
+                  height: 280,
+                  child: ListView.builder(
+                    itemCount: starOptions.length,
+                    itemBuilder: (context, index) {
+                      final item = starOptions[index];
+                      final isSelected = tempIndex == index;
+                      return InkWell(
+                        onTap: () =>
+                            setDialogState(() => tempIndex = index),
+                        child: Container(
+                          color: isSelected
+                              ? Colors.grey.withOpacity(0.15)
+                              : Colors.transparent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          child: Text(
+                            item,
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: isSelected ? Colors.red : Colors.black,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
-                        );
-                      },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+              ],
+            ),
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
-                  const Divider(height: 1),
-                  SizedBox(
-                    height: 48,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => Navigator.pop(context),
-                            child: const Center(
-                              child: Text("Cancel",
-                                  style: TextStyle(color: Colors.red, fontSize: 16)),
-                            ),
-                          ),
+                  Container(
+                      width: 1, height: 40, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        if (tempIndex != -1) c.setStarRating(tempIndex + 1);
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text(
+                        "OK",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
                         ),
-                        Container(width: 0.5, color: Colors.grey),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              c.setStarRating(localStar); // ✅ OK pe controller update karo
-                              Navigator.pop(context);
-                            },
-                            child: const Center(
-                              child: Text("OK",
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.red,
-                                      fontWeight: FontWeight.bold)),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
               ),
-            );
-          },
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
   // ===================================================================

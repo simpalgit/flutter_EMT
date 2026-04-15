@@ -87,11 +87,10 @@ class _Step1ViewState extends State<Step1View> {
                         errorStyle: const TextStyle(
                           color: Colors.red,
                           fontSize: 12,
-                        ),
-                      ),
+                        ),                      ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
-                          return "Tire serial number is required.";
+                          return "Tire Serial Number is required.";
                         }
                         return null;
                       },
@@ -202,22 +201,24 @@ class _Step1ViewState extends State<Step1View> {
                     },
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
-                      hintText: "Enter Current Hours",
+                      hintText: "Enter valid details",
                       focusedBorder: const OutlineInputBorder(
                         borderSide: BorderSide(color: Colors.grey, width: 2),
                       ),
                       suffixIcon: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: c.currentHours,
                         builder: (context, value, _) {
-                          if (value.text.isEmpty)
-                            return const SizedBox.shrink();
+                          if (value.text.isEmpty) return const SizedBox.shrink();
                           return IconButton(
                             icon: const Icon(Icons.close),
-                            onPressed: () => c.currentHours.clear(),
+                            onPressed: () {
+                              c.currentHours.clear();
+
+                              c.formKey.currentState?.validate();
+                            },
                           );
                         },
-                      ),
-                    ),
+                      ),                    ),
                   ),
                 ),
 

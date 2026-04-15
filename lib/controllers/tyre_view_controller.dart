@@ -23,7 +23,6 @@ class TyreViewController extends GetxController
     super.onInit();
     tabController = TabController(length: 4, vsync: this);
 
-    // ✅ FIX: tireId constructor se aata hai (view ne pass kiya)
     if (tireId != null && tireId! > 0) {
       fetchData(tireId!);
     } else {

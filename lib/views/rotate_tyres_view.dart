@@ -1,4 +1,5 @@
 import 'package:emtrack/color/app_color.dart';
+import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/widgets/vehicle_daigram_Rotate_tyres.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -15,6 +16,33 @@ class RotateTyresView extends StatefulWidget {
 }
 
 class _RotateTyresViewState extends State<RotateTyresView> {
+
+  void _showSnackbar({
+    required String title,
+    required String message,
+    Color backgroundColor = Colors.green,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    final overlay = Overlay.of(context);
+    late OverlayEntry entry;
+
+    entry = OverlayEntry(
+      builder: (_) => _SnackbarCard(
+        title: title,
+        message: message,
+        backgroundColor: backgroundColor,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        onDismiss: () => entry.remove(),
+        duration: duration,
+      ),
+    );
+
+    overlay.insert(entry);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -68,52 +96,67 @@ class _RotateTyresViewState extends State<RotateTyresView> {
               ),
               const SizedBox(height: 30),
 
+              // ── Save Button ────────────────────────────────────────────
               InkWell(
                 onTap: () async {
                   final controller = TyreRotationController.instance;
 
+                  // Buffer check
                   if (controller.bufferTyre != null) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            "Please place the tyre in a slot before saving",
-                          ),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
+                    _showSnackbar(
+                      title: "Cannot Save",
+                      message:
+                      "Please place the tyre in a slot before saving.",
+                      backgroundColor: Colors.red,
+                    );
                     return;
                   }
 
                   if (!mounted) return;
 
-                  // Show loading dialog
+                  // Loading dialog
                   showDialog(
                     context: context,
                     barrierDismissible: false,
                     builder: (_) => const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+                      child:
+                      CircularProgressIndicator(color: Colors.white),
                     ),
                   );
 
                   await Future.delayed(const Duration(seconds: 1));
 
+                  if (!mounted) return;
+                  Navigator.of(context).pop(); // close loader
+
+                  // Apply rotation
+                  TyreRotationController.instance.applyRotationToInspection();
+
+                  // Get vehicleId
+                  String vehicleId = '';
+                  try {
+                    final inspeController =
+                    Get.find<VehicleInspeController>();
+                    vehicleId =
+                        inspeController.model?.vehicleId?.toString() ?? '';
+                  } catch (_) {}
+
+                  _showSnackbar(
+                    title: "Tire Rotation Successful.",
+                    message: vehicleId.isNotEmpty
+                        ? "Tire rotation updated and saved successfully on Vehicle $vehicleId."
+                        : "Tire rotation updated and saved successfully.",
+                    backgroundColor: Colors.green,
+                    onAction: () {
+                    },
+                    duration: const Duration(seconds: 3),
+                  );
+
+                  // Wait so user can see the snackbar, then go back
+                  await Future.delayed(const Duration(seconds: 2));
+
                   if (mounted) {
-                    Navigator.of(context).pop();
-                    TyreRotationController.instance.applyRotationToInspection();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Tyre rotation saved successfully!"),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-
-                    await Future.delayed(const Duration(milliseconds: 300));
-
-                    if (mounted) {
-                      Get.back(result: true);
-                    }
+                    Get.back(result: true);
                   }
                 },
                 child: Container(
@@ -287,6 +330,184 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           style: const TextStyle(fontSize: 12),
         ),
       ],
+    );
+  }
+}
+
+// ── Snackbar Card Widget ─────────────────────────────────────────────────────
+class _SnackbarCard extends StatefulWidget {
+  final String title;
+  final String message;
+  final Color backgroundColor;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback onDismiss;
+  final Duration duration;
+
+  const _SnackbarCard({
+    required this.title,
+    required this.message,
+    required this.backgroundColor,
+    required this.onDismiss,
+    required this.duration,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  State<_SnackbarCard> createState() => _SnackbarCardState();
+}
+
+class _SnackbarCardState extends State<_SnackbarCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<Offset> _slideAnim;
+  late Animation<double> _fadeAnim;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, -1.5),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutBack,
+    ));
+
+    _fadeAnim = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeIn,
+    );
+
+    _animController.forward();
+    Future.delayed(widget.duration, _dismiss);
+  }
+
+  void _dismiss() async {
+    if (!mounted) return;
+    await _animController.reverse();
+    widget.onDismiss();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 10,
+      left: 12,
+      right: 12,
+      child: SlideTransition(
+        position: _slideAnim,
+        child: FadeTransition(
+          opacity: _fadeAnim,
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              decoration: BoxDecoration(
+                color: widget.backgroundColor,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 40, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Title
+                        Text(
+                          widget.title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        // Message
+                        Text(
+                          widget.message,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            height: 1.4,
+                          ),
+                        ),
+                        // Action Button
+                        if (widget.actionLabel != null) ...[
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: ElevatedButton(
+                              onPressed: () {
+                                widget.onAction?.call();
+                                _dismiss();
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                Colors.white.withOpacity(0.25),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 28,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: Text(
+                                widget.actionLabel!,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  // Close × button
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GestureDetector(
+                      onTap: _dismiss,
+                      child: const Icon(
+                        Icons.close,
+                        color: Colors.white70,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

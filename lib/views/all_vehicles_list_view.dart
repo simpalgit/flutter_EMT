@@ -22,30 +22,24 @@ class AllVehicleListView extends StatelessWidget {
           // 🔍 SEARCH BAR
           Padding(
             padding: const EdgeInsets.all(12),
-            child: GestureDetector(
-              onTap: () => _openFilterBottomSheet(),
-              child: AbsorbPointer(
-                child: TextField(
-                  onChanged: controller.onSearch,
-                  decoration: InputDecoration(
-                    hintText: 'Filter Vehicles',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.filter_alt),
-                      onPressed: () => _openFilterBottomSheet(),
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    focusedBorder: const OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                  ),
+            child: TextField(
+              onChanged: (value) => controller.onSearch(value),
+              decoration: InputDecoration(
+                hintText: 'Search Vehicles...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.filter_alt, color: Colors.red),
+                  onPressed: () => _openFilterBottomSheet(),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2),
                 ),
               ),
             ),
           ),
-
           // 📋 LIST
           Expanded(
             child: Obx(() {
@@ -331,143 +325,63 @@ class AllVehicleListView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            /// 🔽 TYPE DROPDOWN
-            Obx(
-                  () => Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Type:"),
-                  const SizedBox(height: 11),
-                  DropdownButtonFormField<String>(
-                    value: controller.selectedType.value.isEmpty
-                        ? null
-                        : controller.selectedType.value,
-                    decoration: const InputDecoration(
-                      labelText: 'Type',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: ['LOADER', 'ATEST2']
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (value) {
-                      controller.selectedType.value = value ?? '';
-                    },
-                  ),
-                ],
-              ),
-            ),
+            /// 🔽 TYPE DROPDOWN (Dynamic)
+            _buildFilterLabel("Type:"),
+            Obx(() => DropdownButtonFormField<String>(
+              value: controller.selectedType.value.isEmpty ? null : controller.selectedType.value,
+              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
+              items: controller.typeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              onChanged: (value) => controller.selectedType.value = value ?? '',
+            )),
 
             const SizedBox(height: 12),
 
-            /// 🔽 MAKE DROPDOWN
-            Obx(
-                  () => Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Make:"),
-                  const SizedBox(height: 11),
-                  DropdownButtonFormField<String>(
-                    value: controller.selectedMake.value.isEmpty
-                        ? null
-                        : controller.selectedMake.value,
-                    decoration: const InputDecoration(
-                      labelText: 'Make',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: ['Volvo', 'ATEST1']
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (value) {
-                      controller.selectedMake.value = value ?? '';
-                    },
-                  ),
-                ],
-              ),
-            ),
+            /// 🔽 MAKE DROPDOWN (Dynamic)
+            _buildFilterLabel("Make:"),
+            Obx(() => DropdownButtonFormField<String>(
+              value: controller.selectedMake.value.isEmpty ? null : controller.selectedMake.value,
+              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
+              items: controller.makeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              onChanged: (value) => controller.selectedMake.value = value ?? '',
+            )),
 
             const SizedBox(height: 12),
 
-            /// 🔽 MODEL DROPDOWN
-            Obx(
-                  () => Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text("Model:"),
-                  const SizedBox(height: 11),
-                  DropdownButtonFormField<String>(
-                    value: controller.selectedModel.value.isEmpty
-                        ? null
-                        : controller.selectedModel.value,
-                    decoration: const InputDecoration(
-                      labelText: 'Model',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: ['L150H', 'other']
-                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                        .toList(),
-                    onChanged: (value) {
-                      controller.selectedModel.value = value ?? '';
-                    },
-                  ),
-                ],
+            /// 🔽 MODEL DROPDOWN (Dynamic)
+            _buildFilterLabel("Model:"),
+            Obx(() => DropdownButtonFormField<String>(
+              value: controller.selectedModel.value.isEmpty ? null : controller.selectedModel.value,
+              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
+              items: controller.modelList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              onChanged: (value) => controller.selectedModel.value = value ?? '',
+            )),
+
+            const SizedBox(height: 24),
+
+            /// 🚀 APPLY BUTTON
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                minimumSize: const Size(double.infinity, 45),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-            ),
-
-            const SizedBox(height: 20),
-
-            InkWell(
-              onTap: () {
+              onPressed: () {
                 controller.applyFilter();
                 Get.back();
               },
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: AppColors.buttonDanger,
-                ),
-                child: const Center(
-                  child: Text(
-                    'Apply Filters',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+              child: const Text('Apply Filters', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
 
             const SizedBox(height: 8),
 
-            /// ❌ CANCEL
+            /// ❌ CLEAR/CANCEL BUTTON
             Center(
-              child: SizedBox(
-                width: 120,
-                height: 45,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.red, width: 2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onPressed: () {
-                    controller.clearFilter();
-                    Get.back();
-                  },
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
+              child: TextButton(
+                onPressed: () {
+                  controller.clearFilter();
+                  Get.back();
+                },
+                child: const Text('Clear All Filters', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -475,9 +389,13 @@ class AllVehicleListView extends StatelessWidget {
       ),
       backgroundColor: Colors.white,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     );
   }
-}
+
+  Widget _buildFilterLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
+    );
+  }}

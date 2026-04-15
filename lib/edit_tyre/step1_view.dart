@@ -3,190 +3,216 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'edit_tyre_controller.dart';
 
-class Step1View extends StatelessWidget {
-  Step1View({super.key});
+class Step1View extends StatefulWidget {
+  const Step1View({super.key});
 
-  final EditTyreController c = Get.find<EditTyreController>();
-  String _month(int m) => const [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ][m - 1];
-
-  String _weekday(int d) =>
-      const ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][d - 1];
-
-  final FocusNode _focusNode = FocusNode();
   @override
-  Widget build(BuildContext context) {
-    return Obx(
-          () => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 15),
-          const Text(
-            "Identification Details",
-            style: TextStyle(
-              fontSize: 20,
-              color: Colors.red,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: 10),
-          Row(
-            children: [
-              Text("Tire Serial Number "),
-              Text("*", style: TextStyle(color: Colors.red)),
-            ],
-          ),
-          _tf(
-            label: "Enter Tire Serial Number",
-            controller: c.tireSerialNo,
-            //validator: (v) => validateField(v, numeric: true),
-          ),
-          Row(children: [Text("Enter Brand Number ")]),
-          _tf(
-            label: "Enter Brand No.",
-            controller: c.brandNo,
-            // validator: (v) => validateField(v),
-          ),
+  State<Step1View> createState() => _Step1ViewState();
+}
 
-          Row(
-            children: [
-              Text("Register Date "),
-              Text("*", style: TextStyle(color: Colors.red)),
-            ],
-          ),
-          _tf(
-            label: "Registered Date",
-            controller: c.registeredDate,
-            //validator: (v) => validateField(v),
-            onTap: () => pickDate(context),
-          ),
+class _Step1ViewState extends State<Step1View> {
+  late final EditTyreController c;
+  final FocusNode _focusNode = FocusNode();
 
-          Row(children: [Text("Evaluation Number ")]),
-          _tf(
-            label: "Enter Evaluation Number",
-            controller: c.evaluationNo,
-            // validator: (v) => validateField(v),
-          ),
-          Row(children: [Text("Lot Number ")]),
-          _tf(
-            label: "Enter Lot Number",
-            controller: c.lotNo,
-            //validator: (v) => validateField(v),
-          ),
-          Row(children: [Text("Purchase Order Number")]),
-          _tf(
-            label: "Enter Purchase Order Number",
-            controller: c.poNo,
-            // validator: (v) => validateField(v),
-          ),
-          Row(
-            children: [
-              Text("Disposition "),
-              Text("*", style: TextStyle(color: Colors.red)),
-            ],
-          ),
-          _tf(
-            label: "Enter Disposition",
-            value: c.dispositionText.value,
-            enabled: false,
-            //validator: (v) => validateField(v),
-          ),
-          Row(
-            children: const [
-              Text("Status ", style: TextStyle(fontWeight: FontWeight.bold)),
-            ],
-          ),
-          /*  _dropdownTFStatus(
-            label: "Status",
-            items: c.statusList.toList(), // list of names
-            ids: c.statusIdList.toList(), // list of IDs
-            controller: c.tireStatusId, // optional, TextEditingController
-          ),*/
-          _dropdownTFStatus(
-            label: "Tire Status",
-            controller: c.tireStatusId, // TextEditingController for UI
-            items: c.statusList, // Display names
-            ids: c.statusIdList.toList(), // Corresponding IDs
-          ),
-
-          Row(children: [Text("Tracking Method ")]),
-          // ✅ FIX: Obx wrap so it rebuilds when trackingMethodText changes
-          Obx(() => _dropdownTFTracking(
-            label: "Tracking Method",
-            currentValue: c.trackingMethodText.value,
-            items: const ["Hours", "Distance", "Both"],
-          )),
-          Row(
-            children: [
-              Text("Current Hours "),
-              Text("*", style: TextStyle(color: Colors.red)),
-            ],
-          ),
-          _tf(
-            label: "Enter Current Hours",
-            controller: c.currentHours,
-            keyboard: TextInputType.number,
-            focusNode: _focusNode,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,1}')),
-            ],
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return "Enter Valid Details";
-              }
-
-              if (!RegExp(r'^-?\d+(\.\d{1,2})?$').hasMatch(value)) {
-                return "Enter valid number";
-              }
-
-              return null;
-            },
-            showClear: true,
-          ),
-
-          //validator: (v) => validateField(v),
-          const SizedBox(height: 24),
-
-          _primaryBtn("Next", () => c.nextStep()),
-          const SizedBox(height: 12),
-          _outlineBtn("Cancel", c.cancelDialog),
-        ],
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    c = Get.find<EditTyreController>();
   }
 
-  // ================= COMMON WIDGETS =================
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
+  String _month(int m) => const [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ][m - 1];
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      return Stack(
+        children: [
+          SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 15),
+                const Text(
+                  "Identification Details",
+                  style: TextStyle(
+                    fontSize: 20,
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // ── Tire Serial Number ──
+                Row(
+                  children: [
+                    const Text("Tire Serial Number "),
+                    const Text("*", style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+                _tf(
+                  label: "Enter Tire Serial Number",
+                  controller: c.tireSerialNo,
+                ),
+
+                const Row(children: [Text("Enter Brand Number ")]),
+                _tf(label: "Enter Brand No.", controller: c.brandNo),
+
+                Row(
+                  children: [
+                    const Text("Register Date "),
+                    const Text("*", style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+                _tf(
+                  label: "Registered Date",
+                  controller: c.registeredDate,
+                  onTap: () => pickDate(context),
+                ),
+
+                const Row(children: [Text("Evaluation Number ")]),
+                _tf(
+                  label: "Enter Evaluation Number",
+                  controller: c.evaluationNo,
+                ),
+
+                const Row(children: [Text("Lot Number ")]),
+                _tf(label: "Enter Lot Number", controller: c.lotNo),
+
+                const Row(children: [Text("Purchase Order Number")]),
+                _tf(
+                  label: "Enter Purchase Order Number",
+                  controller: c.poNo,
+                ),
+
+                Row(
+                  children: [
+                    const Text("Disposition "),
+                    const Text("*", style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+                _tf(
+                  label: "Enter Disposition",
+                  value: c.dispositionText.value,
+                  enabled: false,
+                ),
+
+                const Row(
+                  children: [
+                    Text("Status ", style: TextStyle(fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                _dropdownTFStatus(
+                  label: "Tire Status",
+                  controller: c.tireStatusId,
+                  items: c.statusList,
+                  ids: c.statusIdList.toList(),
+                ),
+
+                const Row(children: [Text("Tracking Method ")]),
+
+                // ✅ Obx wrap — same as Create pattern
+                Obx(() {
+                  return _dropdownTFTracking(
+                    label: "Tracking Method",
+                    currentValue: c.trackingMethodText.value,
+                    items: const ["Hours", "Distance", "Both"],
+                  );
+                }),
+
+                Row(
+                  children: [
+                    const Text("Current Hours "),
+                    const Text("*", style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: TextFormField(
+                    controller: c.currentHours,
+                    focusNode: _focusNode,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'^-?\d*\.?\d{0,1}')),
+                    ],
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return "Enter Valid Details";
+                      }
+                      if (!RegExp(r'^-?\d+(\.\d{1,2})?$').hasMatch(value)) {
+                        return "Enter valid number";
+                      }
+                      return null;
+                    },
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      hintText: "Enter Current Hours",
+                      focusedBorder: const OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.grey, width: 2),
+                      ),
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: c.currentHours,
+                        builder: (context, value, _) {
+                          if (value.text.isEmpty) return const SizedBox.shrink();
+                          return IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              c.currentHours.clear();
+
+                              c.formKey.currentState?.validate();
+                              FocusScope.of(context).requestFocus(_focusNode);
+                            },
+                          );
+                        },
+                      ),                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+                _primaryBtn("Next", () => c.nextStep()),
+                const SizedBox(height: 12),
+                _outlineBtn("Cancel", c.cancelDialog),
+                const SizedBox(height: 40),
+              ],
+            ),
+          ),
+
+          if (c.isPageLoading.value)
+            Positioned.fill(
+              child: Container(
+                color: Colors.white.withOpacity(0.5),
+                child: const Center(
+                  child: CircularProgressIndicator(color: Colors.red),
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+
+  // ── Common TextField Widget ──
   Widget _tf({
     required String label,
     TextEditingController? controller,
     dynamic value,
     bool enabled = true,
-    TextInputType keyboard = TextInputType.text,
-    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
-    // String? Function(String?)? validator,
-    FocusNode? focusNode,
     VoidCallback? onTap,
-
-    bool showClear = false, // ✅ NEW (optional)
-    VoidCallback? onClear, // ✅ optional custom clear action
   }) {
     final TextEditingController effectiveController =
         controller ?? TextEditingController(text: value?.toString() ?? "");
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
@@ -194,179 +220,19 @@ class Step1View extends StatelessWidget {
         enabled: enabled,
         readOnly: onTap != null,
         onTap: onTap,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        keyboardType: keyboard,
         validator: validator,
-        inputFormatters: inputFormatters,
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
-
-          focusedBorder: OutlineInputBorder(
+          hintText: label,
+          focusedBorder: const OutlineInputBorder(
             borderSide: BorderSide(color: Colors.grey, width: 2),
           ),
-          hintText: label,
-
-          /// ❌ OPTIONAL CLOSE ICON
-          suffixIcon: showClear
-              ? ValueListenableBuilder<TextEditingValue>(
-            valueListenable: effectiveController,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  if (onClear != null) {
-                    onClear(); // custom clear
-                  } else {
-                    effectiveController.clear(); // default clear
-                  }
-                  FocusScope.of(context).requestFocus(_focusNode);
-                },
-              );
-            },
-          )
-              : null,
         ),
       ),
     );
   }
 
-  Future<void> pickDate(BuildContext context) async {
-    DateTime selectedDate = DateTime.now();
-
-    if (c.registeredDate.text.isNotEmpty) {
-      try {
-        var parts = c.registeredDate.text.split('-');
-        selectedDate = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
-      } catch (e) {
-        selectedDate = DateTime.now();
-      }
-    }
-
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return Dialog(
-              insetPadding: const EdgeInsets.symmetric(horizontal: 40),
-              backgroundColor: const Color(0xFF1E1E1E), // Dark Background
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: 330,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    /// 🔴 HEADER (Deep Red Background)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFB71C1C), // Deep Red Header
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "${selectedDate.year}",
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            "${_weekday(selectedDate.weekday)}, ${selectedDate.day} ${_month(selectedDate.month)}",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 30, // Bold White Date
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    /// 📅 CALENDAR BODY (Red Accents)
-                    Container(
-                      color: const Color(0xFF1E1E1E),
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          colorScheme: const ColorScheme.dark(
-                            primary: Color(0xFFD32F2F), // Red Selection Circle
-                            onPrimary: Colors.white,
-                            surface: Color(0xFF1E1E1E),
-                            onSurface: Colors.white,
-                          ),
-                          dividerColor: Colors.transparent,
-                        ),
-                        child: CalendarDatePicker(
-                          initialDate: selectedDate,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                          onDateChanged: (date) {
-                            setState(() => selectedDate = date);
-                          },
-                        ),
-                      ),
-                    ),
-
-                    /// 🔘 ACTIONS (Red Buttons)
-                    Container(
-                      color: const Color(0xFF1E1E1E),
-                      padding: const EdgeInsets.only(right: 16, bottom: 12, left: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          _calBtn("CLEAR", () {
-                            c.registeredDate.clear();
-                            c.registeredDateApi = null;
-                            Get.back();
-                          }),
-                          const SizedBox(width: 8),
-                          _calBtn("CANCEL", () => Get.back()),
-                          const SizedBox(width: 8),
-                          _calBtn("SET", () {
-                            c.registeredDate.text =
-                            "${selectedDate.day.toString().padLeft(2, '0')}-"
-                                "${selectedDate.month.toString().padLeft(2, '0')}-"
-                                "${selectedDate.year}";
-                            c.registeredDateApi = selectedDate.toIso8601String();
-                            Get.back();
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-// Helper Widget update (Teal to Red)
-  Widget _calBtn(String text, VoidCallback onTap) {
-    return TextButton(
-      onPressed: onTap,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Color(0xFFEF5350), // Lighter Red for visibility on dark background
-          fontWeight: FontWeight.bold,
-          fontSize: 15,
-          letterSpacing: 1.2,
-        ),
-      ),
-    );
-  }
-// Helper Widget for matching button style
+  // ── Tracking Method Dropdown — same as Create ──
   Widget _dropdownTFTracking({
     required String label,
     required String currentValue,
@@ -376,24 +242,26 @@ class Step1View extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
-          final selected = await _showTrackingSelectionDialog(
-            selectedValue: c.selectedTrackingMethod,
+          final res = await _showTrackingDialog(
             label: label,
             items: items,
+            currentValue: currentValue,
           );
-          if (selected != null) {
-            c.trackingMethodText.value = selected;
-            c.selectedTrackingMethod.value = selected;
+          if (res != null) {
+            c.trackingMethodText.value = res;
+            c.selectedTrackingMethod.value = res;
           }
         },
         child: AbsorbPointer(
           child: TextFormField(
             key: ValueKey(currentValue),
             initialValue: currentValue,
-            readOnly: true,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               hintText: label,
+              focusedBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: Colors.grey, width: 2),
+              ),
               suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
             ),
           ),
@@ -402,37 +270,178 @@ class Step1View extends StatelessWidget {
     );
   }
 
-  Widget _dropdownTF({
+  // ── Tracking Dialog — same as Create ──
+  Future<String?> _showTrackingDialog({
+    required String label,
+    required List<String> items,
+    required String currentValue,
+  }) async {
+    String tempSelected = currentValue;
+
+    return await Get.dialog<String>(
+      StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            contentPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.symmetric(vertical: 20),
+            title: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                color: Colors.black,
+              ),
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 300,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(height: 1, thickness: 1),
+                  Expanded(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        final isSelected = item == tempSelected;
+
+                        return InkWell(
+                          onTap: () {
+                            setDialogState(() {
+                              tempSelected = item;
+                            });
+                          },
+                          child: Container(
+                            color: isSelected
+                                ? Colors.grey.withOpacity(0.15)
+                                : Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  item,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: isSelected
+                                        ? Colors.red
+                                        : Colors.black87,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                                if (isSelected)
+                                  const Icon(
+                                    Icons.check,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, thickness: 1),
+                ],
+              ),
+            ),
+            actionsPadding: EdgeInsets.zero,
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 50, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(result: tempSelected),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        "OK",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+      barrierDismissible: false,
+    );
+  }
+
+  // ── Status Dropdown — same pattern as Create ──
+  Widget _dropdownTFStatus({
     required String label,
     TextEditingController? controller,
-    dynamic value,
     required List<String> items,
+    required List<int> ids,
   }) {
-    final TextEditingController effectiveController =
-        controller ?? TextEditingController(text: value?.toString() ?? "");
+    final TextEditingController ec =
+        controller ?? TextEditingController();
+
+    // Initialize from existing selected value
+    if (c.selectedstatus.value != 0 && ec.text.isEmpty) {
+      final index = ids.indexOf(c.selectedstatus.value);
+      if (index != -1) ec.text = items[index];
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
-          final selected = await _showTrackingSelectionDialog(
-            selectedValue: c.selectedTrackingMethod,
+          await _showStatusDialog(
             label: label,
             items: items,
+            ids: ids,
+            selectedId: c.selectedstatus,
+            textController: ec,
           );
-          if (selected != null) {
-            effectiveController.text = selected;
-            c.selectedTrackingMethod.value = selected.toString();
-          }
         },
         child: AbsorbPointer(
           child: TextFormField(
-            controller: effectiveController,
-            readOnly: true,
+            controller: ec,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               hintText: label,
-              suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
+              suffixIcon:
+              const Icon(Icons.arrow_drop_down, color: Colors.red),
             ),
           ),
         ),
@@ -440,350 +449,80 @@ class Step1View extends StatelessWidget {
     );
   }
 
-  Future<String?> _showTrackingSelectionDialog({
+  // ── Status Dialog — same white clean style as Create ──
+  Future<void> _showStatusDialog({
     required String label,
-    required List<String> items,
-    required RxString selectedValue, // use RxString for reactive selection
-    Color selectedColor = Colors.red, // existing design color
-  }) async {
-    // Local tempSelected to show check immediately in dialog
-    String tempSelected = selectedValue.value;
-
-    return await Get.dialog<String>(
-      StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ), // design same
-            title: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            contentPadding: EdgeInsets.zero,
-            content: SizedBox(
-              width: double.maxFinite,
-              height: 260,
-              child: Column(
-                children: [
-                  const Divider(height: 1),
-
-                  /// LIST
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final e = items[index];
-                        final isSelected = e == tempSelected;
-
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              tempSelected =
-                                  e; // selected item show immediately
-                            });
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    e,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: isSelected
-                                          ? selectedColor
-                                          : Colors.red,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
-                                  ),
-                                ),
-                                if (isSelected)
-                                  Icon(
-                                    Icons.check,
-                                    color: selectedColor,
-                                    size: 20,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-
-                  const Divider(height: 1),
-
-                  /// ACTION BUTTONS
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => Get.back(),
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(color: Colors.red, fontSize: 16),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Container(width: 0.5, height: 48, color: Colors.grey),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () {
-                            selectedValue.value =
-                                tempSelected; // persist selection in controller
-                            Get.back(result: tempSelected); // return value
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'OK',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: Colors.red,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  // Widget _dropdownTF({
-  //   required String label,
-  //   TextEditingController? controller,
-  //   dynamic value,
-  //   required List<String> items,
-  // }) {
-  //   final TextEditingController effectiveController =
-  //       controller ?? TextEditingController(text: value?.toString() ?? "");
-
-  //   return Padding(
-  //     padding: const EdgeInsets.only(bottom: 14),
-  //     child: GestureDetector(
-  //       onTap: () async {
-  //         final selected = await _showSelectionDialog(
-  //           textController: effectiveController,
-  //           selectedValue: c.selectedTrackingMethod,
-  //           label: label,
-  //           items: items,
-  //         );
-  //         if (selected != null) {
-  //           effectiveController.text = selected;
-  //         }
-  //       },
-  //       child: AbsorbPointer(
-  //         child: TextFormField(
-  //           controller: effectiveController,
-  //           readOnly: true,
-  //           decoration: InputDecoration(
-  //             border: const OutlineInputBorder(),
-  //             hintText: label,
-  //             suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
-  //           ),
-  //         ),
-  //       ),
-  //     ),
-  //   );
-  // }
-
-  /*
-  Widget _dropdownTFStatus({
-    required String label,
-    TextEditingController? controller,
     required List<String> items,
     required List<int> ids,
-  }) {
-    return GetBuilder<EditTyreController>(
-      builder: (c) {
-        final effectiveController = controller ?? TextEditingController();
-
-        // Initialize TextField from DB
-        if (c.selectedstatus.value != 0 && effectiveController.text.isEmpty) {
-          final index = ids.indexOf(c.selectedstatus.value);
-          if (index != -1) {
-            effectiveController.text = items[index];
-          }
-        }
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: GestureDetector(
-            onTap: () async {
-              await _showSelectionDialog(
-                label: label,
-                items: items,
-                ids: ids,
-                selectedId: c.selectedstatus,
-                textController: effectiveController,
-              );
-            },
-            child: AbsorbPointer(
-              child: TextFormField(
-                controller: effectiveController,
-                readOnly: true,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  hintText: label,
-                  suffixIcon: const Icon(
-                    Icons.arrow_drop_down,
-                    color: Colors.red,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }*/
-  Widget _dropdownTFStatus({
-    required String label,
-    TextEditingController? controller,
-    required List<String> items,
-    required List<int> ids,
-  }) {
-    return GetBuilder<EditTyreController>(
-      builder: (c) {
-        final effectiveController = controller ?? TextEditingController();
-
-        // Initialize TextField from DB if not empty
-        if (c.selectedstatus.value != 0 && effectiveController.text.isEmpty) {
-          final index = ids.indexOf(c.selectedstatus.value);
-          if (index != -1) {
-            effectiveController.text = items[index];
-          }
-        }
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: GestureDetector(
-            onTap: () async {
-              await _showSelectionDialog(
-                label: label,
-                items: items,
-                ids: ids,
-                selectedId: c.selectedstatus,
-                textController: effectiveController,
-              );
-
-              // 🔥 On selection, automatically update TextField text and RxInt ID
-              final selectedIndex = ids.indexOf(c.selectedstatus.value);
-              if (selectedIndex != -1) {
-                effectiveController.text = items[selectedIndex];
-              } else {
-                effectiveController.clear();
-              }
-            },
-            child: AbsorbPointer(
-              child: TextFormField(
-                controller: effectiveController,
-                readOnly: true,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  hintText: label,
-                  suffixIcon: const Icon(
-                    Icons.arrow_drop_down,
-                    color: Colors.red,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _showSelectionDialog({
-    required String label,
-    required List<String> items, // names
-    required List<int> ids, // IDs
-    required RxInt selectedId, // reactive selected status ID
-    required TextEditingController textController, // TextField controller
-    Color selectedColor = Colors.red,
+    required RxInt selectedId,
+    required TextEditingController textController,
   }) async {
-    int tempSelected = selectedId.value; // DB value initialize
+    int tempSelected = selectedId.value;
 
     await Get.dialog(
       StatefulBuilder(
-        builder: (context, setState) {
+        builder: (context, setDialogState) {
           return AlertDialog(
+            backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
+            contentPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.symmetric(vertical: 20),
             title: Text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                color: Colors.black,
+              ),
             ),
-            contentPadding: EdgeInsets.zero,
             content: SizedBox(
               width: double.maxFinite,
-              height: 260,
+              height: 300,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Divider(height: 1),
-
-                  // List of items
+                  const Divider(height: 1, thickness: 1),
                   Expanded(
                     child: ListView.builder(
+                      shrinkWrap: true,
+                      physics: const BouncingScrollPhysics(),
                       itemCount: items.length,
                       itemBuilder: (context, index) {
                         final isSelected = ids[index] == tempSelected;
 
                         return InkWell(
-                          onTap: () => setState(() {
-                            tempSelected = ids[index]; // update selected
-                          }),
-                          child: Padding(
+                          onTap: () => setDialogState(
+                                  () => tempSelected = ids[index]),
+                          child: Container(
+                            color: isSelected
+                                ? Colors.grey.withOpacity(0.15)
+                                : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
+                              horizontal: 24,
+                              vertical: 16,
                             ),
                             child: Row(
+                              mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    items[index],
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: isSelected
-                                          ? selectedColor
-                                          : Colors.red,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
+                                Text(
+                                  items[index],
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: isSelected
+                                        ? Colors.red
+                                        : Colors.black87,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                   ),
                                 ),
                                 if (isSelected)
-                                  Icon(
-                                    Icons.check,
-                                    color: selectedColor,
-                                    size: 20,
-                                  ),
+                                  const Icon(Icons.check,
+                                      color: Colors.red, size: 20),
                               ],
                             ),
                           ),
@@ -791,59 +530,223 @@ class Step1View extends StatelessWidget {
                       },
                     ),
                   ),
-
-                  const Divider(height: 1),
-
-                  // Action Buttons
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => Get.back(),
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(color: Colors.red, fontSize: 16),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Container(width: 0.5, height: 48, color: Colors.grey),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () {
-                            selectedId.value = tempSelected; // save selected ID
-                            textController.text =
-                            items[ids.indexOf(tempSelected)]; // show name
-                            Get.back();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'OK',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: Colors.red,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const Divider(height: 1, thickness: 1),
                 ],
               ),
             ),
+            actionsPadding: EdgeInsets.zero,
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 50, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        selectedId.value = tempSelected;
+                        final idx = ids.indexOf(tempSelected);
+                        if (idx != -1) textController.text = items[idx];
+                        Get.back();
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        "OK",
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           );
         },
+      ),
+      barrierDismissible: false,
+    );
+  }
+
+  // ── Date Picker — same as Create ──
+  Future<void> pickDate(BuildContext context) async {
+    DateTime initialDate = DateTime.now();
+
+    if (c.registeredDate.text.isNotEmpty) {
+      try {
+        var parts = c.registeredDate.text.split('-');
+        initialDate = DateTime(
+          int.parse(parts[2]),
+          int.parse(parts[1]),
+          int.parse(parts[0]),
+        );
+      } catch (e) {
+        initialDate = DateTime.now();
+      }
+    }
+
+    final result = await showCustomDarkDatePicker(context, initialDate);
+
+    if (result != null) {
+      if (result.year == 1900) {
+        c.registeredDate.clear();
+        c.registeredDateApi = null;
+      } else {
+        c.registeredDate.text =
+        "${result.day.toString().padLeft(2, '0')}-"
+            "${result.month.toString().padLeft(2, '0')}-"
+            "${result.year}";
+        c.registeredDateApi = result.toIso8601String();
+      }
+    }
+  }
+
+  Future<DateTime?> showCustomDarkDatePicker(
+      BuildContext context, DateTime initialDate) async {
+    DateTime selectedDate = initialDate;
+
+    return await showDialog<DateTime>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => Dialog(
+          backgroundColor: const Color(0xFF1E1E1E),
+          shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // --- HEADER (RED) ---
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFB71C1C),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(4),
+                    topRight: Radius.circular(4),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${selectedDate.year}",
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 16),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      "${_getDayName(selectedDate.weekday)}, ${selectedDate.day} ${_getMonthName(selectedDate.month)}",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // --- CALENDAR (RED ACCENTS) ---
+              Theme(
+                data: ThemeData.dark().copyWith(
+                  colorScheme: const ColorScheme.dark(
+                    surface: Color(0xFF1E1E1E),
+                    onSurface: Colors.white,
+                    primary: Color(0xFFD32F2F),
+                  ),
+                  dividerColor: Colors.transparent,
+                ),
+                child: SizedBox(
+                  height: 320,
+                  child: CalendarDatePicker(
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                    onDateChanged: (d) =>
+                        setState(() => selectedDate = d),
+                  ),
+                ),
+              ),
+
+              // --- ACTION BUTTONS ---
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 5),
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pop(context, DateTime(1900)),
+                      child: const Text(
+                        "CLEAR",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        "CANCEL",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pop(context, selectedDate),
+                      child: const Text(
+                        "SET",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
+  String _getDayName(int day) =>
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
+  String _getMonthName(int month) => [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  ][month - 1];
+
+  // ── Buttons ──
   Widget _primaryBtn(String text, VoidCallback onTap) {
     return SizedBox(
       width: double.infinity,
@@ -853,15 +756,12 @@ class Step1View extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.red,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
+              borderRadius: BorderRadius.circular(10)),
         ),
         child: Text(
           text,
           style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
+              fontWeight: FontWeight.bold, color: Colors.white),
         ),
       ),
     );
@@ -875,57 +775,15 @@ class Step1View extends StatelessWidget {
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
+              borderRadius: BorderRadius.circular(10)),
           side: const BorderSide(color: Colors.grey),
         ),
         child: Text(
           text,
           style: const TextStyle(
-            color: Colors.red,
-            fontWeight: FontWeight.bold,
-          ),
+              color: Colors.red, fontWeight: FontWeight.bold),
         ),
       ),
     );
-  }
-
-  String? validateField(
-      String? value, {
-        bool required = true,
-        bool numeric = false,
-        double? min,
-        double? max,
-      }) {
-    /// REQUIRED CHECK
-    if (required && (value == null || value.trim().isEmpty)) {
-      return "This field is required";
-    }
-
-    if (value == null || value.trim().isEmpty) {
-      return null; // not required
-    }
-
-    /// NUMERIC CHECK
-    if (numeric) {
-      final num? number = num.tryParse(value);
-      if (number == null) {
-        return "Enter a numeric number";
-      }
-    }
-
-    return null;
-  }
-
-  String getStatusNameFromId(int? id) {
-    if (id == null) return "";
-
-    if (c.statusIdList.isEmpty || c.statusList.isEmpty) return "";
-
-    final index = c.statusIdList.indexOf(id);
-
-    if (index == -1 || index >= c.statusList.length) return "";
-
-    return c.statusList[index];
   }
 }

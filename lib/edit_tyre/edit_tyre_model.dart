@@ -193,9 +193,14 @@ class EditTyreModel {
       return 0.0;
     }
 
+    int? parseBrandNo(dynamic value) {
+      if (value == null) return null;
+      if (value is int) return value;
+      return int.tryParse(value.toString());
+    }
     return EditTyreModel(
       averageTreadDepth: safeDouble(json['averageTreadDepth']),
-      brandNo: safeInt(json['brandNo']),
+      brandNo: parseBrandNo(json['brandNo']),
       casingValue: safeDouble(json['casingValue']),
       compoundId: safeInt(json['compoundId']),
       costAdjustment: safeDouble(json['costAdjustment']),
@@ -259,7 +264,7 @@ class EditTyreModel {
   Map<String, dynamic> toJson() {
     final data = {
       "averageTreadDepth": averageTreadDepth,
-      "brandNo": brandNo,
+      if (brandNo != null && brandNo != 0) "brandNo": brandNo,
       "casingValue": casingValue,
       "compoundId": compoundId,
       "costAdjustment": costAdjustment,
@@ -311,7 +316,8 @@ class EditTyreModel {
       "trackingMethod": trackingMethod,
       "typeId": typeId,
       if (vehicleId != null && vehicleId != 0) "vehicleId": vehicleId,
-      if (vehicleNumber != null && vehicleNumber!.isNotEmpty) "vehicleNumber": vehicleNumber,
+      if (vehicleNumber != null && vehicleNumber!.isNotEmpty)
+        "vehicleNumber": vehicleNumber,
       "locationId": locationId,
       "warrantyAdjustment": warrantyAdjustment,
       "wheelPosition": wheelPosition,

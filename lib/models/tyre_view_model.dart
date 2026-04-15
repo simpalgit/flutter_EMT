@@ -140,20 +140,25 @@ class TyreViewModel {
     double safeDoubleZero(dynamic v) =>
         v == null ? 0.0 : (v as num).toDouble();
 
+    // ✅ FIX: brandNo safe parse — handles null, int 0, empty string
+    String? parseBrandNo(dynamic v) {
+      if (v == null) return null;
+      final s = v.toString().trim();
+      if (s.isEmpty || s == '0') return null;
+      return s;
+    }
+
     return TyreViewModel(
       tireId: json['tireId'],
       tireSerialNo: json['tireSerialNo'],
       vehicleId: json['vehicleId'],
       locationId: json['locationId'],
       parentAccountId: json['parentAccountId'],
-      brandNo: json['brandNo'],
-
+      brandNo: parseBrandNo(json['brandNo']), // ✅ FIXED
       registeredDate: json['registeredDate'] != null
           ? DateTime.tryParse(json['registeredDate'].toString())
           : null,
-
       mileageType: json['mileageType'],
-
       currentMiles: safeDoubleZero(json['currentMiles']),
       currentHours: safeDoubleZero(json['currentHours']),
       dispositionId: json['dispositionId'],
@@ -168,7 +173,8 @@ class TyreViewModel {
       wheelPosition: json['wheelPosition'],
       isMountToRim: json['isMountToRim'] is bool
           ? json['isMountToRim']
-          : (json['isMountToRim'] == 1),      mountedRimId: json['mountedRimId'],
+          : (json['isMountToRim'] == 1),
+      mountedRimId: json['mountedRimId'],
       mountedRimSerialNo: json['mountedRimSerialNo'],
       originalTread: safeDoubleZero(json['originalTread']),
       purchasedTread: safeDoubleZero(json['purchasedTread']),
@@ -216,7 +222,8 @@ class TyreViewModel {
       poNo: json['poNo'],
       imagesLocation: json['imagesLocation'],
     );
-  }}
+  }
+}
 
 class TireGraphData {
   List<dynamic>? treadDepthList;
@@ -238,12 +245,10 @@ class TireGraphData {
       treadDepthList: List<dynamic>.from(json?['treadDepthList'] ?? []),
       pressureList: List<dynamic>.from(json?['pressureList'] ?? []),
       costPerHourList: List<dynamic>.from(json?['costPerHourList'] ?? []),
-      hoursPerTreadDepthList: List<dynamic>.from(
-        json?['hoursPerTreadDepthList'] ?? [],
-      ),
-      milesPerTreadDepthList: List<dynamic>.from(
-        json?['milesPerTreadDepthList'] ?? [],
-      ),
+      hoursPerTreadDepthList:
+      List<dynamic>.from(json?['hoursPerTreadDepthList'] ?? []),
+      milesPerTreadDepthList:
+      List<dynamic>.from(json?['milesPerTreadDepthList'] ?? []),
     );
   }
 

@@ -38,26 +38,34 @@ class _HomeViewState extends State<HomeView> {
       if (args == null || args["showSuccess"] != true) return;
 
       final bool isTyre = args["module"] == "tyre";
+      final bool isUpdate = args["type"] == "update";
       final bool savedOffline = args["savedOffline"] == true;
 
-      final String message = isTyre
-          ? (args["type"] == "update"
-          ? "Tire updated successfully"
-          : savedOffline
-          ? "Tire saved offline — will sync when online"
-          : "New Tire submitted successfully")
-          : (args["type"] == "update"
-          ? "Vehicle updated successfully"
-          : savedOffline
-          ? "Vehicle saved offline — will sync when online"
-          : "New Vehicle Created Successfully.");
+      String title = "";
+      if (isTyre) {
+        title = isUpdate ? "Tire Updated Successfully." : "New Tire Created Successfully.";
+      } else {
+        title = isUpdate ? "Vehicle Updated Successfully." : "New Vehicle Created Successfully.";
+      }
 
+      String message = "";
       final String serialNo = (args["serialNo"] ?? '-').toString();
       final String vehicleNo = (args["vehicleNo"] ?? '-').toString();
 
-      final String numberText = isTyre
-          ? "Tire Serial No: $serialNo"
-          : "Vehicle with Id: Vehicle $vehicleNo Created Successfully.";
+      if (savedOffline) {
+        message = isTyre
+            ? "Tire saved offline — will sync when online"
+            : "Vehicle saved offline — will sync when online";
+      } else {
+        if (isTyre) {
+          message = "Tire with Serial No: Tire $serialNo ${isUpdate ? 'updated' : 'created'} successfully.";
+        } else {
+          message = "Vehicle with ID: Vehicle $vehicleNo ${isUpdate ? 'updated' : 'created'} successfully.";
+          if (!isUpdate) {
+            message += "\nRedirecting to Vehicle Inspection Now.";
+          }
+        }
+      }
 
       final int? vehicleId = isTyre
           ? null
@@ -65,8 +73,7 @@ class _HomeViewState extends State<HomeView> {
           ? args["vehicleId"] as int
           : int.tryParse(args["vehicleId"].toString()));
 
-      print("DEBUG: vehicleId = $vehicleId, savedOffline = $savedOffline");
-
+      // Refresh Data
       if (!savedOffline) {
         try {
           await ctrl.fetchHome();
@@ -74,22 +81,16 @@ class _HomeViewState extends State<HomeView> {
         } catch (_) {}
       }
 
-      if (savedOffline) {
-        AppSnackbar.success("$message\n$numberText");
-      } else {
-        AppSnackbar.success("$message\n$numberText");
-      }
+      AppSnackbar.success(message, title: title);
 
-      if (!savedOffline) {
+      // Redirection logic for new vehicles
+      if (!savedOffline && !isTyre && !isUpdate && vehicleId != null && vehicleId > 0) {
         Future.delayed(const Duration(seconds: 3), () {
-          if (!isTyre && vehicleId != null && vehicleId > 0) {
-            Get.offAll(() => VehicleInspeView(), arguments: vehicleId);
-          }
+          Get.offAll(() => VehicleInspeView(), arguments: vehicleId);
         });
       }
     });
   }
-
   String _getLocationText() {
     final account = (ctrl.homeData.value?.parentAccount.isNotEmpty == true)
         ? ctrl.homeData.value!.parentAccount

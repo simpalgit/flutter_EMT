@@ -69,7 +69,7 @@ class VehicleInspeController extends GetxController {
         if (!_isDisposed) {
           commentsCtrl.text = model?.comments ?? "";
           vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-          hours.value = model?.lastRecordedHours?.toString() ?? "";
+          hours.value = model?.lastRecordedHours?.toInt().toString() ?? "";
           hoursCtrl.text = hours.value;
         }
 
@@ -79,7 +79,6 @@ class VehicleInspeController extends GetxController {
         print("Hours: ${model?.lastRecordedHours}");
         print("Date: ${model?.lastRecordedDate}");
       } else {
-        // ✅ Backend 500 — clear response so UI shows fallback gracefully
         inspectionResponse.value = null;
         print("❌ Failed to load inspection data or didError = true");
       }
@@ -214,9 +213,10 @@ class VehicleInspeController extends GetxController {
 
         String vId = model?.vehicleId?.toString() ?? vehicleId.value;
 
+
         AppSnackbar.success(
-          "Vehicle with ID: Vehicle $vId Inspected successfully",
-          title: "Vehicle Inspection Successful.",
+          "Vehicle with ID: Vehicle $vId created successfully.\nRedirecting to Vehicle Inspection Now.",
+          title: "New Vehicle Created Successfully.",
         );
       } else {
         Get.snackbar(
@@ -240,28 +240,26 @@ class VehicleInspeController extends GetxController {
       arguments: int.parse(vehicleId.value),
     );
 
-    // ✅ BUG FIX: UpdateHoursController returns Map {'hours': double, 'isOffline': bool}
-    // pehle code directly double assign karta tha jisse crash hota tha
     if (result != null && !_isDisposed) {
       double? updatedHours;
 
       if (result is Map) {
-        // Normal case: {'hours': 67.0, 'isOffline': false}
         updatedHours = (result['hours'] as num?)?.toDouble();
       } else if (result is num) {
-        // Fallback: agar directly number return ho
         updatedHours = result.toDouble();
       }
 
       if (updatedHours != null) {
-        hours.value = updatedHours.toString();
-        hoursCtrl.text = updatedHours.toString();
+        String formattedHours = updatedHours.toInt().toString();
+
+        hours.value = formattedHours;
+        hoursCtrl.text = formattedHours;
+
         model?.lastRecordedHours = updatedHours;
-        print('✅ Hours updated to: $updatedHours');
+        print('✅ Hours updated to: $formattedHours');
       }
     }
   }
-
   void closeWarning() => showHourWarning.value = false;
 
   RxList<File> uploadedImages = <File>[].obs;

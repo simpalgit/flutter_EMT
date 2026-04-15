@@ -12,6 +12,7 @@ import '../controllers/all_tyre_controller.dart';
 import '../routes/app_pages.dart';
 import '../services/tyre_service.dart';
 import '../utils/app_dialog.dart';
+import '../utils/app_snackbar.dart';
 
 class CreateTyreController extends GetxController {
   // ================= STEPPER =================
@@ -506,7 +507,6 @@ class CreateTyreController extends GetxController {
     super.onClose();
   }
 
-  // ========================== SAVE AND CLONE ==========================
   Future<void> saveAndClone() async {
     if (!formKey.currentState!.validate()) {
       Get.snackbar("Invalid Form", "PLEASE fix the errors before saving.",
@@ -536,67 +536,62 @@ class CreateTyreController extends GetxController {
       }
 
       AppLoader.hide();
-      Get.snackbar(
-        "Success",
-        "TIRE saved.\nNow enter a new Serial Number for the next clone.",
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
-        margin: const EdgeInsets.all(10),
-        borderRadius: 8,
-        duration: const Duration(seconds: 3),
+
+      AppSnackbar.success(
+        "Tire with serial no:${tireSerialNo.text} created successfully.",
+        title: "Tire cloned successfully.",
       );
 
-      // ✅ Only clear serial number — keep all other fields for next clone
       tireSerialNo.clear();
+      brandNo.clear();
+
+      tireSerialNoError.value = '';
+
       currentStep.value = 0;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        pageScrollController.animateTo(0,
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOut);
+        formKey.currentState?.validate();
+
+        // Scroll to top
+        if (pageScrollController.hasClients) {
+          pageScrollController.animateTo(0,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOut);
+        }
       });
     } catch (e) {
       AppLoader.hide();
       Get.snackbar("Error", e.toString(), snackPosition: SnackPosition.BOTTOM);
     }
   }
-
   // ========================== CLONE LOAD ==========================
   Future<void> loadTyreForClone(int tyreId) async {
     try {
       final tyre = await TyreService().cloneTyresById(tyreId);
-      // ✅ FIX: async so getTireTypes is awaited before setDropdownById
       await _assignCloneData(tyre);
+      formKey.currentState?.validate();
     } catch (e) {
       print("❌ Clone Load Error $e");
     }
   }
-
   Future<void> _assignCloneData(viewtyre.ViewModel tyre) async {
-    // ✅ STEP 1: Load cascading lists FIRST, then set dropdowns
     filterTireSizesByManufacturer(tyre.manufacturerId!);
     await getTireTypes(tyre.sizeId!);
 
     model.vehicleId = tyre.vehicleId;
     model.vehicleNumber = tyre.vehicleNumber;
 
-    // ── RxInt selected values ──
     selectedManufacturerId.value = tyre.manufacturerId ?? 0;
     selectedSizeId.value = tyre.sizeId ?? 0;
     selectedTypeId.value = tyre.typeId ?? 0;
     selectedCompoundId.value = tyre.compoundId ?? 0;
     selectedStatusId.value = tyre.tireStatusId ?? 0;
 
-    // ── Step 1 text fields ──
-    // NOTE: tireSerialNo intentionally left empty — user must enter new serial
     brandNo.text = tyre.brandNo ?? '';
     evaluationNo.text = tyre.evaluationNo ?? '';
     lotNo.text = tyre.lotNo ?? '';
     poNo.text = tyre.poNo ?? '';
     currentHours.text = tyre.currentHours?.toString() ?? '0';
-
-    // ── Registered Date from clone source ──
     final dt = DateTime.parse(tyre.registeredDate.toString());
     registeredDate.text =
         "${dt.day.toString().padLeft(2, '0')}/"
@@ -630,7 +625,6 @@ class CreateTyreController extends GetxController {
       controller: tireStatusId,
       selectedId: selectedStatusId,
     );
-    // ✅ Sync RxString selectedstatus used by Step1 UI
     if (tireStatusId.text.isNotEmpty) {
       selectedstatus.value = tireStatusId.text;
     }
@@ -644,7 +638,6 @@ class CreateTyreController extends GetxController {
       selectedId: selectedManufacturerId,
     );
 
-    // ── Size (list now populated by filterTireSizesByManufacturer above) ──
     setDropdownById(
       id: tyre.sizeId,
       idList: tireSizeIdList.toList(),

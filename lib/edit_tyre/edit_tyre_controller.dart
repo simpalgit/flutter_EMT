@@ -19,11 +19,17 @@ class EditTyreController extends GetxController {
   var tireStatusName = "".obs;
   RxString selectedTrackingMethod = "Hours".obs;
 
+
+
   // STEP 1
   RxList<String> statusList = <String>[].obs;
   RxList<int> statusIdList = <int>[].obs;
   RxInt selectedstatus = 0.obs;
   String? registeredDateApi;
+  final RxBool isPageLoading = false.obs;
+
+
+
 
   // STEP 2
   final manufacturerList = <String>[].obs;
@@ -124,11 +130,10 @@ class EditTyreController extends GetxController {
   final RxInt selectedCompoundId = 0.obs;
   final RxInt selectedFillTypeId = 0.obs;
 
-  final RxBool isStarEnabled = false.obs;
+  final RxBool isStarEnabled = true.obs;
 
   void checkStarEnable() {
-    isStarEnabled.value =
-        manufacturerId.text.trim().isNotEmpty && sizeId.text.trim().isNotEmpty;
+    isStarEnabled.value = true; // Star rating hamesha enabled rehti hai
     update();
   }
 

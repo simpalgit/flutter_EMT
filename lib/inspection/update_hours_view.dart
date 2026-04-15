@@ -104,11 +104,10 @@ class UpdateHoursView extends StatelessWidget {
             _label("Last Recorded Hours"),
             const SizedBox(height: 10),
             Obx(
-              () => _disabledField(
-                updatectrl.lastRecordedHours.value.toStringAsFixed(2),
+                  () => _disabledField(
+                updatectrl.lastRecordedHours.value.toInt().toString(),
               ),
             ),
-
             const SizedBox(height: 20),
 
             // ─── Update Hours ───
