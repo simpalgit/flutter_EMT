@@ -74,7 +74,10 @@ class _Step1ViewState extends State<Step1View> {
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      // autoValidateFields true hone par always validate karo
+                      autovalidateMode: c.autoValidateFields.value
+                          ? AutovalidateMode.always
+                          : AutovalidateMode.onUserInteraction,
                       decoration: InputDecoration(
                         border: const OutlineInputBorder(),
                         hintText: "Enter Tire Serial Number",
@@ -87,15 +90,20 @@ class _Step1ViewState extends State<Step1View> {
                         errorStyle: const TextStyle(
                           color: Colors.red,
                           fontSize: 12,
-                        ),                      ),
+                        ),
+                      ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
-                          return "Tire Serial Number is required.";
+                          return "Tire serial number is required.";
                         }
                         return null;
                       },
                       onChanged: (v) {
                         c.tireSerialNoError.value = '';
+                        // User ne type karna shuru kiya toh autoValidate flag reset karo
+                        if (v.trim().isNotEmpty) {
+                          c.autoValidateFields.value = false;
+                        }
                         if (v.trim().isNotEmpty &&
                             Get.isRegistered<AllTyreController>()) {
                           final allTyres =
@@ -192,33 +200,35 @@ class _Step1ViewState extends State<Step1View> {
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                     ],
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     validator: (v) {
                       if (v == null || v.trim().isEmpty)
-                        return "Enter valid current hours.";
-                      if (double.tryParse(v) == null)
+                        return "Current hours is required.";
+                      final parsed = double.tryParse(v);
+                      if (parsed == null)
                         return "Enter a valid numeric value.";
+                      if (parsed < 0)
+                        return "Current hours cannot be negative.";
                       return null;
                     },
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
-                      hintText: "Enter valid details",
+                      hintText: "Enter Current Hours",
                       focusedBorder: const OutlineInputBorder(
                         borderSide: BorderSide(color: Colors.grey, width: 2),
                       ),
                       suffixIcon: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: c.currentHours,
                         builder: (context, value, _) {
-                          if (value.text.isEmpty) return const SizedBox.shrink();
+                          if (value.text.isEmpty)
+                            return const SizedBox.shrink();
                           return IconButton(
                             icon: const Icon(Icons.close),
-                            onPressed: () {
-                              c.currentHours.clear();
-
-                              c.formKey.currentState?.validate();
-                            },
+                            onPressed: () => c.currentHours.clear(),
                           );
                         },
-                      ),                    ),
+                      ),
+                    ),
                   ),
                 ),
 
@@ -595,35 +605,43 @@ class _Step1ViewState extends State<Step1View> {
   // ── Status Dropdown ──
   Widget _dropdownTFStatus({
     required String label,
-    TextEditingController? controller,
     dynamic value,
     required List<String> items,
   }) {
-    final TextEditingController ec =
-        controller ?? TextEditingController(text: value?.toString() ?? "");
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: GestureDetector(
-        onTap: () async {
-          final res = await _showSelectionDialog(
-            selectedValue: c.selectedstatus,
-            label: label,
-            items: items,
-          );
-          if (res != null) ec.text = res;
-        },
-        child: AbsorbPointer(
-          child: TextFormField(
-            controller: ec,
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              hintText: label,
-              suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
+    return Obx(() {
+      final displayValue = c.selectedstatus.value;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: GestureDetector(
+          onTap: () async {
+            await _showSelectionDialog(
+              selectedValue: c.selectedstatus,
+              label: label,
+              items: items,
+            );
+            // selectedStatusId ko bhi sync karo
+            final idx = c.statusList.indexOf(c.selectedstatus.value);
+            if (idx != -1 && idx < c.statusIdList.length) {
+              c.selectedStatusId.value = c.statusIdList[idx];
+            }
+          },
+          child: AbsorbPointer(
+            child: TextFormField(
+              key: ValueKey(displayValue),
+              initialValue: displayValue,
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                hintText: label,
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.grey, width: 2),
+                ),
+                suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _primaryBtn(String text, VoidCallback onTap) => SizedBox(
@@ -795,5 +813,4 @@ class _Step1ViewState extends State<Step1View> {
   }// Helpers for the Header
   String _getDayName(int day) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
   String _getMonthName(int month) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
-
 }
