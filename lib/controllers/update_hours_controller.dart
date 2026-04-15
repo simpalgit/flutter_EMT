@@ -73,24 +73,35 @@ class UpdateHoursController extends GetxController {
     print("✅ UpdateHoursController init — vehicleId=${vehicleId.value}");
   }
 
-  Future<DateTime?> showCustomDatePicker(BuildContext context, DateTime initialDate) async {
+
+
+  Future<DateTime?> showCustomDatePicker(
+      BuildContext context,
+      DateTime initialDate,
+      ) async {
     DateTime selectedDate = initialDate;
+
+    // ✅ Future dates allow karne ke liye lastDate ko badha kar 2100 kar diya gaya hai
+    final DateTime firstAvailableDate = DateTime(2000);
+    final DateTime lastAvailableDate = DateTime(2100);
 
     return await showDialog<DateTime>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Dialog(
-          backgroundColor: const Color(0xFF1E1E1E), // Darker background for better contrast
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), // Slightly rounded
+          backgroundColor: const Color(0xFF1E1E1E),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // --- HEADER (RED THEME) ---
+              // 🔴 HEADER (Date Display)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: const BoxDecoration(
-                  color: Color(0xFFB71C1C), // Deep Red Header
+                  color: Color(0xFFB71C1C),
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(8),
                     topRight: Radius.circular(8),
@@ -101,7 +112,10 @@ class UpdateHoursController extends GetxController {
                   children: [
                     Text(
                       "${selectedDate.year}",
-                      style: const TextStyle(color: Colors.white70, fontSize: 16),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -116,56 +130,68 @@ class UpdateHoursController extends GetxController {
                 ),
               ),
 
-              // --- CALENDAR (RED THEME ACCENTS) ---
+              // 📅 CALENDAR (Range updated to 2100)
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F), // Red Selection Circle
+                    primary: Color(0xFFD32F2F),
                     secondary: Color(0xFFD32F2F),
                   ),
                   dialogBackgroundColor: const Color(0xFF1E1E1E),
-                  textButtonTheme: TextButtonThemeData(
-                    style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  ),
                 ),
                 child: SizedBox(
                   height: 320,
                   child: CalendarDatePicker(
                     initialDate: selectedDate,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime.now(),
+                    firstDate: firstAvailableDate,
+                    lastDate: lastAvailableDate, // ✅ Ab future date select hogi
                     onDateChanged: (d) {
-                      setState(() => selectedDate = d);
+                      setState(() {
+                        selectedDate = d;
+                      });
                     },
                   ),
                 ),
               ),
 
-              // --- ACTION BUTTONS (RED ACCENTS) ---
+              // 🔘 ACTION BUTTONS
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, DateTime(1900)),
-                      child: const Text("CLEAR",
-                          style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        "CLEAR",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                     const Spacer(),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text("CANCEL",
-                          style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        "CANCEL",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    // "SET" Button can be a bit bolder
                     TextButton(
                       onPressed: () => Navigator.pop(context, selectedDate),
-                      child: const Text("SET",
-                          style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        "SET",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -176,6 +202,7 @@ class UpdateHoursController extends GetxController {
       ),
     );
   }
+
   void pickSurveyDate(BuildContext context) async {
     DateTime initialDate;
     try {
@@ -184,23 +211,19 @@ class UpdateHoursController extends GetxController {
       initialDate = DateTime.now();
     }
 
-    // Calling our custom UI dialog
     final result = await showCustomDatePicker(context, initialDate);
 
     if (result != null) {
       if (result.year == 1900) {
-        // Clear logic
         surveyDateController.text = "";
         surveyDate.value = "";
       } else {
-        // Set logic
         final formatted = DateFormat("dd/MM/yyyy").format(result);
         surveyDateController.text = formatted;
         surveyDate.value = formatted;
       }
     }
-  }
-  Future<void> submitUpdateHours() async {
+  }  Future<void> submitUpdateHours() async {
     loading.value = true;
 
     try {

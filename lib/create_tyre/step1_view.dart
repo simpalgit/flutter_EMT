@@ -202,13 +202,16 @@ class _Step1ViewState extends State<Step1View> {
                     ],
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty)
+                      if (v == null || v.trim().isEmpty) {
                         return "Current hours is required.";
+                      }
                       final parsed = double.tryParse(v);
-                      if (parsed == null)
+                      if (parsed == null) {
                         return "Enter a valid numeric value.";
-                      if (parsed < 0)
+                      }
+                      if (parsed < 0) {
                         return "Current hours cannot be negative.";
+                      }
                       return null;
                     },
                     decoration: InputDecoration(
@@ -220,15 +223,19 @@ class _Step1ViewState extends State<Step1View> {
                       suffixIcon: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: c.currentHours,
                         builder: (context, value, _) {
-                          if (value.text.isEmpty)
+                          if (value.text.isEmpty) {
                             return const SizedBox.shrink();
+                          }
                           return IconButton(
                             icon: const Icon(Icons.close),
-                            onPressed: () => c.currentHours.clear(),
+                            onPressed: () {
+                              c.currentHours.clear();
+
+                              FocusScope.of(context).requestFocus(_focusNode);
+                            },
                           );
                         },
-                      ),
-                    ),
+                      ),                    ),
                   ),
                 ),
 
@@ -259,17 +266,16 @@ class _Step1ViewState extends State<Step1View> {
   Widget _tf({
     required String label,
     TextEditingController? controller,
-    dynamic value,
+    String? value,
     bool enabled = true,
     String? Function(String?)? validator,
     VoidCallback? onTap,
   }) {
-    final TextEditingController effectiveController =
-        controller ?? TextEditingController(text: value?.toString() ?? "");
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
-        controller: effectiveController,
+        controller: controller,
+        initialValue: controller == null ? value : null,
         enabled: enabled,
         readOnly: onTap != null,
         onTap: onTap,
@@ -284,7 +290,6 @@ class _Step1ViewState extends State<Step1View> {
       ),
     );
   }
-
   // ── Selection Dialog (Status & other simple lists) ──
   Future<String?> _showSelectionDialog({
     required String label,

@@ -135,10 +135,11 @@ class CreateTyreController extends GetxController {
 
   void checkStarEnable() {
     isStarEnabled.value =
-        manufacturerId.text.trim().isNotEmpty && sizeId.text.trim().isNotEmpty;
+        manufacturerId.text.trim().isNotEmpty &&
+            sizeId.text.trim().isNotEmpty &&
+            selectedSizeId.value > 0;
     update();
   }
-
   @override
   void onInit() {
     super.onInit();
@@ -622,18 +623,24 @@ class CreateTyreController extends GetxController {
     }
   }
   // ========================== CLONE LOAD ==========================
+
   Future<void> loadTyreForClone(int tyreId) async {
     try {
       final tyre = await TyreService().cloneTyresById(tyreId);
-      // ✅ FIX: async so getTireTypes is awaited before setDropdownById
       await _assignCloneData(tyre);
+
+
+      autoValidateFields.value = true;
+      tireSerialNoError.value = "Tire serial number is required.";
+
     } catch (e) {
       print("❌ Clone Load Error $e");
     }
   }
 
+// final RxBool autoValidateFields = false.obs;
+// RxString tireSerialNoError = ''.obs;
   Future<void> _assignCloneData(viewtyre.ViewModel tyre) async {
-    // ✅ STEP 1: Load cascading lists FIRST, then set dropdowns
     filterTireSizesByManufacturer(tyre.manufacturerId!);
     await getTireTypes(tyre.sizeId!);
 
@@ -704,6 +711,7 @@ class CreateTyreController extends GetxController {
     );
 
     // ── Size (list now populated by filterTireSizesByManufacturer above) ──
+    // ── Size (list now populated by filterTireSizesByManufacturer above) ──
     setDropdownById(
       id: tyre.sizeId,
       idList: tireSizeIdList.toList(),
@@ -712,7 +720,14 @@ class CreateTyreController extends GetxController {
       selectedId: selectedSizeId,
     );
 
+    checkStarEnable();
+
     // ── Star Rating ──
+
+    // ── Star Rating ──
+    isStarEnabled.value = true; // ✅ clone mein size already set hai
+    starRatingId.text = (tyre.starRatingId ?? 0).toString();
+    starRating.value = tyre.starRatingId ?? 0;
     starRatingId.text = (tyre.starRatingId ?? 0).toString();
     starRating.value = tyre.starRatingId ?? 0;
 
