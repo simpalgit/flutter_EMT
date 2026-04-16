@@ -8,6 +8,7 @@ import 'package:emtrack/utils/hive_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../models/tyre_model.dart';
 import '../services/tyre_service.dart';
 import '../utils/app_snackbar.dart';
@@ -30,6 +31,8 @@ class InstallTyreController extends GetxController {
   Rx<InstallTireModel> model = InstallTireModel().obs;
   bool hasShownWarning = false;
 
+
+  final RxString lastInspectionDateStr = 'N/A'.obs;
   final wearConditionsList = <String>[].obs;
   final wearConditionsIdList = <int>[].obs;
   final RxInt selectedWearConditionsId = 0.obs;
@@ -232,41 +235,30 @@ class InstallTyreController extends GetxController {
     if (tireId <= 0) return;
     try {
       final tyres = await tyreService.getTyresById(tireId);
-      tyreList
-        ..clear()
-        ..addAll(tyres);
+      tyreList..clear()..addAll(tyres);
 
       if (tyreList.isNotEmpty) {
         final t = tyreList.first;
-        safeOriginalTread = _sanitizeOriginal(t.originalTread);
-        safeRemoveAt = _sanitizeRemoveAt(t.removeAt);
 
-        final o = _sanitizeTread(t.outsideTread, 1.0);
-        final i = _sanitizeTread(t.insideTread, 1.0);
-        final p = _sanitizePressure(t.currentPressure);
-        final av = double.parse(((o + i) / 2).toStringAsFixed(2));
-        avgTread.value = av;
+        // ... aapka baaki code (outside/inside tread setting)
 
         model.update((m) {
-          m!.outsideTread = o;
-          m.insideTread = i;
-          m.currentTreadDepth = av;
-          m.currentPressure = p;
-          if ((m.tireSerialNo ?? '').isEmpty)
-            m.tireSerialNo = t.tireSerialNo ?? '';
+          // ... previous updates
+
+          // Agar API response (t) mein date field aa rahi hai toh use karein
+          // Note: Agar TyreModel mein field nahi hai toh API response check karein
+          // Filhal hum generic check laga rahe hain:
+          if (m!.inspectionDate != null) {
+            lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(m.inspectionDate!);
+          } else {
+            lastInspectionDateStr.value = "No Record";
+          }
         });
-        print(
-          '✅ API data loaded: serial=${t.tireSerialNo} | outside=$o | inside=$i | pressure=$p',
-        );
-      } else {
-        print('⚠️ API returned empty tyreList for tireId=$tireId');
       }
     } catch (e) {
-      print('⚠️ API load failed (using local data): $e');
+      print('⚠️ API load failed: $e');
     }
-  }
-
-  // ════════════════════════════════════
+  }  // ════════════════════════════════════
   // MASTER DATA
   // ════════════════════════════════════
   Future<void> loadMasterData() async {

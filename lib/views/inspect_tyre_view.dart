@@ -83,10 +83,10 @@ class InspectTyreView extends StatelessWidget {
                         "Last Inspection:",
                         style: TextStyle(fontSize: 12),
                       ),
-                      const Text(
-                        "06/2/2018",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      Obx(() => Text(
+                        controller.lastInspectionDateStr.value,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      )),
                     ],
                   ),
                 ),

@@ -5,7 +5,6 @@ import 'package:emtrack/views/create_vehicle_view.dart';
 import 'package:emtrack/views/Edit_vehicle.dart';
 import 'package:emtrack/views/vehicle_view.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
 class AllVehicleListView extends StatelessWidget {
@@ -16,124 +15,80 @@ class AllVehicleListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('All Vehicles'), centerTitle: true),
+      appBar: AppBar(
+        title: const Text('All Vehicles'),
+        centerTitle: true,
+        actions: [
+          Obx(() => controller.isLoading.value
+              ? const Padding(
+            padding: EdgeInsets.all(14),
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            ),
+          )
+              : const SizedBox.shrink()),
+        ],
+      ),
       body: Column(
         children: [
-          // 🔍 SEARCH BAR
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              onChanged: (value) => controller.onSearch(value),
+              onChanged: controller.onSearch,
               decoration: InputDecoration(
-                hintText: 'Search Vehicles...',
+                hintText: 'Filter Vehicles',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
-                  icon: const Icon(Icons.filter_alt, color: Colors.red),
-                  onPressed: () => _openFilterBottomSheet(),
+                  icon: const Icon(Icons.filter_alt),
+                  onPressed: () => _openFilterBottomSheet(context),
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Colors.red, width: 2),
-                ),
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ),
-          // 📋 LIST
           Expanded(
             child: Obx(() {
-              // 🔴 NO DATA CASE
-              if (controller.filteredList.isEmpty &&
-                  controller.isFilterApplied.value) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.search_off, size: 50, color: Colors.red),
-                      SizedBox(height: 8),
-                      Text('No data available'),
-                    ],
-                  ),
-                );
+              if (controller.filteredList.isEmpty && controller.isLoading.value) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (controller.filteredList.isEmpty) {
+                return const Center(child: Text('No data available'));
               }
               return RefreshIndicator(
-                onRefresh: () async => controller.refreshVehicles(),
+                onRefresh: controller.refreshVehicles,
                 child: ListView.builder(
                   itemCount: controller.filteredList.length,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  itemBuilder: (context, index) {
-                    final vehicle = controller.filteredList[index];
-                    return _vehicleCard(vehicle);
-                  },
+                  itemBuilder: (context, index) =>
+                      _vehicleCard(controller.filteredList[index]),
                 ),
               );
             }),
           ),
         ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: Material(
-        color: Colors.transparent,
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => Get.to(() => CreateVehicleView()),
-          borderRadius: BorderRadius.circular(24),
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-            child: SvgPicture.asset(
-              'assets/svgImage/CreateVehicle.svg',
-              height: 46,
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Get.to(() => CreateVehicleView()),
+        backgroundColor: Colors.red,
+        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }
 
-  Widget _buildVehicleImage() {
-    return Image.asset(
-      'assets/images/IMG_Default.png',
-      height: 70,
-      width: 70,
-      fit: BoxFit.contain,
-    );
-  }
-
-  // =========================================================
-  // ✅ FIX: Tire count properly get karo
-  // Priority: tireCount field > axleConfig calculation > 'N/A'
-  // =========================================================
-  String _getTireCount(dynamic vehicle) {
-    // Priority 1: Direct tireCount field available hai aur > 0 hai
-    if (vehicle.tireCount != null && vehicle.tireCount > 0) {
-      return vehicle.tireCount.toString();
-    }
-
-    // Priority 2: axleConfig se calculate karo
-    final count = calculateTireCount(vehicle.axleConfig);
-    if (count > 0) return count.toString();
-
-    // Priority 3: Kuch nahi mila — N/A dikhao, 0 nahi
-    return 'N/A';
-  }
-
-  // 🚘 VEHICLE CARD
-  Widget _vehicleCard(vehicle) {
+  Widget _vehicleCard(dynamic vehicle) {
     return GestureDetector(
       onTap: () => _openActionBottomSheet(vehicle),
       child: Card(
-        color: Colors.red.shade50.withValues(alpha: 0.8),
+        color: Colors.red.shade50.withOpacity(0.8),
         elevation: 4,
         margin: const EdgeInsets.all(10),
         shape: RoundedRectangleBorder(
-          side: const BorderSide(
-            color: Colors.red,
-            width: 1,
-          ),
+          side: const BorderSide(color: Colors.red, width: 1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -145,88 +100,35 @@ class AllVehicleListView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         '#${vehicle.vehicleNumber ?? ''}',
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
-                          fontSize: 20,
-                        ),
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red,
+                            fontSize: 20),
                       ),
-                      Row(
-                        children: [
-                          Text("Make: ${vehicle.manufacturerName ?? ''} "),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const Text("Model: "),
-                          Text(
-                            vehicle.modelName ?? "",
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const Text("Axel: "),
-                          Text(
-                            formatAxleConfig(vehicle.axleConfig),
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Text("Tires: "),
-                          // ✅ FIX: _getTireCount() helper use karo
-                          Text(
-                            _getTireCount(vehicle),
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
+                      Text("Make: ${vehicle.manufacturerName ?? '--'}"),
+                      Text("Model: ${vehicle.modelName ?? '--'}",
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text(
+                          "Axel: ${formatAxleConfig(vehicle.axleConfig ?? '')}"),
                     ],
                   ),
                   Image.network(
                     Uri.encodeFull(vehicle.assetNumber ?? ""),
                     height: 40,
-                    fit: BoxFit.fill,
-                    errorBuilder: (context, error, stackTrace) {
-                      return _buildVehicleImage();
-                    },
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return const SizedBox(
-                        height: 40,
-                        width: 40,
-                        child: Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      );
-                    },
+                    errorBuilder: (c, e, s) => Image.asset(
+                        'assets/images/IMG_Default.png',
+                        height: 40),
                   ),
                 ],
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: Text(
-                  vehicle.typeName ?? "",
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                child: Text(vehicle.typeName ?? "--",
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -235,83 +137,42 @@ class AllVehicleListView extends StatelessWidget {
     );
   }
 
-  String formatAxleConfig(String? value) {
-    if (value == null || value.isEmpty) return '';
-    String result = value.replaceAll(RegExp(r'\s*\(.*?\)'), '');
-    result = result.replaceAll('Axles', 'Axle');
-    return result.trim();
+  String formatAxleConfig(String value) {
+    if (value.isEmpty) return '--';
+    return value
+        .replaceAll(RegExp(r'\s*\(.*?\)'), '')
+        .replaceAll('Axles', 'Axle')
+        .trim();
   }
 
-  int calculateTireCount(String? axleConfig) {
-    if (axleConfig == null || axleConfig.isEmpty) return 0;
-
-    final config = axleConfig;
-
-    final RegExp regex = RegExp(r'(\d+)\s*Tires?');
-    final match = regex.firstMatch(config);
-
-    if (match != null) {
-      return int.tryParse(match.group(1) ?? '0') ?? 0;
-    }
-
-    final axleMatch = RegExp(r'(\d+)\s*Axle').firstMatch(config);
-    if (axleMatch != null) {
-      final axleCount = int.tryParse(axleMatch.group(1) ?? '0') ?? 0;
-      return axleCount * 2;
-    }
-
-    return 0;
-  }
-
-  // CARD ACTION BOTTOM SHEET
   void _openActionBottomSheet(dynamic vehicle) {
     Get.bottomSheet(
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            title: Center(
-              child: InkWell(
-                onTap: () {
-                  Get.to(
-                        () => VehicleInspeView(),
-                    arguments: vehicle.vehicleId,
-                  );
-                },
-                child: const Text('Inspect', style: TextStyle(color: Colors.red)),
-              ),
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            title: Center(
-              child: InkWell(
-                onTap: () {
-                  Get.to(() => VehicleView(), arguments: vehicle.vehicleId);
-                },
-                child: const Text('View', style: TextStyle(color: Colors.red)),
-              ),
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            onTap: () {
-              Get.to(() => UpdateVehicleView(), arguments: vehicle.vehicleId);
-            },
-            title: const Center(
-              child: Text('Edit', style: TextStyle(color: Colors.red)),
-            ),
-          ),
-        ],
-      ),
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      Container(
+        color: Colors.white,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+                title: const Center(child: Text('Inspect')),
+                onTap: () => Get.to(() => VehicleInspeView(),
+                    arguments: vehicle.vehicleId)),
+            const Divider(),
+            ListTile(
+                title: const Center(child: Text('View')),
+                onTap: () =>
+                    Get.to(() => VehicleView(), arguments: vehicle.vehicleId)),
+            const Divider(),
+            ListTile(
+                title: const Center(child: Text('Edit')),
+                onTap: () => Get.to(() => UpdateVehicleView(),
+                    arguments: vehicle.vehicleId)),
+          ],
+        ),
       ),
     );
   }
 
-  void _openFilterBottomSheet() {
+  void _openFilterBottomSheet(BuildContext context) {
     Get.bottomSheet(
       Padding(
         padding: const EdgeInsets.all(16),
@@ -325,63 +186,90 @@ class AllVehicleListView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            /// 🔽 TYPE DROPDOWN (Dynamic)
-            _buildFilterLabel("Type:"),
             Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedType.value.isEmpty ? null : controller.selectedType.value,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
-              items: controller.typeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (value) => controller.selectedType.value = value ?? '',
-            )),
-
-            const SizedBox(height: 12),
-
-            /// 🔽 MAKE DROPDOWN (Dynamic)
-            _buildFilterLabel("Make:"),
-            Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedMake.value.isEmpty ? null : controller.selectedMake.value,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
-              items: controller.makeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (value) => controller.selectedMake.value = value ?? '',
-            )),
-
-            const SizedBox(height: 12),
-
-            /// 🔽 MODEL DROPDOWN (Dynamic)
-            _buildFilterLabel("Model:"),
-            Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedModel.value.isEmpty ? null : controller.selectedModel.value,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
-              items: controller.modelList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (value) => controller.selectedModel.value = value ?? '',
-            )),
-
-            const SizedBox(height: 24),
-
-            /// 🚀 APPLY BUTTON
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                minimumSize: const Size(double.infinity, 45),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              initialValue: controller.selectedType.value.isEmpty
+                  ? null
+                  : controller.selectedType.value,
+              decoration: const InputDecoration(
+                labelText: 'Type',
+                border: OutlineInputBorder(),
               ),
-              onPressed: () {
+              items: controller.typeList
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: (value) =>
+              controller.selectedType.value = value ?? '',
+            )),
+
+            const SizedBox(height: 12),
+
+            Obx(() => DropdownButtonFormField<String>(
+              initialValue: controller.selectedMake.value.isEmpty
+                  ? null
+                  : controller.selectedMake.value,
+              decoration: const InputDecoration(
+                labelText: 'Make',
+                border: OutlineInputBorder(),
+              ),
+              items: controller.makeList
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: (value) =>
+              controller.selectedMake.value = value ?? '',
+            )),
+
+            const SizedBox(height: 12),
+
+            Obx(() => DropdownButtonFormField<String>(
+              value: controller.selectedModel.value.isEmpty
+                  ? null
+                  : controller.selectedModel.value,
+              decoration: const InputDecoration(
+                labelText: 'Model',
+                border: OutlineInputBorder(),
+              ),
+              items: controller.modelList
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
+              onChanged: (value) =>
+              controller.selectedModel.value = value ?? '',
+            )),
+
+            const SizedBox(height: 20),
+
+            InkWell(
+              onTap: () {
                 controller.applyFilter();
                 Get.back();
               },
-              child: const Text('Apply Filters', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: AppColors.buttonDanger,
+                ),
+                child: const Center(
+                  child: Text(
+                    'Apply Filters',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
             ),
 
-            const SizedBox(height: 8),
-
-            /// ❌ CLEAR/CANCEL BUTTON
             Center(
               child: TextButton(
                 onPressed: () {
                   controller.clearFilter();
                   Get.back();
                 },
-                child: const Text('Clear All Filters', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(
+                      color: AppColors.buttonDanger,
+                      fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],
@@ -389,13 +277,9 @@ class AllVehicleListView extends StatelessWidget {
       ),
       backgroundColor: Colors.white,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
     );
   }
-
-  Widget _buildFilterLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
-    );
-  }}
+}

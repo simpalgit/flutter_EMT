@@ -9,6 +9,7 @@ import 'package:emtrack/views/remove_tyre_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 class InspectTyreController extends GetxController {
   final InspectTyreService service = InspectTyreService();
@@ -32,6 +33,7 @@ class InspectTyreController extends GetxController {
 
   Rx<InspectTyreModel> model = InspectTyreModel().obs;
   Rx<TyreModel?> tyre = Rx<TyreModel?>(null);
+  final RxString lastInspectionDateStr = 'N/A'.obs;
 
   // =========================================================
   // INIT
@@ -84,6 +86,18 @@ class InspectTyreController extends GetxController {
   // LOAD TIRE DATA
   // =========================================================
   Future<void> loadTireData() async {
+    if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
+      try {
+        DateTime parsedDate = DateTime.parse(tire.inspectionDate!);
+        lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(parsedDate);
+      } catch (e) {
+        lastInspectionDateStr.value = tire.inspectionDate!;
+        print("❌ Date parse error: $e");
+      }
+    } else {
+      lastInspectionDateStr.value = "No Previous Record";
+    }
+
     if (tire.tireId != null && tire.tireId! > 0) {
       try {
         final data = await service.getTireById(tire.tireId!);
@@ -91,7 +105,7 @@ class InspectTyreController extends GetxController {
         selectedCasingConditionId.value = model.value.casingConditionId ?? 0;
         selectedWearConditionsId.value  = model.value.wearConditionId   ?? 0;
       } catch (e) {
-        print("❌ API fallback: $e");
+        print("❌ API data load failed (using local fallback): $e");
       }
     }
 
@@ -112,9 +126,14 @@ class InspectTyreController extends GetxController {
       m.originalTread  = m.originalTread ?? tire.originalTread;
       m.removeAt       = m.removeAt      ?? tire.removeAt;
       m.comments       = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
+
+      m.averageTread = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);
+
+      if (tire.inspectionDate != null) {
+        m.inspectionDate = tire.inspectionDate as DateTime?;
+      }
     });
   }
-
   // =========================================================
   // COUNTERS
   // =========================================================
