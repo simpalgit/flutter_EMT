@@ -7,6 +7,8 @@ import 'package:get/get.dart';
 import '../create_tyre/tyre_rotation_controller.dart';
 import '../models/tyre_data.dart';
 import '../models/tyre_drag_data.dart';
+import '../utils/app_snackbar.dart';
+import '../inspection/vehicle_inspe_controller.dart';
 
 class RotateTyresView extends StatefulWidget {
   const RotateTyresView({super.key});
@@ -65,15 +67,9 @@ class _RotateTyresViewState extends State<RotateTyresView> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: VehicleDiagramRotateTyres(),
-                  ),
+                  Expanded(flex: 3, child: VehicleDiagramRotateTyres()),
                   const SizedBox(width: 12),
-                  SizedBox(
-                    width: 100,
-                    child: _centerBuffer(),
-                  ),
+                  SizedBox(width: 100, child: _centerBuffer()),
                 ],
               ),
 
@@ -235,33 +231,27 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           ),
           child: tyre != null
               ? Draggable<TyreDragData>(
-            data: TyreDragData(
-              diagramIndex: -1,
-              slotIndex: -1,
-            ),
-            feedback: Material(
-              color: Colors.transparent,
-              child: _bufferTyreUI(tyre, dragging: true),
-            ),
-            child: _bufferTyreUI(tyre),
-          )
+                  data: TyreDragData(diagramIndex: -1, slotIndex: -1),
+                  feedback: Material(
+                    color: Colors.transparent,
+                    child: _bufferTyreUI(tyre, dragging: true),
+                  ),
+                  child: _bufferTyreUI(tyre),
+                )
               : Text.rich(
-            TextSpan(
-              text: "Rotate \n",
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.black,
-              ),
-              children: const [
-                TextSpan(
-                  text: "Tire\n",
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  TextSpan(
+                    text: "Rotate \n",
+                    style: const TextStyle(fontSize: 14, color: Colors.black),
+                    children: const [
+                      TextSpan(
+                        text: "Tire\n",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      TextSpan(text: "Position"),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                TextSpan(text: "Position"),
-              ],
-            ),
-            textAlign: TextAlign.center,
-          ),
         );
       },
     );
@@ -313,12 +303,15 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text('P   ${d.p}',
-                    style: const TextStyle(color: Colors.white)),
-                Text('To  ${d.to}',
-                    style: const TextStyle(color: Colors.white)),
-                Text('Ti  ${d.ti}',
-                    style: const TextStyle(color: Colors.white)),
+                Text('P   ${d.p}', style: const TextStyle(color: Colors.white)),
+                Text(
+                  'To  ${d.to}',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                Text(
+                  'Ti  ${d.ti}',
+                  style: const TextStyle(color: Colors.white),
+                ),
               ],
             ),
           ),

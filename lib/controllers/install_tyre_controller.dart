@@ -413,10 +413,9 @@ class InstallTyreController extends GetxController {
       Get.back();
 
       AppSnackbar.success(
-        'Tire with Serial No: $tireSerialNo \nInstalled successfully on Vehicle at $wheelPos',
-        title: 'Tire Installed Successfully.',
+        'Tire with serial no: $tireSerialNo installed successfully on Vehicle $vehicleNumber',
+        title: 'Tire Installed Successfully',
       );
-
     } catch (e) {
       Get.snackbar(
         'Error',
@@ -428,6 +427,7 @@ class InstallTyreController extends GetxController {
       isSubmitting.value = false;
     }
   }
+
   void _updateDiagram({
     required InstallTireModel m,
     required TyreModel? tyreData,

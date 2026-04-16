@@ -243,7 +243,7 @@ class _Step2ViewState extends State<Step2View> {
                                             style: TextStyle(
                                               color: isSelected
                                                   ? Colors.red
-                                                  : Colors.red,
+                                                  : Colors.black,
                                             ),
                                           ),
                                           trailing: isSelected
@@ -363,7 +363,7 @@ class _Step2ViewState extends State<Step2View> {
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   TextEditingController searchController =
-                  TextEditingController();
+                      TextEditingController();
                   String? selectedValue = controller.text.isEmpty
                       ? null
                       : controller.text;
@@ -396,13 +396,13 @@ class _Step2ViewState extends State<Step2View> {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                        .where(
-                                          (item) =>
-                                          item.toLowerCase().contains(
-                                            value.toLowerCase(),
-                                          ),
-                                    )
-                                        .toList();
+                                              .where(
+                                                (item) =>
+                                                    item.toLowerCase().contains(
+                                                      value.toLowerCase(),
+                                                    ),
+                                              )
+                                              .toList();
                                   });
                                 },
                               ),
@@ -413,37 +413,37 @@ class _Step2ViewState extends State<Step2View> {
                               child: filteredList.isEmpty
                                   ? const Center(child: Text("No data found"))
                                   : ListView.separated(
-                                itemCount: filteredList.length,
-                                separatorBuilder: (_, __) =>
-                                const Divider(height: 1),
-                                itemBuilder: (context, index) {
-                                  final item = filteredList[index];
-                                  final isSelected =
-                                      selectedValue == item;
+                                      itemCount: filteredList.length,
+                                      separatorBuilder: (_, __) =>
+                                          const Divider(height: 1),
+                                      itemBuilder: (context, index) {
+                                        final item = filteredList[index];
+                                        final isSelected =
+                                            selectedValue == item;
 
-                                  return ListTile(
-                                    title: Text(
-                                      item,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? Colors.red
-                                            : Colors.red,
-                                      ),
+                                        return ListTile(
+                                          title: Text(
+                                            item,
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.red
+                                                  : Colors.black,
+                                            ),
+                                          ),
+                                          trailing: isSelected
+                                              ? const Icon(
+                                                  Icons.check,
+                                                  color: Colors.red,
+                                                )
+                                              : null,
+                                          onTap: () {
+                                            setState(() {
+                                              selectedValue = item;
+                                            });
+                                          },
+                                        );
+                                      },
                                     ),
-                                    trailing: isSelected
-                                        ? const Icon(
-                                      Icons.check,
-                                      color: Colors.red,
-                                    )
-                                        : null,
-                                    onTap: () {
-                                      setState(() {
-                                        selectedValue = item;
-                                      });
-                                    },
-                                  );
-                                },
-                              ),
                             ),
 
                             /// 🔹 BOTTOM ACTIONS
@@ -492,7 +492,10 @@ class _Step2ViewState extends State<Step2View> {
                                             selectedId.value = idList[index];
                                             // ✅ Trigger cascade callback
                                             if (onChanged != null) {
-                                              onChanged(idList[index], selectedValue!);
+                                              onChanged(
+                                                idList[index],
+                                                selectedValue!,
+                                              );
                                             }
                                           }
                                         }
@@ -661,6 +664,7 @@ class _Step2ViewState extends State<Step2View> {
       ),
     );
   }
+
   // ===================================================================
   Widget _dropdownTF({
     required String hintText,
