@@ -48,7 +48,7 @@ class AuthController extends GetxController {
       }
 
       await SecureStorage.saveUserName(username);
-      await SecureStorage.saveToken('logged_in');
+      await SecureStorage.saveToken(loggedUser.token ?? 'logged_in');
       await getUserProfile();
 
       Get.offAllNamed(AppPages.DOWNLOAD);

@@ -21,69 +21,86 @@ class CreateVehicleView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Create New Vehicle',
-          style: TextStyle(color: AppColors.textWhite, fontSize: 18),
+    // ✅ Yahan Theme add ki hai taaki har ek field ka color RED ho jaye focus par
+    return Theme(
+      data: Theme.of(context).copyWith(
+        primaryColor: Colors.red,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
+        textSelectionTheme: const TextSelectionThemeData(cursorColor: Colors.red),
+        inputDecorationTheme: const InputDecorationTheme(
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 2),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.grey),
+          ),
+          border: OutlineInputBorder(),
         ),
-        centerTitle: true,
-        backgroundColor: AppColors.primary,
-        iconTheme: IconThemeData(color: AppColors.textWhite),
       ),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Create New Vehicle',
+            style: TextStyle(color: AppColors.textWhite, fontSize: 18),
+          ),
+          centerTitle: true,
+          backgroundColor: AppColors.primary,
+          iconTheme: IconThemeData(color: AppColors.textWhite),
+        ),
 
-      ///  MASTER DATA LOADING STATE
-      body: Obx(() {
-        // ─── MASTER DATA LOADING ───
-        if (vc.isLoadingMasterData.value) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircularProgressIndicator(color: AppColors.primary),
-                const SizedBox(height: 16),
-                const Text(
-                  "Loading master data...",
-                  style: TextStyle(fontSize: 14, color: Colors.grey),
-                ),
-              ],
-            ),
-          );
-        }
+        ///  MASTER DATA LOADING STATE
+        body: Obx(() {
+          // ─── MASTER DATA LOADING ───
+          if (vc.isLoadingMasterData.value) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: AppColors.primary),
+                  const SizedBox(height: 16),
+                  const Text(
+                    "Loading master data...",
+                    style: TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+                ],
+              ),
+            );
+          }
 
-        // ─── SUBMIT LOADING OVERLAY ───
-        return Stack(
-          children: [
-            _buildForm(context),
+          // ─── SUBMIT LOADING OVERLAY ───
+          return Stack(
+            children: [
+              _buildForm(context),
 
-            if (vc.isSubmitting.value)
-              Container(
-                color: Colors.black.withOpacity(0.4),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 32, vertical: 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(color: AppColors.primary),
-                        const SizedBox(height: 16),
-                        const Text(
-                          "Creating vehicle...",
-                          style: TextStyle(fontSize: 14),
-                        ),
-                      ],
+              if (vc.isSubmitting.value)
+                Container(
+                  color: Colors.black.withOpacity(0.4),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 32, vertical: 24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: AppColors.primary),
+                          const SizedBox(height: 16),
+                          const Text(
+                            "Creating vehicle...",
+                            style: TextStyle(fontSize: 14),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        );
-      }),
+            ],
+          );
+        }),
+      ),
     );
   }
 
@@ -152,7 +169,7 @@ class CreateVehicleView extends StatelessWidget {
                   ),
                   child: ListTile(
                     title: Text(vc.trackingMethodText.value),
-                    trailing: const Icon(Icons.arrow_drop_down),
+                    trailing: const Icon(Icons.arrow_drop_down, color: Colors.red),
                     onTap: () {
                       Get.defaultDialog(
                         title: "Tracking Method",
@@ -753,7 +770,7 @@ class CreateVehicleView extends StatelessWidget {
         border: const OutlineInputBorder(),
         suffixIcon: enabled
             ? IconButton(
-          icon: const Icon(Icons.arrow_drop_down),
+          icon: const Icon(Icons.arrow_drop_down, color: Colors.red),
           onPressed: onTap,
         )
             : null,
@@ -771,16 +788,17 @@ class CreateVehicleView extends StatelessWidget {
     final RxList<String> filteredList = <String>[].obs;
     final TextEditingController searchCtrl = TextEditingController();
 
+    // ✅ Isko .obs banaya taaki click karte hi UI update ho (No Delay)
+    final RxString tempSelected = selectedValue.value.obs;
+
     filteredList.assignAll(items);
 
     Get.dialog(
       Scaffold(
         appBar: AppBar(
-          title: Text(title),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Get.back(),
-          ),
+          title: Text(title, style: const TextStyle(color: Colors.white)),
+          backgroundColor: Colors.black,
+          automaticallyImplyLeading: false,
         ),
         body: Column(
           children: [
@@ -790,69 +808,80 @@ class CreateVehicleView extends StatelessWidget {
                 controller: searchCtrl,
                 decoration: const InputDecoration(
                   hintText: 'Search...',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.search, color: Colors.red),
                 ),
                 onChanged: (v) {
                   filteredList.value = items
-                      .where((e) =>
-                      e.toLowerCase().contains(v.toLowerCase()))
+                      .where((e) => e.toLowerCase().contains(v.toLowerCase()))
                       .toList();
                 },
               ),
             ),
             Expanded(
-              child: Obx(
-                    () => filteredList.isEmpty
-                    ? const Center(
-                  child: Text("No data available",
-                      style: TextStyle(color: Colors.grey)),
-                )
-                    : ListView.builder(
+              child: Obx(() {
+                // ✅ Ab Obx tempSelected aur filteredList dono ko listen kar raha hai
+                if (filteredList.isEmpty) return const Center(child: Text("No data available"));
+                return ListView.builder(
                   itemCount: filteredList.length,
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
-                    final isSelected = item == selectedValue.value;
-                    return ListTile(
-                      title: Row(
-                        children: [
-                          Text(item,
-                              style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.red
-                                      : Colors.black)),
-                          const Spacer(),
-                          if (isSelected)
-                            const Icon(Icons.check,
-                                color: Colors.red, size: 20),
-                        ],
-                      ),
-                      onTap: () {
-                        selectedValue.value = item;
-                        onSelect(item);
-                        Get.back();
-                      },
-                    );
+                    return Obx(() {
+                      final isSelected = item == tempSelected.value;
+                      return ListTile(
+                        title: Text(
+                          item,
+                          style: TextStyle(
+                            color: isSelected ? Colors.red : Colors.black,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(Icons.check, color: Colors.red)
+                            : null,
+                        onTap: () {
+                          // ✅ Instant selection without delay
+                          tempSelected.value = item;
+                        },
+                      );
+                    });
                   },
-                ),
-              ),
+                );
+              }),
             ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  style: ButtonStyle(
-                    side: WidgetStateProperty.all(
-                        const BorderSide(color: Colors.red, width: 2)),
-                    shape: WidgetStateProperty.all(
-                        RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8))),
+
+            // ─── BOTTOM BUTTONS (CANCEL & OK) ───
+            Container(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: Colors.grey.shade300)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(),
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                      child: const Text('Cancel', style: TextStyle(color: Colors.red, fontSize: 16)),
+                    ),
                   ),
-                  onPressed: () => Get.back(),
-                  child: const Text('Cancel',
-                      style: TextStyle(color: Colors.red)),
-                ),
+                  Container(width: 1, height: 50, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        if (tempSelected.value.isNotEmpty) {
+                          // ✅ OK dabane par hi main value update hogi
+                          selectedValue.value = tempSelected.value;
+                          onSelect(tempSelected.value);
+                          Get.back();
+                        }
+                      },
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                      child: const Text(
+                        'OK',
+                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -860,8 +889,7 @@ class CreateVehicleView extends StatelessWidget {
       ),
       barrierDismissible: false,
     );
-  }
-}
+  }}
 
 ////=====================================
 class AxleTyreLayout extends StatelessWidget {
@@ -962,6 +990,7 @@ class _TyreBox extends StatelessWidget {
   const _TyreBox();
 
   @override
+
   Widget build(BuildContext context) {
     return Container(
       width: 90,

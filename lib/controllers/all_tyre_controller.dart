@@ -34,6 +34,7 @@ class AllTyreController extends GetxController
     'Retread',
   ];
 
+  // ✅ Fix: currentTab getter
   String get currentTab => tabs[tabController?.index ?? 0];
 
   @override
@@ -135,76 +136,49 @@ class AllTyreController extends GetxController
     }
   }
 
-  // ✅ FIXED TAB FILTER
+  // TAB FILTER
   void _applyTabFilter(String tab) {
-    final String selectedTab = tab.toLowerCase().trim();
-
-    if (selectedTab == 'all') {
-      // All tyres dikhao
+    if (tab.toLowerCase() == 'all') {
       visibleTyres.assignAll(allTyres);
-    } else if (selectedTab == 'installed') {
-      // ✅ Sirf wahi tyre jinka dispositionName ya tireStatusName 'installed' ho
+      print("All tab: ${visibleTyres.length} tires total");
+    } else if (tab.toLowerCase() == 'installed') {
       visibleTyres.assignAll(
         allTyres.where((t) {
-          final String disposition =
-          (t.dispositionName ?? '').toLowerCase().trim();
-          final String status =
-          (t.tireStatusName ?? '').toLowerCase().trim();
-
-          // Debug ke liye — baad mein hata sakte ho
-          print(
-              "🔍 Tyre: ${t.tireSerialNo} | disposition: $disposition | status: $status");
-
-          return disposition.contains('install') ||
-              status.contains('install');
+          return (t.vehicleId != null && t.vehicleId! > 0) ||
+              (t.vehicleNumber != null && t.vehicleNumber!.isNotEmpty) ||
+              (t.wheelPosition != null && t.wheelPosition!.isNotEmpty);
         }).toList(),
       );
-    } else if (selectedTab == 'on hold') {
-      // "On Hold" tab ke liye space wala match
-      visibleTyres.assignAll(
-        allTyres.where((t) {
-          final String disposition =
-          (t.dispositionName ?? '').toLowerCase().trim();
-          return disposition == 'on hold' || disposition.contains('hold');
-        }).toList(),
-      );
+      print("Installed tab: ${visibleTyres.length} tires installed on vehicles");
     } else {
-      // Inventory, Scrap, Repair, Retread — dispositionName se exact match
       visibleTyres.assignAll(
         allTyres.where((t) {
-          final String tyreDisposition =
-          (t.dispositionName ?? '').toLowerCase().trim();
-
-          // Naye tyre jinka dispositionName empty ho, unhe Inventory mein dikhao
-          if (selectedTab == 'inventory' && tyreDisposition.isEmpty) {
-            return true;
-          }
-
-          return tyreDisposition == selectedTab;
+          final apiValue = (t.dispositionName ?? '').toLowerCase().trim();
+          return apiValue == tab.toLowerCase().trim();
         }).toList(),
       );
+      print("${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'");
     }
-
-    visibleTyres.refresh();
   }
 
   // SEARCH
   void onSearch(String value) {
     searchText.value = value;
+
     if (value.trim().isEmpty) {
       _applyTabFilter(tabs[tabController!.index]);
       return;
     }
 
-    final query = value.toLowerCase().trim();
+    final query = value.toLowerCase();
     visibleTyres.assignAll(
       allTyres.where((t) {
         return (t.tireSerialNo ?? '').toLowerCase().contains(query) ||
-            (t.brandNo ?? '').toLowerCase().contains(query) ||
-            (t.vehicleNumber ?? '').toLowerCase().contains(query);
+            (t.sizeName ?? '').toLowerCase().contains(query) ||
+            (t.vehicleNumber ?? '').toLowerCase().contains(query) ||
+            (t.manufacturerName ?? '').toLowerCase().contains(query);
       }).toList(),
     );
-    visibleTyres.refresh();
   }
 
   // REFRESH
@@ -223,6 +197,7 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // ✅ Fix: currentTab getter use ho raha hai
             if (currentTab.toLowerCase() != 'all')
               ListTile(
                 title: const Center(child: Text('Inspect')),

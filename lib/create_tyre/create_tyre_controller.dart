@@ -68,6 +68,12 @@ class CreateTyreController extends GetxController {
   // STEP 4
   final fillTypeList = <String>[].obs;
 
+  // ✅ Helper function to remove .0
+  String formatNum(num? v) {
+    if (v == null) return "0";
+    return v % 1 == 0 ? v.toInt().toString() : v.toString();
+  }
+
   void setStatusList(List<String> list) {
     statusList.assignAll(list);
     if (statusList.isNotEmpty) {
@@ -229,7 +235,7 @@ class CreateTyreController extends GetxController {
     double f = double.tryParse(warrantyAdjustment.text) ?? 0;
     double g = double.tryParse(costAdjustment.text) ?? 0;
     double h = double.tryParse(soldAmount.text) ?? 0;
-    netCost.text = (a - b + c + d + e + f - g - h).toStringAsFixed(2);
+    netCost.text = formatNum(a - b + c + d + e + f - g - h);
   }
 
   Future<void> bindToModel() async {
@@ -660,7 +666,9 @@ class CreateTyreController extends GetxController {
     evaluationNo.text = tyre.evaluationNo ?? '';
     lotNo.text = tyre.lotNo ?? '';
     poNo.text = tyre.poNo ?? '';
-    currentHours.text = tyre.currentHours?.toString() ?? '0';
+
+    // ✅ Apply Numeric Formatting to currentHours
+    currentHours.text = formatNum(tyre.currentHours);
 
     // ── Registered Date from clone source ──
     final dt = DateTime.parse(tyre.registeredDate.toString());
@@ -711,7 +719,6 @@ class CreateTyreController extends GetxController {
     );
 
     // ── Size (list now populated by filterTireSizesByManufacturer above) ──
-    // ── Size (list now populated by filterTireSizesByManufacturer above) ──
     setDropdownById(
       id: tyre.sizeId,
       idList: tireSizeIdList.toList(),
@@ -723,11 +730,7 @@ class CreateTyreController extends GetxController {
     checkStarEnable();
 
     // ── Star Rating ──
-
-    // ── Star Rating ──
     isStarEnabled.value = true; // ✅ clone mein size already set hai
-    starRatingId.text = (tyre.starRatingId ?? 0).toString();
-    starRating.value = tyre.starRatingId ?? 0;
     starRatingId.text = (tyre.starRatingId ?? 0).toString();
     starRating.value = tyre.starRatingId ?? 0;
 
@@ -776,18 +779,16 @@ class CreateTyreController extends GetxController {
       selectedId: selectedTypeId,
     );
 
-    // ── Step 3 ──
-    originalTread.text = tyre.originalTread?.toString() ?? '0';
-    purchasedTread.text = tyre.purchasedTread?.toString() ?? '0';
-    removeAt.text = tyre.removeAt?.toString() ?? '0';
-    outsideTread.text = tyre.outsideTread?.toString() ?? '0';
-    insideTread.text = tyre.insideTread?.toString() ?? '0';
+    // ✅ Step 3 Numeric Formatting
+    originalTread.text = formatNum(tyre.originalTread);
+    purchasedTread.text = formatNum(tyre.purchasedTread);
+    removeAt.text = formatNum(tyre.removeAt);
+    outsideTread.text = formatNum(tyre.outsideTread);
+    insideTread.text = formatNum(tyre.insideTread);
 
-    // ── Step 4 ──
-    purchaseCost.text = tyre.purchaseCost?.toString() ?? '0';
-    casingValue.text = tyre.casingValue?.toString() ?? '0';
-
-    // ✅ FIX: selectedFillTypeId is now RxInt
+    // ✅ Step 4 Numeric Formatting
+    purchaseCost.text = formatNum(tyre.purchaseCost);
+    casingValue.text = formatNum(tyre.casingValue);
     setDropdownById(
       id: tyre.fillTypeId,
       idList: fillTypeIdList.toList(),
@@ -796,13 +797,13 @@ class CreateTyreController extends GetxController {
       selectedId: selectedFillTypeId,
     );
 
-    fillCost.text = tyre.fillCost?.toString() ?? '0';
-    repairCost.text = tyre.repairCost?.toString() ?? '0';
-    retreadCost.text = tyre.retreadCost?.toString() ?? '0';
-    warrantyAdjustment.text = tyre.warrantyAdjustment?.toString() ?? '0';
-    costAdjustment.text = tyre.costAdjustment?.toString() ?? '0';
-    soldAmount.text = tyre.soldAmount?.toString() ?? '0';
-    netCost.text = tyre.netCost?.toString() ?? '0';
+    fillCost.text = formatNum(tyre.fillCost);
+    repairCost.text = formatNum(tyre.repairCost);
+    retreadCost.text = formatNum(tyre.retreadCost);
+    warrantyAdjustment.text = formatNum(tyre.warrantyAdjustment);
+    costAdjustment.text = formatNum(tyre.costAdjustment);
+    soldAmount.text = formatNum(tyre.soldAmount);
+    netCost.text = formatNum(tyre.netCost);
 
     update();
   }

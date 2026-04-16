@@ -186,15 +186,21 @@ class _TyreViewState extends State<TyreView> {
       return "${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}";
     }
 
-    // ✅ FIX: brandNo null/empty check
-    String brandNoDisplay =
-    (tyre.brandNo == null || tyre.brandNo!.isEmpty) ? '-' : tyre.brandNo!;
+    String brandNoDisplay = "-";
+    if (tyre.brandNo != null) {
+      String val = tyre.brandNo.toString().trim();
+      if (val != "" && val != "0" && val != "null") {
+        brandNoDisplay = val;
+      }
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         _row("Tire Serial Number", tyre.tireSerialNo ?? '-'),
-        _row("Brand Number", brandNoDisplay), // ✅ FIXED
+
+        _row("Brand Number", brandNoDisplay),
+
         _row("Registered Date", fmtDate(tyre.registeredDate)),
         _row("Evaluation Number", tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
@@ -246,13 +252,14 @@ class _TyreViewState extends State<TyreView> {
             fallbackName: tyre.typeName,
           ),
         ),
+
         _row(
           "Star Rating",
-          controller.getStarRatingName(
-            tyre.starRatingId ?? 0,
-            fallbackName: tyre.ratingName,
-          ),
+          (tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5)
+              ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1]
+              : (tyre.ratingName ?? "-"),
         ),
+
         _row(
           "Ind. Code",
           controller.getIndCodeName(tyre.indCodeId ?? 0),
@@ -275,7 +282,6 @@ class _TyreViewState extends State<TyreView> {
       ],
     );
   }
-
   Widget _treadDepthTab(TyreViewModel tyre) {
     String worn(double? tread) {
       final orig = tyre.originalTread ?? 0;

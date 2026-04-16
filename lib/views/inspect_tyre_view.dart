@@ -204,20 +204,114 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                Wrap(
-                  spacing: 8,
-                  children: m.images
-                      .map(
-                        (e) => Image.file(
-                      File(e),
-                      width: 70,
-                      height: 70,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                      .toList(),
-                ),
+                if (m.images.isNotEmpty) ...[
+                  const SizedBox(height: 12),
 
+                  SizedBox(
+                    height: 160,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: m.images.length,
+                      itemBuilder: (_, i) {
+                        final img = m.images[i];
+
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: Colors.red, width: 2),
+                                  borderRadius: BorderRadius.circular(14),
+                                  color: Colors.white,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.file(
+                                    File(img),
+                                    width: 200,
+                                    height: 120,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+
+                              Positioned(
+                                top: -8,
+                                right: -8,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    Get.dialog(
+                                      AlertDialog(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        title: const Text(
+                                          'Confirm remove',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 20,
+                                          ),
+                                        ),
+                                        content: const Text(
+                                          'Are you sure to remove this image?',
+                                          style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () {
+                                              Get.back(); // dialog close
+                                              controller.model.update((m) {
+                                                m!.images.removeAt(i); // ✅ delete
+                                              });
+                                            },
+                                            child: const Text(
+                                              'YES',
+                                              style: TextStyle(
+                                                color: Colors.blue,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Get.back(),
+                                            child: const Text(
+                                              'NO',
+                                              style: TextStyle(
+                                                color: Colors.blue,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.delete,
+                                      size: 18,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
 
                 _actionCard("Remove Tire", "Remove", Icons.delete, () {
@@ -622,4 +716,6 @@ class InspectTyreView extends StatelessWidget {
       ),
     );
   }
+
+
 }

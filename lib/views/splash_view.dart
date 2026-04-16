@@ -27,16 +27,14 @@ class _SplashViewState extends State<SplashView>
   }
 
   Future<void> _navigate() async {
-    final cookie = await SecureStorage.getCookie();
+    final token = await SecureStorage.getToken();
 
-    if (cookie != null && cookie.isNotEmpty) {
+    if (token != null && token.isNotEmpty) {
       Get.offAllNamed(AppPages.HOME);
     } else {
-      // Not logged in — LOGIN screen
       Get.offAllNamed(AppPages.LOGIN);
     }
   }
-
   @override
   void dispose() {
     _anim.dispose();
