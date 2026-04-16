@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+/// Purple accent (Material 3–style, matches system date picker).
+const Color _pickerPurple = Color(0xFF6750A4);
+
 /// Light lavender surface (Material date picker background).
 const Color _dialogSurface = Color(0xFFF3EDF7);
 
@@ -14,19 +17,19 @@ class UpdateHoursDatePickResult {
   final DateTime? date;
 
   UpdateHoursDatePickResult.cancel()
-    : isCancel = true,
-      isClear = false,
-      date = null;
+      : isCancel = true,
+        isClear = false,
+        date = null;
 
   UpdateHoursDatePickResult.clear()
-    : isCancel = false,
-      isClear = true,
-      date = null;
+      : isCancel = false,
+        isClear = true,
+        date = null;
 
   UpdateHoursDatePickResult.set(DateTime d)
-    : isCancel = false,
-      isClear = false,
-      date = d;
+      : isCancel = false,
+        isClear = false,
+        date = d;
 }
 
 Future<UpdateHoursDatePickResult?> showUpdateHoursDatePicker(
@@ -78,21 +81,19 @@ class _UpdateHoursDatePickerDialogState
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.light(
-      primary: const Color.fromARGB(255, 245, 63, 2),
+      primary: const Color.fromARGB(255, 47, 47, 48),
       onPrimary: Colors.white,
       surface: _dialogSurface,
-      onSurface: const Color.fromARGB(255, 31, 28, 27),
-      onSurfaceVariant: const Color.fromARGB(255, 247, 38, 2),
+      onSurface: _onSurface,
+      onSurfaceVariant: _onSurfaceVariant,
     );
 
     return Theme(
       data: Theme.of(context).copyWith(
         colorScheme: scheme,
-        dialogTheme: DialogThemeData(backgroundColor: _dialogSurface),
+        dialogBackgroundColor: _dialogSurface,
         textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: const Color.fromARGB(255, 241, 4, 4),
-          ),
+          style: TextButton.styleFrom(foregroundColor: const Color.fromARGB(255, 31, 31, 31)),
         ),
       ),
       child: Dialog(
@@ -100,102 +101,80 @@ class _UpdateHoursDatePickerDialogState
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.8,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 8, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Select date',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                            ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 8, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Select date',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            DateFormat('EEE, MMM d').format(_selected),
-                            style: const TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w400,
-                              color: Color.fromARGB(255, 246, 48, 3),
-                              height: 1.1,
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          DateFormat('EEE, MMM d').format(_selected),
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w400,
+                            color: _onSurface,
+                            height: 1.1,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {},
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      tooltip: 'Edit',
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {},
+                    icon: Icon(
+                      Icons.edit_outlined,
+                      color: scheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                    tooltip: 'Edit',
+                  ),
+                ],
               ),
-              CalendarDatePicker(
-                initialDate: _selected,
-                firstDate: widget.firstDate,
-                lastDate: widget.lastDate,
-                onDateChanged: (d) => setState(() => _selected = d),
+            ),
+            CalendarDatePicker(
+              initialDate: _selected,
+              firstDate: widget.firstDate,
+              lastDate: widget.lastDate,
+              onDateChanged: (d) => setState(() => _selected = d),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+              child: Row(
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .pop(UpdateHoursDatePickResult.clear()),
+                    child: const Text('CLEAR'),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .pop(UpdateHoursDatePickResult.cancel()),
+                    child: const Text('CANCEL'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .pop(UpdateHoursDatePickResult.set(_selected)),
+                    child: const Text('OK'),
+                  ),
+                ],
               ),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: Colors.grey.shade300)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    // CLEAR Button
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(UpdateHoursDatePickResult.clear()),
-                        child: const Text('CLEAR'),
-                      ),
-                    ),
-
-                    // CANCEL Button
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(UpdateHoursDatePickResult.cancel()),
-                        child: const Text('CANCEL'),
-                      ),
-                    ),
-
-                    // SET Button
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(UpdateHoursDatePickResult.set(_selected)),
-                        child: const Text('SET'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

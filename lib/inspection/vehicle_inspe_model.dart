@@ -24,14 +24,6 @@ class VehicleInspectionResponse {
           : null,
     );
   }
-
-  Map<String, dynamic> toJson() => {
-    'message': message,
-    'didError': didError,
-    'errorMessage': errorMessage,
-    'httpStatusCode': httpStatusCode,
-    'model': model?.toJson(),
-  };
 }
 
 class VehicleInspectionModel {
@@ -99,8 +91,8 @@ class VehicleInspectionModel {
       comments: json['comments'],
       installedTires: json['installedTires'] != null
           ? List<InstalledTire>.from(
-        json['installedTires'].map((x) => InstalledTire.fromJson(x)),
-      )
+              json['installedTires'].map((x) => InstalledTire.fromJson(x)),
+            )
           : [],
       installedRims: json['installedRims'],
       lastUpdatedDate: json['lastUpdatedDate'],
@@ -109,29 +101,6 @@ class VehicleInspectionModel {
       multipleTireSizeNames: json['multipleTireSizeNames'],
     );
   }
-
-  Map<String, dynamic> toJson() => {
-    'vehicleId': vehicleId,
-    'locationId': locationId,
-    'vehicleNumber': vehicleNumber,
-    'vehicleManufacturer': vehicleManufacturer,
-    'vehicleType': vehicleType,
-    'vehicleModel': vehicleModel,
-    'vehicleMileageType': vehicleMileageType,
-    'axleConfig': axleConfig,
-    'tireSize': tireSize,
-    'tireSizeId': tireSizeId,
-    'lastRecordedHours': lastRecordedHours,
-    'lastRecordedMiles': lastRecordedMiles,
-    'lastRecordedDate': lastRecordedDate,
-    'comments': comments,
-    'installedTires': installedTires?.map((t) => t.toJson()).toList(),
-    'installedRims': installedRims,
-    'lastUpdatedDate': lastUpdatedDate,
-    'hasMultipleTireSizes': hasMultipleTireSizes,
-    'multipleTireSizeIds': multipleTireSizeIds,
-    'multipleTireSizeNames': multipleTireSizeNames,
-  };
 }
 
 class InstalledTire {
@@ -251,43 +220,4 @@ class InstalledTire {
       removalReasonId: json['removalReasonId'],
     );
   }
-
-  Map<String, dynamic> toJson() => {
-    'tireId': tireId,
-    'locationId': locationId,
-    'parentAccountId': parentAccountId,
-    'tireSerialNo': tireSerialNo,
-    'registeredDate': registeredDate,
-    'manufacturerId': manufacturerId,
-    'typeId': typeId,
-    'sizeId': sizeId,
-    'sizeName': sizeName,
-    'typeName': typeName,
-    'currentHours': currentHours,
-    'currentMiles': currentMiles,
-    'wheelPosition': wheelPosition,
-    'percentageWorn': percentageWorn,
-    'wearNonSkid': wearNonSkid,
-    'currentTreadDepth': currentTreadDepth,
-    'currentPressure': currentPressure,
-    'wearConditionId': wearConditionId,
-    'casingConditionId': casingConditionId,
-    'mountedRimId': mountedRimId,
-    'outsideTread': outsideTread,
-    'middleTread': middleTread,
-    'insideTread': insideTread,
-    'originalTread': originalTread,
-    'removeAt': removeAt,
-    'comments': comments,
-    'inspectionDate': inspectionDate,
-    'mileageType': mileageType,
-    'imagesLocation': imagesLocation,
-    'brandNo': brandNo,
-    'dispositionId': dispositionId,
-    'createdBy': createdBy,
-    'manufacturerName': manufacturerName,
-    'pressureType': pressureType,
-    'vehicleId': vehicleId,
-    'removalReasonId': removalReasonId,
-  };
 }

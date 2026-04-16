@@ -12,8 +12,6 @@ class TyreRotationController {
   int? bufferIndex;
   List<TyreData?> tyres = [];
 
-  // ✅ FIX: Original InstalledTire objects store karo
-  // Sirf TyreData (display) nahi — poora tire object chahiye wapas likhne ke liye
   List<InstalledTire?> _originalTires = [];
   InstalledTire? _bufferOriginalTire;
   String _axleConfig = '';

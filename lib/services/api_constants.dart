@@ -5,6 +5,7 @@ class ApiConstants {
   // ================= AUTH =================
   static const String login = "/Auth/Login";
   static const String logout = "/Auth/LogOut";
+  static const String installTire = "/Inspection/InstallTire";
 
   // ================= TYRE =================
   static const String createTyre = "/api/Tire";

@@ -20,12 +20,11 @@ class _VehicleViewState extends State<VehicleView> {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
   final selectedCtrl = Get.put(SelectedAccountController());
 
-  late final VehicleInspeController c;
+  final VehicleInspeController c = Get.put(VehicleInspeController());
   VehicleModel? vehicle;
   bool isLoading = true;
 
   final RxList<InstalledTire> rxTires = <InstalledTire>[].obs;
-
   @override
   void initState() {
     super.initState();
@@ -40,11 +39,6 @@ class _VehicleViewState extends State<VehicleView> {
       return;
     }
 
-    if (Get.isRegistered<VehicleInspeController>()) {
-      Get.delete<VehicleInspeController>(force: true);
-    }
-    c = Get.put(VehicleInspeController()..initWithVehicleId(vehicleId));
-
     final fetchedVehicle = await _vehicleService.getVehicleById(vehicleId);
     if (fetchedVehicle == null) {
       Get.snackbar("Error", "Vehicle not found");
@@ -58,7 +52,6 @@ class _VehicleViewState extends State<VehicleView> {
 
   int get parsedVehicleId =>
       int.tryParse(vehicle?.vehicleId.toString() ?? "0") ?? 0;
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -80,7 +73,7 @@ class _VehicleViewState extends State<VehicleView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Selected parent account & Location"),
+            Text("Selected parent account & Location"),
             Obx(
                   () => Text(
                 "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
@@ -104,9 +97,7 @@ class _VehicleViewState extends State<VehicleView> {
             ),
             _buildInfoRow(
               "Current Hours",
-              vehicle!.currentHours == null
-                  ? '-'
-                  : vehicle!.currentHours!.toInt().toString(),
+              "${vehicle!.currentHours ?? '-'}",
             ),
             _buildInfoRow("Manufacturer", vehicle!.manufacturer ?? "-"),
             _buildInfoRow("Type", vehicle!.typeName ?? "-"),
@@ -114,9 +105,7 @@ class _VehicleViewState extends State<VehicleView> {
             _buildInfoRow("Tyre Size", vehicle!.tireSize ?? "-"),
             _buildInfoRow(
               "Removal Tread",
-              vehicle!.removalTread == null
-                  ? '-'
-                  : vehicle!.removalTread!.toInt().toString(),
+              "${vehicle!.removalTread ?? '-'}",
             ),
             _buildInfoRow(
               "Vehicle Comments",
@@ -124,37 +113,18 @@ class _VehicleViewState extends State<VehicleView> {
             ),
             const SizedBox(height: 20),
             const Text("Vehicle Diagram"),
-
+            //VehicleDiagramForView(tires: rxTires, vehicleId: parsedVehicleId),
             Obx(() {
               final response = c.inspectionResponse.value;
-              final isInspectionLoading = c.isInspectionLoading.value;
 
-              if (isInspectionLoading) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
-                );
+              if (response == null) {
+                return const Center(child: Text(""));
               }
 
-              if (response == null || response.model == null) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(Icons.tire_repair, size: 48, color: Colors.grey),
-                        SizedBox(height: 8),
-                        Text(
-                          "No inspection data available",
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
+              final tires = response.model?.installedTires ?? [];
 
               return VehicleDiagramForView(
+                // tires: tires.obs,
                 tires: c.tires,
                 vehicleId: parsedVehicleId,
               );
