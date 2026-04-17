@@ -10,12 +10,14 @@ class VehicleDiagram extends StatefulWidget {
 
   final int vehicleId;
   final String vehicleNumber;
+  final String axleConfig; // "22" = 1 axle, "222" = 2 axles, "2222" = 3 axles
 
   const VehicleDiagram({
     super.key,
     required this.tires,
     required this.vehicleId,
     required this.vehicleNumber,
+    this.axleConfig = "22", // default fallback = 1 axle
   });
 
   @override
@@ -78,7 +80,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
 
     String letters = List.generate(
       3,
-      (index) => chars[rand.nextInt(chars.length)],
+          (index) => chars[rand.nextInt(chars.length)],
     ).join();
 
     String numbers = rand.nextInt(9999).toString().padLeft(4, '0');
@@ -96,16 +98,27 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
         return tires.firstWhereOrNull((t) => t.wheelPosition == position);
       }
 
+      // axleConfig ke digits count karo — "22" = 1 axle, "222" = 2 axles
+      // Sirf valid digit characters count karo
+      final int axleCount = widget.axleConfig
+          .split('')
+          .where((c) => RegExp(r'[0-9]').hasMatch(c))
+          .length
+          .clamp(1, 6);
+
+      // Central axle line height: 250 per axle + 48 gap between axles
+      final double axleLineHeight = (axleCount * 250) + ((axleCount - 1) * 48).toDouble();
+
       return Stack(
         children: [
-          /// CENTER VERTICAL AXLE LINE
+          /// CENTER VERTICAL AXLE LINE — dynamic height based on axle count
           Padding(
             padding: const EdgeInsets.only(top: 110.0),
             child: Align(
               alignment: Alignment.center,
               child: Container(
                 width: 10,
-                height: 380,
+                height: axleLineHeight,
                 decoration: BoxDecoration(
                   color: Colors.grey.shade600,
                   borderRadius: BorderRadius.circular(4),
@@ -114,26 +127,18 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
             ),
           ),
 
-          /// AXLES
+          /// AXLES — dynamically generated from axleConfig
           Column(
             children: [
               const SizedBox(height: 15),
-
-              /// AXLE 1
-              _axleRow(
-                axleNo: "1",
-                left: findTire("1L"),
-                right: findTire("1R"),
-              ),
-
-              const SizedBox(height: 48),
-
-              /// AXLE 2
-              _axleRow(
-                axleNo: "2",
-                left: findTire("2L"),
-                right: findTire("2R"),
-              ),
+              for (int i = 1; i <= axleCount; i++) ...[
+                _axleRow(
+                  axleNo: "$i",
+                  left:  findTire("${i}L"),
+                  right: findTire("${i}R"),
+                ),
+                if (i < axleCount) const SizedBox(height: 48),
+              ],
             ],
           ),
         ],
@@ -201,7 +206,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     return InkWell(
       onTap: () async {
         Get.to(
-          () => SearchInstallView(),
+              () => SearchInstallView(),
           arguments: {
             "vehicleNumber": widget.vehicleNumber,
             "vehicleId": widget.vehicleId,

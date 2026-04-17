@@ -278,6 +278,7 @@ class VehicleInspeView extends StatelessWidget {
 
                     vehicleId: int.tryParse(c.vehicleId.value) ?? 0,
                     vehicleNumber: c.vehicleNumberCtrl.text,
+                    axleConfig: c.model?.axleConfig ?? "22",
                   ),
                 ],
               );

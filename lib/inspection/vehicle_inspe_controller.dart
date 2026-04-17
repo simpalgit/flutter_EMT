@@ -203,9 +203,25 @@ class VehicleInspeController extends GetxController {
     );
 
     if (result != null) {
-      hours.value = result.toString();
-      hoursCtrl.text = result.toString();
-      model?.lastRecordedHours = result;
+      double? parsedHours;
+
+      if (result is double) {
+        parsedHours = result;
+      } else if (result is int) {
+        parsedHours = result.toDouble();
+      } else if (result is String) {
+        parsedHours = double.tryParse(result);
+      } else if (result is Map) {
+        // API response map se currentHours extract karo
+        final raw = result['currentHours'] ?? result['hours'];
+        parsedHours = (raw as num?)?.toDouble();
+      }
+
+      if (parsedHours != null) {
+        hours.value = parsedHours.toString();
+        hoursCtrl.text = parsedHours.toString();
+        model?.lastRecordedHours = parsedHours;
+      }
     }
   }
 

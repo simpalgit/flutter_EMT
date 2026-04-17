@@ -138,6 +138,7 @@ class _VehicleViewState extends State<VehicleView> {
                 // tires: tires.obs,
                 tires: c.tires,
                 vehicleId: parsedVehicleId,
+                axleConfig: vehicle?.axleConfig ?? "22",
               );
             }),
 

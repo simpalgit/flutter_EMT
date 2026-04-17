@@ -9,11 +9,13 @@ class VehicleDiagramForView extends StatefulWidget {
   final RxList<InstalledTire> tires;
 
   final int vehicleId;
+  final String axleConfig; // "22" = 1 axle, "222" = 2 axles
 
   const VehicleDiagramForView({
     super.key,
     required this.tires,
     required this.vehicleId,
+    this.axleConfig = "22",
   });
 
   @override
@@ -76,7 +78,7 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
 
     String letters = List.generate(
       3,
-      (index) => chars[rand.nextInt(chars.length)],
+          (index) => chars[rand.nextInt(chars.length)],
     ).join();
 
     String numbers = rand.nextInt(9999).toString().padLeft(4, '0');
@@ -94,16 +96,25 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
         return tires.firstWhereOrNull((t) => t.wheelPosition == position);
       }
 
+      // axleConfig ke digits count karo — "22" = 1 axle, "222" = 2 axles
+      final int axleCount = widget.axleConfig
+          .split('')
+          .where((c) => RegExp(r'[0-9]').hasMatch(c))
+          .length
+          .clamp(1, 6);
+
+      final double axleLineHeight = (axleCount * 250) + ((axleCount - 1) * 48).toDouble();
+
       return Stack(
         children: [
-          /// CENTER VERTICAL AXLE LINE
+          /// CENTER VERTICAL AXLE LINE — dynamic height
           Padding(
             padding: const EdgeInsets.only(top: 110.0),
             child: Align(
               alignment: Alignment.center,
               child: Container(
                 width: 10,
-                height: 380,
+                height: axleLineHeight,
                 decoration: BoxDecoration(
                   color: Colors.grey.shade600,
                   borderRadius: BorderRadius.circular(4),
@@ -112,26 +123,18 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
             ),
           ),
 
-          /// AXLES
+          /// AXLES — dynamically generated from axleConfig
           Column(
             children: [
               const SizedBox(height: 24),
-
-              /// AXLE 1
-              _axleRow(
-                axleNo: "1",
-                left: findTire("1L"),
-                right: findTire("1R"),
-              ),
-
-              const SizedBox(height: 48),
-
-              /// AXLE 2
-              _axleRow(
-                axleNo: "2",
-                left: findTire("2L"),
-                right: findTire("2R"),
-              ),
+              for (int i = 1; i <= axleCount; i++) ...[
+                _axleRow(
+                  axleNo: "$i",
+                  left:  findTire("${i}L"),
+                  right: findTire("${i}R"),
+                ),
+                if (i < axleCount) const SizedBox(height: 48),
+              ],
             ],
           ),
         ],
