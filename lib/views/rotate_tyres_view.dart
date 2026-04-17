@@ -110,41 +110,46 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
                   if (!mounted) return;
 
-                  // Loading dialog
+                  // Step 1: Apply rotation to in-memory tires list (update wheelPositions)
+                  TyreRotationController.instance.applyRotationToInspection();
+
+                  // Step 2: Show loading and submit to server
+                  String vehicleId = '';
+                  bool submitSuccess = false;
+
                   showDialog(
                     context: context,
                     barrierDismissible: false,
                     builder: (_) => const Center(
-                      child:
-                      CircularProgressIndicator(color: Colors.white),
+                      child: CircularProgressIndicator(color: Colors.white),
                     ),
                   );
 
-                  await Future.delayed(const Duration(seconds: 1));
-
-                  if (!mounted) return;
-                  Navigator.of(context).pop(); // close loader
-
-                  // Apply rotation
-                  TyreRotationController.instance.applyRotationToInspection();
-
-                  // Get vehicleId
-                  String vehicleId = '';
                   try {
-                    final inspeController =
-                    Get.find<VehicleInspeController>();
-                    vehicleId =
-                        inspeController.model?.vehicleId?.toString() ?? '';
-                  } catch (_) {}
+                    final inspeController = Get.find<VehicleInspeController>();
+                    vehicleId = inspeController.model?.vehicleId?.toString() ?? '';
+
+                    // submitRotationOnly: only API calls, no navigation
+                    submitSuccess = await inspeController.submitRotationOnly();
+
+                    // Step 3: Reload fresh data from server so UI shows updated positions
+                    await inspeController.fetchInspectionData();
+                  } catch (e) {
+                    print("⚠️ Rotation submit error: $e");
+                  }
+
+                  if (mounted) Navigator.of(context).pop(); // close loader
 
                   _showSnackbar(
-                    title: "Tire Rotation Successful.",
+                    title: submitSuccess ? "Tire Rotation Successful." : "Rotation Save Failed",
                     message: vehicleId.isNotEmpty
-                        ? "Tire rotation updated and saved successfully on Vehicle $vehicleId."
-                        : "Tire rotation updated and saved successfully.",
-                    backgroundColor: Colors.green,
-                    onAction: () {
-                    },
+                        ? submitSuccess
+                        ? "Tire rotation saved successfully on Vehicle $vehicleId."
+                        : "Could not save rotation to server. Please try again."
+                        : submitSuccess
+                        ? "Tire rotation saved successfully."
+                        : "Could not save rotation to server.",
+                    backgroundColor: submitSuccess ? Colors.green : Colors.red,
                     duration: const Duration(seconds: 3),
                   );
 
@@ -231,27 +236,27 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           ),
           child: tyre != null
               ? Draggable<TyreDragData>(
-                  data: TyreDragData(diagramIndex: -1, slotIndex: -1),
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: _bufferTyreUI(tyre, dragging: true),
-                  ),
-                  child: _bufferTyreUI(tyre),
-                )
+            data: TyreDragData(diagramIndex: -1, slotIndex: -1),
+            feedback: Material(
+              color: Colors.transparent,
+              child: _bufferTyreUI(tyre, dragging: true),
+            ),
+            child: _bufferTyreUI(tyre),
+          )
               : Text.rich(
-                  TextSpan(
-                    text: "Rotate \n",
-                    style: const TextStyle(fontSize: 14, color: Colors.black),
-                    children: const [
-                      TextSpan(
-                        text: "Tire\n",
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      TextSpan(text: "Position"),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
+            TextSpan(
+              text: "Rotate \n",
+              style: const TextStyle(fontSize: 14, color: Colors.black),
+              children: const [
+                TextSpan(
+                  text: "Tire\n",
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+                TextSpan(text: "Position"),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
         );
       },
     );

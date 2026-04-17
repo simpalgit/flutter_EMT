@@ -343,7 +343,8 @@ class VehicleInspeView extends StatelessWidget {
                             );
 
                             if (result == true) {
-                              c.tires.refresh();
+                              // Reload fresh data from API to show updated positions
+                              await c.fetchInspectionData();
                             }
                           },
                           icon: const Icon(Icons.sync, color: Colors.red),

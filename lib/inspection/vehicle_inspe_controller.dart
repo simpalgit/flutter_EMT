@@ -196,6 +196,127 @@ class VehicleInspeController extends GetxController {
     }
   }
 
+  /// Sirf wheelPosition API calls karta hai — rotation ke baad use karo.
+  /// submit() se alag hai kyunki woh HOME navigate karta hai.
+  /// Rotation ke liye sahi API flow:
+  /// Step 1 → RemoveTire (dono tires ek saath uninstall)
+  /// Step 2 → InstallTire (har tire ko naye position pe install)
+  Future<bool> submitRotationOnly() async {
+    try {
+      final parentAccountId   = await SecureStorage.getParentAccountId();
+      final locationId        = await SecureStorage.getLocationId();
+
+      if (model == null) {
+        print("⚠️ submitRotationOnly: model is null");
+        return false;
+      }
+      if (tires.isEmpty) {
+        print("⚠️ submitRotationOnly: no tires");
+        return false;
+      }
+
+      final now               = DateTime.now().toIso8601String();
+      final locId             = int.tryParse(locationId ?? "0") ?? 0;
+      final parentId          = int.tryParse(parentAccountId ?? "0") ?? 0;
+      final vehicleId         = model!.vehicleId ?? 0;
+      final currentHours      = double.tryParse(hoursCtrl.text) ?? 0.0;
+
+      // ── Step 1: Remove all tires that are being rotated ──────────────
+      final List<Map<String, dynamic>> removeList = tires.map((tire) => {
+        "action":            "Remove",
+        "inspectionDate":    now,
+        "locationId":        locId,
+        "parentAccountId":   parentId,
+        "vehicleId":         vehicleId,
+        "inspectionId":      0,
+        "tireId":            tire.tireId ?? 0,
+        "currentHours":      currentHours,
+        "currentMiles":      tire.currentMiles ?? 0.0,
+        "tireSerialNo":      tire.tireSerialNo ?? "",
+        "brandNumber":       tire.brandNo ?? "",
+        "originalTread":     tire.originalTread ?? 0.0,
+        "removeAt":          tire.removeAt ?? 0.0,
+        "outsideTread":      tire.outsideTread ?? 0.0,
+        "middleTread":       tire.middleTread ?? 0.0,
+        "insideTread":       tire.insideTread ?? 0.0,
+        "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
+        "currentPressure":   tire.currentPressure ?? 0.0,
+        "pressureUnitId":    1,
+        "casingConditionId": tire.casingConditionId ?? 0,
+        "wearConditionId":   tire.wearConditionId ?? 0,
+        "comments":          "Rotation",
+        "removalReasonId":   tire.removalReasonId ?? 0,
+        "dispositionId":     tire.dispositionId ?? 7,
+        "rimDispositionId":  tire.dispositionId ?? 7,
+        "wheelPosition":     tire.wheelPosition ?? "",  // ← Naya (rotated) position
+        "mountedRimId":      tire.mountedRimId ?? 0,
+        "pressureType":      "",
+        "hoursAdjustToTire": 0.0,
+        "milesAdjustToTire": 0.0,
+        "isMobInstall":      true,
+      }).toList();
+
+      print("🔄 Step 1: Removing ${removeList.length} tires for rotation...");
+      final removeOk = await service.removeTiresForRotation(tiresData: removeList);
+      if (!removeOk) {
+        print("❌ RemoveTire step failed");
+        return false;
+      }
+      print("✅ Step 1 done: tires removed");
+
+      bool allInstalled = true;
+      for (var tire in tires) {
+        final installData = {
+          "action":            "Install",
+          "inspectionDate":    DateTime.now().toIso8601String(),
+          "locationId":        locId,
+          "parentAccountId":   parentId,
+          "vehicleId":         vehicleId,
+          "inspectionId":      0,
+          "tireId":            tire.tireId ?? 0,
+          "currentHours":      currentHours,
+          "currentMiles":      tire.currentMiles ?? 0.0,
+          "tireSerialNo":      tire.tireSerialNo ?? "",
+          "brandNumber":       tire.brandNo ?? "",
+          "originalTread":     tire.originalTread ?? 0.0,
+          "removeAt":          tire.removeAt ?? 0.0,
+          "outsideTread":      tire.outsideTread ?? 0.0,
+          "middleTread":       tire.middleTread ?? 0.0,
+          "insideTread":       tire.insideTread ?? 0.0,
+          "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
+          "currentPressure":   tire.currentPressure ?? 0.0,
+          "pressureUnitId":    1,
+          "casingConditionId": tire.casingConditionId ?? 0,
+          "wearConditionId":   tire.wearConditionId ?? 0,
+          "comments":          "Rotation",
+          "removalReasonId":   0,
+          "dispositionId":     tire.dispositionId ?? 7,
+          "rimDispositionId":  tire.dispositionId ?? 7,
+          "wheelPosition":     tire.wheelPosition ?? "",  // ← Naya rotated position
+          "mountedRimId":      tire.mountedRimId ?? 0,
+          "pressureType":      "",
+          "hoursAdjustToTire": 0.0,
+          "milesAdjustToTire": 0.0,
+          "isMobInstall":      true,
+        };
+
+        print("🔄 Step 2: Installing ${tire.tireSerialNo} → ${tire.wheelPosition}");
+        final installed = await service.installTireAtPosition(tireData: installData);
+        if (!installed) {
+          allInstalled = false;
+          print("❌ InstallTire failed for: ${tire.tireSerialNo}");
+        } else {
+          print("✅ Installed: ${tire.tireSerialNo} @ ${tire.wheelPosition}");
+        }
+      }
+
+      return allInstalled;
+    } catch (e) {
+      print("⚠️ submitRotationOnly error: $e");
+      return false;
+    }
+  }
+
   Future<void> goToUpdateHours() async {
     final result = await Get.to(
           () => UpdateHoursView(),

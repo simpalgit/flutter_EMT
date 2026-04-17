@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/all_vehicles_services.dart';
+import 'package:emtrack/utils/hive_service.dart';
 import 'package:emtrack/utils/local_db.dart';
 import 'package:emtrack/utils/local_storage_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
@@ -30,8 +31,8 @@ class AllVehicleController extends GetxController {
     loadVehicles();
   }
 
-  // Before Locally
   Future<void> loadVehicles() async {
+    isLoading.value = true;
     try {
       final String? storedParentId = await SecureStorage.getParentAccountId();
       if (storedParentId == null || storedParentId.isEmpty) {
@@ -45,69 +46,103 @@ class AllVehicleController extends GetxController {
         return;
       }
 
-      // Load instant data to local
-      await _loadFromLocal(parentId);
+      // ✅ Step 1: Local cache se instant load
+      await _loadFromHive(parentId);
       filteredList.assignAll(vehicleList);
       print("⚡ Instant local load: ${vehicleList.length} vehicles");
 
-      // Internet check
+      if (vehicleList.isNotEmpty) isLoading.value = false;
+
+      // ✅ Step 2: Connectivity check
       final conn = await Connectivity().checkConnectivity();
       if (conn == ConnectivityResult.none) {
         isOffline.value = true;
         print("📴 Offline — showing cached: ${vehicleList.length}");
         return;
       }
-
       isOffline.value = false;
 
-      //  Background api call
-      isLoading.value = true;
-      final data = await _service.getVehiclesByAccount(
-        parentAccountId: parentId,
-      );
-      print("✅ API vehicles: ${data.length}");
+      // ✅ Step 3: API se fresh data fetch
+      try {
+        final data = await _service.getVehiclesByAccount(
+          parentAccountId: parentId,
+        );
+        print("✅ API vehicles: ${data.length}");
 
-      if (data.isNotEmpty) {
-        // Local save
-        final rawList = data.map((v) => _vehicleToMap(v, parentId)).toList();
-        await LocalDatabaseService.saveVehicles(rawList);
-        await LocalStorageService.saveVehicles(rawList);
+        if (data.isNotEmpty) {
+          final rawList = data.map((v) => _vehicleToMap(v, parentId)).toList();
 
-        //  UI update
-        vehicleList.assignAll(data);
-        // ✅ Deduplicate by vehicleId — API se bhi duplicates aa sakte hain
-        final seen = <int>{};
-        vehicleList.removeWhere((v) => !seen.add(v.vehicleId ?? 0));
+          // ✅ Teeno storage mein save karo
+          await HiveService.saveVehicles(rawList);
+          await LocalDatabaseService.saveVehicles(rawList);
+          await LocalStorageService.saveVehicles(rawList);
 
-        // Search/filter apply
-        if (searchText.value.isNotEmpty) {
-          onSearch(searchText.value);
-        } else if (isFilterApplied.value) {
-          applyFilter();
-        } else {
-          filteredList.assignAll(data);
+          vehicleList.assignAll(data);
+
+          // ✅ Current filter/search maintain karo
+          if (searchText.value.isNotEmpty) {
+            onSearch(searchText.value);
+          } else if (isFilterApplied.value) {
+            applyFilter();
+          } else {
+            filteredList.assignAll(data);
+          }
+          print("🔄 UI refreshed with API data: ${data.length}");
         }
-
-        print("🔄 UI refreshed with API data: ${data.length}");
+      } catch (apiError) {
+        print("⚠️ API refresh failed (cached data shown): $apiError");
       }
     } catch (e) {
       print("🔥 loadVehicles error: $e");
-      // Error
     } finally {
       isLoading.value = false;
     }
   }
 
-  // Local DB
-  Future<void> _loadFromLocal(int parentId) async {
+  // =========================================================
+  // ✅ FIX: Hive/SQLite/SharedPrefs se load karte waqt
+  //    'data' field ke andar full JSON parse karo
+  // =========================================================
+  Future<void> _loadFromHive(int parentId) async {
     try {
+      // --- Hive ---
+      final hiveRows = HiveService.getVehicles(parentAccountId: parentId);
+      if (hiveRows.isNotEmpty) {
+        final vehicles = hiveRows
+            .map((r) {
+          try {
+            // ✅ FIX: 'data' field mein full JSON hai — isko parse karo
+            if (r['data'] != null && (r['data'] as String).isNotEmpty) {
+              final map =
+              jsonDecode(r['data'] as String) as Map<String, dynamic>;
+              return AccountVehicleModel.fromJson(map);
+            }
+            // fallback: direct row se parse karo
+            return AccountVehicleModel.fromJson(r);
+          } catch (_) {
+            return AccountVehicleModel(
+              vehicleId: r['vehicleId'] as int? ?? 0,
+              vehicleNumber: r['vehicleNumber'] as String? ?? '',
+            );
+          }
+        })
+            .where((v) => v.vehicleId != 0)
+            .toList();
+
+        vehicleList.assignAll(vehicles);
+        print("📦 Hive vehicles: ${vehicles.length}");
+        return;
+      }
+
+      // --- SQLite fallback ---
       final rows = await LocalDatabaseService.getVehicles(
         parentAccountId: parentId,
       );
-
       if (rows.isNotEmpty) {
-        final vehicles = rows.map((r) {
-          if (r['data'] != null) {
+        final vehicles = rows
+            .map((r) {
+          // ✅ FIX: SQLite mein bhi 'data' field se parse karo
+          if (r['data'] != null && (r['data'] as String).isNotEmpty) {
             try {
               final map =
               jsonDecode(r['data'] as String) as Map<String, dynamic>;
@@ -118,22 +153,27 @@ class AllVehicleController extends GetxController {
             vehicleId: r['vehicleId'] as int? ?? 0,
             vehicleNumber: r['vehicleNumber'] as String? ?? '',
           );
-        }).toList();
+        })
+            .where((v) => v.vehicleId != 0)
+            .toList();
 
         vehicleList.assignAll(vehicles);
-        // ✅ Deduplicate by vehicleId — same ID wale duplicates hatao
-        final seen = <int>{};
-        vehicleList.removeWhere((v) => !seen.add(v.vehicleId ?? 0));
-        print("📦 SQLite vehicles: ${vehicleList.length}");
+        print("📦 SQLite vehicles: ${vehicles.length}");
         return;
       }
 
-      // SharedPrefs fallback
+      // --- SharedPrefs fallback ---
       final prefs = await LocalStorageService.getVehicles();
       if (prefs.isNotEmpty) {
         final vehicles = prefs
             .map((r) {
           try {
+            // ✅ FIX: SharedPrefs mein bhi 'data' field se parse karo
+            if (r['data'] != null && (r['data'] as String).isNotEmpty) {
+              final map =
+              jsonDecode(r['data'] as String) as Map<String, dynamic>;
+              return AccountVehicleModel.fromJson(map);
+            }
             return AccountVehicleModel.fromJson(r);
           } catch (_) {
             return AccountVehicleModel(vehicleId: 0, vehicleNumber: '');
@@ -143,25 +183,18 @@ class AllVehicleController extends GetxController {
             .toList();
 
         vehicleList.assignAll(vehicles);
-        // ✅ Deduplicate by vehicleId
-        final seen = <int>{};
-        vehicleList.removeWhere((v) => !seen.add(v.vehicleId ?? 0));
-        print("📦 SharedPrefs vehicles: ${vehicleList.length}");
+        print("📦 SharedPrefs vehicles: ${vehicles.length}");
       }
     } catch (e) {
       print("⚠️ Local vehicle load error: $e");
     }
   }
 
-  // REFRESH (pull to refresh)
-
   Future<void> refreshVehicles() async => await loadVehicles();
 
-  // SEARCH
   void onSearch(String value) {
     searchText.value = value.toLowerCase();
     isFilterApplied.value = value.isNotEmpty;
-
     filteredList.assignAll(
       vehicleList.where((v) {
         return v.vehicleId.toString().contains(searchText.value) ||
@@ -176,7 +209,6 @@ class AllVehicleController extends GetxController {
     );
   }
 
-  // FILTER
   void applyFilter() {
     isFilterApplied.value = true;
     filteredList.assignAll(
@@ -203,7 +235,6 @@ class AllVehicleController extends GetxController {
     filteredList.assignAll(vehicleList);
   }
 
-  //  SELECTION DIALOG
   void openSelectionDialog({
     required String title,
     required List<String> items,
@@ -246,8 +277,6 @@ class AllVehicleController extends GetxController {
     );
   }
 
-  // 📋 FILTER LISTS
-
   List<String> get typeList => vehicleList
       .map((e) => e.typeName ?? '')
       .where((e) => e.isNotEmpty)
@@ -264,13 +293,15 @@ class AllVehicleController extends GetxController {
       .toSet()
       .toList();
 
-  //  HELPERS
+  // ✅ FIX: _vehicleToMap mein tireCount bhi save karo
   Map<String, dynamic> _vehicleToMap(AccountVehicleModel v, int parentId) => {
     'vehicleId': v.vehicleId,
     'vehicleNumber': v.vehicleNumber ?? '',
     'vehicleType': v.typeName ?? '',
     'locationId': v.locationId,
     'parentAccountId': parentId,
-    'data': jsonEncode(v.toJson()),
+    'tireCount': v.tireCount ?? 0, // ✅ ADD: tireCount explicitly save karo
+    'axleConfig': v.axleConfig ?? '', // ✅ ADD: axleConfig explicitly save karo
+    'data': jsonEncode(v.toJson()), // full JSON bhi save rahega
   };
 }

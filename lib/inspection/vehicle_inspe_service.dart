@@ -46,6 +46,65 @@ class VehicleInspeService {
     }
   }
 
+  /// 🔄 Remove tires from vehicle (for rotation — uninstall step)
+  Future<bool> removeTiresForRotation({
+    required List<Map<String, dynamic>> tiresData,
+  }) async {
+    try {
+      final headers = await SecureStorage.authHeaders();
+      final url = Uri.parse(
+        "${ApiConstants.baseUrl}/api/Inspection/RemoveTire",
+      );
+
+      print("🔄 REMOVE URL => $url");
+      print("🔄 REMOVE BODY => ${jsonEncode(tiresData)}");
+
+      final response = await http.put(
+        url,
+        headers: headers,
+        body: jsonEncode(tiresData),
+      );
+
+      print("🔄 REMOVE STATUS => ${response.statusCode}");
+      print("🔄 REMOVE RESPONSE => ${response.body}");
+
+      return response.statusCode == 200;
+    } catch (e) {
+      print("❌ RemoveTire Exception: $e");
+      return false;
+    }
+  }
+
+  /// 🔄 Install tire on new wheel position (for rotation — install step)
+  Future<bool> installTireAtPosition({
+    required Map<String, dynamic> tireData,
+  }) async {
+    try {
+      final headers = await SecureStorage.authHeaders();
+      final url = Uri.parse(
+        "${ApiConstants.baseUrl}/api/Inspection/InstallTire",
+      );
+
+      print("🔄 INSTALL URL => $url");
+      print("🔄 INSTALL BODY => ${jsonEncode(tireData)}");
+
+      final response = await http.put(
+        url,
+        headers: headers,
+        body: jsonEncode(tireData),
+      );
+
+      print("🔄 INSTALL STATUS => ${response.statusCode}");
+      print("🔄 INSTALL RESPONSE => ${response.body}");
+
+      return response.statusCode == 200;
+    } catch (e) {
+      print("❌ InstallTire Exception: $e");
+      return false;
+    }
+  }
+
+
   /// Fake API call, always returns true after 1 second
   Future<bool> updateHours(String vehicleId, String hours) async {
     await Future.delayed(const Duration(seconds: 1));
@@ -54,8 +113,8 @@ class VehicleInspeService {
 
   /// 🔹 GET Inspection Record (Connected With Model)
   Future<VehicleInspectionResponse?> getInspectionRecord(
-    String vehicleId,
-  ) async {
+      String vehicleId,
+      ) async {
     try {
       // 🔥 Get Auth Headers (Cookie included)
       final headers = await SecureStorage.authHeaders();
