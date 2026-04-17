@@ -165,7 +165,7 @@ class AllVehicleListView extends StatelessWidget {
                     Get.to(() => VehicleView(), arguments: vehicle.vehicleId)),
             const Divider(),
             ListTile(
-                title: const Center(child: Text('Edit')),
+                title: const Center(child: Text('Edit',style: TextStyle(color: Colors.red),)),
                 onTap: () => Get.to(() => UpdateVehicleView(),
                     arguments: vehicle.vehicleId)),
           ],

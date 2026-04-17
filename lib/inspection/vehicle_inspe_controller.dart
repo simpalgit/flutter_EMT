@@ -50,7 +50,7 @@ class VehicleInspeController extends GetxController {
       }
 
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-      hours.value = model?.lastRecordedHours?.toString() ?? "";
+      hours.value = model?.lastRecordedHours?.toInt().toString() ?? "";
       hoursCtrl.text = hours.value;
       commentsCtrl.text = model?.comments ?? "";
 
@@ -212,13 +212,12 @@ class VehicleInspeController extends GetxController {
       } else if (result is String) {
         parsedHours = double.tryParse(result);
       } else if (result is Map) {
-        // API response map se currentHours extract karo
         final raw = result['currentHours'] ?? result['hours'];
         parsedHours = (raw as num?)?.toDouble();
       }
 
       if (parsedHours != null) {
-        hours.value = parsedHours.toString();
+        hours.value = parsedHours.toInt().toString();
         hoursCtrl.text = parsedHours.toString();
         model?.lastRecordedHours = parsedHours;
       }

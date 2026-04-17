@@ -455,24 +455,18 @@ class _HomeViewState extends State<HomeView> {
                               children: [
                                 const Text(
                                   'Last Inspection',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 6),
-                                Obx(
-                                  () => Text(
-                                    ctrl.homeData.value?.lastInspection ??
-                                        ctrl.lastInspection,
-                                    style: const TextStyle(
-                                      color: AppColors.textGrey,
-                                    ),
-                                  ),
-                                ),
+                                Obx(() {
+                                  final date = ctrl.homeData.value?.lastInspection ?? ctrl.lastInspection;
+                                  return Text(
+                                    (date.isEmpty || date == '--') ? "No Record" : date,
+                                    style: const TextStyle(color: AppColors.textGrey),
+                                  );
+                                }),
                               ],
-                            ),
-                            Obx(
+                            ),                            Obx(
                               () => ElevatedButton.icon(
                                 onPressed: ctrl.isLoading.value
                                     ? null
@@ -512,47 +506,38 @@ class _HomeViewState extends State<HomeView> {
                               ),
                             ),
                             const SizedBox(height: 12),
+// --- View Inspections Row ---
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
-                                GestureDetector(
-                                  onTap: () => Get.to(
-                                    () => const ViewInspectionPage(),
-                                    arguments: 0,
-                                  ),
-                                  child: Obx(
-                                    () => inspectionCard(
-                                      title: 'Unsynced Inspection',
-                                      count:
-                                          ctrl
-                                              .homeData
-                                              .value
-                                              ?.unsyncedInspections
-                                              .toString() ??
-                                          '0',
-                                    ),
+                                // 🟠 UNSYNCED CARD
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => Get.to(() => const ViewInspectionPage(), arguments: 0),
+                                    child: Obx(() => inspectionCard(
+                                      title: 'Unsynced',
+                                      // Controller se live value lo
+                                      count: (ctrl.homeData.value?.unsyncedInspections ?? 0).toString(),
+                                      color: Colors.orange, // Unsynced ke liye orange color
+                                    )),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                GestureDetector(
-                                  onTap: () => Get.to(
-                                    () => const InspectionVehicleTyreView(),
-                                    arguments: 1,
-                                  ),
-                                  child: Obx(
-                                    () => inspectionCard(
-                                      title: 'Synced Inspection',
-                                      count:
-                                          ctrl.homeData.value?.syncedInspections
-                                              .toString() ??
-                                          '0',
-                                    ),
+                                // 🟢 SYNCED CARD
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => Get.to(() => const InspectionVehicleTyreView(), arguments: 1),
+                                    child: Obx(() => inspectionCard(
+                                      title: 'Synced',
+                                      // Controller se live value lo
+                                      count: (ctrl.homeData.value?.syncedInspections ?? 0).toString(),
+                                      color: Colors.green, // Synced ke liye green color
+                                    )),
                                   ),
                                 ),
                               ],
-                            ),
-                          ],
+                            ),                          ],
                         ),
                       ),
 
@@ -636,7 +621,7 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  Widget inspectionCard({required String title, required String count}) {
+  Widget inspectionCard({required String title, required String count, required MaterialColor color}) {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(

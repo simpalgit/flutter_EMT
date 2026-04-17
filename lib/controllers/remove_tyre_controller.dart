@@ -73,20 +73,13 @@ class RemoveTyreController extends GetxController {
     });
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // 📦 MASTER DATA — SharedPrefs se load, fallback to API
-  // ════════════════════════════════════════════════════════════════════════════
-
   Future<void> _loadMasterData() async {
     try {
-      // Pehle local se lo
       final localMaster = await LocalStorageService.getMasterData();
       if (localMaster != null) {
         _parseMasterData(localMaster);
-        print("📦 Remove tyre master data from local");
       }
 
-      // Background mein fresh data bhi lo
       final conn = await Connectivity().checkConnectivity();
       if (conn == ConnectivityResult.none) return;
 
@@ -95,13 +88,9 @@ class RemoveTyreController extends GetxController {
         reasons.assignAll(master.tireRemovalReasons);
         filteredReasons.assignAll(master.tireRemovalReasons);
         dispositions.assignAll(master.tireDispositions);
-        print("✅ Master data from API: reasons=${reasons.length}");
       }
     } catch (e) {
       print("❌ _loadMasterData error: $e");
-      if (reasons.isEmpty) {
-        Get.snackbar("Error", "Failed to load master data");
-      }
     }
   }
 
@@ -125,10 +114,6 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // 🔍 SEARCH + SELECT
-  // ════════════════════════════════════════════════════════════════════════════
-
   void selectReason(TireRemovalReason reason) {
     reasonController.text = reason.reasonName;
     model.update((m) => m!.removalReasonId = reason.reasonId);
@@ -145,49 +130,57 @@ class RemoveTyreController extends GetxController {
     model.update((m) => m!.dispositionId = disposition.dispositionId);
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // ✅ SUBMIT — Offline-first
-  // ════════════════════════════════════════════════════════════════════════════
-
   Future<void> submit() async {
     try {
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationIdStr      = await SecureStorage.getLocationId();
+      final parentAccountName  = await SecureStorage.getParentAccountName();
 
       model.update((m) {
         m!.parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
         m.locationId       = int.tryParse(locationIdStr      ?? '') ?? 0;
         m.action           = "Remove";
         m.inspectionDate   = DateTime.now().toIso8601String();
-        m.isMobInstall     = false;
-        m.createdBy        = "mobile";
+        m.isMobInstall     = true;
+        m.createdBy        = parentAccountName ?? "mobile";
+        m.rimDispositionId = m.dispositionId;
       });
 
       final payload = model.value.toJson();
 
-      // ── STEP 1: Local DB mein tyre remove karo instantly ─────────────────
+      // 1. SQLite update
       await LocalDatabaseService.updateTireDisposition(
         tireId:          model.value.tireId!,
-        dispositionId:   model.value.dispositionId ?? 8, // 8 = inventory/removed
+        dispositionId:   model.value.dispositionId ?? 8,
         dispositionName: 'removed',
         wheelPosition:   null,
       );
 
-      // ── STEP 2: VehicleInspeController se bhi hata do instantly ──────────
+      // 2. VehicleInspeController Refresh (Instant UI update)
       try {
-        final vehicleCtrl = Get.find<VehicleInspeController>();
-        vehicleCtrl.inspectionResponse.update((val) {
-          val?.model?.installedTires?.removeWhere(
-                (t) => t.tireId == model.value.tireId,
-          );
-        });
-      } catch (_) {}
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final vehicleCtrl = Get.find<VehicleInspeController>();
 
-      // ── STEP 3: Internet check ────────────────────────────────────────────
+          // List se remove karo
+          vehicleCtrl.tires.removeWhere((t) => t.tireId == model.value.tireId);
+
+          // Response model se bhi remove karo
+          vehicleCtrl.inspectionResponse.update((val) {
+            val?.model?.installedTires?.removeWhere(
+                  (t) => t.tireId == model.value.tireId,
+            );
+          });
+
+          // Rx refresh
+          vehicleCtrl.tires.refresh();
+        }
+      } catch (e) {
+        print("⚠️ UI Update error: $e");
+      }
+
       final conn = await Connectivity().checkConnectivity();
 
       if (conn == ConnectivityResult.none) {
-        // Offline — queue mein save karo
         await LocalDatabaseService.addPendingOperation(
           opType:   'remove_tyre',
           payload:  payload,
@@ -195,63 +188,31 @@ class RemoveTyreController extends GetxController {
         );
 
         Get.back();
-        Get.back();
-        Get.snackbar(
-          "Saved Offline",
-          "Tyre removed locally. Will sync when online.",
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.BOTTOM,
-          duration: const Duration(seconds: 3),
-        );
+        Get.snackbar("Saved Offline", "Tyre removed locally.",
+            backgroundColor: Colors.orange, colorText: Colors.white);
         return;
       }
 
-      // ── STEP 4: Online — API call ─────────────────────────────────────────
       final success = await service.submitRemoveTyre(payload);
 
       if (success) {
         Get.back();
-        Get.back();
-        Get.snackbar(
-          "Success",
-          "Tyre Removed Successfully",
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
-        );
+        Get.snackbar("Success", "Tyre Removed Successfully",
+            backgroundColor: Colors.green, colorText: Colors.white);
       } else {
-        // API fail — queue mein daalo
         await LocalDatabaseService.addPendingOperation(
           opType:   'remove_tyre',
           payload:  payload,
           endpoint: '/api/Inspection/RemoveTire',
         );
         Get.back();
-        Get.back();
-        Get.snackbar(
-          "Saved Offline",
-          "Tyre removed locally. Will sync automatically.",
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
-        );
+        Get.snackbar("Saved Offline", "Will sync automatically.",
+            backgroundColor: Colors.orange, colorText: Colors.white);
       }
     } catch (e) {
       print("❌ RemoveTyre submit error: $e");
-
-      // Exception pe bhi queue mein daalo
-      try {
-        await LocalDatabaseService.addPendingOperation(
-          opType:   'remove_tyre',
-          payload:  model.value.toJson(),
-          endpoint: '/api/Inspection/RemoveTire',
-        );
-        Get.back();
-        Get.back();
-        Get.snackbar("Saved Offline", "Will sync when online.",
-            backgroundColor: Colors.orange, colorText: Colors.white);
-      } catch (_) {
-        Get.snackbar("Error", "Failed to remove tyre");
-      }
+      Get.back();
+      Get.snackbar("Error", "Check logs for details");
     }
   }
 

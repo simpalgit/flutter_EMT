@@ -77,8 +77,7 @@ class InstallTyreService {
     }
 
     if (data.containsKey("inspectionDate") && data["inspectionDate"] is DateTime) {
-      data["inspectionDate"] =
-      '${(data["inspectionDate"] as DateTime).toUtc().toIso8601String().split('.').first}Z';
+      data["inspectionDate"] = (data["inspectionDate"] as DateTime).toIso8601String();
     }
 
     final url = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/InstallTire");

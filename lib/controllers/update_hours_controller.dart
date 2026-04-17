@@ -23,6 +23,8 @@ class UpdateHoursController extends GetxController {
 
   final updateHoursService = UpdateHoursService();
 
+
+
   TextEditingController updateHoursController = TextEditingController();
   TextEditingController surveyDateController = TextEditingController();
   TextEditingController vehicleIdCtrl = TextEditingController();
@@ -81,7 +83,6 @@ class UpdateHoursController extends GetxController {
       ) async {
     DateTime selectedDate = initialDate;
 
-    // ✅ Future dates allow karne ke liye lastDate ko badha kar 2100 kar diya gaya hai
     final DateTime firstAvailableDate = DateTime(2000);
     final DateTime lastAvailableDate = DateTime(2100);
 
@@ -96,7 +97,6 @@ class UpdateHoursController extends GetxController {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 🔴 HEADER (Date Display)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -130,7 +130,6 @@ class UpdateHoursController extends GetxController {
                 ),
               ),
 
-              // 📅 CALENDAR (Range updated to 2100)
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
@@ -146,7 +145,7 @@ class UpdateHoursController extends GetxController {
                   child: CalendarDatePicker(
                     initialDate: selectedDate,
                     firstDate: firstAvailableDate,
-                    lastDate: lastAvailableDate, // ✅ Ab future date select hogi
+                    lastDate: lastAvailableDate,
                     onDateChanged: (d) {
                       setState(() {
                         selectedDate = d;
@@ -356,7 +355,8 @@ class UpdateHoursController extends GetxController {
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
-        ctrl.hours.value = hours.toString();
+        ctrl.hours.value = hours.toInt().toString();
+        ctrl.hoursCtrl.text = hours.toInt().toString();
         ctrl.hoursCtrl.text = hours.toString();
         ctrl.inspectionResponse.update((val) {
           if (val?.model != null) {

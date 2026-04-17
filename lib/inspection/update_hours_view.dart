@@ -66,7 +66,6 @@ class UpdateHoursView extends StatelessWidget {
             // ─── Last Recorded Date ───
             _label("Last Recorded Date"),
             const SizedBox(height: 10),
-            // ✅ FIX: Shows formatted dd/MM/yyyy via formatDate()
             Obx(() => _disabledField(updatectrl.lastRecordedDate.value)),
 
             const SizedBox(height: 20),
@@ -108,8 +107,7 @@ class UpdateHoursView extends StatelessWidget {
             const SizedBox(height: 10),
             Obx(
                   () => _disabledField(
-                updatectrl.lastRecordedHours.value.toStringAsFixed(2),
-              ),
+                    updatectrl.lastRecordedHours.value.toInt().toString(),              ),
             ),
 
             const SizedBox(height: 20),
@@ -122,7 +120,6 @@ class UpdateHoursView extends StatelessWidget {
                 controller: updatectrl.updateHoursController,
                 keyboardType:
                 const TextInputType.numberWithOptions(decimal: true),
-                // ✅ FIX: onChanged now correctly calls validateHours
                 onChanged: (v) {
                   updatectrl.updateHoursError.value =
                       updatectrl.validateHours();

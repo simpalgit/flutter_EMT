@@ -355,30 +355,28 @@ class InstallTyreController extends GetxController {
 
       final payload = <String, dynamic>{
         'action':            'Install',
-        'inspectionDate':    DateTime.now().toUtc(),
+        'inspectionDate':    DateTime.now().toIso8601String(),
+        'wheelPosition':     wheelPos,
+        'tireId':            m.tireId!,
+        'currentHours':      tyreData?.currentHours  ?? 0.0,
+        'currentTreadDepth': middle,
+        'currentMiles':      0.0,
+        'tireSerialNo':      tireSerialNo,
+        'vehicleId':         m.vehicleId ?? 0,
         'locationId':        locationId,
         'parentAccountId':   parentAccountId,
-        'vehicleId':         m.vehicleId ?? 0,
-        'inspectionId':      0,
-        'tireId':            m.tireId!,
-        'tireSerialNo':      tireSerialNo,
-        'outsideTread':      outside,
-        'middleTread':       middle,
-        'insideTread':       inside,
-        'currentTreadDepth': middle,
         'currentPressure':   _sanitizePressure(m.currentPressure),
-        'originalTread':     safeOriginalTread,
-        'removeAt':          safeRemoveAt,
+        'rimDispositionId':  '',
+        'pressureType':      'C',
         'casingConditionId': selectedCasingConditionId.value,
+        'brandNo':           tyreData?.brandNo ?? '',
         'wearConditionId':   selectedWearConditionsId.value,
-        'dispositionId':     installedDispositionId.value,
-        'wheelPosition':     wheelPos,
         'comments':          commentsController.text.trim(),
-        'isMobInstall':      true,
-        'currentHours':      tyreData?.currentHours  ?? 0.0,
-        'currentMiles':      0.0,
-        'brandNumber':       tyreData?.tireSerialNo   ?? '',
-        'pressureUnitId':    1, // PSI default
+        'outsideTread':      outside,
+        'insideTread':       inside,
+        'middleTread':       middle,
+        'dispositionId':     installedDispositionId.value,
+        'percentageWorn':    tyreData?.percentageWorn ?? 0.0,
       };
 
       print('📤 API Payload => $payload');
@@ -400,6 +398,7 @@ class InstallTyreController extends GetxController {
         wheelPos:     wheelPos,
       );
 
+      Get.back();
       Get.back();
 
       AppSnackbar.success(
