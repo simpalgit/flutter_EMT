@@ -82,10 +82,10 @@ class InstallTyreView extends StatelessWidget {
                       ),
                       Divider(),
                       Text("Last Inspection:", style: TextStyle(fontSize: 12)),
-                      // Obx(() => Text(
-                      //   controller.lastInspectionDateStr.value,
-                      //   style: const TextStyle(fontWeight: FontWeight.bold),
-                      // )),
+                      Obx(() => Text(
+                        controller.lastInspectionDateStr.value,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      )),
                     ],
                   ),
                 ),

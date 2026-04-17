@@ -10,7 +10,9 @@ import 'package:get/get.dart';
 class AllVehicleListView extends StatelessWidget {
   AllVehicleListView({super.key});
 
-  final controller = Get.put(AllVehicleController());
+  final controller = Get.isRegistered<AllVehicleController>()
+      ? Get.find<AllVehicleController>()
+      : Get.put(AllVehicleController());
 
   @override
   Widget build(BuildContext context) {

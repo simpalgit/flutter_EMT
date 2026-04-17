@@ -17,7 +17,7 @@ class InspectTyreView extends StatelessWidget {
         centerTitle: true,
         backgroundColor: Colors.black,
         title: const Text(
-          "Inspect Tire",
+          " Inspect Tire",
           style: TextStyle(color: Colors.white),
         ),
         leading: const BackButton(color: Colors.white),

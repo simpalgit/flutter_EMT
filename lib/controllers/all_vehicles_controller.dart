@@ -75,6 +75,9 @@ class AllVehicleController extends GetxController {
 
         //  UI update
         vehicleList.assignAll(data);
+        // ✅ Deduplicate by vehicleId — API se bhi duplicates aa sakte hain
+        final seen = <int>{};
+        vehicleList.removeWhere((v) => !seen.add(v.vehicleId ?? 0));
 
         // Search/filter apply
         if (searchText.value.isNotEmpty) {
@@ -107,7 +110,7 @@ class AllVehicleController extends GetxController {
           if (r['data'] != null) {
             try {
               final map =
-                  jsonDecode(r['data'] as String) as Map<String, dynamic>;
+              jsonDecode(r['data'] as String) as Map<String, dynamic>;
               return AccountVehicleModel.fromJson(map);
             } catch (_) {}
           }
@@ -118,7 +121,10 @@ class AllVehicleController extends GetxController {
         }).toList();
 
         vehicleList.assignAll(vehicles);
-        print("📦 SQLite vehicles: ${vehicles.length}");
+        // ✅ Deduplicate by vehicleId — same ID wale duplicates hatao
+        final seen = <int>{};
+        vehicleList.removeWhere((v) => !seen.add(v.vehicleId ?? 0));
+        print("📦 SQLite vehicles: ${vehicleList.length}");
         return;
       }
 
@@ -127,17 +133,20 @@ class AllVehicleController extends GetxController {
       if (prefs.isNotEmpty) {
         final vehicles = prefs
             .map((r) {
-              try {
-                return AccountVehicleModel.fromJson(r);
-              } catch (_) {
-                return AccountVehicleModel(vehicleId: 0, vehicleNumber: '');
-              }
-            })
+          try {
+            return AccountVehicleModel.fromJson(r);
+          } catch (_) {
+            return AccountVehicleModel(vehicleId: 0, vehicleNumber: '');
+          }
+        })
             .where((v) => v.vehicleId != 0)
             .toList();
 
         vehicleList.assignAll(vehicles);
-        print("📦 SharedPrefs vehicles: ${vehicles.length}");
+        // ✅ Deduplicate by vehicleId
+        final seen = <int>{};
+        vehicleList.removeWhere((v) => !seen.add(v.vehicleId ?? 0));
+        print("📦 SharedPrefs vehicles: ${vehicleList.length}");
       }
     } catch (e) {
       print("⚠️ Local vehicle load error: $e");
@@ -174,13 +183,13 @@ class AllVehicleController extends GetxController {
       vehicleList.where((v) {
         final typeMatch =
             selectedType.value.isEmpty ||
-            (v.typeName ?? '') == selectedType.value;
+                (v.typeName ?? '') == selectedType.value;
         final makeMatch =
             selectedMake.value.isEmpty ||
-            (v.manufacturerName ?? '') == selectedMake.value;
+                (v.manufacturerName ?? '') == selectedMake.value;
         final modelMatch =
             selectedModel.value.isEmpty ||
-            (v.modelName ?? '') == selectedModel.value;
+                (v.modelName ?? '') == selectedModel.value;
         return typeMatch && makeMatch && modelMatch;
       }).toList(),
     );
@@ -209,16 +218,16 @@ class AllVehicleController extends GetxController {
         content: SizedBox(
           height: 250,
           child: Obx(
-            () => ListView(
+                () => ListView(
               children: items
                   .map(
                     (e) => RadioListTile<String>(
-                      title: Text(e),
-                      value: e,
-                      groupValue: tempValue.value,
-                      onChanged: (val) => tempValue.value = val ?? '',
-                    ),
-                  )
+                  title: Text(e),
+                  value: e,
+                  groupValue: tempValue.value,
+                  onChanged: (val) => tempValue.value = val ?? '',
+                ),
+              )
                   .toList(),
             ),
           ),

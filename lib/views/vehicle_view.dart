@@ -95,17 +95,28 @@ class _VehicleViewState extends State<VehicleView> {
                   ? "Both"
                   : "-",
             ),
-            _buildInfoRow(
-              "Current Hours",
-              "${vehicle!.currentHours ?? '-'}",
-            ),
+            // ✅ Tracking Method ke basis pe Hours / Miles / Dono dikhao
+            if (vehicle!.mileageType == 1 || vehicle!.mileageType == 3)
+              _buildInfoRow(
+                "Current Hours",
+                vehicle!.currentHours != null
+                    ? vehicle!.currentHours!.toStringAsFixed(0)
+                    : '-',
+              ),
+            if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
+              _buildInfoRow(
+                "Current Miles",
+                vehicle!.currentMiles != null
+                    ? vehicle!.currentMiles!.toStringAsFixed(0)
+                    : '-',
+              ),
             _buildInfoRow("Manufacturer", vehicle!.manufacturer ?? "-"),
             _buildInfoRow("Type", vehicle!.typeName ?? "-"),
             _buildInfoRow("Model", vehicle!.modelName ?? "-"),
             _buildInfoRow("Tyre Size", vehicle!.tireSize ?? "-"),
             _buildInfoRow(
               "Removal Tread",
-              "${vehicle!.removalTread ?? '-'}",
+              vehicle!.removalTread != null ? vehicle!.removalTread!.toStringAsFixed(0) : '-',
             ),
             _buildInfoRow(
               "Vehicle Comments",
@@ -133,11 +144,11 @@ class _VehicleViewState extends State<VehicleView> {
             const SizedBox(height: 20),
             _buildInfoRow(
               "Recommended Pressure for Axel1",
-              "${vehicle!.recommendedPressure ?? 0} PSI",
+              vehicle!.recommendedPressure != null ? "${vehicle!.recommendedPressure!.toStringAsFixed(0)} PSI" : "-",
             ),
             _buildInfoRow(
               "Recommended Pressure for Axel2",
-              "${vehicle!.recommendedPressure ?? 'NaN'} PSI",
+              vehicle!.recommendedPressure != null ? "${vehicle!.recommendedPressure!.toStringAsFixed(0)} PSI" : "-",
             ),
             const SizedBox(height: 100),
           ],

@@ -113,7 +113,7 @@ class UpdateVehicleController extends GetxController {
 
     if (vehicle == null) return;
 
-    // 🔥 THIS WAS MISSING
+    // ✅ FIXED: .value use karna zaroori hai RxInt update ke liye
     vehicleId = vehicle.vehicleId ?? 0;
     vehicleIdCtrl.text = vehicleId.toString();
 
@@ -218,7 +218,7 @@ class UpdateVehicleController extends GetxController {
     manufacturer.value = value;
 
     final m = manufacturers.firstWhere(
-      (e) => e.manufacturerName.toUpperCase() == value,
+          (e) => e.manufacturerName.toUpperCase() == value,
       orElse: () => manufacturers.first,
     );
 
@@ -240,7 +240,7 @@ class UpdateVehicleController extends GetxController {
     type.value = value;
 
     final t = types.firstWhere(
-      (e) => e.typeName == value,
+          (e) => e.typeName == value,
       orElse: () => types.first,
     );
 

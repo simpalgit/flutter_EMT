@@ -166,7 +166,7 @@ class VehicleModel {
   Map<String, dynamic> toJson() {
     final dateFormat = DateFormat("MM/dd/yyyy");
 
-    return {
+    final Map<String, dynamic> data = {
       "areaOfOperation": areaOfOperation ?? "",
       "averageLoadingReqId": averageLoadingReqId ?? 0,
       "axleConfig": axleConfig ?? "",
@@ -200,6 +200,13 @@ class VehicleModel {
       "vehicleNumber": vehicleNumber,
       "assetNumber": assetNumber,
     };
+
+    // ✅ FIXED: vehicleId sirf update ke liye bhejo (duplicate prevent)
+    if (vehicleId != null && vehicleId! > 0) {
+      data["vehicleId"] = vehicleId;
+    }
+
+    return data;
   }
 
   // Map<String, dynamic> toJson() {
