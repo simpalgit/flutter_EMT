@@ -43,7 +43,6 @@ class AllVehicleListView extends StatelessWidget {
           // 📋 LIST
           Expanded(
             child: Obx(() {
-              // 🔴 NO DATA CASE
               if (controller.filteredList.isEmpty &&
                   controller.isFilterApplied.value) {
                 return const Center(
@@ -103,22 +102,15 @@ class AllVehicleListView extends StatelessWidget {
     );
   }
 
-  // =========================================================
-  // ✅ FIX: Tire count properly get karo
-  // Priority: tireCount field > axleConfig calculation > 'N/A'
-  // =========================================================
   String _getTireCount(dynamic vehicle) {
-    // Priority 1: Direct tireCount field available hai aur > 0 hai
     if (vehicle.tireCount != null && vehicle.tireCount > 0) {
       return vehicle.tireCount.toString();
     }
 
-    // Priority 2: axleConfig se calculate karo
     final count = calculateTireCount(vehicle.axleConfig);
     if (count > 0) return count.toString();
 
-    // Priority 3: Kuch nahi mila — N/A dikhao, 0 nahi
-    return 'N/A';
+    return '0';
   }
 
   // 🚘 VEHICLE CARD
@@ -183,13 +175,7 @@ class AllVehicleListView extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Text("Tires: "),
-                          // ✅ FIX: _getTireCount() helper use karo
+                          const SizedBox(width: 8),
                           Text(
                             _getTireCount(vehicle),
                             style: TextStyle(
@@ -197,8 +183,23 @@ class AllVehicleListView extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+                          const SizedBox(width: 4),
+                          const Text("Tires"),
                         ],
                       ),
+                      // const SizedBox(height: 4),
+                      // Row(
+                      //   children: [
+                      //     const Text("Tires: "),
+                      //     Text(
+                      //       _getTireCount(vehicle),
+                      //       style: TextStyle(
+                      //         color: AppColors.primary,
+                      //         fontWeight: FontWeight.bold,
+                      //       ),
+                      //     ),
+                      //   ],
+                      // ),
                     ],
                   ),
                   Image.network(
@@ -328,7 +329,7 @@ class AllVehicleListView extends StatelessWidget {
             /// 🔽 TYPE DROPDOWN (Dynamic)
             _buildFilterLabel("Type:"),
             Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedType.value.isEmpty ? null : controller.selectedType.value,
+              initialValue: controller.selectedType.value.isEmpty ? null : controller.selectedType.value,
               decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
               items: controller.typeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (value) => controller.selectedType.value = value ?? '',
@@ -339,7 +340,7 @@ class AllVehicleListView extends StatelessWidget {
             /// 🔽 MAKE DROPDOWN (Dynamic)
             _buildFilterLabel("Make:"),
             Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedMake.value.isEmpty ? null : controller.selectedMake.value,
+              initialValue: controller.selectedMake.value.isEmpty ? null : controller.selectedMake.value,
               decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
               items: controller.makeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (value) => controller.selectedMake.value = value ?? '',
@@ -350,7 +351,7 @@ class AllVehicleListView extends StatelessWidget {
             /// 🔽 MODEL DROPDOWN (Dynamic)
             _buildFilterLabel("Model:"),
             Obx(() => DropdownButtonFormField<String>(
-              value: controller.selectedModel.value.isEmpty ? null : controller.selectedModel.value,
+              initialValue: controller.selectedModel.value.isEmpty ? null : controller.selectedModel.value,
               decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
               items: controller.modelList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (value) => controller.selectedModel.value = value ?? '',

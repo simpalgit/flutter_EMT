@@ -14,21 +14,32 @@ class _Step3ViewState extends State<Step3View> {
   final _formKey = GlobalKey<FormState>();
   double outsidePercent = 0;
   double insidePercent = 0;
-
   bool outsideWarn = false;
   bool insideWarn = false;
+
+  // ✅ Common red focused border
+  InputDecoration _dec({String? hint, bool warn = false, String? suffixText, TextStyle? suffixStyle}) {
+    final borderColor = warn ? Colors.red : Colors.grey;
+    return InputDecoration(
+      hintText: hint,
+      suffixText: suffixText,
+      suffixStyle: suffixStyle,
+      border: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
+      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+      ),
+      errorBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.orange)),
+      focusedErrorBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.red, width: 2)),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    if (c.removeAt.text.isEmpty) {
-      c.removeAt.text = "0"; // default value
-    }
-    // 👇 IMPORTANT
+    if (c.removeAt.text.isEmpty) c.removeAt.text = "0";
     WidgetsBinding.instance.addPostFrameCallback((_) {
       loadCloneData();
-
-      //   _calculate();
     });
   }
 
@@ -38,7 +49,6 @@ class _Step3ViewState extends State<Step3View> {
     _calculate();
     _formKey.currentState?.validate();
   }
-  // ================= CALCULATION =================
 
   void _calculate() {
     final original = double.tryParse(c.originalTread.text);
@@ -47,20 +57,16 @@ class _Step3ViewState extends State<Step3View> {
     final inside = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
-
-    double denominator = (original - removeAt);
+    final denominator = original - removeAt;
     if (denominator == 0) return;
 
     setState(() {
       if (outside != null) {
-        outsidePercent = (1 - (outside - removeAt) / denominator) * 100;
-        outsidePercent = outsidePercent.roundToDouble();
+        outsidePercent = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
         outsideWarn = outsidePercent > 100 || outsidePercent < 0;
       }
-
       if (inside != null) {
-        insidePercent = (1 - (inside - removeAt) / denominator) * 100;
-        insidePercent = insidePercent.roundToDouble();
+        insidePercent = ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
         insideWarn = insidePercent > 100 || insidePercent < 0;
       }
     });
@@ -70,85 +76,29 @@ class _Step3ViewState extends State<Step3View> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const Row(
-          children: [
-            Text(
-              "Tread Depth(/32)",
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
+        const Row(children: [Text("Tread Depth(/32)", style: TextStyle(fontWeight: FontWeight.bold))]),
         const SizedBox(height: 11),
 
-        Row(
-          children: const [
-            Text("Original Tread"),
-            Text("*", style: TextStyle(color: Colors.red)),
-          ],
-        ),
-        _tf(
-          label: "Enter Original Tread",
-          controller: c.originalTread,
-          validator: _required,
-          // onChanged: (_) => _calculate(),
-        ),
+        Row(children: const [Text("Original Tread"), Text("*", style: TextStyle(color: Colors.red))]),
+        _tf(hint: "Enter Original Tread", controller: c.originalTread, validator: _required),
 
-        Row(
-          children: const [
-            Text("Remove At"),
-            Text("*", style: TextStyle(color: Colors.red)),
-          ],
-        ),
-        _tf(
-          label: "Remove At",
-          controller: c.removeAt,
-          validator: _required,
-          clearIcon: true,
-          onChanged: (_) {
-            setState(() {});
-            _calculate();
-          },
-        ),
+        Row(children: const [Text("Remove At"), Text("*", style: TextStyle(color: Colors.red))]),
+        _tf(hint: "Remove At", controller: c.removeAt, validator: _required, clearIcon: true,
+            onChanged: (_) { setState(() {}); _calculate(); }),
 
         const Row(children: [Text("Purchase Tread")]),
-        _tf(label: "Enter Purchase Tread", controller: c.purchasedTread),
+        _tf(hint: "Enter Purchase Tread", controller: c.purchasedTread),
 
-        Row(
-          children: const [
-            Text("Outside(a)"),
-            Text("*", style: TextStyle(color: Colors.red)),
-          ],
-        ),
-        _suffixTextTF(
-          controller: c.outsideTread,
-          percent: outsidePercent,
-          warn: outsideWarn,
-          onChanged: (_) => _calculate(),
-          validator: _required,
-        ),
+        Row(children: const [Text("Outside(a)"), Text("*", style: TextStyle(color: Colors.red))]),
+        _suffixTF(controller: c.outsideTread, percent: outsidePercent, warn: outsideWarn,
+            onChanged: (_) => _calculate(), validator: _required),
 
-        Row(
-          children: const [
-            Text("Inside(c)"),
-            Text("*", style: TextStyle(color: Colors.red)),
-          ],
-        ),
-        _suffixTextTF(
-          controller: c.insideTread,
-          percent: insidePercent,
-          warn: insideWarn,
-          onChanged: (_) => _calculate(),
-          validator: _required,
-        ),
+        Row(children: const [Text("Inside(c)"), Text("*", style: TextStyle(color: Colors.red))]),
+        _suffixTF(controller: c.insideTread, percent: insidePercent, warn: insideWarn,
+            onChanged: (_) => _calculate(), validator: _required),
 
         const SizedBox(height: 24),
-
-        _primaryBtn("Next", () {
-          if (c.formKey.currentState!.validate()) {
-            c.nextStep();
-          }
-        }),
-
+        _primaryBtn("Next", () { if (c.formKey.currentState!.validate()) c.nextStep(); }),
         const SizedBox(height: 12),
         _outlineBtn("Previous", c.previousStep),
         const SizedBox(height: 12),
@@ -158,7 +108,7 @@ class _Step3ViewState extends State<Step3View> {
   }
 
   Widget _tf({
-    required String label,
+    required String hint,
     required TextEditingController controller,
     String? Function(String?)? validator,
     void Function(String)? onChanged,
@@ -173,29 +123,27 @@ class _Step3ViewState extends State<Step3View> {
         validator: validator,
         onChanged: onChanged,
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          focusedBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.grey, width: 2),
-          ),
-          hintText: label,
+        decoration: _dec(
+          hint: hint,
+          suffixText: null,
+        ).copyWith(
           suffixIcon: clearIcon && controller.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    controller.clear();
-                    focusNode?.requestFocus();
-                    setState(() {});
-                    _calculate();
-                  },
-                )
+            icon: const Icon(Icons.close),
+            onPressed: () {
+              controller.clear();
+              focusNode?.requestFocus();
+              setState(() {});
+              _calculate();
+            },
+          )
               : null,
         ),
       ),
     );
   }
 
-  Widget _suffixTextTF({
+  Widget _suffixTF({
     required TextEditingController controller,
     required double percent,
     required bool warn,
@@ -215,45 +163,20 @@ class _Step3ViewState extends State<Step3View> {
                 keyboardType: TextInputType.number,
                 validator: validator,
                 onChanged: onChanged,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: warn ? Colors.red : Colors.grey,
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: warn ? Colors.red : Colors.grey,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: warn ? Colors.red : Colors.grey,
-                    ),
-                  ),
-                  suffixText: controller.text.isEmpty
-                      ? "100% worn"
-                      : "${percent.toInt()}% worn",
-                  suffixStyle: const TextStyle(
-                    color: Colors.red, // ALWAYS RED
-                    fontWeight: FontWeight.bold,
-                  ),
+                decoration: _dec(
+                  warn: warn,
+                  suffixText: controller.text.isEmpty ? "100% worn" : "${percent.toInt()}% worn",
+                  suffixStyle: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                 ),
               );
             },
           ),
-
-          // 🔴 WARNING MESSAGE
           if (warn && controller.text.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 "${percent.toInt()}% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
-                style: const TextStyle(
-                  color: Colors.red,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w500),
               ),
             ),
         ],
@@ -262,57 +185,28 @@ class _Step3ViewState extends State<Step3View> {
   }
 
   String? _required(String? v) {
-    if (v == null || v.trim().isEmpty) {
-      return "⚠️ Enter valid details.";
-    }
-    if (num.tryParse(v) == null) {
-      return "Only numeric values are allowed";
-    }
+    if (v == null || v.trim().isEmpty) return "⚠️ Enter valid details.";
+    if (num.tryParse(v) == null) return "Only numeric values are allowed";
     return null;
   }
 
   Widget _primaryBtn(String text, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: ElevatedButton(
-        onPressed: onTap,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.red,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+    return SizedBox(width: double.infinity, height: 48,
+      child: ElevatedButton(onPressed: onTap,
+        style: ElevatedButton.styleFrom(backgroundColor: Colors.red,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+        child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
     );
   }
 
   Widget _outlineBtn(String text, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: OutlinedButton(
-        onPressed: onTap,
+    return SizedBox(width: double.infinity, height: 48,
+      child: OutlinedButton(onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          side: const BorderSide(color: Colors.grey),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.red,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            side: const BorderSide(color: Colors.grey)),
+        child: Text(text, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
       ),
     );
   }

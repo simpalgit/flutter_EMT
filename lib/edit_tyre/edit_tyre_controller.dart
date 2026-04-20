@@ -10,7 +10,6 @@ import 'package:get/get.dart';
 import '../utils/app_dialog.dart';
 
 class EditTyreController extends GetxController {
-  // ================= STEPPER =================
   final RxInt currentStep = 0.obs;
   int? tireId;
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
@@ -19,14 +18,12 @@ class EditTyreController extends GetxController {
   var tireStatusName = "".obs;
   RxString selectedTrackingMethod = "Hours".obs;
 
-  // STEP 1
   RxList<String> statusList = <String>[].obs;
   RxList<int> statusIdList = <int>[].obs;
   RxInt selectedstatus = 0.obs;
   String? registeredDateApi;
   final RxBool isPageLoading = false.obs;
 
-  // STEP 2
   final manufacturerList = <String>[].obs;
   final manufacturerIdList = <int>[].obs;
   final tireSizeList = <String>[].obs;
@@ -42,15 +39,12 @@ class EditTyreController extends GetxController {
   final speedRatingList = <String>[].obs;
   final speedRatingIdList = <int>[].obs;
 
-  // STEP 4
   final fillTypeList = <String>[].obs;
   final fillTypeIdList = <int>[].obs;
 
-  // Raw master data
   List allTireSizes = [];
   List allTypeList = [];
 
-  // ✅ Helper function to remove .0
   String formatNum(num? v) {
     if (v == null) return "0";
     return v % 1 == 0 ? v.toInt().toString() : v.toString();
@@ -66,11 +60,8 @@ class EditTyreController extends GetxController {
 
   void nextStep() {
     if (!formKey.currentState!.validate()) {
-      Get.snackbar(
-        "Invalid Step",
-        "Please fill required fields",
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar("Invalid Step", "Please fill required fields",
+          snackPosition: SnackPosition.BOTTOM);
       return;
     }
     if (currentStep.value < 3) currentStep.value++;
@@ -82,7 +73,7 @@ class EditTyreController extends GetxController {
 
   final EditTyreModel model = EditTyreModel();
 
-  // ================= STEP 1 =================
+  // STEP 1
   final tireSerialNo = TextEditingController();
   final brandNo = TextEditingController();
   final registeredDate = TextEditingController();
@@ -93,8 +84,9 @@ class EditTyreController extends GetxController {
   final tireStatusId = TextEditingController();
   final trackingMethodText = "Hours".obs;
   final currentHours = TextEditingController(text: "0");
+  final currentKm = TextEditingController(text: "0");
 
-  // ================= STEP 2 =================
+  // STEP 2
   final RxInt starRating = 0.obs;
   final manufacturerId = TextEditingController(text: '');
   final sizeId = TextEditingController(text: '');
@@ -105,14 +97,14 @@ class EditTyreController extends GetxController {
   final loadRatingId = TextEditingController(text: '');
   final speedRatingId = TextEditingController(text: '');
 
-  // ================= STEP 3 =================
+  // STEP 3
   final originalTread = TextEditingController();
   final removeAt = TextEditingController(text: "0");
   final purchasedTread = TextEditingController();
   final outsideTread = TextEditingController(text: "0");
   final insideTread = TextEditingController(text: "0");
 
-  // ================= STEP 4 =================
+  // STEP 4
   final purchaseCost = TextEditingController(text: "0");
   final casingValue = TextEditingController(text: "0");
   final fillTypeId = TextEditingController();
@@ -157,10 +149,12 @@ class EditTyreController extends GetxController {
     manufacturerId.addListener(checkStarEnable);
     sizeId.addListener(checkStarEnable);
 
+    // Agar kisi wajah se date load nahi hui toh aaj ki date set karo
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
+      // ✅ FIX: slash format — Create se match karega
       registeredDate.text =
-          "${now.day.toString().padLeft(2, '0')}/"
+      "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
       registeredDateApi = now.toUtc().toIso8601String();
@@ -188,21 +182,27 @@ class EditTyreController extends GetxController {
   }
 
   void bindToModel() {
-
     model.tireStatusId = selectedstatus.value;
     model.tireSerialNo = tireSerialNo.text.trim();
-
-    // 1. Purani brandNo wali line ko isse REPLACE karein:
-    model.brandNo = brandNo.text.trim().isEmpty
-        ? null
-        : int.tryParse(brandNo.text.trim());
-
-    // 2. Baaki code niche same rahega:
+    model.brandNo =
+    brandNo.text.trim().isEmpty ? null : int.tryParse(brandNo.text.trim());
     model.registeredDate = registeredDateApi.toString();
     model.evaluationNo = evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim();
     model.poNo = poNo.text.trim();
-    model.currentHours = double.tryParse(currentHours.text) ?? 0;
+
+    final method = selectedTrackingMethod.value;
+    if (method == "Hours") {
+      model.currentHours = double.tryParse(currentHours.text) ?? 0;
+      model.currentMiles = 0;
+    } else if (method == "Distance") {
+      model.currentHours = 0;
+      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+    } else {
+      model.currentHours = double.tryParse(currentHours.text) ?? 0;
+      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+    }
+
     switch (selectedTrackingMethod.value.toLowerCase()) {
       case "hours":
         model.trackingMethod = 1;
@@ -251,36 +251,29 @@ class EditTyreController extends GetxController {
   Future<void> updateTyre() async {
     if (!formKey.currentState!.validate()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Get.snackbar(
-          "Invalid Form",
-          "Please fix errors",
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        Get.snackbar("Invalid Form", "Please fix errors",
+            snackPosition: SnackPosition.BOTTOM);
       });
       return;
     }
 
     try {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
-      final String? parentAccountId = await SecureStorage.getParentAccountId();
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => AppLoader.show());
+      final String? parentAccountId =
+      await SecureStorage.getParentAccountId();
       final String? locationId = await SecureStorage.getLocationId();
 
       if (parentAccountId == null || parentAccountId.isEmpty) {
         AppLoader.hide();
-        Get.snackbar(
-          "Error",
-          "Parent Account not selected",
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        Get.snackbar("Error", "Parent Account not selected",
+            snackPosition: SnackPosition.BOTTOM);
         return;
       }
       if (locationId == null || locationId.isEmpty) {
         AppLoader.hide();
-        Get.snackbar(
-          "Error",
-          "Location not selected",
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        Get.snackbar("Error", "Location not selected",
+            snackPosition: SnackPosition.BOTTOM);
         return;
       }
 
@@ -294,7 +287,7 @@ class EditTyreController extends GetxController {
       AppLoader.hide();
 
       Get.offAll(
-        () => HomeView(),
+            () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
@@ -305,11 +298,8 @@ class EditTyreController extends GetxController {
     } catch (e) {
       AppLoader.hide();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Get.snackbar(
-          "Update Error",
-          e.toString(),
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        Get.snackbar("Update Error", e.toString(),
+            snackPosition: SnackPosition.BOTTOM);
       });
     }
   }
@@ -317,7 +307,8 @@ class EditTyreController extends GetxController {
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: "Cancel Request",
-      message: "Are you sure you want to cancel? You will\n lose unsaved data.",
+      message:
+      "Are you sure you want to cancel? You will\n lose unsaved data.",
       okText: "Yes",
       onOk: () {
         Get.back(closeOverlays: true);
@@ -345,17 +336,15 @@ class EditTyreController extends GetxController {
 
       final manufRaw = (data['tireManufacturers'] as List);
       manufacturerList.assignAll(
-        manufRaw.map((e) => e['manufacturerName'].toString().toUpperCase()),
-      );
+          manufRaw.map((e) => e['manufacturerName'].toString().toUpperCase()));
       manufacturerIdList.assignAll(
-        manufRaw.map((e) => (e['manufacturerId'] as num).toInt()),
-      );
+          manufRaw.map((e) => (e['manufacturerId'] as num).toInt()));
 
       final sizeRaw = (data['tireSizes'] as List);
-      tireSizeList.assignAll(sizeRaw.map((e) => e['tireSizeName'].toString()));
-      tireSizeIdList.assignAll(
-        sizeRaw.map((e) => (e['tireSizeId'] as num).toInt()),
-      );
+      tireSizeList
+          .assignAll(sizeRaw.map((e) => e['tireSizeName'].toString()));
+      tireSizeIdList
+          .assignAll(sizeRaw.map((e) => (e['tireSizeId'] as num).toInt()));
 
       final typeRaw = (data['tireTypes'] as List);
       typeList.assignAll(typeRaw.map((e) => e['typeName'].toString()));
@@ -363,54 +352,49 @@ class EditTyreController extends GetxController {
 
       final indRaw = (data['tireIndCodes'] as List);
       indCodeList.assignAll(indRaw.map((e) => e['codeName'].toString()));
-      indCodeIdList.assignAll(indRaw.map((e) => (e['codeId'] as num).toInt()));
+      indCodeIdList
+          .assignAll(indRaw.map((e) => (e['codeId'] as num).toInt()));
 
       final compRaw = (data['tireCompounds'] as List);
-      compoundList.assignAll(compRaw.map((e) => e['compoundName'].toString()));
-      compoundIdList.assignAll(
-        compRaw.map((e) => (e['compoundId'] as num).toInt()),
-      );
+      compoundList
+          .assignAll(compRaw.map((e) => e['compoundName'].toString()));
+      compoundIdList
+          .assignAll(compRaw.map((e) => (e['compoundId'] as num).toInt()));
 
       final loadRaw = (data['tireLoadRatings'] as List);
-      loadRatingList.assignAll(loadRaw.map((e) => e['ratingName'].toString()));
-      loadRatingIdList.assignAll(
-        loadRaw.map((e) => (e['ratingId'] as num).toInt()),
-      );
+      loadRatingList
+          .assignAll(loadRaw.map((e) => e['ratingName'].toString()));
+      loadRatingIdList
+          .assignAll(loadRaw.map((e) => (e['ratingId'] as num).toInt()));
 
       final speedRaw = (data['tireSpeedRatings'] as List);
-      speedRatingList.assignAll(
-        speedRaw.map((e) => e['speedRatingName'].toString()),
-      );
-      speedRatingIdList.assignAll(
-        speedRaw.map((e) => (e['speedRatingId'] as num).toInt()),
-      );
+      speedRatingList
+          .assignAll(speedRaw.map((e) => e['speedRatingName'].toString()));
+      speedRatingIdList
+          .assignAll(speedRaw.map((e) => (e['speedRatingId'] as num).toInt()));
 
       final fillRaw = (data['tireFillTypes'] as List);
-      fillTypeList.assignAll(fillRaw.map((e) => e['fillTypeName'].toString()));
-      fillTypeIdList.assignAll(
-        fillRaw.map((e) => (e['fillTypeId'] as num).toInt()),
-      );
+      fillTypeList
+          .assignAll(fillRaw.map((e) => e['fillTypeName'].toString()));
+      fillTypeIdList
+          .assignAll(fillRaw.map((e) => (e['fillTypeId'] as num).toInt()));
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }
   }
 
   void filterTireSizesByManufacturer(int mfgId) {
-    final filtered = allTireSizes
-        .where((e) => e['tireManufacturerId'] == mfgId)
-        .toList();
+    final filtered =
+    allTireSizes.where((e) => e['tireManufacturerId'] == mfgId).toList();
     tireSizeList.assignAll(
-      filtered.map((e) => e['tireSizeName'].toString()).toList(),
-    );
-    tireSizeIdList.assignAll(
-      filtered.map((e) => e['tireSizeId'] as int).toList(),
-    );
+        filtered.map((e) => e['tireSizeName'].toString()).toList());
+    tireSizeIdList
+        .assignAll(filtered.map((e) => e['tireSizeId'] as int).toList());
   }
 
   Future<void> getTireTypes(int tireSizeId) async {
-    final filtered = allTypeList
-        .where((e) => e["tireSizeId"] == tireSizeId)
-        .toList();
+    final filtered =
+    allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
   }
@@ -423,7 +407,8 @@ class EditTyreController extends GetxController {
 
   Future<void> loadTyreDetails() async {
     try {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => AppLoader.show());
       final tyre = await EditTyreService.getTyreById(tireId!);
 
       model.vehicleId = tyre.vehicleId;
@@ -448,8 +433,8 @@ class EditTyreController extends GetxController {
       lotNo.text = tyre.lotNo?.toString() ?? '';
       poNo.text = tyre.poNo?.toString() ?? '';
 
-      // ✅ Step 1 Formatting
       currentHours.text = formatNum(tyre.currentHours);
+      currentKm.text = formatNum(tyre.currentMiles);
 
       final mileage = tyre.mileageType?.toString() ?? "1";
       switch (mileage) {
@@ -474,10 +459,24 @@ class EditTyreController extends GetxController {
           trackingMethodText.value = "Hours";
       }
 
-      final dt = DateTime.parse(tyre.registeredDate.toString());
-      registeredDate.text =
-          "${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.year}";
-      registeredDateApi = dt.toUtc().toIso8601String();
+      // ✅ FIX: Date ko dd/MM/yyyy (slash) format mein set karo
+      // Pehle kuch format try karo — API se koi bhi format aa sakta hai
+      try {
+        final dt = DateTime.parse(tyre.registeredDate.toString()).toLocal();
+        registeredDate.text =
+        "${dt.day.toString().padLeft(2, '0')}/"
+            "${dt.month.toString().padLeft(2, '0')}/"
+            "${dt.year}";
+        registeredDateApi = dt.toUtc().toIso8601String();
+      } catch (_) {
+        // Agar parse fail ho toh aaj ki date
+        final now = DateTime.now();
+        registeredDate.text =
+        "${now.day.toString().padLeft(2, '0')}/"
+            "${now.month.toString().padLeft(2, '0')}/"
+            "${now.year}";
+        registeredDateApi = now.toUtc().toIso8601String();
+      }
 
       if (statusIdList.isNotEmpty) {
         selectedstatus.value = tyre.tireStatusId ?? 0;
@@ -543,14 +542,12 @@ class EditTyreController extends GetxController {
         selectedId: selectedTypeId,
       );
 
-      // ✅ Step 3 Formatting
       originalTread.text = formatNum(tyre.originalTread);
       purchasedTread.text = formatNum(tyre.purchasedTread);
       removeAt.text = formatNum(tyre.removeAt);
       outsideTread.text = formatNum(tyre.outsideTread);
       insideTread.text = formatNum(tyre.insideTread);
 
-      // ✅ Step 4 Formatting
       purchaseCost.text = formatNum(tyre.purchaseCost);
       casingValue.text = formatNum(tyre.casingValue);
       setDropdownById(
@@ -568,10 +565,12 @@ class EditTyreController extends GetxController {
       soldAmount.text = formatNum(tyre.soldAmount);
       netCost.text = formatNum(tyre.netCost);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => AppLoader.hide());
       update();
     } catch (e) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => AppLoader.hide());
       Get.snackbar("Error", e.toString());
     }
   }
@@ -602,6 +601,8 @@ class EditTyreController extends GetxController {
     manufacturerId.dispose();
     sizeId.dispose();
     starRatingId.dispose();
+    currentHours.dispose();
+    currentKm.dispose();
     super.onClose();
   }
 }

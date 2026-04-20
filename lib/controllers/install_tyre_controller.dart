@@ -2,7 +2,6 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/controllers/search_install_tire_controller.dart';
 import 'package:emtrack/models/install_tyre_model.dart';
 import 'package:emtrack/services/master_data_service.dart';
-import 'package:emtrack/utils/hive_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,24 +10,16 @@ import '../models/tyre_model.dart';
 import '../services/tyre_service.dart';
 import '../services/install_tyre_service.dart';
 import '../utils/app_snackbar.dart';
-import '../utils/local_db.dart';
 import '../utils/secure_storage.dart';
 
 class InstallTyreController extends GetxController {
 
-  // ════════════════════════════════════
-  // DEPENDENCIES
-  // ════════════════════════════════════
-  final tyreService    = TyreService();
-  final picker         = ImagePicker();
-  final _masterService = MasterDataService();
+  final tyreService     = TyreService();
+  final picker          = ImagePicker();
+  final _masterService  = MasterDataService();
   final _installService = InstallTyreService();
   final RxString lastInspectionDateStr = 'N/A'.obs;
 
-
-  // ════════════════════════════════════
-  // STATE
-  // ════════════════════════════════════
   final RxBool isSubmitting     = false.obs;
   final RxBool isInitialLoading = false.obs;
 
@@ -56,12 +47,8 @@ class InstallTyreController extends GetxController {
   double safeRemoveAt      = 0.0;
 
   final commentsController        = TextEditingController();
-  final previousCommentController = TextEditingController(
-      text: 'List Of Previous Comments');
+  final previousCommentController = TextEditingController(text: 'List Of Previous Comments');
 
-  // ════════════════════════════════════
-  // SANITIZERS
-  // ════════════════════════════════════
   double _sanitizeTread(double? v, double fallback) {
     if (v == null || v <= 0 || v > 100) return fallback;
     return v;
@@ -82,9 +69,6 @@ class InstallTyreController extends GetxController {
     return v;
   }
 
-  // ════════════════════════════════════
-  // INIT
-  // ════════════════════════════════════
   @override
   void onInit() {
     super.onInit();
@@ -109,30 +93,13 @@ class InstallTyreController extends GetxController {
       m.currentTreadDepth = 0.0;
     });
 
-    print('🔑 vehicleId=$vehicleId | wheel=$wheelPos | tireId=$tireId');
-
     loadMasterData();
 
     if (tireId > 0) {
-      _initTyreData(tireId);
+      _loadTyreFromApi(tireId);
     }
   }
 
-
-  Future<void> _initTyreData(int tireId) async {
-    isInitialLoading.value = true;
-    try {
-      await _loadTyreFromLocal(tireId);
-      await _loadTyreFromApi(tireId);
-    } finally {
-      isInitialLoading.value = false;
-      print('✅ Tyre init complete — tyreList.length=${tyreList.length}');
-    }
-  }
-
-  // ════════════════════════════════════
-  // COUNTER ACTIONS
-  // ════════════════════════════════════
   void incAir()     => model.update((m) => m!.currentPressure++);
   void decAir()     => model.update((m) {
     if (m!.currentPressure > 0) m.currentPressure--;
@@ -153,40 +120,9 @@ class InstallTyreController extends GetxController {
         ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2));
   }
 
-  // ════════════════════════════════════
-  // STEP 1 — LOCAL Hive se tyre load
-  // ════════════════════════════════════
-  Future<void> _loadTyreFromLocal(int tireId) async {
-    try {
-      final t = HiveServiceLookup.getTireById(tireId);
-
-      if (t != null) {
-        final o  = _sanitizeTread((t['outsideTread']    as num?)?.toDouble(), 1.0);
-        final i  = _sanitizeTread((t['insideTread']     as num?)?.toDouble(), 1.0);
-        final p  = _sanitizePressure((t['currentPressure'] as num?)?.toDouble());
-        final av = double.parse(((o + i) / 2).toStringAsFixed(2));
-
-        model.update((m) {
-          m!.outsideTread     = o;
-          m.insideTread       = i;
-          m.currentTreadDepth = av;
-          m.currentPressure   = p;
-          if ((m.tireSerialNo ?? '').isEmpty) {
-            m.tireSerialNo = t['tireSerialNo'] as String? ?? '';
-          }
-        });
-        print('✅ Hive loaded: tireId=$tireId | outside=$o | inside=$i | pressure=$p');
-      } else {
-        print('⚠️ No local data found for tireId=$tireId');
-      }
-    } catch (e) {
-      print('⚠️ Local load failed: $e');
-    }
-  }
-
-
   Future<void> _loadTyreFromApi(int tireId) async {
     if (tireId <= 0) return;
+    isInitialLoading.value = true;
     try {
       final tyres = await tyreService.getTyresById(tireId);
       tyreList..clear()..addAll(tyres);
@@ -207,26 +143,22 @@ class InstallTyreController extends GetxController {
           m.insideTread       = i;
           m.currentTreadDepth = av;
           m.currentPressure   = p;
-          if ((m.tireSerialNo ?? '').isEmpty)
-            if (m!.inspectionDate != null) {
-              lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(m.inspectionDate!);
-            } else {
-              lastInspectionDateStr.value = "No Record";
-            }});
-
+          if (m.inspectionDate != null) {
+            lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(m.inspectionDate!);
+          } else {
+            lastInspectionDateStr.value = "No Record";
+          }
+        });
 
         print('✅ API data loaded: serial=${t.tireSerialNo} | outside=$o | inside=$i | pressure=$p');
-      } else {
-        print('⚠️ API returned empty tyreList for tireId=$tireId');
       }
     } catch (e) {
-      print('⚠️ API load failed (using local data): $e');
+      print('⚠️ API load failed: $e');
+    } finally {
+      isInitialLoading.value = false;
     }
   }
 
-  // ════════════════════════════════════
-  // MASTER DATA
-  // ════════════════════════════════════
   Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
@@ -253,12 +185,8 @@ class InstallTyreController extends GetxController {
             .toSet().toList(),
       );
 
-      if (wearConditionsIdList.isNotEmpty) {
-        selectedWearConditionsId.value = wearConditionsIdList.first;
-      }
-      if (casingConditionIdList.isNotEmpty) {
-        selectedCasingConditionId.value = casingConditionIdList.first;
-      }
+      if (wearConditionsIdList.isNotEmpty) selectedWearConditionsId.value = wearConditionsIdList.first;
+      if (casingConditionIdList.isNotEmpty) selectedCasingConditionId.value = casingConditionIdList.first;
 
       dispositionList.assignAll(
         (data['tireDispositions'] as List)
@@ -279,14 +207,11 @@ class InstallTyreController extends GetxController {
       }
 
       if (installedDispositionId.value == 0) installedDispositionId.value = 2;
-
-      print('✅ Master data loaded | installedId=${installedDispositionId.value}');
     } catch (e) {
       print('❌ Master data error: $e');
-      installedDispositionId.value = 2; // safe fallback
+      installedDispositionId.value = 2;
     }
   }
-
 
   Future<void> submit() async {
     if (isSubmitting.value) return;
@@ -294,11 +219,13 @@ class InstallTyreController extends GetxController {
     if (isInitialLoading.value) {
       Get.snackbar(
         'Please Wait',
-        'Tyre data still loading, please wait...',
+        'Tyre data still loading, please wait a moment and try again...',
         backgroundColor: Colors.orange,
         colorText: Colors.white,
         snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 3),
       );
+      isSubmitting.value = false;
       return;
     }
 
@@ -307,7 +234,6 @@ class InstallTyreController extends GetxController {
     try {
       final m = model.value;
 
-      // ── Validation ──────────────────────────────────────
       if ((m.tireId ?? 0) <= 0) {
         Get.snackbar('Error', 'Please select a tyre from inventory',
             backgroundColor: Colors.red, colorText: Colors.white);
@@ -324,8 +250,7 @@ class InstallTyreController extends GetxController {
 
       final double outside = _sanitizeTread(m.outsideTread, 1.0);
       final double inside  = _sanitizeTread(m.insideTread,  1.0);
-      final double middle  = double.parse(
-          ((outside + inside) / 2).toStringAsFixed(2));
+      final double middle  = double.parse(((outside + inside) / 2).toStringAsFixed(2));
 
       final String tireSerialNo = (m.tireSerialNo ?? '').isNotEmpty
           ? m.tireSerialNo!
@@ -333,40 +258,46 @@ class InstallTyreController extends GetxController {
 
       final String wheelPos = m.wheelPosition!.trim().toUpperCase();
 
-      print('🔵 Submitting install: $wheelPos | serial=$tireSerialNo | outside=$outside | inside=$inside | pressure=${m.currentPressure}');
-
-      // ════════════════════════════════════════════════════
-      // STEP 1: SQLite mein disposition → INSTALLED
-      // ════════════════════════════════════════════════════
-      await LocalDatabaseService.updateTireDisposition(
-        tireId:          m.tireId!,
-        dispositionId:   installedDispositionId.value,
-        dispositionName: 'INSTALLED',
-        wheelPosition:   wheelPos,
-      );
-      print('✅ SQLite: tireId=${m.tireId} → INSTALLED @ $wheelPos');
-
-
-      final locationIdStr     = await SecureStorage.getLocationId();
+      final locationIdStr      = await SecureStorage.getLocationId();
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
 
-      final int locationId     = int.tryParse(locationIdStr     ?? '0') ?? 0;
+      final int locationId      = int.tryParse(locationIdStr ?? '0') ?? 0;
       final int parentAccountId = int.tryParse(parentAccountIdStr ?? '0') ?? 0;
+
+      // ✅ FIX: Vehicle ke lastRecordedHours/Miles use karo — tire ki nahi
+      // Tire ki currentHours kaafi zyada hoti hai (e.g. 2000) jab ki
+      // vehicle ki hours sirf 3 hoti hai — isse API 500 deta hai
+      double vehicleHours = 0.0;
+      double vehicleMiles = 0.0;
+      try {
+        final vehicleCtrl = Get.find<VehicleInspeController>();
+        final mileageType = vehicleCtrl.mileageType.value;
+        final bool trackHours = mileageType == '1' || mileageType == '3' ||
+            mileageType == 'Hours' || mileageType == 'Both';
+        final bool trackMiles = mileageType == '2' || mileageType == '3' ||
+            mileageType == 'Distance' || mileageType == 'Both';
+        vehicleHours = trackHours ? (double.tryParse(vehicleCtrl.hoursCtrl.text) ?? 0.0) : 0.0;
+        vehicleMiles = trackMiles ? (double.tryParse(vehicleCtrl.kmCtrl.text) ?? 0.0) : 0.0;
+        print('✅ mileageType: $mileageType | hours: $vehicleHours | miles: $vehicleMiles');
+      } catch (e) {
+        print('⚠️ VehicleInspeController not found, using 0: $e');
+      }
 
       final payload = <String, dynamic>{
         'action':            'Install',
         'inspectionDate':    DateTime.now().toIso8601String(),
         'wheelPosition':     wheelPos,
         'tireId':            m.tireId!,
-        'currentHours':      tyreData?.currentHours  ?? 0.0,
+        'inspectionId':      0,
+        'currentHours':      vehicleHours,   // ✅ Vehicle ke hours (3.0)
         'currentTreadDepth': middle,
-        'currentMiles':      0.0,
+        'currentMiles':      vehicleMiles,   // ✅ Vehicle ke miles/km
         'tireSerialNo':      tireSerialNo,
         'vehicleId':         m.vehicleId ?? 0,
         'locationId':        locationId,
         'parentAccountId':   parentAccountId,
         'currentPressure':   _sanitizePressure(m.currentPressure),
-        'rimDispositionId':  '',
+        'rimDispositionId':  0,
         'pressureType':      'C',
         'casingConditionId': selectedCasingConditionId.value,
         'brandNo':           tyreData?.brandNo ?? '',
@@ -377,17 +308,18 @@ class InstallTyreController extends GetxController {
         'middleTread':       middle,
         'dispositionId':     installedDispositionId.value,
         'percentageWorn':    tyreData?.percentageWorn ?? 0.0,
+        'originalTread':     safeOriginalTread,
+        'removeAt':          safeRemoveAt,
+        'hoursAdjustToTire': 0.0,
+        'milesAdjustToTire': 0.0,
+        'isMobInstall':      true,
+        'imagesLocation':    '',
+        'removalReasonId':   0,
+        'mountedRimId':      0,
       };
 
-      print('📤 API Payload => $payload');
-
-      // InstallTyreService: online hone pe seedha API, offline hone pe Hive queue
       await _installService.submitInspection(payload);
-      print('✅ Server sync complete: tireId=${m.tireId} → $wheelPos');
 
-      // ════════════════════════════════════════════════════
-      // STEP 3: Vehicle diagram update karo
-      // ════════════════════════════════════════════════════
       _updateDiagram(
         m:            m,
         tyreData:     tyreData,
@@ -405,16 +337,22 @@ class InstallTyreController extends GetxController {
         'Tire with serial no: $tireSerialNo installed successfully on Vehicle $vehicleNumber',
         title: 'Tire Installed Successfully',
       );
-
     } catch (e) {
       print('❌ Install error: $e');
-      Get.snackbar('Error', 'Failed: $e',
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.back();
+      Get.back();
+      Get.snackbar(
+        'Install Failed',
+        'This tire could not be installed. It may already be in use on another vehicle, or a server error occurred.',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 5),
+      );
     } finally {
       isSubmitting.value = false;
     }
   }
-
 
   void _updateDiagram({
     required InstallTireModel m,
@@ -432,50 +370,27 @@ class InstallTyreController extends GetxController {
         tireId:            m.tireId,
         tireSerialNo:      tireSerialNo,
         wheelPosition:     wheelPos,
-
         currentTreadDepth: middle,
         outsideTread:      outside,
         insideTread:       inside,
         currentPressure:   _sanitizePressure(m.currentPressure),
-
-        currentHours:      tyreData?.currentHours      ?? 0.0,
-        percentageWorn:    tyreData?.percentageWorn     ?? 0.0,
-        originalTread:     tyreData?.originalTread      ?? safeOriginalTread,
-        sizeName:          tyreData?.sizeName            ?? '',
-        typeName:          tyreData?.typeName            ?? '',
-        manufacturerName:  tyreData?.manufacturerName   ?? '',
-
+        currentHours:      tyreData?.currentHours    ?? 0.0,
+        percentageWorn:    tyreData?.percentageWorn  ?? 0.0,
+        originalTread:     tyreData?.originalTread   ?? safeOriginalTread,
+        sizeName:          tyreData?.sizeName        ?? '',
+        typeName:          tyreData?.typeName        ?? '',
+        manufacturerName:  tyreData?.manufacturerName ?? '',
         dispositionId:     installedDispositionId.value,
         casingConditionId: selectedCasingConditionId.value,
         wearConditionId:   selectedWearConditionsId.value,
       );
 
       vehicleCtrl.addInstalledTyreLocally(localTyre);
-
-      print('✅ Diagram SVG updated: $wheelPos → $tireSerialNo');
-      print('   tread=$middle | pressure=${m.currentPressure} | size=${tyreData?.sizeName}');
     } catch (e) {
       print('⚠️ VehicleInspeController not found: $e');
     }
   }
 
-  // ════════════════════════════════════════════════════════════
-  // INVENTORY SE HATAO
-  // ════════════════════════════════════════════════════════════
-  void _removeFromInventory(int tireId) {
-    try {
-      final sc = Get.find<SearchInstallTireController>();
-      sc.allTyres.removeWhere((t)     => t.tireId == tireId);
-      sc.visibleTyres.removeWhere((t) => t.tireId == tireId);
-      print('✅ Removed from inventory list: tireId=$tireId');
-    } catch (e) {
-      print('⚠️ SearchCtrl not found: $e');
-    }
-  }
-
-  // ════════════════════════════════════
-  // DISPOSE
-  // ════════════════════════════════════
   @override
   void onClose() {
     commentsController.dispose();

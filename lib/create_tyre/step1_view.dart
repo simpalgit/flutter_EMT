@@ -13,7 +13,8 @@ class Step1View extends StatefulWidget {
 
 class _Step1ViewState extends State<Step1View> {
   late final CreateTyreController c;
-  final FocusNode _focusNode = FocusNode();
+  final FocusNode _hoursFocusNode = FocusNode();
+  final FocusNode _kmFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -23,24 +24,40 @@ class _Step1ViewState extends State<Step1View> {
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _hoursFocusNode.dispose();
+    _kmFocusNode.dispose();
     super.dispose();
   }
 
-  String _month(int m) => const [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ][m - 1];
+  // ✅ Common red focused border decoration
+  InputDecoration _inputDecoration({
+    String? hintText,
+    Widget? suffixIcon,
+    String? errorText,
+    String? suffixText,
+    TextStyle? suffixStyle,
+  }) {
+    return InputDecoration(
+      hintText: hintText,
+      suffixIcon: suffixIcon,
+      suffixText: suffixText,
+      suffixStyle: suffixStyle,
+      errorText: errorText,
+      border: const OutlineInputBorder(),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 1.5),
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.grey),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 1.5),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,27 +87,18 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
                 Obx(
-                      () => Padding(
+                  () => Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
-                      // autoValidateFields true hone par always validate karo
                       autovalidateMode: c.autoValidateFields.value
                           ? AutovalidateMode.always
                           : AutovalidateMode.onUserInteraction,
-                      decoration: InputDecoration(
-                        border: const OutlineInputBorder(),
+                      decoration: _inputDecoration(
                         hintText: "Enter Tire Serial Number",
-                        focusedBorder: const OutlineInputBorder(
-                          borderSide: BorderSide(color: Colors.grey, width: 2),
-                        ),
                         errorText: c.tireSerialNoError.value.isNotEmpty
                             ? c.tireSerialNoError.value
                             : null,
-                        errorStyle: const TextStyle(
-                          color: Colors.red,
-                          fontSize: 12,
-                        ),
                       ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
@@ -100,7 +108,6 @@ class _Step1ViewState extends State<Step1View> {
                       },
                       onChanged: (v) {
                         c.tireSerialNoError.value = '';
-                        // User ne type karna shuru kiya toh autoValidate flag reset karo
                         if (v.trim().isNotEmpty) {
                           c.autoValidateFields.value = false;
                         }
@@ -109,13 +116,13 @@ class _Step1ViewState extends State<Step1View> {
                           final allTyres =
                               Get.find<AllTyreController>().allTyres;
                           final isDuplicate = allTyres.any(
-                                (t) =>
-                            t.tireSerialNo?.toLowerCase() ==
+                            (t) =>
+                                t.tireSerialNo?.toLowerCase() ==
                                 v.trim().toLowerCase(),
                           );
                           if (isDuplicate) {
                             c.tireSerialNoError.value =
-                            "This serial number already exists";
+                                "This serial number already exists";
                           }
                         }
                       },
@@ -148,8 +155,10 @@ class _Step1ViewState extends State<Step1View> {
                   label: "Enter Evaluation Number",
                   controller: c.evaluationNo,
                 ),
+
                 const Row(children: [Text("Lot Number ")]),
                 _tf(label: "Enter Lot Number", controller: c.lotNo),
+
                 const Row(children: [Text("Purchase Order Number")]),
                 _tf(label: "Enter Purchase Order Number", controller: c.poNo),
 
@@ -173,8 +182,6 @@ class _Step1ViewState extends State<Step1View> {
                 ),
 
                 const Row(children: [Text("Tracking Method ")]),
-
-                // ✅ FIX: Obx wrap + trackingMethodText.value directly use
                 Obx(() {
                   return _dropdownTFTracking(
                     label: "Tracking Method",
@@ -183,61 +190,135 @@ class _Step1ViewState extends State<Step1View> {
                   );
                 }),
 
-                Row(
-                  children: [
-                    const Text("Current Hours "),
-                    const Text("*", style: TextStyle(color: Colors.red)),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: TextFormField(
-                    controller: c.currentHours,
-                    focusNode: _focusNode,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return "Current hours is required.";
-                      }
-                      final parsed = double.tryParse(v);
-                      if (parsed == null) {
-                        return "Enter a valid numeric value.";
-                      }
-                      if (parsed < 0) {
-                        return "Current hours cannot be negative.";
-                      }
-                      return null;
-                    },
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      hintText: "Enter Current Hours",
-                      focusedBorder: const OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.grey, width: 2),
+                // ✅ Current Hours
+                Obx(() {
+                  final method = c.trackingMethodText.value;
+                  if (method == "Distance") return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text("Current Hours "),
+                          const Text("*", style: TextStyle(color: Colors.red)),
+                        ],
                       ),
-                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: c.currentHours,
-                        builder: (context, value, _) {
-                          if (value.text.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          return IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              c.currentHours.clear();
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: TextFormField(
+                          controller: c.currentHours,
+                          focusNode: _hoursFocusNode,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*'),
+                            ),
+                          ],
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          validator: (v) {
+                            if (c.trackingMethodText.value == "Distance")
+                              return null;
+                            if (v == null || v.trim().isEmpty)
+                              return "Current hours is required.";
+                            final parsed = double.tryParse(v);
+                            if (parsed == null)
+                              return "Enter a valid numeric value.";
+                            if (parsed < 0)
+                              return "Current hours cannot be negative.";
+                            return null;
+                          },
+                          decoration: _inputDecoration(
+                            hintText: "Enter Current Hours",
+                            suffixIcon:
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: c.currentHours,
+                                  builder: (context, value, _) {
+                                    if (value.text.isEmpty)
+                                      return const SizedBox.shrink();
+                                    return IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        c.currentHours.clear();
+                                        FocusScope.of(
+                                          context,
+                                        ).requestFocus(_hoursFocusNode);
+                                      },
+                                    );
+                                  },
+                                ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
 
-                              FocusScope.of(context).requestFocus(_focusNode);
-                            },
-                          );
-                        },
-                      ),                    ),
-                  ),
-                ),
+                // ✅ Current KM
+                Obx(() {
+                  final method = c.trackingMethodText.value;
+                  if (method == "Hours") return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text("Current KM "),
+                          const Text("*", style: TextStyle(color: Colors.red)),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: TextFormField(
+                          controller: c.currentKm,
+                          focusNode: _kmFocusNode,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*'),
+                            ),
+                          ],
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          validator: (v) {
+                            if (c.trackingMethodText.value == "Hours")
+                              return null;
+                            if (v == null || v.trim().isEmpty)
+                              return "Current KM is required.";
+                            final parsed = double.tryParse(v);
+                            if (parsed == null)
+                              return "Enter a valid numeric value.";
+                            if (parsed < 0)
+                              return "Current KM cannot be negative.";
+                            return null;
+                          },
+                          decoration: _inputDecoration(
+                            hintText: "Enter Current KM",
+                            suffixIcon:
+                                ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: c.currentKm,
+                                  builder: (context, value, _) {
+                                    if (value.text.isEmpty)
+                                      return const SizedBox.shrink();
+                                    return IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        c.currentKm.clear();
+                                        FocusScope.of(
+                                          context,
+                                        ).requestFocus(_kmFocusNode);
+                                      },
+                                    );
+                                  },
+                                ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
 
                 const SizedBox(height: 24),
                 _primaryBtn("Next", () => c.nextStep()),
@@ -262,7 +343,6 @@ class _Step1ViewState extends State<Step1View> {
     });
   }
 
-  // ── Common TextField Widget ──
   Widget _tf({
     required String label,
     TextEditingController? controller,
@@ -284,20 +364,31 @@ class _Step1ViewState extends State<Step1View> {
           border: const OutlineInputBorder(),
           hintText: label,
           focusedBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.grey, width: 2),
+            borderSide: BorderSide(color: Colors.red, width: 1.5),
+          ),
+          enabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.grey),
+          ),
+          disabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.grey),
+          ),
+          errorBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red),
+          ),
+          focusedErrorBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 1.5),
           ),
         ),
       ),
     );
   }
-  // ── Selection Dialog (Status & other simple lists) ──
+
   Future<String?> _showSelectionDialog({
     required String label,
     required List<String> items,
     required RxString selectedValue,
   }) async {
     String tempSelected = selectedValue.value;
-
     return await Get.dialog<String>(
       StatefulBuilder(
         builder: (context, setDialogState) {
@@ -332,13 +423,9 @@ class _Step1ViewState extends State<Step1View> {
                       itemBuilder: (context, index) {
                         final item = items[index];
                         final isSelected = item == tempSelected;
-
                         return InkWell(
-                          onTap: () {
-                            setDialogState(() {
-                              tempSelected = item;
-                            });
-                          },
+                          onTap: () =>
+                              setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
                                 ? Colors.grey.withOpacity(0.15)
@@ -429,8 +516,6 @@ class _Step1ViewState extends State<Step1View> {
     );
   }
 
-  // ── ✅ FIX: Tracking Method Dropdown — Obx se bahar nikalke
-  //    currentValue parameter leta hai jo Obx ke andar se aata hai ──
   Widget _dropdownTFTracking({
     required String label,
     required String currentValue,
@@ -446,22 +531,22 @@ class _Step1ViewState extends State<Step1View> {
             currentValue: currentValue,
           );
           if (res != null) {
-            // ✅ Dono RxString update karo
             c.trackingMethodText.value = res;
             c.selectedTrackingMethod.value = res;
           }
         },
         child: AbsorbPointer(
           child: TextFormField(
-            // ✅ KEY FIX: controller nahi, initialValue use karo
-            // ya naya controller banao har baar — yahan initialValue safest hai
-            key: ValueKey(currentValue), // rebuild force karta hai jab value change ho
+            key: ValueKey(currentValue),
             initialValue: currentValue,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               hintText: label,
               focusedBorder: const OutlineInputBorder(
-                borderSide: BorderSide(color: Colors.grey, width: 2),
+                borderSide: BorderSide(color: Colors.red, width: 1.5),
+              ),
+              enabledBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: Colors.grey),
               ),
               suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
             ),
@@ -471,14 +556,12 @@ class _Step1ViewState extends State<Step1View> {
     );
   }
 
-  // ── Tracking Method ke liye alag dialog (RxString nahi, direct callback) ──
   Future<String?> _showTrackingDialog({
     required String label,
     required List<String> items,
     required String currentValue,
   }) async {
     String tempSelected = currentValue;
-
     return await Get.dialog<String>(
       StatefulBuilder(
         builder: (context, setDialogState) {
@@ -513,13 +596,9 @@ class _Step1ViewState extends State<Step1View> {
                       itemBuilder: (context, index) {
                         final item = items[index];
                         final isSelected = item == tempSelected;
-
                         return InkWell(
-                          onTap: () {
-                            setDialogState(() {
-                              tempSelected = item;
-                            });
-                          },
+                          onTap: () =>
+                              setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
                                 ? Colors.grey.withOpacity(0.15)
@@ -607,7 +686,6 @@ class _Step1ViewState extends State<Step1View> {
     );
   }
 
-  // ── Status Dropdown ──
   Widget _dropdownTFStatus({
     required String label,
     dynamic value,
@@ -624,7 +702,6 @@ class _Step1ViewState extends State<Step1View> {
               label: label,
               items: items,
             );
-            // selectedStatusId ko bhi sync karo
             final idx = c.statusList.indexOf(c.selectedstatus.value);
             if (idx != -1 && idx < c.statusIdList.length) {
               c.selectedStatusId.value = c.statusIdList[idx];
@@ -638,9 +715,15 @@ class _Step1ViewState extends State<Step1View> {
                 border: const OutlineInputBorder(),
                 hintText: label,
                 focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Colors.grey, width: 2),
+                  borderSide: BorderSide(color: Colors.red, width: 1.5),
                 ),
-                suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.red),
+                enabledBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.grey),
+                ),
+                suffixIcon: const Icon(
+                  Icons.arrow_drop_down,
+                  color: Colors.red,
+                ),
               ),
             ),
           ),
@@ -656,8 +739,7 @@ class _Step1ViewState extends State<Step1View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -675,56 +757,48 @@ class _Step1ViewState extends State<Step1View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style:
-        const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );
 
   Future<void> pickDate(BuildContext context) async {
     DateTime initialDate = DateTime.now();
-
-    // Custom dark date picker call karein
     final result = await showCustomDarkDatePicker(context, initialDate);
-
     if (result != null) {
       if (result.year == 1900) {
-        // CLEAR logic
         c.registeredDate.clear();
         c.registeredDateApi = null;
       } else {
-        // SET logic
         c.registeredDate.text =
-        "${result.day.toString().padLeft(2, '0')}/${result.month.toString().padLeft(2, '0')}/${result.year}";
+            "${result.day.toString().padLeft(2, '0')}/${result.month.toString().padLeft(2, '0')}/${result.year}";
         c.registeredDateApi = result.toUtc().toIso8601String();
       }
     }
   }
 
-  Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
+  Future<DateTime?> showCustomDarkDatePicker(
+    BuildContext context,
+    DateTime initialDate,
+  ) async {
     DateTime selectedDate = initialDate;
-
     return await showDialog<DateTime>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Dialog(
-          // Background color ko thoda aur deep charcoal rakha hai red ke sath contrast ke liye
           backgroundColor: const Color(0xFF1E1E1E),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // --- HEADER SECTION (RED BACKGROUND) ---
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
-                // Yahan Deep Red color use kiya hai header ke liye
                 decoration: const BoxDecoration(
                   color: Color(0xFFB71C1C),
                   borderRadius: BorderRadius.only(
@@ -737,7 +811,10 @@ class _Step1ViewState extends State<Step1View> {
                   children: [
                     Text(
                       "${selectedDate.year}",
-                      style: const TextStyle(color: Colors.white70, fontSize: 16),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 5),
                     Text(
@@ -751,14 +828,11 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
               ),
-
-              // --- CALENDAR SECTION (RED ACCENTS) ---
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    // Selection circle ka color ab Red hoga
                     primary: Color(0xFFD32F2F),
                   ),
                   dividerColor: Colors.transparent,
@@ -773,39 +847,46 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
               ),
-
-              // --- ACTION BUTTONS (RED TEXT) ---
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 child: Row(
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, DateTime(1900)),
-                      child: const Text("CLEAR",
-                          style: TextStyle(
-                              color: Color(0xFFEF5350), // Soft Red for buttons
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16
-                          )),
+                      child: const Text(
+                        "CLEAR",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                     ),
                     const Spacer(),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text("CANCEL",
-                          style: TextStyle(
-                              color: Color(0xFFEF5350),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16
-                          )),
+                      child: const Text(
+                        "CANCEL",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context, selectedDate),
-                      child: const Text("SET",
-                          style: TextStyle(
-                              color: Color(0xFFEF5350),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16
-                          )),
+                      child: const Text(
+                        "SET",
+                        style: TextStyle(
+                          color: Color(0xFFEF5350),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -815,7 +896,22 @@ class _Step1ViewState extends State<Step1View> {
         ),
       ),
     );
-  }// Helpers for the Header
-  String _getDayName(int day) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
-  String _getMonthName(int month) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+  }
+
+  String _getDayName(int day) =>
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
+  String _getMonthName(int month) => [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ][month - 1];
 }

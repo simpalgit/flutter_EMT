@@ -1,7 +1,3 @@
-// To parse this JSON data, do
-//
-//     final viewTyreResponse = viewTyreResponseFromJson(jsonString);
-
 import 'dart:convert';
 
 ViewTyreResponse viewTyreResponseFromJson(String str) =>
@@ -161,10 +157,8 @@ class ViewModel {
     this.warrantyAdjustment,
     this.soldAmount,
     this.netCost,
-
     this.vehicleNumber,
     this.tireHistory,
-
     this.createdBy,
     this.isEditable,
     this.evaluationNo,
@@ -172,48 +166,42 @@ class ViewModel {
     this.poNo,
     this.imagesLocation,
   });
+
   factory ViewModel.fromJson(Map<String, dynamic> json) => ViewModel(
     tireId: toInt(json["tireId"]),
     tireSerialNo: toStr(json["tireSerialNo"]),
-
     vehicleId: toInt(json["vehicleId"]),
     locationId: toInt(json["locationId"]),
     parentAccountId: toInt(json["parentAccountId"]),
-
     brandNo: toStr(json["brandNo"]),
 
+    // ✅ FIX: .toLocal() — UTC offset se date shift nahi hogi
+    // India +5:30 mein "2024-01-15T00:00:00Z" bina toLocal() ke
+    // "2024-01-14" ban sakti thi
     registeredDate: json["registeredDate"] != null
-        ? DateTime.tryParse(json["registeredDate"].toString())
+        ? DateTime.tryParse(json["registeredDate"].toString())?.toLocal()
         : null,
 
     mileageType: toStr(json["mileageType"]),
-
     currentMiles: toDouble(json["currentMiles"]),
     currentHours: toDouble(json["currentHours"]),
-
     dispositionId: toInt(json["dispositionId"]),
     tireStatusId: toInt(json["tireStatusId"]),
-
     wheelPosition: toStr(json["wheelPosition"]),
     isMountToRim: json["isMountToRim"],
-
     mountedRimId: toInt(json["mountedRimId"]),
     mountedRimSerialNo: toStr(json["mountedRimSerialNo"]),
-
     originalTread: toDouble(json["originalTread"]),
     purchasedTread: toDouble(json["purchasedTread"]),
     removeAt: toDouble(json["removeAt"]),
-
     outsideTread: toDouble(json["outsideTread"]),
     middleTread: toDouble(json["middleTread"]),
     insideTread: toDouble(json["insideTread"]),
     averageTreadDepth: toDouble(json["averageTreadDepth"]),
-
     recommendedPressure: toDouble(json["recommendedPressure"]),
     currentTreadDepth: toDouble(json["currentTreadDepth"]),
     currentPressure: toDouble(json["currentPressure"]),
     percentageWorn: toDouble(json["percentageWorn"]),
-
     manufacturerId: toInt(json["manufacturerId"]),
     sizeId: toInt(json["sizeId"]),
     starRatingId: toInt(json["starRatingId"]),
@@ -223,29 +211,22 @@ class ViewModel {
     compoundId: toInt(json["compoundId"]),
     loadRatingId: toInt(json["loadRatingId"]),
     speedRatingId: toInt(json["speedRatingId"]),
-
     purchaseCost: toDouble(json["purchaseCost"]),
     casingValue: toDouble(json["casingValue"]),
     fillTypeId: toInt(json["fillTypeId"]),
     fillCost: toDouble(json["fillCost"]),
     repairCost: toDouble(json["repairCost"]),
     retreadCost: toDouble(json["retreadCost"]),
-
     repairCount: toInt(json["repairCount"]),
     retreadCount: toInt(json["retreadCount"]),
-
     costAdjustment: toDouble(json["costAdjustment"]),
     warrantyAdjustment: toDouble(json["warrantyAdjustment"]),
     soldAmount: toDouble(json["soldAmount"]),
     netCost: toDouble(json["netCost"]),
-
     vehicleNumber: toStr(json["vehicleNumber"]),
-
     tireHistory: json["tireHistory"],
-
     createdBy: toStr(json["createdBy"]),
     isEditable: json["isEditable"],
-
     evaluationNo: toStr(json["evaluationNo"]),
     lotNo: toStr(json["lotNo"]),
     poNo: toStr(json["poNo"]),
@@ -300,10 +281,8 @@ class ViewModel {
     "warrantyAdjustment": warrantyAdjustment,
     "soldAmount": soldAmount,
     "netCost": netCost,
-
     "vehicleNumber": vehicleNumber,
     "tireHistory": tireHistory,
-
     "createdBy": createdBy,
     "isEditable": isEditable,
     "evaluationNo": evaluationNo,

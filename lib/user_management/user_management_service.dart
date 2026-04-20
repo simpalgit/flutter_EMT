@@ -11,7 +11,8 @@ import '../models/country/country_model.dart';
 class UserManagementService {
   Future<bool> registerUser(UserManagementModel model) async {
     try {
-      final createuserResponse = await ApiService.postApi(
+      // Step 1: Create user account
+      final createUserResponse = await ApiService.postApi(
         endpoint: ApiConstants.createUser,
         body: {
           "email": model.email,
@@ -19,10 +20,9 @@ class UserManagementService {
           "username": model.username,
         },
       );
+      _checkApiError(createUserResponse, "User Creation Failed");
 
-      print(createuserResponse);
-      _checkApiError(createuserResponse, "User Creation Failed");
-
+      // Step 2: Create user profile
       final createUserProfileResponse = await ApiService.postApi(
         endpoint: ApiConstants.createUserProfile,
         body: {
@@ -34,16 +34,17 @@ class UserManagementService {
           "updatedDate": DateTime.now().toIso8601String(),
           "phoneNumber": model.phone,
           "countryCode": model.country,
+          "emailAddress": model.email,
         },
       );
-
-      print(createUserProfileResponse);
       _checkApiError(createUserProfileResponse, "Profile Creation Failed");
 
+      // Step 3: Create user preferences
       final parentAccountId = await SecureStorage.getParentAccountId();
       final parentAccountName = await SecureStorage.getParentAccountName();
       final locationId = await SecureStorage.getLocationId();
       final locationName = await SecureStorage.getLocationName();
+
       final createUserPreferenceResponse = await ApiService.postApi(
         endpoint: ApiConstants.createUserPreference,
         body: {
@@ -60,38 +61,32 @@ class UserManagementService {
           "userPressureUnit": model.pressureUnit,
         },
       );
+      _checkApiError(createUserPreferenceResponse, "Preference Creation Failed");
 
-      print(createUserPreferenceResponse);
-      _checkApiError(
-        createUserPreferenceResponse,
-        "Preference Creation Failed",
-      );
-
-      final assignroleResponse = await ApiService.postApi(
+      // Step 4: Assign role
+      final assignRoleResponse = await ApiService.postApi(
         endpoint: ApiConstants.assignRole,
         body: {"username": model.username, "roleName": model.role},
       );
-      _checkApiError(assignroleResponse, "Role Assignment Failed");
+      _checkApiError(assignRoleResponse, "Role Assignment Failed");
 
-      /// ================= SUCCESS =================
       Get.snackbar(
         "Success",
-        "Registration Completed Successfully",
+        "User Created Successfully",
         backgroundColor: Colors.green,
         colorText: Colors.white,
       );
       Get.offAllNamed(AppPages.HOME);
-
       return true;
     } catch (e) {
       Get.snackbar("Error", e.toString(), snackPosition: SnackPosition.BOTTOM);
       return false;
     }
-    // Any cleanup if needed    return true;
   }
 
   void _checkApiError(Map<String, dynamic> response, String defaultMessage) {
-    if (response["message"] == null && response["message"].toString().isEmpty) {
+    final message = response["message"];
+    if (message == null || message.toString().trim().isEmpty) {
       throw Exception(response["errorMessage"] ?? defaultMessage);
     }
   }
@@ -100,26 +95,20 @@ class UserManagementService {
     final response = await ApiService.getApi(
       endpoint: ApiConstants.getCountryList,
     );
-
-    if (response['model'] != null && response['model'].length > 0) {
-      return response['model']
-          .map<CountryModel>((e) => CountryModel.fromJson(e))
-          .toList();
-    } else {
-      throw Exception("Failed to load country list");
+    final model = response['model'];
+    if (model != null && model is List && model.isNotEmpty) {
+      return model.map<CountryModel>((e) => CountryModel.fromJson(e)).toList();
     }
+    throw Exception("Failed to load country list");
   }
 
   Future<List<String>> getUserRole() async {
     final response = await ApiService.getApi(
       endpoint: ApiConstants.getRoleList,
     );
-
-    if (response != null && response.length > 0) {
-      List<String> roles = List<String>.from(response);
-      return roles;
-    } else {
-      throw Exception("Failed to load country list");
+    if (response != null && response is List && response.isNotEmpty) {
+      return List<String>.from(response);
     }
+    throw Exception("Failed to load role list");
   }
 }

@@ -40,8 +40,6 @@ class CreateTyreController extends GetxController {
   final RxInt selectedCompoundId = 0.obs;
   final RxInt selectedLoadRatingId = 0.obs;
   final RxInt selectedSpeedRatingId = 0.obs;
-
-  // ✅ FIX: RxInt instead of int? so setDropdownById works properly
   final RxInt selectedFillTypeId = 0.obs;
 
   final tireStatusId = TextEditingController();
@@ -68,7 +66,6 @@ class CreateTyreController extends GetxController {
   // STEP 4
   final fillTypeList = <String>[].obs;
 
-  // ✅ Helper function to remove .0
   String formatNum(num? v) {
     if (v == null) return "0";
     return v % 1 == 0 ? v.toInt().toString() : v.toString();
@@ -103,6 +100,8 @@ class CreateTyreController extends GetxController {
   final dispositionText = "Inventory".obs;
   final trackingMethodText = "Hours".obs;
   final currentHours = TextEditingController();
+  // ✅ NEW: Current KM field
+  final currentKm = TextEditingController();
 
   // ================= STEP 2 =================
   final RxInt starRating = 0.obs;
@@ -142,10 +141,11 @@ class CreateTyreController extends GetxController {
   void checkStarEnable() {
     isStarEnabled.value =
         manufacturerId.text.trim().isNotEmpty &&
-            sizeId.text.trim().isNotEmpty &&
-            selectedSizeId.value > 0;
+        sizeId.text.trim().isNotEmpty &&
+        selectedSizeId.value > 0;
     update();
   }
+
   @override
   void onInit() {
     super.onInit();
@@ -160,13 +160,10 @@ class CreateTyreController extends GetxController {
       final arg = Get.arguments;
 
       if (arg is int && arg > 0) {
-        // ── CLONE MODE ──
         tireId = arg;
         await loadTyreForClone(tireId!);
-        // Set defaults AFTER clone so we don't overwrite clone data
         _setDefaultsAfterClone();
       } else {
-        // ── CREATE NEW MODE ──
         _setDefaultValues();
       }
     } catch (e) {
@@ -176,14 +173,13 @@ class CreateTyreController extends GetxController {
     }
   }
 
-  /// Called only for CREATE NEW — sets everything to default
   void _setDefaultValues() {
     manufacturerId.addListener(checkStarEnable);
     sizeId.addListener(checkStarEnable);
 
     final now = DateTime.now();
     registeredDate.text =
-    "${now.day.toString().padLeft(2, '0')}/"
+        "${now.day.toString().padLeft(2, '0')}/"
         "${now.month.toString().padLeft(2, '0')}/"
         "${now.year}";
     registeredDateApi = now.toUtc().toIso8601String();
@@ -198,10 +194,11 @@ class CreateTyreController extends GetxController {
     model.isMountToRim = false;
     model.numberOfRetreads = 0;
     numberOfRetreadsVal.value = 0;
+    // ✅ Default values
     currentHours.text = "0";
+    currentKm.text = "0";
   }
 
-  /// Called after clone — only sets listeners & defaults that clone didn't fill
   void _setDefaultsAfterClone() {
     manufacturerId.addListener(checkStarEnable);
     sizeId.addListener(checkStarEnable);
@@ -213,12 +210,14 @@ class CreateTyreController extends GetxController {
     model.numberOfRetreads = 0;
     numberOfRetreadsVal.value = 0;
 
-    // Only set if clone didn't fill them
     if (currentHours.text.isEmpty) currentHours.text = "0";
+    // ✅ Default KM if clone didn't fill
+    if (currentKm.text.isEmpty) currentKm.text = "0";
+
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
       registeredDate.text =
-      "${now.day.toString().padLeft(2, '0')}/"
+          "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
       registeredDateApi = now.toUtc().toIso8601String();
@@ -239,8 +238,9 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> bindToModel() async {
-    // Use selected status from dropdown; fallback to 7 if nothing chosen
-    model.tireStatusId = selectedStatusId.value > 0 ? selectedStatusId.value : 7;
+    model.tireStatusId = selectedStatusId.value > 0
+        ? selectedStatusId.value
+        : 7;
     model.tireSerialNo = tireSerialNo.text.trim();
     model.brandNo = brandNo.text.trim().isEmpty ? null : brandNo.text.trim();
     model.registeredDate = registeredDateApi != null
@@ -251,8 +251,20 @@ class CreateTyreController extends GetxController {
         : evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim().isEmpty ? null : lotNo.text.trim();
     model.poNo = poNo.text.trim().isEmpty ? null : poNo.text.trim();
-    model.currentHours = double.tryParse(currentHours.text) ?? 0;
-    model.currentMiles = 0;
+
+    // ✅ Tracking method ke hisaab se hours / miles set karo
+    final method = selectedTrackingMethod.value;
+    if (method == "Hours") {
+      model.currentHours = double.tryParse(currentHours.text) ?? 0;
+      model.currentMiles = 0;
+    } else if (method == "Distance") {
+      model.currentHours = 0;
+      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+    } else {
+      // Both
+      model.currentHours = double.tryParse(currentHours.text) ?? 0;
+      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+    }
 
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId = selectedSizeId.value;
@@ -263,7 +275,6 @@ class CreateTyreController extends GetxController {
     model.compoundId = selectedCompoundId.value;
     model.loadRatingId = selectedLoadRatingId.value;
     model.speedRatingId = selectedSpeedRatingId.value;
-    // ✅ FIX: use .value from RxInt
     model.fillTypeId = selectedFillTypeId.value;
 
     model.originalTread = double.tryParse(originalTread.text) ?? 0;
@@ -320,9 +331,6 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> submitTyre() async {
-    print("DEBUG: Form key state: ${formKey.currentState}");
-    print("DEBUG: Form validation result: ${formKey.currentState!.validate()}");
-
     if (!formKey.currentState!.validate()) {
       Get.snackbar(
         "Invalid Form",
@@ -372,7 +380,7 @@ class CreateTyreController extends GetxController {
       }
 
       Get.offAll(
-            () => HomeView(),
+        () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
@@ -391,7 +399,7 @@ class CreateTyreController extends GetxController {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
       message:
-      'Are you sure you want to cancel? You will \n lose unsaved data.',
+          'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -533,13 +541,14 @@ class CreateTyreController extends GetxController {
     manufacturerId.dispose();
     sizeId.dispose();
     starRatingId.dispose();
+    currentHours.dispose();
+    // ✅ Dispose currentKm
+    currentKm.dispose();
     super.onClose();
   }
 
   // ========================== SAVE AND CLONE ==========================
-// ========================== SAVE AND CLONE ==========================
   Future<void> saveAndClone() async {
-    // 1. Pehle current form validate karein
     if (!formKey.currentState!.validate()) {
       Get.snackbar(
         "Invalid Form",
@@ -551,8 +560,6 @@ class CreateTyreController extends GetxController {
 
     try {
       AppLoader.show();
-
-      // 2. Parent Account ID check karein
       final String? parentAccountId = await SecureStorage.getParentAccountId();
       if (parentAccountId == null || parentAccountId.isEmpty) {
         AppLoader.hide();
@@ -564,14 +571,10 @@ class CreateTyreController extends GetxController {
         return;
       }
 
-      // 3. Data ko model mein bind karein aur save karein
       await bindToModel();
       model.parentAccountId = int.parse(parentAccountId);
-
-      // API call to save tyre
       await CreateTyreService.saveTyre(model);
 
-      // 4. Dashboard count update karein (Optional but recommended)
       if (Get.isRegistered<HomeController>()) {
         final hc = Get.find<HomeController>();
         hc.tyreCount.value = hc.tyreCount.value + 1;
@@ -583,7 +586,6 @@ class CreateTyreController extends GetxController {
 
       AppLoader.hide();
 
-      // 5. Success Message dikhayein
       Get.snackbar(
         "Tire cloned successfully.",
         "Tire with serial no: ${tireSerialNo.text} created successfully.",
@@ -595,16 +597,12 @@ class CreateTyreController extends GetxController {
         duration: const Duration(seconds: 3),
       );
 
-      // 6. ✅ UI CLEANUP: Serial aur Brand dono ko clear karein
-      // Taki next clone entry fresh ho
       tireSerialNo.clear();
       brandNo.clear();
 
-      // 7. Validation logic reset karein taaki user ko empty serial dikhe
       autoValidateFields.value = true;
       tireSerialNoError.value = 'Tire serial number is required.';
 
-      // 8. Step 1 par wapas le jayein aur scroll top karein
       currentStep.value = 0;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -616,7 +614,6 @@ class CreateTyreController extends GetxController {
           );
         }
       });
-
     } catch (e) {
       AppLoader.hide();
       Get.snackbar(
@@ -628,24 +625,19 @@ class CreateTyreController extends GetxController {
       );
     }
   }
-  // ========================== CLONE LOAD ==========================
 
+  // ========================== CLONE LOAD ==========================
   Future<void> loadTyreForClone(int tyreId) async {
     try {
       final tyre = await TyreService().cloneTyresById(tyreId);
       await _assignCloneData(tyre);
-
-
       autoValidateFields.value = true;
       tireSerialNoError.value = "Tire serial number is required.";
-
     } catch (e) {
       print("❌ Clone Load Error $e");
     }
   }
 
-// final RxBool autoValidateFields = false.obs;
-// RxString tireSerialNoError = ''.obs;
   Future<void> _assignCloneData(viewtyre.ViewModel tyre) async {
     filterTireSizesByManufacturer(tyre.manufacturerId!);
     await getTireTypes(tyre.sizeId!);
@@ -653,32 +645,28 @@ class CreateTyreController extends GetxController {
     model.vehicleId = tyre.vehicleId;
     model.vehicleNumber = tyre.vehicleNumber;
 
-    // ── RxInt selected values ──
     selectedManufacturerId.value = tyre.manufacturerId ?? 0;
     selectedSizeId.value = tyre.sizeId ?? 0;
     selectedTypeId.value = tyre.typeId ?? 0;
     selectedCompoundId.value = tyre.compoundId ?? 0;
     selectedStatusId.value = tyre.tireStatusId ?? 0;
 
-    // ── Step 1 text fields ──
-    // NOTE: tireSerialNo intentionally left empty — user must enter new serial
     brandNo.text = tyre.brandNo ?? '';
     evaluationNo.text = tyre.evaluationNo ?? '';
     lotNo.text = tyre.lotNo ?? '';
     poNo.text = tyre.poNo ?? '';
 
-    // ✅ Apply Numeric Formatting to currentHours
     currentHours.text = formatNum(tyre.currentHours);
+    // ✅ Clone mein currentMiles bhi load karo
+    currentKm.text = formatNum(tyre.currentMiles);
 
-    // ── Registered Date from clone source ──
     final dt = DateTime.parse(tyre.registeredDate.toString());
     registeredDate.text =
-    "${dt.day.toString().padLeft(2, '0')}/"
+        "${dt.day.toString().padLeft(2, '0')}/"
         "${dt.month.toString().padLeft(2, '0')}/"
         "${dt.year}";
     registeredDateApi = dt.toUtc().toIso8601String();
 
-    // ── Tracking Method ──
     final mileage = tyre.mileageType?.toString() ?? "1";
     switch (mileage) {
       case "2":
@@ -696,7 +684,6 @@ class CreateTyreController extends GetxController {
         trackingMethodText.value = "Hours";
     }
 
-    // ── Status dropdown ──
     setDropdownById(
       id: tyre.tireStatusId,
       idList: statusIdList,
@@ -704,12 +691,10 @@ class CreateTyreController extends GetxController {
       controller: tireStatusId,
       selectedId: selectedStatusId,
     );
-    // ✅ Sync RxString selectedstatus used by Step1 UI
     if (tireStatusId.text.isNotEmpty) {
       selectedstatus.value = tireStatusId.text;
     }
 
-    // ── Manufacturer ──
     setDropdownById(
       id: tyre.manufacturerId,
       idList: manufacturerIdList.toList(),
@@ -718,7 +703,6 @@ class CreateTyreController extends GetxController {
       selectedId: selectedManufacturerId,
     );
 
-    // ── Size (list now populated by filterTireSizesByManufacturer above) ──
     setDropdownById(
       id: tyre.sizeId,
       idList: tireSizeIdList.toList(),
@@ -729,12 +713,10 @@ class CreateTyreController extends GetxController {
 
     checkStarEnable();
 
-    // ── Star Rating ──
-    isStarEnabled.value = true; // ✅ clone mein size already set hai
+    isStarEnabled.value = true;
     starRatingId.text = (tyre.starRatingId ?? 0).toString();
     starRating.value = tyre.starRatingId ?? 0;
 
-    // ── Ind. Code ──
     setDropdownById(
       id: tyre.indCodeId,
       idList: indCodeIdList.toList(),
@@ -743,7 +725,6 @@ class CreateTyreController extends GetxController {
       selectedId: selectedIndCodeId,
     );
 
-    // ── Compound ──
     setDropdownById(
       id: tyre.compoundId,
       idList: compoundIdList.toList(),
@@ -752,7 +733,6 @@ class CreateTyreController extends GetxController {
       selectedId: selectedCompoundId,
     );
 
-    // ── Load Rating ──
     setDropdownById(
       id: tyre.loadRatingId,
       idList: loadRatingIdList.toList(),
@@ -761,7 +741,6 @@ class CreateTyreController extends GetxController {
       selectedId: selectedLoadRatingId,
     );
 
-    // ── Speed Rating ──
     setDropdownById(
       id: tyre.speedRatingId,
       idList: speedRatingIdList.toList(),
@@ -770,7 +749,6 @@ class CreateTyreController extends GetxController {
       selectedId: selectedSpeedRatingId,
     );
 
-    // ── Type (list now populated by getTireTypes above) ──
     setDropdownById(
       id: tyre.typeId,
       idList: typeIdList.toList(),
@@ -779,14 +757,12 @@ class CreateTyreController extends GetxController {
       selectedId: selectedTypeId,
     );
 
-    // ✅ Step 3 Numeric Formatting
     originalTread.text = formatNum(tyre.originalTread);
     purchasedTread.text = formatNum(tyre.purchasedTread);
     removeAt.text = formatNum(tyre.removeAt);
     outsideTread.text = formatNum(tyre.outsideTread);
     insideTread.text = formatNum(tyre.insideTread);
 
-    // ✅ Step 4 Numeric Formatting
     purchaseCost.text = formatNum(tyre.purchaseCost);
     casingValue.text = formatNum(tyre.casingValue);
     setDropdownById(

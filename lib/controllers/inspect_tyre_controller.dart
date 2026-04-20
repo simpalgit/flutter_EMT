@@ -129,8 +129,10 @@ class InspectTyreController extends GetxController {
 
       m.averageTread = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);
 
-      if (tire.inspectionDate != null) {
-        m.inspectionDate = tire.inspectionDate as DateTime?;
+      if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
+        try {
+          m.inspectionDate = DateTime.parse(tire.inspectionDate!);
+        } catch (_) {}
       }
     });
   }
@@ -200,11 +202,7 @@ class InspectTyreController extends GetxController {
       final parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
       final locationId = int.tryParse(locationIdStr ?? '') ?? 0;
 
-      if (selectedCasingConditionId.value == 0 ||
-          selectedWearConditionsId.value == 0) {
-        Get.snackbar("Error", "Please select casing & wear condition");
-        return;
-      }
+      // ✅ Wear & Casing condition validation HATA DIYA — optional hai
 
       // ✅ vehicleId — tire se lo, fallback model se
       final int? resolvedVehicleId =
@@ -269,6 +267,7 @@ class InspectTyreController extends GetxController {
 
         "pressureUnitId": 1,
 
+        // ✅ Select nahi kiya toh 0 jayega — backend handle karega
         "casingConditionId": selectedCasingConditionId.value,
         "wearConditionId":   selectedWearConditionsId.value,
 
@@ -293,6 +292,7 @@ class InspectTyreController extends GetxController {
       print("📤 PAYLOAD => $payload");
 
       await service.submitInspection(payload);
+
       try {
         if (Get.isRegistered<AllVehicleController>()) {
           print("🔄 Refreshing vehicle list after inspection submit...");
@@ -302,6 +302,7 @@ class InspectTyreController extends GetxController {
       } catch (refreshError) {
         print("⚠️ Vehicle list refresh failed (non-critical): $refreshError");
       }
+
       Get.back();
       Get.snackbar(
         "Success",
@@ -312,5 +313,4 @@ class InspectTyreController extends GetxController {
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }
-  }
-}
+  }}

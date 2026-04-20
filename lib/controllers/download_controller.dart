@@ -3,12 +3,10 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/change_account_service.dart';
 import 'package:emtrack/services/home_service.dart';
 import 'package:emtrack/services/master_data_service.dart';
-import 'package:emtrack/utils/hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../routes/app_pages.dart';
-
 
 class DownloadController extends GetxController {
   final progress     = 0.0.obs;
@@ -31,7 +29,7 @@ class DownloadController extends GetxController {
       final existingLocationId = await SecureStorage.getLocationId();
       final hasExistingAccount =
           existingAccountId  != null && existingAccountId.isNotEmpty  && existingAccountId  != '0' &&
-              existingLocationId != null && existingLocationId.isNotEmpty && existingLocationId != '0';
+          existingLocationId != null && existingLocationId.isNotEmpty && existingLocationId != '0';
 
       if (!hasExistingAccount) {
         await _setupDefaultAccountAndLocation();
@@ -41,33 +39,18 @@ class DownloadController extends GetxController {
       }
       _update(0.2, 'Account ready ✓');
 
-      //  Master data
       _update(0.25, 'Downloading master data...');
-      await _downloadMasterData();
-      _update(0.4, 'Master data ready ✓');
+      await _verifyMasterData();
+      _update(0.5, 'Master data ready ✓');
 
-      //  Vehicles
-      _update(0.45, 'Downloading vehicles...');
-      final parentAccountId = await SecureStorage.getParentAccountId();
-      if (parentAccountId != null && parentAccountId.isNotEmpty) {
-        await _downloadVehicles(parentAccountId);
-      }
-      _update(0.6, 'Vehicles ready ✓');
-
-      // Tyres
-      _update(0.65, 'Downloading tyres...');
-      if (parentAccountId != null && parentAccountId.isNotEmpty) {
-        await _downloadTyres(parentAccountId);
-      }
-      _update(0.8, 'Tyres ready ✓');
-
-      //  Step  Accounts + Locations cache
-      _update(0.85, 'Finalising...');
-      await _downloadAccountsAndLocations();
+      _update(0.6, 'Caching dashboard counts...');
       await _cacheDashboardCounts();
+      _update(0.85, 'Counts ready ✓');
+
+      _update(0.9, 'Finalising...');
+      await _downloadAccountsAndLocations();
       _update(1.0, 'All done! ✓');
 
-      //  Navigate to HOME
       await Future.delayed(const Duration(milliseconds: 500));
       Get.offAllNamed(AppPages.HOME);
     } catch (e) {
@@ -83,40 +66,14 @@ class DownloadController extends GetxController {
     print('📥 [${(val * 100).toInt()}%] $text');
   }
 
-  Future<void> _downloadMasterData() async {
+  Future<void> _verifyMasterData() async {
     try {
-      final svc  = MasterDataService();
-      final data = await svc.fetchMasterDataFromApi();
-      await HiveService.saveMasterData(data);
+      await MasterDataService().fetchMasterDataFromApi();
+      print('✅ MasterData verified from API');
     } catch (e) {
       print('⚠️ MasterData: $e');
     }
   }
-
-  Future<void> _downloadVehicles(String parentAccountId) async {
-    try {
-      final list = await HomeService.fetchVehicleRawList(parentAccountId);
-      if (list != null && list.isNotEmpty) {
-        await HiveService.saveVehicles(list);
-        print('✅ Vehicles: ${list.length}');
-      }
-    } catch (e) {
-      print('⚠️ Vehicles: $e');
-    }
-  }
-
-  Future<void> _downloadTyres(String parentAccountId) async {
-    try {
-      final list = await HomeService.fetchTyreRawList(parentAccountId);
-      if (list != null && list.isNotEmpty) {
-        await HiveService.saveTires(list);
-        print('✅ Tyres: ${list.length}');
-      }
-    } catch (e) {
-      print('⚠️ Tyres: $e');
-    }
-  }
-
 
   Future<void> _setupDefaultAccountAndLocation() async {
     try {
@@ -175,7 +132,6 @@ class DownloadController extends GetxController {
               return;
             }
           }
-          print('⚠️ Account ${acc.parentAccountId} → ${testResp.statusCode} — skip');
         } catch (_) {
           continue;
         }
@@ -204,31 +160,16 @@ class DownloadController extends GetxController {
 
   Future<void> _downloadAccountsAndLocations() async {
     try {
-      final svc            = ChangeAccountService();
-      final parentIdStr    = await SecureStorage.getParentAccountId();
-      final parentIdInt    = int.tryParse(parentIdStr ?? '');
-      final accounts       = await svc.fetchParentAccounts();
-
-      if (accounts.isNotEmpty) {
-        await HiveService.saveAccounts(accounts.map((a) => {
-          'parentAccountId': a.parentAccountId,
-          'accountName':     a.accountName,
-          'createdBy':       a.createdBy,
-        }).toList());
-      }
-
+      final svc         = ChangeAccountService();
+      final parentIdStr = await SecureStorage.getParentAccountId();
+      final parentIdInt = int.tryParse(parentIdStr ?? '');
+      // Just verify accounts are accessible — no local saving
+      await svc.fetchParentAccounts();
       if (parentIdInt != null) {
-        final locs = await svc.fetchLocations(parentIdInt);
-        if (locs.isNotEmpty) {
-          await HiveService.saveLocations(locs.map((l) => {
-            'locationId':      l.locationId,
-            'locationName':    l.locationName,
-            'parentAccountId': parentIdInt,
-          }).toList());
-        }
+        await svc.fetchLocations(parentIdInt);
       }
     } catch (e) {
-      print('⚠️ Accounts/Locations: $e');
+      print('⚠️ Accounts/Locations verify: $e');
     }
   }
 
@@ -240,10 +181,10 @@ class DownloadController extends GetxController {
           vehicleCount: dash.vehicleCount    ?? 0,
           tyreCount:    dash.totalTiresCount ?? 0,
         );
-        print('✅ Dashboard counts cached: ' + (dash.vehicleCount?.toString() ?? '0') + ' vehicles');
+        print('✅ Dashboard counts: ${dash.vehicleCount} vehicles, ${dash.totalTiresCount} tyres');
       }
     } catch (e) {
-      print('⚠️ Dashboard cache: ' + e.toString());
+      print('⚠️ Dashboard cache: $e');
     }
   }
 

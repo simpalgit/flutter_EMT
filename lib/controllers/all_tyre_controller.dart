@@ -1,8 +1,5 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/routes/app_pages.dart';
-import 'package:emtrack/utils/local_db.dart';
-import 'package:emtrack/utils/local_storage_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -17,9 +14,11 @@ class AllTyreController extends GetxController
   TabController? tabController;
 
   final RxBool isLoading = false.obs;
-  final RxBool isOffline = false.obs;
 
   final RxList<TyreModel> allTyres = <TyreModel>[].obs;
+
+  final RxList<TyreModel> tabFilteredTyres = <TyreModel>[].obs;
+
   final RxList<TyreModel> visibleTyres = <TyreModel>[].obs;
 
   final RxString searchText = ''.obs;
@@ -34,7 +33,6 @@ class AllTyreController extends GetxController
     'Retread',
   ];
 
-  // ✅ Fix: currentTab getter
   String get currentTab => tabs[tabController?.index ?? 0];
 
   @override
@@ -50,7 +48,6 @@ class AllTyreController extends GetxController
     });
   }
 
-  // Fetch data from network
   Future<void> fetchData(String tab) async {
     isLoading.value = true;
     try {
@@ -60,137 +57,103 @@ class AllTyreController extends GetxController
         return;
       }
 
-      // Load locally instantly
-      await _loadFromLocal(parentAccountId);
-      if (allTyres.isNotEmpty) {
-        _applyTabFilter(tab);
-        isLoading.value = false;
-      }
-
-      // Internet check
-      final conn = await Connectivity().checkConnectivity();
-      if (conn == ConnectivityResult.none) {
-        isOffline.value = true;
-        print("📴 Offline — showing local tyres: ${allTyres.length}");
-        if (allTyres.isEmpty) {
-          Get.snackbar(
-            "Offline",
-            "No internet. Showing cached data.",
-            backgroundColor: Colors.orange,
-            colorText: Colors.white,
-            snackPosition: SnackPosition.BOTTOM,
-          );
-        }
-        return;
-      }
-
-      isOffline.value = false;
-      isLoading.value = true;
-
       final tyres = await service.getTyresByAccount(int.parse(parentAccountId));
       print("🟢 API tyres: ${tyres.length}");
 
-      // Save in local
-      if (tyres.isNotEmpty) {
-        final rawList = tyres.map((t) => _tyreToMap(t)).toList();
-        await LocalDatabaseService.saveTires(rawList);
-        await LocalStorageService.saveTyres(rawList);
-      }
-
       allTyres.assignAll(tyres);
+
+      for (var t in tyres.take(20)) {
+        print("TYRE => serial: ${t.tireSerialNo} | vehicleId: ${t.vehicleId} | wheelPos: ${t.wheelPosition} | dispositionId: ${t.dispositionId} | dispositionName: ${t.dispositionName} | dispositionGroupId: ${t.dispositionGroupId}");
+      }
       _applyTabFilter(tab);
     } catch (e) {
       print("🔴 fetchData error: $e");
-      if (allTyres.isEmpty) {
-        final parentAccountId = await SecureStorage.getParentAccountId();
-        if (parentAccountId != null) await _loadFromLocal(parentAccountId);
-        _applyTabFilter(tab);
-      }
+      Get.snackbar(
+        "Error",
+        "Failed to load tyres. Check your connection.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }
   }
 
-  // Load from local db
-  Future<void> _loadFromLocal(String parentAccountId) async {
-    try {
-      final parentId = int.tryParse(parentAccountId);
-      final rows = await LocalDatabaseService.getAllTires(
-        parentAccountId: parentId,
-      );
-
-      if (rows.isNotEmpty) {
-        final tyres = rows.map((r) => _mapToTyre(r)).toList();
-        allTyres.assignAll(tyres);
-        print("📦 Local tyres loaded: ${tyres.length}");
-      } else {
-        final prefs = await LocalStorageService.getTyres();
-        if (prefs.isNotEmpty) {
-          final tyres = prefs.map((r) => _mapToTyre(r)).toList();
-          allTyres.assignAll(tyres);
-          print("📦 SharedPrefs tyres loaded: ${tyres.length}");
-        }
-      }
-    } catch (e) {
-      print("⚠️ Local load error: $e");
-    }
+  /// Ek tyre installed hai ya nahi — yeh check karta hai
+  bool _isInstalled(TyreModel t) {
+    final hasVehicle = (t.vehicleId != null && t.vehicleId! > 0);
+    final hasPosition =
+    (t.wheelPosition != null && t.wheelPosition!.trim().isNotEmpty);
+    return hasVehicle || hasPosition;
   }
 
-  // TAB FILTER
   void _applyTabFilter(String tab) {
+    List<TyreModel> filtered;
+
     if (tab.toLowerCase() == 'all') {
-      visibleTyres.assignAll(allTyres);
-      print("All tab: ${visibleTyres.length} tires total");
+      // All tab: saare tyres
+      filtered = List<TyreModel>.from(allTyres);
     } else if (tab.toLowerCase() == 'installed') {
-      visibleTyres.assignAll(
-        allTyres.where((t) {
-          return (t.vehicleId != null && t.vehicleId! > 0) ||
-              (t.vehicleNumber != null && t.vehicleNumber!.isNotEmpty) ||
-              (t.wheelPosition != null && t.wheelPosition!.isNotEmpty);
-        }).toList(),
-      );
-      print(
-        "Installed tab: ${visibleTyres.length} tires installed on vehicles",
-      );
+      filtered = allTyres.where((t) => _isInstalled(t)).toList();
+    } else if (tab.toLowerCase() == 'inventory') {
+
+      final otherStatuses = ['on hold', 'scrap', 'repair', 'retread'];
+      filtered = allTyres.where((t) {
+        final installed = _isInstalled(t);
+        final disposition = (t.dispositionName ?? '').toLowerCase().trim();
+        final hasSpecialStatus = otherStatuses.contains(disposition);
+        return !installed && !hasSpecialStatus;
+      }).toList();
     } else {
-      visibleTyres.assignAll(
-        allTyres.where((t) {
-          final apiValue = (t.dispositionName ?? '').toLowerCase().trim();
-          return apiValue == tab.toLowerCase().trim();
-        }).toList(),
-      );
-      print(
-        "${tab} tab: ${visibleTyres.length} tires with disposition '${tab}'",
-      );
+      final tabLower = tab.toLowerCase().trim();
+      filtered = allTyres.where((t) {
+        final disposition = (t.dispositionName ?? '').toLowerCase().trim();
+        return disposition == tabLower;
+      }).toList();
+    }
+
+    tabFilteredTyres.assignAll(filtered);
+
+    if (searchText.value.trim().isEmpty) {
+      visibleTyres.assignAll(filtered);
+    } else {
+      _applySearch(searchText.value);
     }
   }
 
-  // SEARCH
   void onSearch(String value) {
     searchText.value = value;
+    _applySearch(value);
+  }
 
+  void _applySearch(String value) {
     if (value.trim().isEmpty) {
-      _applyTabFilter(tabs[tabController!.index]);
+      visibleTyres.assignAll(tabFilteredTyres);
       return;
     }
 
-    final query = value.toLowerCase();
+    final query = value.toLowerCase().trim();
+
     visibleTyres.assignAll(
-      allTyres.where((t) {
+      tabFilteredTyres.where((t) {
         return (t.tireSerialNo ?? '').toLowerCase().contains(query) ||
             (t.sizeName ?? '').toLowerCase().contains(query) ||
             (t.vehicleNumber ?? '').toLowerCase().contains(query) ||
-            (t.manufacturerName ?? '').toLowerCase().contains(query);
+            (t.manufacturerName ?? '').toLowerCase().contains(query) ||
+            (t.brandNo ?? '').toLowerCase().contains(query);
       }).toList(),
     );
   }
 
-  // REFRESH
   Future<void> refresh() async {
+    searchText.value = '';
     await fetchData(tabs[tabController?.index ?? 0]);
   }
 
   void openBottomSheet(TyreModel tyre) {
+    // ✅ Inspect sirf tab dikhao jab tyre kisi vehicle pe install ho
+    final bool installed = _isInstalled(tyre);
+
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.all(20),
@@ -201,29 +164,42 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // ✅ Inspect: sirf installed tyre pe dikhega
+            if (installed)
+              ListTile(
+                title: const Center(
+                  child: Text('Inspect', style: TextStyle(color: Colors.red)),
+                ),
+                onTap: () {
+                  Get.back();
+                  Get.to(() => VehicleInspeView(), arguments: tyre.vehicleId);
+                },
+              ),
+
             ListTile(
-              title: const Center(child: Text('Inspect')),
-              onTap: () {
-                Get.back();
-                Get.to(() => VehicleInspeView(), arguments: tyre.vehicleId);
-              },
-            ),
-            ListTile(
-              title: const Center(child: Text('View')),
+              title: const Center(
+                child: Text('View', style: TextStyle(color: Colors.red)),
+              ),
               onTap: () {
                 Get.back();
                 Get.to(() => TyreView(), arguments: tyre.tireId);
               },
             ),
+
             ListTile(
-              title: const Center(child: Text('Edit')),
+              title: const Center(
+                child: Text('Edit', style: TextStyle(color: Colors.red)),
+              ),
               onTap: () {
                 Get.back();
                 Get.toNamed(AppPages.EDIT_TIRE_SCREEN, arguments: tyre.tireId);
               },
             ),
+
             ListTile(
-              title: const Center(child: Text('Clone')),
+              title: const Center(
+                child: Text('Clone', style: TextStyle(color: Colors.red)),
+              ),
               onTap: () {
                 Get.back();
                 Get.toNamed(AppPages.CREATE_TYRE, arguments: tyre.tireId);
@@ -232,127 +208,9 @@ class AllTyreController extends GetxController
           ],
         ),
       ),
+      isScrollControlled: false,
     );
   }
-
-  Map<String, dynamic> _tyreToMap(TyreModel t) => {
-    'tireId': t.tireId,
-    'tireSerialNo': t.tireSerialNo,
-    'vehicleId': t.vehicleId,
-    'vehicleNumber': t.vehicleNumber,
-    'locationId': t.locationId,
-    'locationName': t.locationName,
-    'parentAccountId': t.parentAccountId,
-    'brandNo': t.brandNo,
-    'typeId': t.typeId,
-    'sizeId': t.sizeId,
-    'sizeName': t.sizeName,
-    'typeName': t.typeName,
-    'manufacturerId': t.manufacturerId,
-    'manufacturerName': t.manufacturerName,
-    'currentHours': t.currentHours,
-    'currentMiles': t.currentMiles,
-    'currentTreadDepth': t.currentTreadDepth,
-    'averageTreadDepth': t.averageTreadDepth,
-    'percentageWorn': t.percentageWorn,
-    'originalTread': t.originalTread,
-    'purchasedTread': t.purchasedTread,
-    'removeAt': t.removeAt,
-    'mileageType': t.mileageType,
-    'dispositionId': t.dispositionId,
-    'dispositionName': t.dispositionName,
-    'tireStatusName': t.tireStatusName,
-    'dispositionGroupId': t.dispositionGroupId,
-    'isMountToRim': t.isMountToRim == true ? 1 : 0,
-    'compoundId': t.compoundId,
-    'compoundName': t.compoundName,
-    'compoundCode': t.compoundCode,
-    'recommendedPressure': t.recommendedPressure,
-    'currentPressure': t.currentPressure,
-    'wheelPosition': t.wheelPosition,
-    'lotNo': t.lotNo,
-    'evaluationNo': t.evaluationNo,
-    'ratingName': t.ratingName,
-    'plyId': t.plyId,
-    'loadRatingId': t.loadRatingId,
-    'speedRatingId': t.speedRatingId,
-    'starRatingId': t.starRatingId,
-    'costAdjustment': t.costAdjustment,
-    'purchaseCost': t.purchaseCost,
-    'casingValue': t.casingValue,
-    'fillCost': t.fillCost,
-    'repairCost': t.repairCost,
-    'retreadCost': t.retreadCost,
-    'repairCount': t.repairCount,
-    'retreadCount': t.retreadCount,
-    'fillTypeId': t.fillTypeId,
-    'typeOfTire': t.typeOfTire,
-    'outsideTread': t.outsideTread,
-    'insideTread': t.insideTread,
-    'comments': t.comments,
-    'casingConditionId': t.casingConditionId,
-    'wearConditionId': t.wearConditionId,
-  };
-
-  TyreModel _mapToTyre(Map<String, dynamic> r) => TyreModel(
-    tireId: r['tireId'] as int?,
-    tireSerialNo: r['tireSerialNo'] as String?,
-    vehicleId: r['vehicleId'] as int?,
-    vehicleNumber: r['vehicleNumber'] as String?,
-    locationId: r['locationId'] as int?,
-    locationName: r['locationName'] as String?,
-    parentAccountId: r['parentAccountId'] as int?,
-    brandNo: r['brandNo'] as String?,
-    typeId: r['typeId'] as int?,
-    sizeId: r['sizeId'] as int?,
-    sizeName: r['sizeName'] as String?,
-    typeName: r['typeName'] as String?,
-    manufacturerId: r['manufacturerId'] as int?,
-    manufacturerName: r['manufacturerName'] as String?,
-    currentHours: (r['currentHours'] as num?)?.toDouble(),
-    currentMiles: (r['currentMiles'] as num?)?.toDouble(),
-    currentTreadDepth: (r['currentTreadDepth'] as num?)?.toDouble(),
-    averageTreadDepth: (r['averageTreadDepth'] as num?)?.toDouble(),
-    percentageWorn: (r['percentageWorn'] as num?)?.toDouble(),
-    originalTread: (r['originalTread'] as num?)?.toDouble(),
-    purchasedTread: (r['purchasedTread'] as num?)?.toDouble(),
-    removeAt: (r['removeAt'] as num?)?.toDouble(),
-    mileageType: r['mileageType'] as String?,
-    dispositionId: r['dispositionId'] as int?,
-    dispositionName: r['dispositionName'] as String?,
-    tireStatusName: r['tireStatusName'] as String?,
-    dispositionGroupId: r['dispositionGroupId'] as int?,
-    isMountToRim: r['isMountToRim'] == 1 || r['isMountToRim'] == true,
-    compoundId: r['compoundId'] as int?,
-    compoundName: r['compoundName'] as String?,
-    compoundCode: r['compoundCode'] as String?,
-    recommendedPressure: (r['recommendedPressure'] as num?)?.toDouble(),
-    currentPressure: (r['currentPressure'] as num?)?.toDouble(),
-    wheelPosition: r['wheelPosition'] as String?,
-    lotNo: r['lotNo'] as String?,
-    evaluationNo: r['evaluationNo'] as String?,
-    ratingName: r['ratingName'] as String?,
-    plyId: r['plyId'] as int?,
-    loadRatingId: r['loadRatingId'] as int?,
-    speedRatingId: r['speedRatingId'] as int?,
-    starRatingId: r['starRatingId'] as int?,
-    costAdjustment: (r['costAdjustment'] as num?)?.toDouble(),
-    purchaseCost: (r['purchaseCost'] as num?)?.toDouble(),
-    casingValue: (r['casingValue'] as num?)?.toDouble(),
-    fillCost: (r['fillCost'] as num?)?.toDouble(),
-    repairCost: (r['repairCost'] as num?)?.toDouble(),
-    retreadCost: (r['retreadCost'] as num?)?.toDouble(),
-    repairCount: r['repairCount'] as int?,
-    retreadCount: r['retreadCount'] as int?,
-    fillTypeId: r['fillTypeId'] as int?,
-    typeOfTire: r['typeOfTire'] as int?,
-    outsideTread: (r['outsideTread'] as num?)?.toDouble(),
-    insideTread: (r['insideTread'] as num?)?.toDouble(),
-    comments: r['comments'] as String?,
-    casingConditionId: r['casingConditionId'] as int?,
-    wearConditionId: r['wearConditionId'] as int?,
-  );
-
   @override
   void onClose() {
     tabController?.dispose();

@@ -12,7 +12,6 @@ class Step2View extends StatefulWidget {
 class _Step2ViewState extends State<Step2View> {
   final CreateTyreController c = Get.find<CreateTyreController>();
 
-  // Star options — index 0 = rating 1, index 4 = rating 5
   static const List<String> _starOptions = [
     "**",
     "***",
@@ -20,6 +19,28 @@ class _Step2ViewState extends State<Step2View> {
     "*/**",
     "***/****",
   ];
+
+  // ✅ Red focused border
+  static InputDecoration _dec({String? hint, Widget? prefix, Widget? suffix}) {
+    return InputDecoration(
+      hintText: hint,
+      prefixIcon: prefix,
+      suffixIcon: suffix,
+      border: const OutlineInputBorder(),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.grey),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 1.5),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 1.5),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +55,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Manufacture", required: true),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Search Tire Manufacturer",
             controller: c.manufacturerId,
             nameList: c.manufacturerList.toList(),
@@ -54,7 +75,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Tire Size", required: true),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Choose Manufacturer first",
             controller: c.sizeId,
             nameList: c.tireSizeList.toList(),
@@ -71,7 +92,6 @@ class _Step2ViewState extends State<Step2View> {
           ),
         ),
 
-        // Star Rating Section - only show when size is selected
         Obx(() {
           if (c.selectedSizeId.value == 0) return const SizedBox.shrink();
           return Column(
@@ -86,7 +106,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Type", required: true),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Choose size first",
             controller: c.typeId,
             nameList: c.typeList.toList(),
@@ -100,7 +120,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Ind. Code"),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Search Ind. Code",
             controller: c.indCodeId,
             nameList: c.indCodeList.toList(),
@@ -112,7 +132,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Compound"),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Search Compound",
             controller: c.compoundId,
             nameList: c.compoundList.toList(),
@@ -124,7 +144,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Load Rating"),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Search Load Rating",
             controller: c.loadRatingId,
             nameList: c.loadRatingList.toList(),
@@ -136,7 +156,7 @@ class _Step2ViewState extends State<Step2View> {
 
         _label("Speed Rating"),
         Obx(
-              () => _searchDropdown(
+          () => _searchDropdown(
             hintText: "Search Speed Rating",
             controller: c.speedRatingId,
             nameList: c.speedRatingList.toList(),
@@ -147,7 +167,6 @@ class _Step2ViewState extends State<Step2View> {
         ),
 
         const SizedBox(height: 24),
-
         _primaryBtn("Next", () {
           final valid = c.formKey.currentState?.validate() ?? false;
           if (valid) c.nextStep();
@@ -160,16 +179,10 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
-  // Star Rating Field
-  // starRating value 1-5 maps to _starOptions index 0-4
-  // e.g. starRating=1 → index=0 → "**"
-  //      starRating=4 → index=3 → "*/**"
-  //      starRating=5 → index=4 → "***/****"
   Widget _starRatingField(BuildContext context) {
     return Obx(() {
       final enabled = c.isStarEnabled.value;
-      final currentVal = c.starRating.value; // 0 = not selected, 1-5 = selected
-
+      final currentVal = c.starRating.value;
       final String displayText = (currentVal >= 1 && currentVal <= 5)
           ? _starOptions[currentVal - 1]
           : "Select";
@@ -182,9 +195,15 @@ class _Step2ViewState extends State<Step2View> {
             fillColor: enabled ? Colors.white : Colors.grey.shade50,
             suffixIcon: Icon(
               Icons.arrow_drop_down,
-              color: enabled ? Colors.black : Colors.grey,
+              color: enabled ? Colors.red : Colors.grey,
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            border: const OutlineInputBorder(),
+            enabledBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.grey),
+            ),
+            focusedBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.red, width: 1.5),
+            ),
           ),
           child: Text(
             displayText,
@@ -199,9 +218,7 @@ class _Step2ViewState extends State<Step2View> {
     });
   }
 
-  // Star Dialog
   void _starDialog(BuildContext context) {
-    // tempIndex 0-4 (= starRating - 1)
     int tempIndex = (c.starRating.value >= 1 && c.starRating.value <= 5)
         ? c.starRating.value - 1
         : -1;
@@ -235,8 +252,7 @@ class _Step2ViewState extends State<Step2View> {
                       final item = _starOptions[index];
                       final isSelected = tempIndex == index;
                       return InkWell(
-                        onTap: () =>
-                            setDialogState(() => tempIndex = index),
+                        onTap: () => setDialogState(() => tempIndex = index),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -259,8 +275,11 @@ class _Step2ViewState extends State<Step2View> {
                                 ),
                               ),
                               if (isSelected)
-                                const Icon(Icons.check,
-                                    color: Colors.red, size: 20),
+                                const Icon(
+                                  Icons.check,
+                                  color: Colors.red,
+                                  size: 20,
+                                ),
                             ],
                           ),
                         ),
@@ -290,9 +309,7 @@ class _Step2ViewState extends State<Step2View> {
                   Expanded(
                     child: TextButton(
                       onPressed: () {
-                        if (tempIndex != -1) {
-                          c.setStarRating(tempIndex + 1); // index 0-4 → rating 1-5
-                        }
+                        if (tempIndex != -1) c.setStarRating(tempIndex + 1);
                         Navigator.pop(ctx);
                       },
                       child: const Text(
@@ -313,7 +330,6 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
-  // Search Dropdown
   Widget _searchDropdown({
     required String hintText,
     required TextEditingController controller,
@@ -325,30 +341,28 @@ class _Step2ViewState extends State<Step2View> {
     Function(int id, String name)? onChanged,
     bool toUpperCase = false,
   }) {
-    return TextFormField(
-      controller: controller,
-      readOnly: true,
-      validator: validator,
-      decoration: InputDecoration(
-        border: const OutlineInputBorder(),
-        hintText: hintText,
-        prefixIcon: const Icon(Icons.search),
-      ),
-      onTap: () => _showPickerDialog(
-        context: context,
-        hintText: hintText,
-        displayList: toUpperCase
-            ? nameList.map((e) => e.toUpperCase()).toList()
-            : nameList,
-        idList: idList,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextFormField(
         controller: controller,
-        selectedId: selectedId,
-        onChanged: onChanged,
+        readOnly: true,
+        validator: validator,
+        decoration: _dec(hint: hintText, prefix: const Icon(Icons.search)),
+        onTap: () => _showPickerDialog(
+          context: context,
+          hintText: hintText,
+          displayList: toUpperCase
+              ? nameList.map((e) => e.toUpperCase()).toList()
+              : nameList,
+          idList: idList,
+          controller: controller,
+          selectedId: selectedId,
+          onChanged: onChanged,
+        ),
       ),
     );
   }
 
-  // Full-screen Picker Dialog
   void _showPickerDialog({
     required BuildContext context,
     required String hintText,
@@ -363,8 +377,9 @@ class _Step2ViewState extends State<Step2View> {
       barrierDismissible: false,
       builder: (ctx) {
         String query = "";
-        String? tempName =
-        controller.text.trim().isEmpty ? null : controller.text.trim();
+        String? tempName = controller.text.trim().isEmpty
+            ? null
+            : controller.text.trim();
         int? tempId = selectedId.value == 0 ? null : selectedId.value;
 
         return StatefulBuilder(
@@ -382,10 +397,9 @@ class _Step2ViewState extends State<Step2View> {
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: "Search...",
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
+                      decoration: _dec(
+                        hint: "Search...",
+                        prefix: const Icon(Icons.search),
                       ),
                       onChanged: (v) => ss(() => query = v),
                     ),
@@ -431,7 +445,10 @@ class _Step2ViewState extends State<Step2View> {
                             child: const Center(
                               child: Text(
                                 "Cancel",
-                                style: TextStyle(color: Colors.red, fontSize: 16),
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 16,
+                                ),
                               ),
                             ),
                           ),
@@ -491,12 +508,15 @@ class _Step2ViewState extends State<Step2View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      child: Text(text,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold)),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     ),
   );
 
@@ -506,13 +526,13 @@ class _Step2ViewState extends State<Step2View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
-      child: Text(text,
-          style: const TextStyle(
-              color: Colors.red, fontWeight: FontWeight.bold)),
+      child: Text(
+        text,
+        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+      ),
     ),
   );
 }

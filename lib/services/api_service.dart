@@ -21,12 +21,8 @@ class ApiService {
       body: jsonEncode(body),
     );
 
-    // ✅ Handle unauthorized explicitly
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw Exception("Unauthorized. Please login again.");
-    }
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body);
     }
 
     return jsonDecode(response.body);
@@ -36,7 +32,6 @@ class ApiService {
     required String endpoint,
     Map<String, String>? queryParams,
   }) async {
-    // Build the URL with optional query parameters
     final uri = Uri.parse(
       ApiConstants.baseUrl + endpoint,
     ).replace(queryParameters: queryParams);
@@ -52,14 +47,40 @@ class ApiService {
       },
     );
 
-    // ✅ Handle unauthorized explicitly
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw Exception("Unauthorized. Please login again.");
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return jsonDecode(response.body);
+    return jsonDecode(response.body);
+  }
+
+  /// ✅ DELETE with body support
+  static Future<dynamic> deleteApi({
+    required String endpoint,
+    Map<String, dynamic>? body,
+  }) async {
+    final url = Uri.parse(ApiConstants.baseUrl + endpoint);
+    final cookie = await SecureStorage.getCookie();
+
+    final request = http.Request('DELETE', url);
+    request.headers.addAll({
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+    });
+
+    if (body != null) {
+      request.body = jsonEncode(body);
     }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw Exception("Unauthorized. Please login again.");
+    }
+
+    if (response.body.isEmpty) return {};
 
     return jsonDecode(response.body);
   }

@@ -316,10 +316,9 @@ class InspectTyreViewGetData extends StatelessWidget {
                     Expanded(
                       child: ElevatedButton(
                         onPressed: status == InspectionStatus.approved
-                            ? null // ❌ disable
+                            ? null
                             : () {
-                                // ❌ Approved action
-                                // call reject API
+
                               },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: status == InspectionStatus.approved

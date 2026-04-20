@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import '../services/auth_service.dart';
 import '../utils/diolog_helper.dart';
-import '../utils/hive_service.dart';
 import '../utils/secure_storage.dart';
 
 class AuthController extends GetxController {
@@ -28,7 +27,6 @@ class AuthController extends GetxController {
     userName.value = await SecureStorage.getUserProfileName() ?? '';
   }
 
-  // --- LOGIN LOGIC ---
   Future<UserModel?> login(String username, String password) async {
     try {
       LoadingHelper.showLoading();
@@ -59,16 +57,12 @@ class AuthController extends GetxController {
       return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar(
-        'Error',
-        'Connection problem.',
-        backgroundColor: Colors.orange,
-      );
+      Get.snackbar('Error', 'Connection problem.',
+          backgroundColor: Colors.orange);
       return null;
     }
   }
 
-  // --- PROFILE LOGIC ---
   Future<UserProfile?> getUserProfile() async {
     try {
       final UserProfile? userData = await AuthService.getUserprofile();
@@ -80,8 +74,7 @@ class AuthController extends GetxController {
       );
 
       userRole.value = userData.userRole ?? '';
-      userName.value =
-          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
+      userName.value = '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
 
       return userData;
     } catch (e) {
@@ -90,7 +83,6 @@ class AuthController extends GetxController {
     }
   }
 
-  // --- LOGOUT LOGIC ---
   Future<void> logout() async {
     try {
       await SecureStorage.clearToken();
@@ -98,8 +90,6 @@ class AuthController extends GetxController {
       await SecureStorage.clearXsrfToken();
       await SecureStorage.saveUserProfileRole('');
       await SecureStorage.saveUserProfileName('');
-
-      await HiveService.clearAll();
 
       user.value = null;
 

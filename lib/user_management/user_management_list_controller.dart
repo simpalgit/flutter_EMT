@@ -1,5 +1,6 @@
 import 'package:emtrack/user_management/user_list_model.dart';
 import 'package:emtrack/user_management/user_management_list_service.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class UserManagementListController extends GetxController {
@@ -11,33 +12,63 @@ class UserManagementListController extends GetxController {
 
   @override
   void onInit() {
-    fetchUsers();
     super.onInit();
+    fetchUsers();
   }
 
-  void fetchUsers() async {
-    loading.value = true;
-    final data = await _service.getUsers();
-    users.assignAll(data);
-    filteredUsers.assignAll(data);
-    loading.value = false;
-  }
-
-  void search(String value) {
-    if (value.isEmpty) {
-      filteredUsers.assignAll(users);
-    } else {
-      filteredUsers.assignAll(
-        users.where(
-          (u) => u.firstName!.toLowerCase().contains(value.toLowerCase()),
-        ),
-      );
+  Future<void> fetchUsers() async {
+    try {
+      loading.value = true;
+      final data = await _service.getUsers();
+      users.assignAll(data);
+      filteredUsers.assignAll(data);
+    } catch (e) {
+      Get.snackbar("Error", "Failed to load users");
+    } finally {
+      loading.value = false;
     }
   }
 
-  void deleteUser(UserlListModel user) async {
-    await _service.deleteUser(user.firstName!);
-    users.remove(user);
-    filteredUsers.remove(user);
+  /// ✅ Null-safe search — firstName ya lastName se search
+  void search(String value) {
+    if (value.trim().isEmpty) {
+      filteredUsers.assignAll(users);
+      return;
+    }
+    final query = value.toLowerCase();
+    filteredUsers.assignAll(
+      users.where((u) {
+        final first = (u.firstName ?? '').toLowerCase();
+        final last = (u.lastName ?? '').toLowerCase();
+        return first.contains(query) || last.contains(query);
+      }),
+    );
+  }
+
+  /// ✅ userId se delete karo, firstName se nahi
+  Future<void> deleteUser(UserlListModel user) async {
+    try {
+      // ✅ userId use karo, firstName nahi
+      final username = user.userId;
+      if (username == null || username.isEmpty) {
+        Get.snackbar("Error", "Invalid user ID");
+        return;
+      }
+
+      await _service.deleteUser(username);
+
+      users.remove(user);
+      filteredUsers.remove(user);
+
+      Get.snackbar(
+        "Deleted",
+        "User deleted successfully",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      debugPrint("Delete error: $e");
+      Get.snackbar("Error", "Failed to delete user");
+    }
   }
 }

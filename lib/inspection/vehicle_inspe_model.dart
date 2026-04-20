@@ -35,6 +35,7 @@ class VehicleInspectionModel {
   String? vehicleModel;
   String? vehicleMileageType;
   String? axleConfig;
+  int? axleConfigId; // ✅ NEW: axleConfigId field add kiya
   String? tireSize;
   int? tireSizeId;
   double? lastRecordedHours;
@@ -59,6 +60,7 @@ class VehicleInspectionModel {
     this.vehicleModel,
     this.vehicleMileageType,
     this.axleConfig,
+    this.axleConfigId, // ✅ NEW
     this.tireSize,
     this.tireSizeId,
     this.lastRecordedHours,
@@ -83,6 +85,10 @@ class VehicleInspectionModel {
       vehicleModel: json['vehicleModel'],
       vehicleMileageType: json['vehicleMileageType'],
       axleConfig: json['axleConfig'],
+      // ✅ NEW: API se axleConfigId parse karo — int ya string dono handle
+      axleConfigId: json['axleConfigId'] != null
+          ? int.tryParse(json['axleConfigId'].toString())
+          : null,
       tireSize: json['tireSize'],
       tireSizeId: json['tireSizeId'],
       lastRecordedHours: (json['lastRecordedHours'] as num?)?.toDouble(),
@@ -91,8 +97,8 @@ class VehicleInspectionModel {
       comments: json['comments'],
       installedTires: json['installedTires'] != null
           ? List<InstalledTire>.from(
-              json['installedTires'].map((x) => InstalledTire.fromJson(x)),
-            )
+        json['installedTires'].map((x) => InstalledTire.fromJson(x)),
+      )
           : [],
       installedRims: json['installedRims'],
       lastUpdatedDate: json['lastUpdatedDate'],

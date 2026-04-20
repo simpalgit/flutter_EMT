@@ -77,7 +77,7 @@ class _HomeViewState extends State<HomeView> {
       if (!savedOffline) {
         try {
           await ctrl.fetchHome();
-          await ctrl.fetchReportDashboardDataHome();
+          // await ctrl.fetchReportDashboardDataHome();
         } catch (_) {}
       }
 

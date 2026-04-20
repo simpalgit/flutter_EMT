@@ -63,15 +63,13 @@ class AllTyresView extends StatelessWidget {
 
                   // EMPTY CASE
                   if (controller.visibleTyres.isEmpty) {
-                    return const Center(child: Text('No Data To Display')); // Shortened for clarity
+                    return const Center(child: Text('No Data To Display'));
                   }
 
-                  // ✅ SAHI JAGAH: Yahan ListView ko RefreshIndicator se wrap karein
                   return RefreshIndicator(
-                    onRefresh: () => controller.refresh(), // Controller ka refresh call hoga
-                    color: Colors.red, // Pull-to-refresh circle ka color
+                    onRefresh: () => controller.refresh(),
+                    color: Colors.red,
                     child: ListView.builder(
-                      // Important: Physics zaroori hai taaki empty list par bhi refresh chale
                       physics: const AlwaysScrollableScrollPhysics(),
                       itemCount: controller.visibleTyres.length,
                       itemBuilder: (_, i) {

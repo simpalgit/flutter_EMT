@@ -1,31 +1,43 @@
-import 'package:emtrack/models/user_models.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/api_service.dart';
-
+import 'package:flutter/cupertino.dart';
 import 'user_list_model.dart';
 
 class UserManagementListService {
-  /// GET USERS
   Future<List<UserlListModel>> getUsers() async {
     try {
       final response = await ApiService.getApi(
         endpoint: ApiConstants.getAllUserList,
       );
-      if (response['model'] != null && response['model'].length > 0) {
-        final result = (response['model'] as List)
-            .map((e) => UserlListModel.fromJson(e))
-            .toList();
-        return result;
+
+      final model = response['model'];
+      if (model != null && model is List && model.isNotEmpty) {
+        return model.map((e) => UserlListModel.fromJson(e)).toList();
       }
       return [];
     } catch (e) {
-      print("Error fetching users: $e");
+      debugPrint("Error fetching users: $e");
       throw Exception("Failed to load users");
     }
   }
 
-  /// DELETE USER
-  Future<void> deleteUser(String id) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+  Future<void> deleteUser(String username) async {
+    try {
+      final response = await ApiService.deleteApi(
+        endpoint: ApiConstants.deleteUser,
+        body: {
+          "username": username,
+
+        },
+      );
+
+      final message = response["message"];
+      if (message == null || message.toString().trim().isEmpty) {
+        throw Exception(response["errorMessage"] ?? "Delete Failed");
+      }
+    } catch (e) {
+      debugPrint("Error deleting user: $e");
+      rethrow;
+    }
   }
 }

@@ -140,7 +140,6 @@ class TyreViewModel {
     double safeDoubleZero(dynamic v) =>
         v == null ? 0.0 : (v as num).toDouble();
 
-    // ✅ FIX: brandNo safe parse — handles null, int 0, empty string
     String? parseBrandNo(dynamic v) {
       if (v == null) return null;
       final s = v.toString().trim();
@@ -154,10 +153,15 @@ class TyreViewModel {
       vehicleId: json['vehicleId'],
       locationId: json['locationId'],
       parentAccountId: json['parentAccountId'],
-      brandNo: parseBrandNo(json['brandNo']), // ✅ FIXED
+      brandNo: parseBrandNo(json['brandNo']),
+
+      // ✅ FIX: .toLocal() add kiya — India (+5:30) mein UTC date
+      // shift nahi hogi. Bina toLocal() ke "15 Jan" → "14 Jan" ban
+      // sakti thi midnight ke aaspaas.
       registeredDate: json['registeredDate'] != null
-          ? DateTime.tryParse(json['registeredDate'].toString())
+          ? DateTime.tryParse(json['registeredDate'].toString())?.toLocal()
           : null,
+
       mileageType: json['mileageType'],
       currentMiles: safeDoubleZero(json['currentMiles']),
       currentHours: safeDoubleZero(json['currentHours']),

@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:emtrack/inspection/update_hours_view.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
-import 'package:emtrack/views/all_vehicles_list_view.dart';
 import 'package:emtrack/widgets/vehicle_daigram.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +13,7 @@ import '../views/rotate_tyres_view.dart';
 
 class VehicleInspeView extends StatelessWidget {
   const VehicleInspeView({super.key});
+
   @override
   Widget build(BuildContext context) {
     final VehicleInspeController c = Get.put(VehicleInspeController());
@@ -25,12 +25,8 @@ class VehicleInspeView extends StatelessWidget {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () {
-            // Go back to HomeView
-            Get.offAllNamed(AppPages.HOME);
-          },
+          onPressed: () => Get.offAllNamed(AppPages.HOME),
         ),
-
         title: const Text(
           'Vehicle Inspection',
           style: TextStyle(color: Colors.white),
@@ -42,7 +38,8 @@ class VehicleInspeView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// HOUR WARNING
+
+            // ─── HOUR WARNING ──────────────────────────────────────────────
             Obx(() {
               if (!c.showHourWarning.value) return const SizedBox();
               return Container(
@@ -57,38 +54,24 @@ class VehicleInspeView extends StatelessWidget {
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         GestureDetector(
                           onTap: c.closeWarning,
-                          child: const Icon(
-                            Icons.close,
-                            color: Colors.grey,
-                            size: 22,
-                          ),
+                          child: const Icon(Icons.close, color: Colors.grey, size: 22),
                         ),
                       ],
                     ),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Column(
-                          children: [
-                            const Icon(Icons.info, size: 30, color: Colors.red),
-                          ],
-                        ),
-
+                        const Icon(Icons.info, size: 30, color: Colors.red),
                         const SizedBox(width: 12),
                         const Expanded(
                           child: Padding(
                             padding: EdgeInsets.only(top: 4),
                             child: Text(
                               "You haven't updated the Hours",
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ),
@@ -96,28 +79,18 @@ class VehicleInspeView extends StatelessWidget {
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         ElevatedButton(
-                          //onPressed: c.onUpdateHours,
-                          onPressed: () {
-                            c.goToUpdateHours();
-                          },
+                          onPressed: () => c.goToUpdateHours(),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(30),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 22,
-                              vertical: 12,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                           ),
-                          child: const Text(
-                            'Update',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          child: const Text('Update', style: TextStyle(color: Colors.white)),
                         ),
                       ],
                     ),
@@ -125,11 +98,11 @@ class VehicleInspeView extends StatelessWidget {
                 ),
               );
             }),
+
             const SizedBox(height: 28),
 
-            /// VEHICLE ID
-            Text("Vehicle ID:", style: TextStyle(fontWeight: FontWeight.bold)),
-
+            // ─── VEHICLE ID ────────────────────────────────────────────────
+            const Text("Vehicle ID:", style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             TextField(
               controller: c.vehicleNumberCtrl,
@@ -138,41 +111,67 @@ class VehicleInspeView extends StatelessWidget {
             ),
 
             const SizedBox(height: 24),
-            const Text(
-              'Hours',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: c.hoursCtrl,
-              readOnly: true,
-              decoration: _inputDecoration(),
-            ),
 
-            const SizedBox(height: 32),
+            // ─── HOURS (conditional) ───────────────────────────────────────
+            Obx(() {
+              if (!c.showHours) return const SizedBox();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Hours',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: c.hoursCtrl,
+                    readOnly: true,
+                    decoration: _inputDecoration(),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              );
+            }),
+
+            // ─── KM (conditional) ─────────────────────────────────────────
+            Obx(() {
+              if (!c.showKm) return const SizedBox();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'KM',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: c.kmCtrl,
+                    readOnly: true,
+                    decoration: _inputDecoration(),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              );
+            }),
+
+            // ─── UPDATE HOURS BUTTON ───────────────────────────────────────
             const Text(
-              'Update Hours',
+              'Update Hours / KM',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
-
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(
-                  color: Colors.red, // 👉 outline color
-                  width: 1.5,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                side: const BorderSide(color: Colors.red, width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               ),
-              onPressed: () {
-                c.goToUpdateHours();
-              },
+              onPressed: () => c.goToUpdateHours(),
               icon: const Icon(Icons.sync, color: Colors.red),
               label: const Text('Update', style: TextStyle(color: Colors.red)),
             ),
 
             const SizedBox(height: 20),
+
+            // ─── COMMENTS ─────────────────────────────────────────────────
             const Text('Vehicle Comments'),
             const SizedBox(height: 8),
             TextField(
@@ -183,12 +182,11 @@ class VehicleInspeView extends StatelessWidget {
                 filled: true,
                 fillColor: Colors.white,
                 hintText: 'Comments go here (Max 200 characters)',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),
 
+            // ─── VEHICLE DIAGRAM HEADER ────────────────────────────────────
             const Text(
               'Vehicle Diagram',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
@@ -206,87 +204,56 @@ class VehicleInspeView extends StatelessWidget {
                 children: [
                   const Text(
                     "Tire Serial Number",
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-
                   Row(
                     children: const [
                       Icon(Icons.circle, color: Colors.green, size: 10),
                       SizedBox(width: 4),
                       Text('Inspected Tire', style: TextStyle(fontSize: 12)),
-
                       SizedBox(width: 12),
-
                       Icon(Icons.circle, color: Colors.blue, size: 10),
                       SizedBox(width: 4),
-                      Text(
-                        'Not Inspected Tire',
-                        style: TextStyle(fontSize: 12),
-                      ),
+                      Text('Not Inspected Tire', style: TextStyle(fontSize: 12)),
                     ],
                   ),
                 ],
               ),
             ),
 
+            // ─── DIAGRAM ──────────────────────────────────────────────────
             Obx(() {
               final response = c.inspectionResponse.value;
-
-              if (response == null) {
-                return const Center(child: Text(""));
-              }
-
-              final _ = response.model?.installedTires ?? [];
+              if (response == null) return const Center(child: Text(""));
 
               return Column(
                 children: [
-                  /// LEFT RIGHT LABEL
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 40,
-                      vertical: 10,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 10),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: const [
-                        Text(
-                          "L",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          "R",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        Text("L", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text("R", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
-
+// ✅ FIX: empty axleConfig handle karo
                   VehicleDiagram(
-                    // tires: tires.obs,
                     tires: c.tires,
-
                     vehicleId: int.tryParse(c.vehicleId.value) ?? 0,
                     vehicleNumber: c.vehicleNumberCtrl.text,
-                    axleConfig: c.model?.axleConfig ?? "22",
-                  ),
-                ],
+                    axleConfig: (c.model?.axleConfig?.trim().isNotEmpty == true)
+                        ? c.model!.axleConfig!
+                        : "22",
+                  ),                ],
               );
             }),
 
-            SizedBox(height: 11),
+            const SizedBox(height: 11),
 
-            /// VEHICLE DIAGRAM BOX
+            // ─── COLOR BAR + ROTATE ────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -297,8 +264,6 @@ class VehicleInspeView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 15),
-
-                  /// COLOR BAR
                   Row(
                     children: [
                       _colorBox('N/I', Colors.grey.shade300),
@@ -308,42 +273,29 @@ class VehicleInspeView extends StatelessWidget {
                       _colorBox('>75', Colors.redAccent),
                     ],
                   ),
-
                   const SizedBox(height: 10),
                   const Text(
                     'Tread Depth: (To) Outside (Ti) Inside (Tm) Middle\nPressure (P) Tyre Pressure',
                     textAlign: TextAlign.center,
                   ),
-
-                  SizedBox(height: 11),
-
+                  const SizedBox(height: 11),
                   Obx(() {
                     print("DEBUG: UI checking tires count: ${c.tires.length}");
                     return c.tires.isNotEmpty
                         ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                              color: Colors.red,
-                              width: 1.5,
-                            ),
+                            side: const BorderSide(color: Colors.red, width: 1.5),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
                           onPressed: () async {
-                            TyreRotationController.instance
-                                .loadFromInspection();
-
-                            final result = await Get.to(
-                                  () => const RotateTyresView(),
-                            );
-
+                            TyreRotationController.instance.loadFromInspection();
+                            final result = await Get.to(() => const RotateTyresView());
                             if (result == true) {
-                              // Reload fresh data from API to show updated positions
                               await c.fetchInspectionData();
                             }
                           },
@@ -357,14 +309,14 @@ class VehicleInspeView extends StatelessWidget {
                     )
                         : const SizedBox.shrink();
                   }),
-                  SizedBox(height: 11),
+                  const SizedBox(height: 11),
                 ],
               ),
             ),
 
             const SizedBox(height: 20),
 
-            /// UPLOAD IMAGES
+            // ─── UPLOAD IMAGES ─────────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -373,45 +325,17 @@ class VehicleInspeView extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Expanded(
-                    child:
-                    // c.uploadedImages.isEmpty
-                    //     ?
-                    const Text(
-                      'Upload Images',
-                      style: TextStyle(fontSize: 16),
-                    ),
-                    // : SizedBox(
-                    //     height: 80,
-                    //     child: ListView.builder(
-                    //       scrollDirection: Axis.horizontal,
-                    //       itemCount: c.uploadedImages.length,
-                    //       itemBuilder: (_, i) => Padding(
-                    //         padding: const EdgeInsets.only(right: 8.0),
-                    //         child: Image.file(c.uploadedImages[i]),
-                    //       ),
-                    //     ),
-                    //   ),
+                  const Expanded(
+                    child: Text('Upload Images', style: TextStyle(fontSize: 16)),
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(
-                        color: Colors.red, // 👉 outline color
-                        width: 1.5,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+                      side: const BorderSide(color: Colors.red, width: 1.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     ),
-
-                    onPressed: () {
-                      openImagePicker(c);
-                    },
+                    onPressed: () => openImagePicker(c),
                     icon: const Icon(Icons.camera_alt, color: Colors.red),
-                    label: const Text(
-                      'Upload',
-                      style: TextStyle(color: Colors.red),
-                    ),
+                    label: const Text('Upload', style: TextStyle(color: Colors.red)),
                   ),
                 ],
               ),
@@ -419,38 +343,28 @@ class VehicleInspeView extends StatelessWidget {
 
             const SizedBox(height: 20),
             const Text('Uploaded Images', style: TextStyle(fontSize: 16)),
-
             const SizedBox(height: 20),
 
+            // ─── IMAGE LIST ────────────────────────────────────────────────
             Obx(() {
-              if (c.uploadedImages.isEmpty) {
-                return const SizedBox(); // 🔥 No height when no image
-              }
-
+              if (c.uploadedImages.isEmpty) return const SizedBox();
               return SizedBox(
-                height: 160, // height only when images exist
+                height: 160,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: c.uploadedImages.length,
                   itemBuilder: (_, i) => Padding(
                     padding: const EdgeInsets.only(right: 8.0),
                     child: Stack(
-                      clipBehavior:
-                      Clip.none, // ⭐ VERY IMPORTANT (allow outside)
+                      clipBehavior: Clip.none,
                       children: [
-                        /// IMAGE CARD
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                           decoration: BoxDecoration(
                             border: Border.all(color: Colors.black),
-                            color: Colors.white, // ⭐ border color
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
-                            boxShadow: const [
-                              BoxShadow(color: Colors.black12, blurRadius: 6),
-                            ],
+                            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6)],
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(12),
@@ -462,57 +376,34 @@ class VehicleInspeView extends StatelessWidget {
                             ),
                           ),
                         ),
-
-                        /// DELETE ICON (FLOATING OUTSIDE)
-                        /// DELETE ICON (FLOATING OUTSIDE)
                         Positioned(
                           top: 0,
                           right: -10,
                           child: GestureDetector(
                             onTap: () {
-                              // ✅ Confirm dialog show karo
                               Get.dialog(
                                 AlertDialog(
                                   title: const Text(
                                     'Confirm remove',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 20,
-                                    ),
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                                   ),
                                   content: const Text(
                                     'Are you sure to remove this image?',
-                                    style: TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 15,
-                                    ),
+                                    style: TextStyle(color: Colors.grey, fontSize: 15),
                                   ),
                                   actions: [
                                     TextButton(
                                       onPressed: () {
-                                        Get.back(); // dialog band karo
-                                        c.uploadedImages.removeAt(
-                                          i,
-                                        ); // ✅ delete karo
+                                        Get.back();
+                                        c.uploadedImages.removeAt(i);
                                       },
-                                      child: const Text(
-                                        'YES',
-                                        style: TextStyle(
-                                          color: Colors.blue,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                      child: const Text('YES',
+                                          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
                                     ),
                                     TextButton(
-                                      onPressed: () =>
-                                          Get.back(), // sirf dialog band
-                                      child: const Text(
-                                        'NO',
-                                        style: TextStyle(
-                                          color: Colors.blue,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                      onPressed: () => Get.back(),
+                                      child: const Text('NO',
+                                          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
                                     ),
                                   ],
                                 ),
@@ -523,66 +414,20 @@ class VehicleInspeView extends StatelessWidget {
                               decoration: const BoxDecoration(
                                 color: Colors.red,
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black26,
-                                    blurRadius: 4,
-                                  ),
-                                ],
+                                boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4)],
                               ),
-                              child: const Icon(
-                                Icons.delete,
-                                size: 18,
-                                color: Colors.white,
-                              ),
+                              child: const Icon(Icons.delete, size: 18, color: Colors.white),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    //  Stack(
-                    //   children: [
-                    //     /// IMAGE CARD
-                    //     ClipRRect(
-                    //       borderRadius: BorderRadius.circular(10),
-                    //       child: Image.file(
-                    //         c.uploadedImages[i],
-                    //         width: 200,
-                    //         height: 200,
-                    //         fit: BoxFit.cover,
-                    //       ),
-                    //     ),
-
-                    //     /// DELETE ICON
-                    //     Positioned(
-                    //       top: 5,
-                    //       right: 5,
-                    //       child: GestureDetector(
-                    //         onTap: () {
-                    //           c.uploadedImages.removeAt(i);
-                    //         },
-                    //         child: Container(
-                    //           padding: const EdgeInsets.all(4),
-                    //           decoration: const BoxDecoration(
-                    //             color: Colors.black54,
-                    //             shape: BoxShape.circle,
-                    //           ),
-                    //           child: const Icon(
-                    //             Icons.delete,
-                    //             size: 16,
-                    //             color: Colors.red,
-                    //           ),
-                    //         ),
-                    //       ),
-                    //     ),
-                    //   ],
-                    // ),
                   ),
                 ),
               );
             }),
 
-            /// SUBMIT
+            // ─── SUBMIT ────────────────────────────────────────────────────
             Obx(
                   () => Container(
                 width: double.infinity,
@@ -598,17 +443,11 @@ class VehicleInspeView extends StatelessWidget {
                         ? const SizedBox(
                       height: 22,
                       width: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
                         : const Text(
                       'Submit',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -617,29 +456,22 @@ class VehicleInspeView extends StatelessWidget {
 
             const SizedBox(height: 10),
 
+            // ─── CANCEL ────────────────────────────────────────────────────
             Center(
               child: TextButton(
                 onPressed: () {
                   showConfirmDialog(
                     title: "Cancel Request",
-                    message:
-                    "Are you sure you want to cancel? we wiil loose unsave data.",
-
+                    message: "Are you sure you want to cancel? we will lose unsaved data.",
                     onOk: () {
                       Get.back(closeOverlays: true);
                       Future.delayed(const Duration(milliseconds: 200), () {
                         Get.back();
-                        //      Get.off(() => AllVehicleListView());
                       });
-                      // Get.off(() => AllVehicleListView(), arguments: c.vehicleId);
                     },
                   );
                 },
-
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(color: Colors.red),
-                ),
+                child: const Text('Cancel', style: TextStyle(color: Colors.red)),
               ),
             ),
           ],
@@ -659,12 +491,8 @@ class VehicleInspeView extends StatelessWidget {
     );
   }
 
-  // IMAGE PICKER
-
   static void openImagePicker(VehicleInspeController c) {
-    // 📱 Only Android / iOS
     if (!Platform.isAndroid && !Platform.isIOS) return;
-
     Get.bottomSheet(
       backgroundColor: Colors.white,
       Container(
@@ -721,31 +549,17 @@ class VehicleInspeView extends StatelessWidget {
         ),
         content: Padding(
           padding: const EdgeInsets.only(top: 8.0),
-          child: Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14),
-          ),
+          child: Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
         ),
         actions: [
           CupertinoDialogAction(
-            onPressed: () {
-              Get.back();
-            },
-            child: const Text(
-              "No",
-              style: TextStyle(color: CupertinoColors.systemRed),
-            ),
+            onPressed: () => Get.back(),
+            child: const Text("No", style: TextStyle(color: CupertinoColors.systemRed)),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
-            onPressed: () {
-              onOk();
-            },
-            child: const Text(
-              "Yes",
-              style: TextStyle(color: CupertinoColors.systemRed),
-            ),
+            onPressed: onOk,
+            child: const Text("Yes", style: TextStyle(color: CupertinoColors.systemRed)),
           ),
         ],
       ),

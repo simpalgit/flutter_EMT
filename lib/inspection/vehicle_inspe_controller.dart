@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:emtrack/inspection/update_hours_view.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
@@ -14,23 +15,38 @@ class VehicleInspeController extends GetxController {
   RxList<InstalledTire> tires = <InstalledTire>[].obs;
   VehicleInspectionModel? model;
 
-  final TextEditingController commentsCtrl       = TextEditingController();
-  final TextEditingController vehicleNumberCtrl  = TextEditingController();
-  final TextEditingController vehicleIdCtrl      = TextEditingController();
-  final TextEditingController hoursCtrl          = TextEditingController();
+  final TextEditingController commentsCtrl      = TextEditingController();
+  final TextEditingController vehicleNumberCtrl = TextEditingController();
+  final TextEditingController vehicleIdCtrl     = TextEditingController();
+  final TextEditingController hoursCtrl         = TextEditingController();
+  final TextEditingController kmCtrl            = TextEditingController();
 
-  RxString vehicleId       = ''.obs;
-  RxString hours           = ''.obs;
-  RxBool isSubmitting      = false.obs;
-  RxBool showHourWarning   = true.obs;
+  RxString vehicleId     = ''.obs;
+  RxString hours         = ''.obs;
+  RxString km            = ''.obs;
+  RxString mileageType   = 'Both'.obs;
+  RxBool isSubmitting    = false.obs;
+  RxBool showHourWarning = true.obs;
 
   Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
+
+  bool get showHours =>
+      mileageType.value == '1' ||
+          mileageType.value == '3' ||
+          mileageType.value == 'Hours' ||
+          mileageType.value == 'Both';
+
+  bool get showKm =>
+      mileageType.value == '2' ||
+          mileageType.value == '3' ||
+          mileageType.value == 'Distance' ||
+          mileageType.value == 'Both';
 
   @override
   void onInit() {
     super.onInit();
     var argVehicleId = Get.arguments;
-    vehicleId.value = argVehicleId.toString();
+    vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
   }
@@ -42,25 +58,47 @@ class VehicleInspeController extends GetxController {
       inspectionResponse.value = response;
       model = response.model;
 
-      tires.assignAll(model?.installedTires ?? []);
-
-      print("Installed Tires Count: ${tires.length}");
-      for (var t in tires) {
-        print("Serial => ${t.tireSerialNo}  WheelPosition => ${t.wheelPosition}");
+      if (model != null) {
+        final axle = model!.axleConfig?.trim() ?? '';
+        if (axle.isEmpty) {
+          model!.axleConfig = _resolveFromAxleConfigId(model!.axleConfigId ?? 1);
+          print("⚠️ axleConfig resolved: ${model!.axleConfig}");
+        }
       }
 
+      tires.assignAll(model?.installedTires ?? []);
+
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-      hours.value = model?.lastRecordedHours?.toInt().toString() ?? "";
+      mileageType.value      = model?.vehicleMileageType ?? 'Both';
+
+      // ✅ FIX 3: .toInt().toString() — no ".0"
+      hours.value    = model?.lastRecordedHours?.toInt().toString() ?? "";
       hoursCtrl.text = hours.value;
+
+      km.value    = model?.lastRecordedMiles?.toInt().toString() ?? "";
+      kmCtrl.text = km.value;
+
       commentsCtrl.text = model?.comments ?? "";
 
-      print("🔄 Refreshed Hours: ${hours.value}");
-      print("✅ Inspection data loaded");
-      print("VehicleId: ${model?.vehicleId}");
-      print("Hours: ${model?.lastRecordedHours}");
-      print("Date: ${model?.lastRecordedDate}");
+      print("🔄 Hours: ${hours.value}  KM: ${km.value}");
+      print("🔄 MileageType: ${mileageType.value}");
     } else {
-      print("❌ Failed to load inspection data or didError = true");
+      print("❌ Failed to load inspection data");
+    }
+  }
+
+  String _resolveFromAxleConfigId(int axleConfigId) {
+    switch (axleConfigId) {
+      case 1:  return "22";
+      case 2:  return "222";
+      case 3:  return "2222";
+      case 4:  return "22222";
+      case 5:  return "24";
+      case 6:  return "224";
+      case 7:  return "2";
+      case 8:  return "242";
+      case 9:  return "24";
+      default: return "22";
     }
   }
 
@@ -69,30 +107,25 @@ class VehicleInspeController extends GetxController {
       tires.removeWhere(
             (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
-
       final installedTire = InstalledTire(
-        tireId:           tyreModel.tireId,
-        tireSerialNo:     tyreModel.tireSerialNo,
-        wheelPosition:    tyreModel.wheelPosition,
+        tireId:            tyreModel.tireId,
+        tireSerialNo:      tyreModel.tireSerialNo,
+        wheelPosition:     tyreModel.wheelPosition,
         currentTreadDepth: tyreModel.currentTreadDepth,
-        currentPressure:  tyreModel.currentPressure,
-        currentHours:     tyreModel.currentHours,
-        outsideTread:     tyreModel.outsideTread,
-        insideTread:      tyreModel.insideTread,
-        dispositionId:    tyreModel.dispositionId,
+        currentPressure:   tyreModel.currentPressure,
+        currentHours:      tyreModel.currentHours,
+        outsideTread:      tyreModel.outsideTread,
+        insideTread:       tyreModel.insideTread,
+        dispositionId:     tyreModel.dispositionId,
         casingConditionId: tyreModel.casingConditionId,
-        wearConditionId:  tyreModel.wearConditionId,
-        percentageWorn:   tyreModel.percentageWorn,
-        originalTread:    tyreModel.originalTread,
-        sizeName:         tyreModel.sizeName,
-        typeName:         tyreModel.typeName,
-        manufacturerName: tyreModel.manufacturerName,
+        wearConditionId:   tyreModel.wearConditionId,
+        percentageWorn:    tyreModel.percentageWorn,
+        originalTread:     tyreModel.originalTread,
+        sizeName:          tyreModel.sizeName,
+        typeName:          tyreModel.typeName,
+        manufacturerName:  tyreModel.manufacturerName,
       );
-
       tires.add(installedTire);
-
-      print("✅ Locally added tire to diagram: ${tyreModel.tireSerialNo} @ ${tyreModel.wheelPosition}");
-      print("📊 Total installed tires now: ${tires.length}");
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
     }
@@ -123,50 +156,67 @@ class VehicleInspeController extends GetxController {
         return;
       }
 
-      bool allSuccess    = true;
+      List<String> base64Images = [];
+      for (final file in uploadedImages) {
+        try {
+          final bytes = await file.readAsBytes();
+          base64Images.add(base64Encode(bytes));
+        } catch (e) {
+          print("⚠️ Image encode error: $e");
+        }
+      }
+
+      final double submittedHours = showHours
+          ? (double.tryParse(hoursCtrl.text) ?? 0.0)
+          : (model?.lastRecordedHours ?? 0.0);
+
+      final double submittedKm = showKm
+          ? (double.tryParse(kmCtrl.text) ?? 0.0)
+          : (model?.lastRecordedMiles ?? 0.0);
+
+      bool allSuccess = true;
       List<String> failedTires = [];
 
       for (var tire in tires) {
         final String action = _getTireAction(tire);
-
         final vehicleData = {
-          "action":           action,
-          "inspectionDate":   DateTime.now().toIso8601String(),
-          "locationId":       int.tryParse(locationId ?? "0") ?? 0,
-          "parentAccountId":  int.tryParse(parentAccountId ?? "0") ?? 0,
-          "vehicleId":        model!.vehicleId ?? 0,
-          "inspectionId":     0,
-          "tireId":           tire.tireId ?? 0,
-          "currentHours":     double.tryParse(hoursCtrl.text) ?? 0.0,
-          "currentMiles":     tire.currentMiles ?? 0.0,
-          "imagesLocation":   "",
-          "tireSerialNo":     tire.tireSerialNo ?? "",
-          "brandNumber":      tire.brandNo ?? "",
-          "originalTread":    tire.originalTread ?? 0.0,
-          "removeAt":         tire.removeAt ?? 0.0,
-          "outsideTread":     tire.outsideTread ?? 0.0,
-          "middleTread":      tire.middleTread ?? 0.0,
-          "insideTread":      tire.insideTread ?? 0.0,
+          "action":            action,
+          "inspectionDate":    DateTime.now().toIso8601String(),
+          "locationId":        int.tryParse(locationId ?? "0") ?? 0,
+          "parentAccountId":   int.tryParse(parentAccountId ?? "0") ?? 0,
+          "vehicleId":         model!.vehicleId ?? 0,
+          "inspectionId":      0,
+          "tireId":            tire.tireId ?? 0,
+          "currentHours":      submittedHours,
+          "currentMiles":      submittedKm,
+          "imagesLocation":    "",
+          "imgsrc":            base64Images,
+          "tireSerialNo":      tire.tireSerialNo ?? "",
+          "brandNumber":       tire.brandNo ?? "",
+          "originalTread":     tire.originalTread ?? 0.0,
+          "removeAt":          tire.removeAt ?? 0.0,
+          "outsideTread":      tire.outsideTread ?? 0.0,
+          "middleTread":       tire.middleTread ?? 0.0,
+          "insideTread":       tire.insideTread ?? 0.0,
           "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
-          "currentPressure":  tire.currentPressure ?? 0.0,
-          "pressureUnitId":   tire.pressureType ?? 0,
+          "currentPressure":   tire.currentPressure ?? 0.0,
+          "pressureUnitId":    0,
           "casingConditionId": tire.casingConditionId ?? 0,
-          "wearConditionId":  tire.wearConditionId ?? 0,
-          "comments":         commentsCtrl.text.trim(),
-          "removalReasonId":  tire.removalReasonId ?? 0,
-          "dispositionId":    tire.dispositionId ?? 0,
-          "rimDispositionId": tire.dispositionId ?? 0,
-          "wheelPosition":    tire.wheelPosition ?? "",
-          "mountedRimId":     tire.mountedRimId ?? 0,
-          "createdBy":        parentAccountName ?? "",
-          "pressureType":     tire.pressureType ?? "",
+          "wearConditionId":   tire.wearConditionId ?? 0,
+          "comments":          commentsCtrl.text.trim(),
+          "removalReasonId":   tire.removalReasonId ?? 0,
+          "dispositionId":     tire.dispositionId ?? 0,
+          "rimDispositionId":  tire.dispositionId ?? 0,
+          "wheelPosition":     tire.wheelPosition ?? "",
+          "mountedRimId":      tire.mountedRimId ?? 0,
+          "createdBy":         parentAccountName ?? "",
+          "pressureType":      tire.pressureType ?? "",
           "hoursAdjustToTire": 0.0,
           "milesAdjustToTire": 0.0,
-          "isMobInstall":     false,
+          "isMobInstall":      false,
         };
 
         bool result = await service.submitInspection(vehicleData: vehicleData);
-
         if (!result) {
           allSuccess = false;
           failedTires.add(tire.tireSerialNo ?? "Unknown");
@@ -178,15 +228,15 @@ class VehicleInspeController extends GetxController {
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
           backgroundColor: Colors.green,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+          colorText:       Colors.white,
+          snackPosition:   SnackPosition.TOP,
         );
       } else {
         Get.snackbar(
           "Partial Failure", "Failed tires: ${failedTires.join(', ')}",
           backgroundColor: Colors.orange,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+          colorText:       Colors.white,
+          snackPosition:   SnackPosition.TOP,
         );
       }
     } catch (e) {
@@ -196,42 +246,37 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  /// Sirf wheelPosition API calls karta hai — rotation ke baad use karo.
-  /// submit() se alag hai kyunki woh HOME navigate karta hai.
-  /// Rotation ke liye sahi API flow:
-  /// Step 1 → RemoveTire (dono tires ek saath uninstall)
-  /// Step 2 → InstallTire (har tire ko naye position pe install)
   Future<bool> submitRotationOnly() async {
     try {
-      final parentAccountId   = await SecureStorage.getParentAccountId();
-      final locationId        = await SecureStorage.getLocationId();
+      final parentAccountId = await SecureStorage.getParentAccountId();
+      final locationId      = await SecureStorage.getLocationId();
 
-      if (model == null) {
-        print("⚠️ submitRotationOnly: model is null");
-        return false;
-      }
-      if (tires.isEmpty) {
-        print("⚠️ submitRotationOnly: no tires");
-        return false;
-      }
+      if (model == null) { print("⚠️ submitRotationOnly: model is null"); return false; }
+      if (tires.isEmpty) { print("⚠️ submitRotationOnly: no tires");     return false; }
 
-      final now               = DateTime.now().toIso8601String();
-      final locId             = int.tryParse(locationId ?? "0") ?? 0;
-      final parentId          = int.tryParse(parentAccountId ?? "0") ?? 0;
-      final vehicleId         = model!.vehicleId ?? 0;
-      final currentHours      = double.tryParse(hoursCtrl.text) ?? 0.0;
+      final now      = DateTime.now().toIso8601String();
+      final locId    = int.tryParse(locationId ?? "0") ?? 0;
+      final parentId = int.tryParse(parentAccountId ?? "0") ?? 0;
+      final vId      = model!.vehicleId ?? 0;
 
-      // ── Step 1: Remove all tires that are being rotated ──────────────
+      final double currentHours = showHours
+          ? (double.tryParse(hoursCtrl.text) ?? 0.0)
+          : (model?.lastRecordedHours ?? 0.0);
+
+      final double currentKm = showKm
+          ? (double.tryParse(kmCtrl.text) ?? 0.0)
+          : (model?.lastRecordedMiles ?? 0.0);
+
       final List<Map<String, dynamic>> removeList = tires.map((tire) => {
         "action":            "Remove",
         "inspectionDate":    now,
         "locationId":        locId,
         "parentAccountId":   parentId,
-        "vehicleId":         vehicleId,
+        "vehicleId":         vId,
         "inspectionId":      0,
         "tireId":            tire.tireId ?? 0,
         "currentHours":      currentHours,
-        "currentMiles":      tire.currentMiles ?? 0.0,
+        "currentMiles":      currentKm,
         "tireSerialNo":      tire.tireSerialNo ?? "",
         "brandNumber":       tire.brandNo ?? "",
         "originalTread":     tire.originalTread ?? 0.0,
@@ -248,7 +293,7 @@ class VehicleInspeController extends GetxController {
         "removalReasonId":   tire.removalReasonId ?? 0,
         "dispositionId":     tire.dispositionId ?? 7,
         "rimDispositionId":  tire.dispositionId ?? 7,
-        "wheelPosition":     tire.wheelPosition ?? "",  // ← Naya (rotated) position
+        "wheelPosition":     tire.wheelPosition ?? "",
         "mountedRimId":      tire.mountedRimId ?? 0,
         "pressureType":      "",
         "hoursAdjustToTire": 0.0,
@@ -256,13 +301,8 @@ class VehicleInspeController extends GetxController {
         "isMobInstall":      true,
       }).toList();
 
-      print("🔄 Step 1: Removing ${removeList.length} tires for rotation...");
       final removeOk = await service.removeTiresForRotation(tiresData: removeList);
-      if (!removeOk) {
-        print("❌ RemoveTire step failed");
-        return false;
-      }
-      print("✅ Step 1 done: tires removed");
+      if (!removeOk) { print("❌ RemoveTire step failed"); return false; }
 
       bool allInstalled = true;
       for (var tire in tires) {
@@ -271,11 +311,11 @@ class VehicleInspeController extends GetxController {
           "inspectionDate":    DateTime.now().toIso8601String(),
           "locationId":        locId,
           "parentAccountId":   parentId,
-          "vehicleId":         vehicleId,
+          "vehicleId":         vId,
           "inspectionId":      0,
           "tireId":            tire.tireId ?? 0,
           "currentHours":      currentHours,
-          "currentMiles":      tire.currentMiles ?? 0.0,
+          "currentMiles":      currentKm,
           "tireSerialNo":      tire.tireSerialNo ?? "",
           "brandNumber":       tire.brandNo ?? "",
           "originalTread":     tire.originalTread ?? 0.0,
@@ -292,7 +332,7 @@ class VehicleInspeController extends GetxController {
           "removalReasonId":   0,
           "dispositionId":     tire.dispositionId ?? 7,
           "rimDispositionId":  tire.dispositionId ?? 7,
-          "wheelPosition":     tire.wheelPosition ?? "",  // ← Naya rotated position
+          "wheelPosition":     tire.wheelPosition ?? "",
           "mountedRimId":      tire.mountedRimId ?? 0,
           "pressureType":      "",
           "hoursAdjustToTire": 0.0,
@@ -300,13 +340,10 @@ class VehicleInspeController extends GetxController {
           "isMobInstall":      true,
         };
 
-        print("🔄 Step 2: Installing ${tire.tireSerialNo} → ${tire.wheelPosition}");
         final installed = await service.installTireAtPosition(tireData: installData);
         if (!installed) {
           allInstalled = false;
-          print("❌ InstallTire failed for: ${tire.tireSerialNo}");
-        } else {
-          print("✅ Installed: ${tire.tireSerialNo} @ ${tire.wheelPosition}");
+          print("❌ InstallTire failed: ${tire.tireSerialNo}");
         }
       }
 
@@ -325,30 +362,43 @@ class VehicleInspeController extends GetxController {
 
     if (result != null) {
       double? parsedHours;
+      double? parsedKm;
 
-      if (result is double) {
+      if (result is Map) {
+        final rawHours = result['hours'] ?? result['currentHours'];
+        final rawKm    = result['km']    ?? result['currentMiles'];
+        parsedHours = (rawHours as num?)?.toDouble();
+        parsedKm    = (rawKm    as num?)?.toDouble();
+      } else if (result is double) {
         parsedHours = result;
       } else if (result is int) {
         parsedHours = result.toDouble();
       } else if (result is String) {
         parsedHours = double.tryParse(result);
-      } else if (result is Map) {
-        final raw = result['currentHours'] ?? result['hours'];
-        parsedHours = (raw as num?)?.toDouble();
       }
 
       if (parsedHours != null) {
-        hours.value = parsedHours.toInt().toString();
-        hoursCtrl.text = parsedHours.toString();
+        // ✅ FIX 3: toInt().toString() — ".0" nahi aayega
+        hours.value    = parsedHours.toInt().toString();
+        hoursCtrl.text = parsedHours.toInt().toString();
         model?.lastRecordedHours = parsedHours;
       }
+
+      if (parsedKm != null) {
+        // ✅ FIX 3: toInt().toString()
+        km.value    = parsedKm.toInt().toString();
+        kmCtrl.text = parsedKm.toInt().toString();
+        model?.lastRecordedMiles = parsedKm;
+      }
+
+      print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
   void closeWarning() => showHourWarning.value = false;
 
   RxList<File> uploadedImages = <File>[].obs;
-  final ImagePicker _picker = ImagePicker();
+  final ImagePicker _picker   = ImagePicker();
 
   Future<void> pickImageMobile(ImageSource source) async {
     try {
@@ -366,6 +416,7 @@ class VehicleInspeController extends GetxController {
     vehicleNumberCtrl.dispose();
     vehicleIdCtrl.dispose();
     hoursCtrl.dispose();
+    kmCtrl.dispose();
     super.onClose();
   }
 }

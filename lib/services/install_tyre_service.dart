@@ -1,75 +1,13 @@
 import 'dart:convert';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/api_constants.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
-import '../utils/local_db.dart';
-import '../utils/hive_service.dart';
-import '../utils/secure_storage.dart';
 
 class InstallTyreService {
-
   Future<bool> submitInspection(Map<String, dynamic> data) async {
-    await _updateLocalDb(data);
-
-    final isOnline = await _isOnline();
-
-    if (!isOnline) {
-      await _savePendingInstall(data);
-      print("📴 Offline — queued locally for tireId=${data['tireId']}");
-      return true;
-    }
-
-    try {
-      final success = await _callApi(data);
-      if (success) {
-        print("✅ API install success for tireId=${data['tireId']}");
-        return true;
-      }
-    } catch (e) {
-      print("⚠️ API failed — saving locally: $e");
-    }
-
-    await _savePendingInstall(data);
-    print("📦 Saved locally (will sync later) — tireId=${data['tireId']}");
-    return true;
+    return await _callApi(data);
   }
 
-  // ══════════════════════════════════════════════
-  // 🗄️ Local DB Update
-  // ══════════════════════════════════════════════
-  Future<void> _updateLocalDb(Map<String, dynamic> data) async {
-    try {
-      final tireId        = data['tireId'] as int?;
-      final wheelPos      = data['wheelPosition'] as String?;
-      final dispositionId = data['dispositionId'] as int? ?? 7;
-
-      if (tireId == null || tireId <= 0) return;
-
-      await LocalDatabaseService.updateTireDisposition(
-        tireId:          tireId,
-        dispositionId:   dispositionId,
-        dispositionName: 'installed',
-        wheelPosition:   wheelPos,
-      );
-      print("✅ Local DB updated: tireId=$tireId marked as installed");
-    } catch (e) {
-      print("⚠️ Local DB update failed: $e");
-    }
-  }
-
-
-  Future<void> _savePendingInstall(Map<String, dynamic> data) async {
-    try {
-      await HiveService.addPendingInstall(data);
-      print("✅ Pending install saved (Hive): tireId=${data['tireId']} wheelPos=${data['wheelPosition']}");
-    } catch (e) {
-      print("❌ Pending save error: $e");
-    }
-  }
-
-  // ══════════════════════════════════════════════
-  // 🌐 API Call
-  // ══════════════════════════════════════════════
   Future<bool> _callApi(Map<String, dynamic> data) async {
     final cookie = await SecureStorage.getCookie();
     if (cookie == null || cookie.isEmpty) {
@@ -105,57 +43,6 @@ class InstallTyreService {
       throw Exception("Session expired.");
     }
 
-    // 500 ya koi bhi error — exception throw karo taaki caller queue mein daale
     throw Exception("Failed with status ${response.statusCode}");
-  }
-
-  // ══════════════════════════════════════════════
-  // 🔄 Pending Sync (baad mein call karo)
-  // ══════════════════════════════════════════════
-  Future<Map<String, int>> syncPendingInstalls() async {
-    int successCount = 0;
-    int failCount    = 0;
-
-    final isOnline = await _isOnline();
-    if (!isOnline) {
-      return {
-        'success': 0,
-        'failed':  0,
-        'pending': await LocalDatabaseService.getPendingInstallsCount(),
-      };
-    }
-
-    final pending = await LocalDatabaseService.getPendingInstalls();
-    print("🔄 Syncing ${pending.length} pending installs...");
-
-    for (final item in pending) {
-      try {
-        final payload = jsonDecode(item['payload'] as String) as Map<String, dynamic>;
-        final success = await _callApi(payload);
-        if (success) {
-          await LocalDatabaseService.markInstallSynced(item['id'] as int);
-          successCount++;
-          print("✅ Synced id=${item['id']}");
-        }
-      } catch (e) {
-        failCount++;
-        print("❌ Sync failed id=${item['id']}: $e");
-      }
-    }
-
-    return {
-      'success': successCount,
-      'failed':  failCount,
-      'pending': await LocalDatabaseService.getPendingInstallsCount(),
-    };
-  }
-
-  Future<bool> _isOnline() async {
-    try {
-      final result = await Connectivity().checkConnectivity();
-      return result != ConnectivityResult.none;
-    } catch (_) {
-      return true;
-    }
   }
 }

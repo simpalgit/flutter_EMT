@@ -1,9 +1,6 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
-import 'package:emtrack/inspection/update_hours_date_picker_dialog.dart';
 import 'package:emtrack/models/update_hours_model.dart';
-import 'package:emtrack/utils/local_db.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,17 +16,31 @@ class UpdateHoursController extends GetxController {
   var vehicleId = 0.obs;
   var loading = false.obs;
 
+  RxString mileageType = 'Both'.obs;
+
   RxnString updateHoursError = RxnString();
+  RxnString updateKmError = RxnString();
 
   final updateHoursService = UpdateHoursService();
 
-
-
   TextEditingController updateHoursController = TextEditingController();
+  TextEditingController updateKmController = TextEditingController();
   TextEditingController surveyDateController = TextEditingController();
   TextEditingController vehicleIdCtrl = TextEditingController();
 
   VehicleInspectionModel? vehicleModel;
+
+  bool get showHours =>
+      mileageType.value == '1' ||
+      mileageType.value == '3' ||
+      mileageType.value == 'Hours' ||
+      mileageType.value == 'Both';
+
+  bool get showKm =>
+      mileageType.value == '2' ||
+      mileageType.value == '3' ||
+      mileageType.value == 'Distance' ||
+      mileageType.value == 'Both';
 
   @override
   void onInit() {
@@ -46,8 +57,10 @@ class UpdateHoursController extends GetxController {
       lastRecordedDate.value = formatDate(vehicleModel!.lastRecordedDate);
       surveyDate.value = currentDate;
       vehicleNumber.value = vehicleModel!.vehicleNumber ?? '';
+      mileageType.value = vehicleModel!.vehicleMileageType ?? '3';
 
       updateHoursController.clear();
+      updateKmController.clear();
       surveyDateController.text = currentDate;
       vehicleIdCtrl.text = vehicleId.value.toString();
     } else if (args is int) {
@@ -65,35 +78,26 @@ class UpdateHoursController extends GetxController {
             lastRecordedMiles.value = vehicleModel!.lastRecordedMiles ?? 0.0;
             lastRecordedDate.value = formatDate(vehicleModel!.lastRecordedDate);
             vehicleNumber.value = vehicleModel!.vehicleNumber ?? '';
+            mileageType.value = vehicleModel!.vehicleMileageType ?? '3';
           }
         }
       } catch (e) {
         print("⚠️ Could not read VehicleInspeController: $e");
       }
     }
-
-    print("✅ UpdateHoursController init — vehicleId=${vehicleId.value}");
   }
 
-
-
   Future<DateTime?> showCustomDatePicker(
-      BuildContext context,
-      DateTime initialDate,
-      ) async {
+    BuildContext context,
+    DateTime initialDate,
+  ) async {
     DateTime selectedDate = initialDate;
-
-    final DateTime firstAvailableDate = DateTime(2000);
-    final DateTime lastAvailableDate = DateTime(2100);
-
     return await showDialog<DateTime>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Dialog(
           backgroundColor: const Color(0xFF1E1E1E),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -129,7 +133,6 @@ class UpdateHoursController extends GetxController {
                   ],
                 ),
               ),
-
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
@@ -144,20 +147,17 @@ class UpdateHoursController extends GetxController {
                   height: 320,
                   child: CalendarDatePicker(
                     initialDate: selectedDate,
-                    firstDate: firstAvailableDate,
-                    lastDate: lastAvailableDate,
-                    onDateChanged: (d) {
-                      setState(() {
-                        selectedDate = d;
-                      });
-                    },
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                    onDateChanged: (d) => setState(() => selectedDate = d),
                   ),
                 ),
               ),
-
-              // 🔘 ACTION BUTTONS
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     TextButton(
@@ -209,9 +209,7 @@ class UpdateHoursController extends GetxController {
     } catch (_) {
       initialDate = DateTime.now();
     }
-
     final result = await showCustomDatePicker(context, initialDate);
-
     if (result != null) {
       if (result.year == 1900) {
         surveyDateController.text = "";
@@ -222,13 +220,26 @@ class UpdateHoursController extends GetxController {
         surveyDate.value = formatted;
       }
     }
-  }  Future<void> submitUpdateHours() async {
-    loading.value = true;
+  }
 
+  Future<void> submitUpdateHours() async {
+    loading.value = true;
     try {
-      final error = validateHours();
-      if (error != null) {
-        updateHoursError.value = error;
+      final hoursErr = showHours ? validateHours() : null;
+      final kmErr = showKm ? validateKm() : null;
+
+      if (hoursErr != null) {
+        updateHoursError.value = hoursErr;
+        return;
+      }
+      if (kmErr != null) {
+        updateKmError.value = kmErr;
+        return;
+      }
+
+      // ✅ Survey date empty check
+      if (surveyDate.value.isEmpty) {
+        Get.snackbar("Error", "Please select a survey date");
         return;
       }
 
@@ -237,7 +248,14 @@ class UpdateHoursController extends GetxController {
         return;
       }
 
-      final updatedHours = double.tryParse(updateHoursController.text) ?? 0.0;
+      final updatedHours = showHours
+          ? (double.tryParse(updateHoursController.text) ?? 0.0)
+          : lastRecordedHours.value;
+
+      final updatedKm = showKm
+          ? (double.tryParse(updateKmController.text) ?? 0.0)
+          : lastRecordedMiles.value;
+
       final locationIdStr = await SecureStorage.getLocationId();
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationId = int.tryParse(locationIdStr ?? '');
@@ -248,61 +266,38 @@ class UpdateHoursController extends GetxController {
         return;
       }
 
+      // ✅ FIX 1: surveyDate ko parse karke API mein bhejo
+      DateTime parsedSurveyDate;
+      try {
+        parsedSurveyDate = DateFormat("dd/MM/yyyy").parse(surveyDate.value);
+      } catch (_) {
+        parsedSurveyDate = DateTime.now();
+      }
+
       final model = UpdateHoursModel(
         action: "UpdateHours",
-        inspectionDate: DateTime.now(),
+        inspectionDate: parsedSurveyDate, // ✅ Selected survey date
         locationId: locationId,
         parentAccountId: parentAccountId,
         vehicleId: vehicleId.value,
         currentHours: updatedHours,
-        currentMiles: lastRecordedMiles.value,
+        currentMiles: updatedKm,
         hoursAdjustToTire: 0,
         milesAdjustToTire: 0,
         isMobInstall: true,
       );
 
-      final payload = model.toJson();
-      final conn = await Connectivity().checkConnectivity();
-
-      if (conn == ConnectivityResult.none) {
-        // ────────────── OFFLINE ──────────────
-        await LocalDatabaseService.addPendingOperation(
-          opType: 'update_hours',
-          payload: payload,
-          endpoint: '/api/Inspection/UpdateHoursForVehicle',
-        );
-
-        _updateLocalVehicleHours(vehicleId.value, updatedHours);
-
-        Get.back(result: {'hours': updatedHours, 'isOffline': true});
-
-        await Future.delayed(const Duration(milliseconds: 300));
-        Get.snackbar(
-          "Saved Offline",
-          "Hours updated locally. Will sync when online.",
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.all(12),
-          borderRadius: 10,
-          icon: const Icon(Icons.wifi_off, color: Colors.white),
-        );
-        return;
-      }
-
-      // ────────────── ONLINE ──────────────
       final result = await updateHoursService.submitUpdate(model);
 
       if (result) {
-        _updateLocalVehicleHours(vehicleId.value, updatedHours);
-
-        Get.back(result: {'hours': updatedHours, 'isOffline': false});
-
+        _updateLocalVehicleData(vehicleId.value, updatedHours, updatedKm);
+        Get.back(
+          result: {'hours': updatedHours, 'km': updatedKm, 'isOffline': false},
+        );
         await Future.delayed(const Duration(milliseconds: 300));
         Get.snackbar(
-          "Hours Update Successfully.",
-          "Hours updated successfully on Vehicle",
+          "Updated Successfully",
+          "Vehicle data updated successfully",
           backgroundColor: Colors.green.shade700,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
@@ -312,25 +307,11 @@ class UpdateHoursController extends GetxController {
           icon: const Icon(Icons.check_circle_outline, color: Colors.white),
         );
       } else {
-        await LocalDatabaseService.addPendingOperation(
-          opType: 'update_hours',
-          payload: payload,
-          endpoint: '/api/Inspection/UpdateHoursForVehicle',
-        );
-        _updateLocalVehicleHours(vehicleId.value, updatedHours);
-
-        Get.back(result: {'hours': updatedHours, 'isOffline': true});
-
-        await Future.delayed(const Duration(milliseconds: 300));
         Get.snackbar(
-          "Saved Offline",
-          "Hours saved locally. Will sync automatically.",
-          backgroundColor: Colors.orange,
+          "Error",
+          "Failed to update. Please try again.",
+          backgroundColor: Colors.red,
           colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
-          margin: const EdgeInsets.all(12),
-          borderRadius: 10,
-          icon: const Icon(Icons.sync, color: Colors.white),
         );
       }
     } catch (e) {
@@ -349,37 +330,42 @@ class UpdateHoursController extends GetxController {
     }
   }
 
-  void _updateLocalVehicleHours(int vId, double hours) {
+  void _updateLocalVehicleData(int vId, double hours, double km) {
     lastRecordedHours.value = hours;
-
+    lastRecordedMiles.value = km;
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
+        // ✅ FIX 3: .toInt().toString() use karo — no ".0"
         ctrl.hours.value = hours.toInt().toString();
         ctrl.hoursCtrl.text = hours.toInt().toString();
-        ctrl.hoursCtrl.text = hours.toString();
+        ctrl.km.value = km.toInt().toString();
+        ctrl.kmCtrl.text = km.toInt().toString();
         ctrl.inspectionResponse.update((val) {
           if (val?.model != null) {
             val!.model!.lastRecordedHours = hours;
+            val.model!.lastRecordedMiles = km;
           }
         });
       }
     } catch (e) {
-      print("⚠️ _updateLocalVehicleHours: $e");
+      print("⚠️ _updateLocalVehicleData: $e");
     }
   }
 
   String? validateHours() {
-    if (updateHoursController.text.trim().isEmpty) {
-      return "Please enter hours";
+    if (updateHoursController.text.trim().isEmpty) return "Please enter hours";
+    final entered = double.tryParse(updateHoursController.text.trim()) ?? 0;
+    if (entered <= lastRecordedHours.value) {
+      return "Must be greater than last recorded hours (${lastRecordedHours.value.toStringAsFixed(2)})";
     }
-    final lastHours = lastRecordedHours.value;
-    final enteredHours =
-        double.tryParse(updateHoursController.text.trim()) ?? 0;
+    return null;
+  }
 
-    if (enteredHours <= lastHours) {
-      return "Value must be greater than last recorded hours (${lastHours.toStringAsFixed(2)})";
-    }
+  String? validateKm() {
+    if (updateKmController.text.trim().isEmpty) return "Please enter KM";
+    final entered = double.tryParse(updateKmController.text.trim()) ?? 0;
+    if (entered < 0) return "KM cannot be negative";
     return null;
   }
 
@@ -389,12 +375,14 @@ class UpdateHoursController extends GetxController {
       return DateFormat("dd/MM/yyyy").format(DateTime.parse(apiDate));
     } catch (_) {}
     try {
-      return DateFormat("dd/MM/yyyy")
-          .format(DateFormat("MM/dd/yyyy").parse(apiDate));
+      return DateFormat(
+        "dd/MM/yyyy",
+      ).format(DateFormat("MM/dd/yyyy").parse(apiDate));
     } catch (_) {}
     try {
-      return DateFormat("dd/MM/yyyy")
-          .format(DateFormat("dd/MM/yyyy").parse(apiDate));
+      return DateFormat(
+        "dd/MM/yyyy",
+      ).format(DateFormat("dd/MM/yyyy").parse(apiDate));
     } catch (_) {}
     return apiDate;
   }
@@ -402,6 +390,7 @@ class UpdateHoursController extends GetxController {
   @override
   void onClose() {
     updateHoursController.dispose();
+    updateKmController.dispose();
     surveyDateController.dispose();
     vehicleIdCtrl.dispose();
     super.onClose();

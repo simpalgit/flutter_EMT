@@ -1,14 +1,13 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/models/masterDataMobileModel/Tire_remove_reason_model.dart';
 import 'package:emtrack/models/masterDataMobileModel/tire_desposition_model.dart';
 import 'package:emtrack/models/remove_tyre_model.dart';
 import 'package:emtrack/services/remove_tyre_service.dart';
-import 'package:emtrack/utils/local_db.dart';
-import 'package:emtrack/utils/local_storage_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
+import 'all_tyre_controller.dart';
 
 class RemoveTyreController extends GetxController {
   final service = RemoveTyreService();
@@ -45,11 +44,11 @@ class RemoveTyreController extends GetxController {
     isMobInstall: false,
   ).obs;
 
-  RxList<TireRemovalReason> reasons         = <TireRemovalReason>[].obs;
-  RxList<TireRemovalReason> filteredReasons = <TireRemovalReason>[].obs;
-  RxList<TireDisposition>   dispositions    = <TireDisposition>[].obs;
+  RxList<TireRemovalReason> reasons      = <TireRemovalReason>[].obs;
+  RxList<TireDisposition>   dispositions = <TireDisposition>[].obs;
 
-  RxBool showReasonDropdown = false.obs;
+  // ✅ Selected reason track karne ke liye
+  final Rxn<TireRemovalReason> selectedReason = Rxn<TireRemovalReason>();
 
   final TextEditingController reasonController = TextEditingController();
 
@@ -64,29 +63,34 @@ class RemoveTyreController extends GetxController {
       m.tireId            = args["tireId"]            ?? 0;
       m.wheelPosition     = args["wheelPosition"]     ?? "";
       m.tireSerialNo      = args["tireSerialNo"]      ?? "";
+      m.brandNumber       = args["brandNumber"]       ?? "";   // ✅ NULL fix
       m.currentHours      = args["currentHours"]      ?? 0.0;
       m.currentMiles      = args["currentMiles"]      ?? 0.0;
       m.outsideTread      = args["outsideTread"]      ?? 0.0;
+      m.middleTread       = args["middleTread"]       ?? 0.0;  // ✅ NULL fix
       m.insideTread       = args["insideTread"]       ?? 0.0;
       m.currentTreadDepth = args["currentTreadDepth"] ?? 0.0;
       m.currentPressure   = args["currentPressure"]   ?? 0.0;
+      m.originalTread     = (args["originalTread"]    ?? 0.0).toDouble();
+      m.removeAt          = (args["removeAt"]         ?? 0.0).toDouble();
     });
+  }
+
+  void selectReason(TireRemovalReason reason) {
+    selectedReason.value  = reason;                            // ✅ UI update
+    reasonController.text = reason.reasonName;
+    model.update((m) => m!.removalReasonId = reason.reasonId);
+  }
+
+  void selectDisposition(TireDisposition disposition) {
+    model.update((m) => m!.dispositionId = disposition.dispositionId);
   }
 
   Future<void> _loadMasterData() async {
     try {
-      final localMaster = await LocalStorageService.getMasterData();
-      if (localMaster != null) {
-        _parseMasterData(localMaster);
-      }
-
-      final conn = await Connectivity().checkConnectivity();
-      if (conn == ConnectivityResult.none) return;
-
       final master = await service.getMasterData();
       if (master != null) {
         reasons.assignAll(master.tireRemovalReasons);
-        filteredReasons.assignAll(master.tireRemovalReasons);
         dispositions.assignAll(master.tireDispositions);
       }
     } catch (e) {
@@ -94,43 +98,22 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  void _parseMasterData(Map<String, dynamic> data) {
-    try {
-      if (data['tireRemovalReasons'] != null) {
-        final list = data['tireRemovalReasons'] as List;
-        reasons.assignAll(
-          list.map((e) => TireRemovalReason.fromJson(e as Map<String, dynamic>)).toList(),
-        );
-        filteredReasons.assignAll(reasons);
-      }
-      if (data['tireDispositions'] != null) {
-        final list = data['tireDispositions'] as List;
-        dispositions.assignAll(
-          list.map((e) => TireDisposition.fromJson(e as Map<String, dynamic>)).toList(),
-        );
-      }
-    } catch (e) {
-      print("⚠️ parseMasterData error: $e");
-    }
-  }
-
-  void selectReason(TireRemovalReason reason) {
-    reasonController.text = reason.reasonName;
-    model.update((m) => m!.removalReasonId = reason.reasonId);
-    showReasonDropdown.value = false;
-  }
-
-  void searchReason(String value) {
-    filteredReasons.assignAll(
-      reasons.where((r) => r.reasonName.toLowerCase().contains(value.toLowerCase())),
-    );
-  }
-
-  void selectDisposition(TireDisposition disposition) {
-    model.update((m) => m!.dispositionId = disposition.dispositionId);
-  }
-
   Future<void> submit() async {
+    if (model.value.dispositionId == 0) {
+      Get.snackbar(
+        "Validation Error",
+        "Please select a disposition before submitting.",
+        backgroundColor: Colors.orange,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    Get.dialog(
+      const Center(child: CircularProgressIndicator()),
+      barrierDismissible: false,
+    );
+
     try {
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationIdStr      = await SecureStorage.getLocationId();
@@ -144,75 +127,71 @@ class RemoveTyreController extends GetxController {
         m.isMobInstall     = true;
         m.createdBy        = parentAccountName ?? "mobile";
         m.rimDispositionId = m.dispositionId;
+
+        // ✅ Backend NULL fix — empty string ki jagah proper value
+        m.brandNumber      = (m.brandNumber == null || m.brandNumber!.isEmpty)
+            ? "N/A"
+            : m.brandNumber;
+        m.middleTread      = m.middleTread ?? 0.0;
+        m.outsideTread     = m.outsideTread ?? 0.0;
+        m.insideTread      = m.insideTread  ?? 0.0;
+        m.originalTread    = (m.originalTread == null || m.originalTread == 0.0)
+            ? m.outsideTread
+            : m.originalTread;
       });
 
       final payload = model.value.toJson();
-
-      // 1. SQLite update
-      await LocalDatabaseService.updateTireDisposition(
-        tireId:          model.value.tireId!,
-        dispositionId:   model.value.dispositionId ?? 8,
-        dispositionName: 'removed',
-        wheelPosition:   null,
-      );
-
-      // 2. VehicleInspeController Refresh (Instant UI update)
-      try {
-        if (Get.isRegistered<VehicleInspeController>()) {
-          final vehicleCtrl = Get.find<VehicleInspeController>();
-
-          // List se remove karo
-          vehicleCtrl.tires.removeWhere((t) => t.tireId == model.value.tireId);
-
-          // Response model se bhi remove karo
-          vehicleCtrl.inspectionResponse.update((val) {
-            val?.model?.installedTires?.removeWhere(
-                  (t) => t.tireId == model.value.tireId,
-            );
-          });
-
-          // Rx refresh
-          vehicleCtrl.tires.refresh();
-        }
-      } catch (e) {
-        print("⚠️ UI Update error: $e");
-      }
-
-      final conn = await Connectivity().checkConnectivity();
-
-      if (conn == ConnectivityResult.none) {
-        await LocalDatabaseService.addPendingOperation(
-          opType:   'remove_tyre',
-          payload:  payload,
-          endpoint: '/api/Inspection/RemoveTire',
-        );
-
-        Get.back();
-        Get.snackbar("Saved Offline", "Tyre removed locally.",
-            backgroundColor: Colors.orange, colorText: Colors.white);
-        return;
-      }
+      print("📦 REMOVE TYRE PAYLOAD => $payload");
 
       final success = await service.submitRemoveTyre(payload);
 
+      if (Get.isDialogOpen ?? false) Get.back();
+
       if (success) {
+        try {
+          if (Get.isRegistered<VehicleInspeController>()) {
+            final vehicleCtrl = Get.find<VehicleInspeController>();
+            vehicleCtrl.tires.removeWhere(
+                    (t) => t.tireId == model.value.tireId);
+            vehicleCtrl.inspectionResponse.update((val) {
+              val?.model?.installedTires
+                  ?.removeWhere((t) => t.tireId == model.value.tireId);
+            });
+            vehicleCtrl.tires.refresh();
+          }
+        } catch (e) {
+          print("⚠️ VehicleInspe UI Update error: $e");
+        }
+
+        try {
+          if (Get.isRegistered<AllTyreController>()) {
+            Get.find<AllTyreController>().refresh();
+          }
+        } catch (e) {
+          print("⚠️ AllTyre refresh error: $e");
+        }
+
         Get.back();
-        Get.snackbar("Success", "Tyre Removed Successfully",
-            backgroundColor: Colors.green, colorText: Colors.white);
-      } else {
-        await LocalDatabaseService.addPendingOperation(
-          opType:   'remove_tyre',
-          payload:  payload,
-          endpoint: '/api/Inspection/RemoveTire',
+        Get.snackbar(
+          "Success", "Tyre Removed Successfully",
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
         );
-        Get.back();
-        Get.snackbar("Saved Offline", "Will sync automatically.",
-            backgroundColor: Colors.orange, colorText: Colors.white);
+      } else {
+        Get.snackbar(
+          "Error", "Failed to remove tyre. Please try again.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
       }
     } catch (e) {
+      if (Get.isDialogOpen ?? false) Get.back();
       print("❌ RemoveTyre submit error: $e");
-      Get.back();
-      Get.snackbar("Error", "Check logs for details");
+      Get.snackbar(
+        "Error", "Check connection and try again.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     }
   }
 

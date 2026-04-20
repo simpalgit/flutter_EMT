@@ -80,10 +80,12 @@ class _TyreViewState extends State<TyreView> {
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 4),
-          Obx(() => Text(
-            "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          )),
+          Obx(
+            () => Text(
+              "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
           const Divider(),
           const Text(
             "Vehicle Number:",
@@ -141,17 +143,13 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
-  // ✅ FIX: Divider removed
   Widget _row(String title, String value, {String? subvalue}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(color: Colors.grey, fontSize: 13),
-          ),
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 13)),
           const SizedBox(height: 3),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -194,13 +192,22 @@ class _TyreViewState extends State<TyreView> {
       }
     }
 
+    // ✅ Tracking method check karo
+    final mileage = tyre.mileageType?.toString().toLowerCase() ?? "";
+    final bool showHours =
+        mileage != "2" && mileage != "distance" && mileage != "miles";
+    final bool showKm =
+        mileage == "2" ||
+        mileage == "distance" ||
+        mileage == "miles" ||
+        mileage == "3" ||
+        mileage == "both";
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         _row("Tire Serial Number", tyre.tireSerialNo ?? '-'),
-
         _row("Brand Number", brandNoDisplay),
-
         _row("Registered Date", fmtDate(tyre.registeredDate)),
         _row("Evaluation Number", tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
@@ -221,8 +228,12 @@ class _TyreViewState extends State<TyreView> {
         ),
         _row("Tracking Method", controller.getTrackingMethod(tyre.mileageType)),
         _row("Wheel Position", tyre.wheelPosition ?? '-'),
-        _row("Current Hours", _fmt(tyre.currentHours)),
-        _row("Current Miles", _fmt(tyre.currentMiles)),
+
+        // ✅ CONDITIONAL: Current Hours — Hours ya Both mein dikhao
+        if (showHours) _row("Current Hours", _fmt(tyre.currentHours)),
+
+        // ✅ CONDITIONAL: Current KM — Distance ya Both mein dikhao
+        if (showKm) _row("Current KM", _fmt(tyre.currentMiles)),
       ],
     );
   }
@@ -247,23 +258,18 @@ class _TyreViewState extends State<TyreView> {
         ),
         _row(
           "Type",
-          controller.getTypeName(
-            tyre.typeId ?? 0,
-            fallbackName: tyre.typeName,
-          ),
+          controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName),
         ),
-
         _row(
           "Star Rating",
-          (tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5)
-              ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1]
+          (tyre.starRatingId != null &&
+                  tyre.starRatingId! >= 1 &&
+                  tyre.starRatingId! <= 5)
+              ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! -
+                    1]
               : (tyre.ratingName ?? "-"),
         ),
-
-        _row(
-          "Ind. Code",
-          controller.getIndCodeName(tyre.indCodeId ?? 0),
-        ),
+        _row("Ind. Code", controller.getIndCodeName(tyre.indCodeId ?? 0)),
         _row(
           "Compound",
           controller.getCompoundName(
@@ -282,6 +288,7 @@ class _TyreViewState extends State<TyreView> {
       ],
     );
   }
+
   Widget _treadDepthTab(TyreViewModel tyre) {
     String worn(double? tread) {
       final orig = tyre.originalTread ?? 0;
@@ -322,10 +329,7 @@ class _TyreViewState extends State<TyreView> {
       children: [
         _row("Purchase Cost", _fmt(tyre.purchaseCost)),
         _row("Casing Value", _fmt(tyre.casingValue)),
-        _row(
-          "Fill Type",
-          controller.getFillTypeName(tyre.fillTypeId ?? 0),
-        ),
+        _row("Fill Type", controller.getFillTypeName(tyre.fillTypeId ?? 0)),
         _row("Fill Cost", _fmt(tyre.fillCost)),
         _row("Number of Repairs", (tyre.repairCount ?? 0).toString()),
         _row("Repair Cost", _fmt(tyre.repairCost)),

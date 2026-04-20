@@ -1,6 +1,7 @@
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../routes/app_pages.dart';
 import 'create_tyre_controller.dart';
 import 'custom_stepper_header.dart';
 import 'step1_view.dart';
@@ -12,6 +13,7 @@ class CreateTyreScreen extends StatelessWidget {
   CreateTyreScreen({super.key});
   final c = Get.find<CreateTyreController>();
   final selectedCtrl = Get.put(SelectedAccountController());
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -20,6 +22,16 @@ class CreateTyreScreen extends StatelessWidget {
         centerTitle: true,
         backgroundColor: Colors.black,
         iconTheme: const IconThemeData(color: Colors.white),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () {
+            if (Get.key.currentState?.canPop() == true) {
+              Get.back();
+            } else {
+              Get.offAllNamed(AppPages.HOME);
+            }
+          },
+        ),
         title: const Text(
           "Create New Tire",
           style: TextStyle(color: Colors.white),
@@ -31,29 +43,28 @@ class CreateTyreScreen extends StatelessWidget {
           child: Form(
             key: c.formKey,
             child: Obx(
-              () => SingleChildScrollView(
+                  () => SingleChildScrollView(
                 controller: c.pageScrollController,
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(height: 11),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8.0),
-                      child: const Text("Select parent account & Location"),
+                    const SizedBox(height: 11),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8.0),
+                      child: Text("Select parent account & Location"),
                     ),
                     Padding(
                       padding: const EdgeInsets.only(left: 8.0),
                       child: Text(
                         "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: Colors.red,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 8),
                     CustomStepperHeader(),
                     Obx(() {
