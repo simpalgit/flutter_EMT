@@ -19,7 +19,7 @@ class AllVehicleListView extends StatelessWidget {
       appBar: AppBar(title: const Text('All Vehicles'), centerTitle: true),
       body: Column(
         children: [
-          // 🔍 SEARCH BAR
+          // 🔍 SEARCH BARR
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -82,10 +82,9 @@ class AllVehicleListView extends StatelessWidget {
           highlightColor: Colors.transparent,
           child: Padding(
             padding: const EdgeInsets.all(5),
-            child: SvgPicture.asset(
-              'assets/svgImage/CreateVehicle.svg',
-              height: 46,
-              fit: BoxFit.contain,
+            child: Image.asset(
+              'assets/images/CreateVehicle.png',
+              height: 40,
             ),
           ),
         ),

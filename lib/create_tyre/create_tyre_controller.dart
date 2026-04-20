@@ -182,7 +182,7 @@ class CreateTyreController extends GetxController {
         "${now.day.toString().padLeft(2, '0')}/"
         "${now.month.toString().padLeft(2, '0')}/"
         "${now.year}";
-    registeredDateApi = now.toUtc().toIso8601String();
+    registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
 
     model.dispositionId = 8;
     dispositionText.value = "Inventory";
@@ -220,7 +220,7 @@ class CreateTyreController extends GetxController {
           "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
-      registeredDateApi = now.toUtc().toIso8601String();
+      registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
     }
     if (trackingMethodText.value.isEmpty) trackingMethodText.value = "Hours";
   }
@@ -244,15 +244,14 @@ class CreateTyreController extends GetxController {
     model.tireSerialNo = tireSerialNo.text.trim();
     model.brandNo = brandNo.text.trim().isEmpty ? null : brandNo.text.trim();
     model.registeredDate = registeredDateApi != null
-        ? DateTime.parse(registeredDateApi!).toUtc()
-        : DateTime.now().toUtc();
+        ? DateTime.parse(registeredDateApi!)
+        : DateTime.now();
     model.evaluationNo = evaluationNo.text.trim().isEmpty
         ? null
         : evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim().isEmpty ? null : lotNo.text.trim();
     model.poNo = poNo.text.trim().isEmpty ? null : poNo.text.trim();
 
-    // ✅ Tracking method ke hisaab se hours / miles set karo
     final method = selectedTrackingMethod.value;
     if (method == "Hours") {
       model.currentHours = double.tryParse(currentHours.text) ?? 0;
@@ -638,6 +637,7 @@ class CreateTyreController extends GetxController {
     }
   }
 
+
   Future<void> _assignCloneData(viewtyre.ViewModel tyre) async {
     filterTireSizesByManufacturer(tyre.manufacturerId!);
     await getTireTypes(tyre.sizeId!);
@@ -657,31 +657,48 @@ class CreateTyreController extends GetxController {
     poNo.text = tyre.poNo ?? '';
 
     currentHours.text = formatNum(tyre.currentHours);
-    // ✅ Clone mein currentMiles bhi load karo
-    currentKm.text = formatNum(tyre.currentMiles);
+    currentKm.text    = formatNum(tyre.currentMiles);
 
-    final dt = DateTime.parse(tyre.registeredDate.toString());
-    registeredDate.text =
-        "${dt.day.toString().padLeft(2, '0')}/"
-        "${dt.month.toString().padLeft(2, '0')}/"
-        "${dt.year}";
-    registeredDateApi = dt.toUtc().toIso8601String();
+    // ✅ FIX: DateTime parse/toUtc nahi — string split karo
+    try {
+      final raw      = tyre.registeredDate.toString();
+      final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+      final parts    = datePart.split('-');
+      final year     = int.parse(parts[0]);
+      final month    = int.parse(parts[1]);
+      final day      = int.parse(parts[2]);
+
+      registeredDate.text =
+      "${day.toString().padLeft(2, '0')}/"
+          "${month.toString().padLeft(2, '0')}/"
+          "$year";
+      registeredDateApi =
+      "$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}T00:00:00";
+    } catch (_) {
+      final now = DateTime.now();
+      registeredDate.text =
+      "${now.day.toString().padLeft(2, '0')}/"
+          "${now.month.toString().padLeft(2, '0')}/"
+          "${now.year}";
+      registeredDateApi =
+      "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
+    }
 
     final mileage = tyre.mileageType?.toString() ?? "1";
     switch (mileage) {
       case "2":
       case "distance":
         selectedTrackingMethod.value = "Distance";
-        trackingMethodText.value = "Distance";
+        trackingMethodText.value     = "Distance";
         break;
       case "3":
       case "both":
         selectedTrackingMethod.value = "Both";
-        trackingMethodText.value = "Both";
+        trackingMethodText.value     = "Both";
         break;
       default:
         selectedTrackingMethod.value = "Hours";
-        trackingMethodText.value = "Hours";
+        trackingMethodText.value     = "Hours";
     }
 
     setDropdownById(
@@ -713,9 +730,9 @@ class CreateTyreController extends GetxController {
 
     checkStarEnable();
 
-    isStarEnabled.value = true;
-    starRatingId.text = (tyre.starRatingId ?? 0).toString();
-    starRating.value = tyre.starRatingId ?? 0;
+    isStarEnabled.value  = true;
+    starRatingId.text    = (tyre.starRatingId ?? 0).toString();
+    starRating.value     = tyre.starRatingId ?? 0;
 
     setDropdownById(
       id: tyre.indCodeId,
@@ -757,14 +774,15 @@ class CreateTyreController extends GetxController {
       selectedId: selectedTypeId,
     );
 
-    originalTread.text = formatNum(tyre.originalTread);
-    purchasedTread.text = formatNum(tyre.purchasedTread);
-    removeAt.text = formatNum(tyre.removeAt);
-    outsideTread.text = formatNum(tyre.outsideTread);
-    insideTread.text = formatNum(tyre.insideTread);
+    originalTread.text   = formatNum(tyre.originalTread);
+    purchasedTread.text  = formatNum(tyre.purchasedTread);
+    removeAt.text        = formatNum(tyre.removeAt);
+    outsideTread.text    = formatNum(tyre.outsideTread);
+    insideTread.text     = formatNum(tyre.insideTread);
 
-    purchaseCost.text = formatNum(tyre.purchaseCost);
-    casingValue.text = formatNum(tyre.casingValue);
+    purchaseCost.text    = formatNum(tyre.purchaseCost);
+    casingValue.text     = formatNum(tyre.casingValue);
+
     setDropdownById(
       id: tyre.fillTypeId,
       idList: fillTypeIdList.toList(),
@@ -773,13 +791,13 @@ class CreateTyreController extends GetxController {
       selectedId: selectedFillTypeId,
     );
 
-    fillCost.text = formatNum(tyre.fillCost);
-    repairCost.text = formatNum(tyre.repairCost);
-    retreadCost.text = formatNum(tyre.retreadCost);
+    fillCost.text           = formatNum(tyre.fillCost);
+    repairCost.text         = formatNum(tyre.repairCost);
+    retreadCost.text        = formatNum(tyre.retreadCost);
     warrantyAdjustment.text = formatNum(tyre.warrantyAdjustment);
-    costAdjustment.text = formatNum(tyre.costAdjustment);
-    soldAmount.text = formatNum(tyre.soldAmount);
-    netCost.text = formatNum(tyre.netCost);
+    costAdjustment.text     = formatNum(tyre.costAdjustment);
+    soldAmount.text         = formatNum(tyre.soldAmount);
+    netCost.text            = formatNum(tyre.netCost);
 
     update();
   }

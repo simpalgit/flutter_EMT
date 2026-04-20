@@ -155,11 +155,9 @@ class TyreViewModel {
       parentAccountId: json['parentAccountId'],
       brandNo: parseBrandNo(json['brandNo']),
 
-      // ✅ FIX: .toLocal() add kiya — India (+5:30) mein UTC date
-      // shift nahi hogi. Bina toLocal() ke "15 Jan" → "14 Jan" ban
-      // sakti thi midnight ke aaspaas.
-      registeredDate: json['registeredDate'] != null
-          ? DateTime.tryParse(json['registeredDate'].toString())?.toLocal()
+
+      registeredDate: json["registeredDate"] != null
+          ? _parseDateSafe(json["registeredDate"].toString())
           : null,
 
       mileageType: json['mileageType'],
@@ -264,5 +262,19 @@ class TireGraphData {
       "hoursPerTreadDepthList": hoursPerTreadDepthList,
       "milesPerTreadDepthList": milesPerTreadDepthList,
     };
+  }
+}
+
+DateTime? _parseDateSafe(String raw) {
+  try {
+    final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+    final parts    = datePart.split('-');
+    return DateTime(
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    );
+  } catch (_) {
+    return null;
   }
 }

@@ -466,16 +466,21 @@ class _Step1ViewState extends State<Step1View> {
     DateTime initialDate = DateTime.now();
     if (c.registeredDate.text.isNotEmpty) {
       try {
-        final text = c.registeredDate.text.trim();
-        final sep = text.contains('/') ? '/' : '-';
+        final text  = c.registeredDate.text.trim();
+        final sep   = text.contains('/') ? '/' : '-';
         final parts = text.split(sep);
         if (parts.length == 3) {
-          initialDate = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+          initialDate = DateTime(
+            int.parse(parts[2]),
+            int.parse(parts[1]),
+            int.parse(parts[0]),
+          );
         }
-      } catch (e) {
+      } catch (_) {
         initialDate = DateTime.now();
       }
     }
+
     final result = await showCustomDarkDatePicker(context, initialDate);
     if (result != null) {
       if (result.year == 1900) {
@@ -483,12 +488,15 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDateApi = null;
       } else {
         c.registeredDate.text =
-        "${result.day.toString().padLeft(2, '0')}/${result.month.toString().padLeft(2, '0')}/${result.year}";
-        c.registeredDateApi = result.toUtc().toIso8601String();
+        "${result.day.toString().padLeft(2, '0')}/"
+            "${result.month.toString().padLeft(2, '0')}/"
+            "${result.year}";
+
+        c.registeredDateApi =
+        "${result.year}-${result.month.toString().padLeft(2, '0')}-${result.day.toString().padLeft(2, '0')}T00:00:00";
       }
     }
   }
-
   Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
     DateTime selectedDate = initialDate;
     return await showDialog<DateTime>(

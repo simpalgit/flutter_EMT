@@ -18,6 +18,7 @@
     http: ^1.1.0
     image_picker: ^1.0.7
     flutter_svg: ^2.2.3
+    http_parser: ^4.0.2
 
     intl: any
     flutter_localizations:

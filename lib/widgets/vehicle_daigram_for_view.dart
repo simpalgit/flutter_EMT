@@ -9,7 +9,7 @@ class VehicleDiagramForView extends StatefulWidget {
   final RxList<InstalledTire> tires;
 
   final int vehicleId;
-  final String axleConfig; // "22" = 1 axle, "222" = 2 axles
+  final String axleConfig;
 
   const VehicleDiagramForView({
     super.key,

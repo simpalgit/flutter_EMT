@@ -399,9 +399,7 @@ class UpdateVehicleView extends StatelessWidget {
                     );
                   }),
                   const SizedBox(height: 8),
-                  // ✅ FIX: axlePressures list se dynamically rows banao
-                  // Old view mein axel1Pressure...axel6Pressure hardcoded tha — WRONG
-                  // Ab controller ke axlePressures list ka index use hoga
+
                   Obx(() => Column(
                     children: List.generate(vc.axlePressures.length, (index) {
                       return _pressureRow(context, "Axel ${index + 1}", index);

@@ -192,12 +192,187 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 16),
 
+                // ─── UPLOAD BUTTON ─────────────────────────────────────────
                 _actionCard(
                   "Upload Images",
                   "Upload",
                   Icons.camera_alt,
-                      () => controller.pickImage(ImageSource.camera),
+                      () => _showImageSourceDialog(context, controller),
                 ),
+
+                const SizedBox(height: 12),
+
+// ─── UPLOADING INDICATOR ───────────────────────────────────
+                Obx(() {
+                  if (!controller.isUploadingImages.value) return const SizedBox();
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          height: 16, width: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Uploading images...', style: TextStyle(color: Colors.grey)),
+                      ],
+                    ),
+                  );
+                }),
+
+// ─── SERVER IMAGES (pehle se uploaded) ────────────────────
+                Obx(() {
+                  if (controller.isLoadingServerImages.value) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: SizedBox(
+                          height: 20, width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
+                        ),
+                      ),
+                    );
+                  }
+                  if (controller.serverImages.isEmpty) return const SizedBox();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Previously Uploaded',
+                        style: TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 140,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: controller.serverImages.length,
+                          itemBuilder: (_, i) => Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                controller.serverImages[i],
+                                width: 160,
+                                height: 130,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (_, child, progress) {
+                                  if (progress == null) return child;
+                                  return Container(
+                                    width: 160, height: 130,
+                                    color: Colors.grey.shade100,
+                                    child: const Center(
+                                      child: SizedBox(
+                                        height: 20, width: 20,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      ),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (_, __, ___) => Container(
+                                  width: 160, height: 130,
+                                  color: Colors.grey.shade200,
+                                  child: const Icon(Icons.broken_image, color: Colors.grey),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  );
+                }),
+
+// ─── LOCAL IMAGES (abhi pick ki hain) ─────────────────────
+                Obx(() {
+                  if (controller.localImages.isEmpty) return const SizedBox();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'New Images',
+                        style: TextStyle(fontSize: 13, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 160,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: controller.localImages.length,
+                          itemBuilder: (_, i) => Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.red, width: 2),
+                                    borderRadius: BorderRadius.circular(14),
+                                    color: Colors.white,
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.file(
+                                      controller.localImages[i],
+                                      width: 200,
+                                      height: 120,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: -8,
+                                  right: -8,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      Get.dialog(
+                                        AlertDialog(
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          title: const Text('Confirm remove',
+                                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                                          content: const Text('Are you sure to remove this image?',
+                                              style: TextStyle(color: Colors.grey, fontSize: 15)),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () {
+                                                Get.back();
+                                                controller.removeLocalImage(i);
+                                              },
+                                              child: const Text('YES',
+                                                  style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                                            ),
+                                            TextButton(
+                                              onPressed: () => Get.back(),
+                                              child: const Text('NO',
+                                                  style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.red,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.delete, size: 18, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  );
+                }),
 
                 const SizedBox(height: 12),
 
@@ -672,6 +847,44 @@ class InspectTyreView extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+
+
+  }
+
+
+  void _showImageSourceDialog(BuildContext context, InspectTyreController c) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => Wrap(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.camera_alt, color: Colors.red),
+            title: const Text('Take Photo'),
+            onTap: () {
+              Navigator.pop(context);
+              c.pickImage(ImageSource.camera);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library, color: Colors.red),
+            title: const Text('Choose from Gallery'),
+            onTap: () {
+              Navigator.pop(context);
+              c.pickImage(ImageSource.gallery);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.cancel, color: Colors.grey),
+            title: const Text('Cancel'),
+            onTap: () => Navigator.pop(context),
+          ),
+        ],
       ),
     );
   }

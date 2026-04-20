@@ -776,13 +776,14 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDateApi = null;
       } else {
         c.registeredDate.text =
-            "${result.day.toString().padLeft(2, '0')}/${result.month.toString().padLeft(2, '0')}/${result.year}";
-        c.registeredDateApi = result.toUtc().toIso8601String();
+        "${result.day.toString().padLeft(2, '0')}/"
+            "${result.month.toString().padLeft(2, '0')}/"
+            "${result.year}";
+        c.registeredDateApi =
+        "${result.year}-${result.month.toString().padLeft(2, '0')}-${result.day.toString().padLeft(2, '0')}T00:00:00";
       }
     }
-  }
-
-  Future<DateTime?> showCustomDarkDatePicker(
+  }  Future<DateTime?> showCustomDarkDatePicker(
     BuildContext context,
     DateTime initialDate,
   ) async {

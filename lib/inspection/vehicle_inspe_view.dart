@@ -346,6 +346,45 @@ class VehicleInspeView extends StatelessWidget {
             const SizedBox(height: 20),
 
             // ─── IMAGE LIST ────────────────────────────────────────────────
+// ─── SERVER IMAGES (already uploaded) ─────────────────────────────────
+            Obx(() {
+              if (c.serverImages.isEmpty) return const SizedBox();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Previously Uploaded', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 140,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: c.serverImages.length,
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            c.serverImages[i],
+                            width: 160,
+                            height: 120,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 160,
+                              height: 120,
+                              color: Colors.grey.shade200,
+                              child: const Icon(Icons.broken_image, color: Colors.grey),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              );
+            }),
+
+// ─── NEW LOCAL IMAGES (abhi pick ki hain) ─────────────────────────────
             Obx(() {
               if (c.uploadedImages.isEmpty) return const SizedBox();
               return SizedBox(
@@ -383,14 +422,10 @@ class VehicleInspeView extends StatelessWidget {
                             onTap: () {
                               Get.dialog(
                                 AlertDialog(
-                                  title: const Text(
-                                    'Confirm remove',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-                                  ),
-                                  content: const Text(
-                                    'Are you sure to remove this image?',
-                                    style: TextStyle(color: Colors.grey, fontSize: 15),
-                                  ),
+                                  title: const Text('Confirm remove',
+                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                                  content: const Text('Are you sure to remove this image?',
+                                      style: TextStyle(color: Colors.grey, fontSize: 15)),
                                   actions: [
                                     TextButton(
                                       onPressed: () {
@@ -427,6 +462,23 @@ class VehicleInspeView extends StatelessWidget {
               );
             }),
 
+// ─── UPLOADING INDICATOR ──────────────────────────────────────────────
+            Obx(() {
+              if (!c.isUploadingImages.value) return const SizedBox();
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      height: 16, width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red),
+                    ),
+                    SizedBox(width: 8),
+                    Text('Uploading images...', style: TextStyle(color: Colors.grey)),
+                  ],
+                ),
+              );
+            }),
             // ─── SUBMIT ────────────────────────────────────────────────────
             Obx(
                   () => Container(

@@ -53,9 +53,6 @@ class TyreViewController extends GetxController
   }
 
   // ----------------------- MAPPING METHODS -----------------------
-
-  /// ✅ FIX: fallbackName — offline/Hive list data mein tireStatusId nahi hota,
-  /// lekin tireStatusName string hoti hai. Dono try karte hain.
   String getTireStatusName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
       try {
@@ -91,7 +88,6 @@ class TyreViewController extends GetxController
     return "-";
   }
 
-  /// ✅ FIX: starRatingId lookup + ratingName fallback
   String getStarRatingName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
       final match = masterData.value!.starRating.where((e) => e.ratingId == id);
@@ -189,6 +185,22 @@ class TyreViewController extends GetxController
     final id = await SecureStorage.getParentAccountId();
     if (name != null && id != null) return "$name - $id";
     return "NA";
+  }
+
+  String formatDisplayDate(String? dateStr) {
+    if (dateStr == null || dateStr.isEmpty) return "-";
+    try {
+      final raw      = dateStr.trim();
+      final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+      final parts    = datePart.split('-');
+      if (parts.length < 3) return raw;
+      final year     = parts[0];
+      final month    = parts[1];
+      final day      = parts[2];
+      return "$day/$month/$year";
+    } catch (_) {
+      return dateStr;
+    }
   }
 
   @override

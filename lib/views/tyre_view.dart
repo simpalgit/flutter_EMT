@@ -179,9 +179,29 @@ class _TyreViewState extends State<TyreView> {
   }
 
   Widget _identificationTab(TyreViewModel tyre) {
-    String fmtDate(DateTime? d) {
+
+    // ✅ FIX: DateTime parse/toLocal nahi — string split karo
+    String fmtDate(dynamic d) {
       if (d == null) return '-';
-      return "${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}";
+      try {
+        final raw      = d.toString().trim();
+        // Agar already DateTime object hai
+        if (d is DateTime) {
+          return "${d.day.toString().padLeft(2,'0')}/"
+              "${d.month.toString().padLeft(2,'0')}/"
+              "${d.year}";
+        }
+        // String hai — split karo
+        final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+        final parts    = datePart.split('-');
+        if (parts.length < 3) return raw;
+        final year     = parts[0];
+        final month    = parts[1];
+        final day      = parts[2];
+        return "$day/$month/$year";
+      } catch (_) {
+        return '-';
+      }
     }
 
     String brandNoDisplay = "-";
@@ -192,26 +212,25 @@ class _TyreViewState extends State<TyreView> {
       }
     }
 
-    // ✅ Tracking method check karo
-    final mileage = tyre.mileageType?.toString().toLowerCase() ?? "";
+    final mileage   = tyre.mileageType?.toString().toLowerCase() ?? "";
     final bool showHours =
         mileage != "2" && mileage != "distance" && mileage != "miles";
     final bool showKm =
         mileage == "2" ||
-        mileage == "distance" ||
-        mileage == "miles" ||
-        mileage == "3" ||
-        mileage == "both";
+            mileage == "distance" ||
+            mileage == "miles" ||
+            mileage == "3" ||
+            mileage == "both";
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Tire Serial Number", tyre.tireSerialNo ?? '-'),
-        _row("Brand Number", brandNoDisplay),
-        _row("Registered Date", fmtDate(tyre.registeredDate)),
-        _row("Evaluation Number", tyre.evaluationNo ?? '-'),
+        _row("Tire Serial Number",  tyre.tireSerialNo ?? '-'),
+        _row("Brand Number",        brandNoDisplay),
+        _row("Registered Date",     fmtDate(tyre.registeredDate)),   
+        _row("Evaluation Number",   tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
-        _row("Lot Number", tyre.lotNo ?? '-'),
+        _row("Lot Number",          tyre.lotNo ?? '-'),
         _row(
           "Disposition",
           controller.getDispositionName(
@@ -227,17 +246,12 @@ class _TyreViewState extends State<TyreView> {
           ),
         ),
         _row("Tracking Method", controller.getTrackingMethod(tyre.mileageType)),
-        _row("Wheel Position", tyre.wheelPosition ?? '-'),
-
-        // ✅ CONDITIONAL: Current Hours — Hours ya Both mein dikhao
+        _row("Wheel Position",  tyre.wheelPosition ?? '-'),
         if (showHours) _row("Current Hours", _fmt(tyre.currentHours)),
-
-        // ✅ CONDITIONAL: Current KM — Distance ya Both mein dikhao
-        if (showKm) _row("Current KM", _fmt(tyre.currentMiles)),
+        if (showKm)    _row("Current KM",    _fmt(tyre.currentMiles)),
       ],
     );
   }
-
   Widget _descriptionTab(TyreViewModel tyre) {
     return ListView(
       padding: const EdgeInsets.all(16),

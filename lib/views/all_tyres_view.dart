@@ -215,12 +215,12 @@ class AllTyresView extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           splashColor: Colors.transparent,
 
+
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: SvgPicture.asset(
-              'assets/svgImage/NewTire.svg',
-              height: 46,
-              fit: BoxFit.contain,
+            child: Image.asset(
+              'assets/images/NewTire.png',
+              height: 40,
             ),
           ),
         ),

@@ -450,10 +450,9 @@ class CreateVehicleView extends StatelessWidget {
                 const SizedBox(height: 20),
                 AxleTyreLayout(),
                 const SizedBox(height: 8),
-                // ✅ FIX: Dynamic pressure rows matching axle config (e.g. "22" = 2 axles, "222" = 3)
                 Obx(() => Column(
                   children: List.generate(vc.axlePressures.length, (i) =>
-                      _pressureRowDynamic(context, "Axle \${i + 1}", i, vc),
+                      _pressureRowDynamic(context, "Axle ${i + 1}", i, vc),
                   ),
                 )),
               ],
@@ -491,7 +490,6 @@ class CreateVehicleView extends StatelessWidget {
           )),
 
           // ── Cancel ──────────────────────────────────────────────────────
-          // ✅ FIX: Cancel bhi sirf Get.back() — confirm dialog ke baad
           Center(
             child: TextButton(
               onPressed: () {
@@ -501,9 +499,9 @@ class CreateVehicleView extends StatelessWidget {
                   "Are you sure you want to cancel? You will\n lose unsaved data.",
                   okText: "Yes",
                   onOk: () {
-                    Get.back(closeOverlays: true); // dialog band karo
+                    Get.back(closeOverlays: true);
                     Future.delayed(const Duration(milliseconds: 200), () {
-                      Get.back(); // ✅ sirf is screen se wapas jao
+                      Get.back();
                     });
                   },
                 );
@@ -572,36 +570,68 @@ class CreateVehicleView extends StatelessWidget {
     );
   }
 
-  // ✅ FIX: Dynamic pressure row using index into axlePressures list
-  Widget _pressureRowDynamic(
-      BuildContext context, String axleLabel, int index, vc) {
+  Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, vc) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 14),
-        Text("Recommended Pressure for $axleLabel"),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            _pressureBtn(context, Icons.remove,
-                    () => vc.decrementPressure(index)),
-            Container(
-              width: MediaQuery.of(context).size.width * 0.3,
-              color: Colors.white,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text("\${vc.axlePressures[index]} PSI",
-                    style:
-                    const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Text(
+          "Recommended Pressure for $axleLabel",
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 55,
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Row(
+            children: [
+              // Minus Button
+              Expanded(
+                flex: 1,
+                child: InkWell(
+                  onTap: () => vc.decrementPressure(index),
+                  child: Container(
+                    color: AppColors.buttonDanger, // Red color
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.remove, color: Colors.white, size: 30),
+                  ),
+                ),
               ),
-            ),
-            _pressureBtn(context, Icons.add, () => vc.incrementPressure(index)),
-          ],
+              // Value Display
+              Expanded(
+                flex: 1,
+                child: Container(
+                  color: Colors.white,
+                  alignment: Alignment.center,
+                  child: Obx(() => Text(
+                    "${vc.axlePressures[index]} PSI",
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  )),
+                ),
+              ),
+              // Plus Button
+              Expanded(
+                flex: 1,
+                child: InkWell(
+                  onTap: () => vc.incrementPressure(index),
+                  child: Container(
+                    color: AppColors.buttonDanger,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.add, color: Colors.white, size: 30),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
-
   Widget _pressureBtn(
       BuildContext context, IconData icon, VoidCallback onTap) {
     return Container(
@@ -735,8 +765,9 @@ class CreateVehicleView extends StatelessWidget {
             ),
             Expanded(
               child: Obx(() {
-                if (filteredList.isEmpty)
+                if (filteredList.isEmpty) {
                   return const Center(child: Text("No data available"));
+                }
                 return ListView.builder(
                   itemCount: filteredList.length,
                   itemBuilder: (_, index) {

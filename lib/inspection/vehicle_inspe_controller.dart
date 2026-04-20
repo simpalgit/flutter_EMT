@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 
 class VehicleInspeController extends GetxController {
   final VehicleInspeService service = VehicleInspeService();
+
   RxList<InstalledTire> tires = <InstalledTire>[].obs;
   VehicleInspectionModel? model;
 
@@ -27,8 +28,16 @@ class VehicleInspeController extends GetxController {
   RxString mileageType   = 'Both'.obs;
   RxBool isSubmitting    = false.obs;
   RxBool showHourWarning = true.obs;
+  RxBool isUploadingImages = false.obs;
+
+  // ✅ Server se fetch ki gayi image URLs
+  RxList<String> serverImages = <String>[].obs;
 
   Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
+
+  // ✅ uploadedImages — yeh kabhi auto-clear nahi hoga
+  RxList<File> uploadedImages = <File>[].obs;
+  final ImagePicker _picker   = ImagePicker();
 
   bool get showHours =>
       mileageType.value == '1' ||
@@ -45,7 +54,7 @@ class VehicleInspeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    var argVehicleId = Get.arguments;
+    final argVehicleId = Get.arguments;
     vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
@@ -67,24 +76,36 @@ class VehicleInspeController extends GetxController {
       }
 
       tires.assignAll(model?.installedTires ?? []);
-
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-      mileageType.value      = model?.vehicleMileageType ?? 'Both';
+      mileageType.value = model?.vehicleMileageType ?? 'Both';
 
-      // ✅ FIX 3: .toInt().toString() — no ".0"
-      hours.value    = model?.lastRecordedHours?.toInt().toString() ?? "";
+      // ✅ FIX .0 — toInt() se decimal nahi aayega
+      final rawHours = model?.lastRecordedHours;
+      hours.value    = rawHours != null ? rawHours.toInt().toString() : "";
       hoursCtrl.text = hours.value;
 
-      km.value    = model?.lastRecordedMiles?.toInt().toString() ?? "";
+      final rawKm = model?.lastRecordedMiles;
+      km.value    = rawKm != null ? rawKm.toInt().toString() : "";
       kmCtrl.text = km.value;
 
       commentsCtrl.text = model?.comments ?? "";
+
+      // ✅ uploadedImages yahan CLEAR NAHI HOGA — preserve rehta hai
+      // Sirf server images fetch karo
+      _fetchServerImages();
 
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
     } else {
       print("❌ Failed to load inspection data");
     }
+  }
+
+  /// Server pe already uploaded images fetch karo aur dikhao
+  Future<void> _fetchServerImages() async {
+    final urls = await service.fetchInspectionImages(vehicleId.value);
+    serverImages.assignAll(urls);
+    print("🖼️ Server images fetched: ${urls.length}");
   }
 
   String _resolveFromAxleConfigId(int axleConfigId) {
@@ -156,14 +177,31 @@ class VehicleInspeController extends GetxController {
         return;
       }
 
+      // ✅ Step 1: Pehle images server pe upload karo
+      String imagesLocation = '';
       List<String> base64Images = [];
-      for (final file in uploadedImages) {
-        try {
-          final bytes = await file.readAsBytes();
-          base64Images.add(base64Encode(bytes));
-        } catch (e) {
-          print("⚠️ Image encode error: $e");
+
+      if (uploadedImages.isNotEmpty) {
+        isUploadingImages.value = true;
+
+        // Server upload
+        imagesLocation = await service.uploadInspectionImages(
+          images: uploadedImages,
+          vehicleId: vehicleId.value,
+        );
+        print("📸 Images uploaded to server. Location: $imagesLocation");
+
+        // Base64 bhi bhejo backup ke liye
+        for (final file in uploadedImages) {
+          try {
+            final bytes = await file.readAsBytes();
+            base64Images.add(base64Encode(bytes));
+          } catch (e) {
+            print("⚠️ Image encode error: $e");
+          }
         }
+
+        isUploadingImages.value = false;
       }
 
       final double submittedHours = showHours
@@ -177,6 +215,7 @@ class VehicleInspeController extends GetxController {
       bool allSuccess = true;
       List<String> failedTires = [];
 
+      // ✅ Step 2: Har tire ke liye inspection submit karo
       for (var tire in tires) {
         final String action = _getTireAction(tire);
         final vehicleData = {
@@ -189,8 +228,8 @@ class VehicleInspeController extends GetxController {
           "tireId":            tire.tireId ?? 0,
           "currentHours":      submittedHours,
           "currentMiles":      submittedKm,
-          "imagesLocation":    "",
-          "imgsrc":            base64Images,
+          "imagesLocation":    imagesLocation,   // ✅ server URL
+          "imgsrc":            base64Images,     // ✅ base64 backup
           "tireSerialNo":      tire.tireSerialNo ?? "",
           "brandNumber":       tire.brandNo ?? "",
           "originalTread":     tire.originalTread ?? 0.0,
@@ -216,7 +255,7 @@ class VehicleInspeController extends GetxController {
           "isMobInstall":      false,
         };
 
-        bool result = await service.submitInspection(vehicleData: vehicleData);
+        final result = await service.submitInspection(vehicleData: vehicleData);
         if (!result) {
           allSuccess = false;
           failedTires.add(tire.tireSerialNo ?? "Unknown");
@@ -224,6 +263,8 @@ class VehicleInspeController extends GetxController {
       }
 
       if (allSuccess) {
+        // ✅ Submit ke baad images clear karo — successfully upload ho gayi
+        uploadedImages.clear();
         Get.toNamed(AppPages.HOME);
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
@@ -243,6 +284,7 @@ class VehicleInspeController extends GetxController {
       Get.snackbar("Error", "Something went wrong: $e");
     } finally {
       isSubmitting.value = false;
+      isUploadingImages.value = false;
     }
   }
 
@@ -378,14 +420,14 @@ class VehicleInspeController extends GetxController {
       }
 
       if (parsedHours != null) {
-        // ✅ FIX 3: toInt().toString() — ".0" nahi aayega
+        // ✅ FIX .0
         hours.value    = parsedHours.toInt().toString();
         hoursCtrl.text = parsedHours.toInt().toString();
         model?.lastRecordedHours = parsedHours;
       }
 
       if (parsedKm != null) {
-        // ✅ FIX 3: toInt().toString()
+        // ✅ FIX .0
         km.value    = parsedKm.toInt().toString();
         kmCtrl.text = parsedKm.toInt().toString();
         model?.lastRecordedMiles = parsedKm;
@@ -397,14 +439,15 @@ class VehicleInspeController extends GetxController {
 
   void closeWarning() => showHourWarning.value = false;
 
-  RxList<File> uploadedImages = <File>[].obs;
-  final ImagePicker _picker   = ImagePicker();
-
   Future<void> pickImageMobile(ImageSource source) async {
     try {
       if (!Platform.isAndroid && !Platform.isIOS) return;
       final XFile? image = await _picker.pickImage(source: source, imageQuality: 80);
-      if (image != null) uploadedImages.add(File(image.path));
+      if (image != null) {
+        // ✅ List mein add karo — yeh tab tak rahega jab tak user delete na kare ya submit na ho
+        uploadedImages.add(File(image.path));
+        print("📸 Image added. Total: ${uploadedImages.length}");
+      }
     } catch (e) {
       debugPrint('Mobile pick error: $e');
     }

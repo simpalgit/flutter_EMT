@@ -175,11 +175,8 @@ class ViewModel {
     parentAccountId: toInt(json["parentAccountId"]),
     brandNo: toStr(json["brandNo"]),
 
-    // ✅ FIX: .toLocal() — UTC offset se date shift nahi hogi
-    // India +5:30 mein "2024-01-15T00:00:00Z" bina toLocal() ke
-    // "2024-01-14" ban sakti thi
     registeredDate: json["registeredDate"] != null
-        ? DateTime.tryParse(json["registeredDate"].toString())?.toLocal()
+        ? _parseDateSafe(json["registeredDate"].toString())  // ✅
         : null,
 
     mileageType: toStr(json["mileageType"]),
@@ -290,6 +287,20 @@ class ViewModel {
     "poNo": poNo,
     "imagesLocation": imagesLocation,
   };
+
+}
+DateTime? _parseDateSafe(String raw) {
+  try {
+    final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+    final parts = datePart.split('-');
+    return DateTime(
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+      int.parse(parts[2]),
+    );
+  } catch (_) {
+    return null;
+  }
 }
 
 int? toInt(dynamic v) {
@@ -310,3 +321,4 @@ String? toStr(dynamic v) {
   if (v == null) return null;
   return v.toString();
 }
+

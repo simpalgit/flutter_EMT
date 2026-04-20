@@ -63,12 +63,10 @@ class _VehicleViewState extends State<VehicleView> {
     }
   }
 
-  // ✅ FIX: recommendedPressure ab String? hai — parse करके display karo
-  // API returns e.g. "32,45" → split by comma → show per axle
+
   List<String> get _pressureValues {
     final raw = vehicle?.recommendedPressure ?? "";
     if (raw.isEmpty) return [];
-    // Agar comma hai toh split karo, warna single value
     return raw.split(',').map((p) => p.trim()).toList();
   }
 
@@ -105,7 +103,6 @@ class _VehicleViewState extends State<VehicleView> {
             _row("Vehicle ID", vehicle!.vehicleNumber ?? '-'),
             _row("Tracking Method", _trackingLabel),
 
-            // ✅ Current Hours — only when Hours or Both
             if (vehicle!.mileageType == 1 || vehicle!.mileageType == 3)
               _row(
                 "Current Hours",
@@ -114,7 +111,6 @@ class _VehicleViewState extends State<VehicleView> {
                     : '-',
               ),
 
-            // ✅ Current KM — only when Distance or Both
             if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
                 "Current KM",
@@ -152,8 +148,7 @@ class _VehicleViewState extends State<VehicleView> {
 
             const SizedBox(height: 20),
 
-            // ✅ FIX: Pressure rows — dynamically from comma string "32,45"
-            // Parse each axle pressure and display separately
+
             if (_pressureValues.isNotEmpty)
               ...List.generate(_pressureValues.length, (i) => _row(
                 "Recommended Pressure for Axle ${i + 1}",

@@ -145,11 +145,19 @@ class _HomeViewState extends State<HomeView> {
                       // ─── Welcome Block ───
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                          horizontal: 10,
                           vertical: 18,
                         ),
-                        color: Colors.grey[850],
                         width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[850],
+                          image: DecorationImage(
+                            image: AssetImage('assets/images/map.png'),
+                            fit: BoxFit.fitWidth,
+                            opacity: 0.30,
+                            alignment: Alignment.centerRight,
+                          ),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -517,9 +525,8 @@ class _HomeViewState extends State<HomeView> {
                                     onTap: () => Get.to(() => const ViewInspectionPage(), arguments: 0),
                                     child: Obx(() => inspectionCard(
                                       title: 'Unsynced',
-                                      // Controller se live value lo
                                       count: (ctrl.homeData.value?.unsyncedInspections ?? 0).toString(),
-                                      color: Colors.orange, // Unsynced ke liye orange color
+                                      color: Colors.orange,
                                     )),
                                   ),
                                 ),
@@ -527,12 +534,11 @@ class _HomeViewState extends State<HomeView> {
                                 // 🟢 SYNCED CARD
                                 Expanded(
                                   child: GestureDetector(
-                                    onTap: () => Get.to(() => const InspectionVehicleTyreView(), arguments: 1),
+                                    onTap: () => Get.to(() => const ViewInspectionPage(), arguments: 1),
                                     child: Obx(() => inspectionCard(
                                       title: 'Synced',
-                                      // Controller se live value lo
                                       count: (ctrl.homeData.value?.syncedInspections ?? 0).toString(),
-                                      color: Colors.green, // Synced ke liye green color
+                                      color: Colors.green,
                                     )),
                                   ),
                                 ),
@@ -578,45 +584,16 @@ class _HomeViewState extends State<HomeView> {
           ctrl.loadTyreCountByAccount();
           ctrl.loadVehicleCountByAccount();
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          color: Colors.white,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(40),
-                    bottomLeft: Radius.circular(40),
-                    topRight: Radius.circular(40),
-                    bottomRight: Radius.circular(0),
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 7,
-                ),
-                child: const Text(
-                  "Start Inspection",
-                  style: TextStyle(
-                    color: AppColors.textWhite,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              FloatingActionButton(
-                onPressed: () => Get.to(() => SearchVehicleTyreView()),
-                backgroundColor: AppColors.primary,
-                shape: const CircleBorder(),
-                child: const Icon(Icons.add, color: Colors.white),
-              ),
-            ],
-          ),
-        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end, 
+          children: [
+            Image.asset(
+              'assets/images/Start-Insp.png',
+              height: 50,
+            ),
+            const SizedBox(width: 10),
+          ],
+        )
       ),
     );
   }

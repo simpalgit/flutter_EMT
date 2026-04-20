@@ -157,8 +157,8 @@ class EditTyreController extends GetxController {
       "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
-      registeredDateApi = now.toUtc().toIso8601String();
-    }
+      registeredDateApi =
+      "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";    }
 
     model.dispositionId = 8;
     dispositionText.value = "Inventory";
@@ -407,18 +407,17 @@ class EditTyreController extends GetxController {
 
   Future<void> loadTyreDetails() async {
     try {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => AppLoader.show());
+      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
       final tyre = await EditTyreService.getTyreById(tireId!);
 
-      model.vehicleId = tyre.vehicleId;
-      model.vehicleNumber = tyre.vehicleNumber;
+      model.vehicleId    = tyre.vehicleId;
+      model.vehicleNumber= tyre.vehicleNumber;
 
       selectedManufacturerId.value = tyre.manufacturerId ?? 0;
-      selectedSizeId.value = tyre.sizeId ?? 0;
-      selectedTypeId.value = tyre.typeId ?? 0;
-      selectedCompoundId.value = tyre.compoundId ?? 0;
-      selectedFillTypeId.value = tyre.fillTypeId ?? 0;
+      selectedSizeId.value         = tyre.sizeId         ?? 0;
+      selectedTypeId.value         = tyre.typeId         ?? 0;
+      selectedCompoundId.value     = tyre.compoundId     ?? 0;
+      selectedFillTypeId.value     = tyre.fillTypeId     ?? 0;
 
       if (tyre.manufacturerId != null && tyre.manufacturerId! > 0) {
         filterTireSizesByManufacturer(tyre.manufacturerId!);
@@ -427,55 +426,61 @@ class EditTyreController extends GetxController {
         await getTireTypes(tyre.sizeId!);
       }
 
-      tireSerialNo.text = tyre.tireSerialNo?.toString() ?? '';
-      brandNo.text = tyre.brandNo?.toString() ?? '';
-      evaluationNo.text = tyre.evaluationNo?.toString() ?? '';
-      lotNo.text = tyre.lotNo?.toString() ?? '';
-      poNo.text = tyre.poNo?.toString() ?? '';
+      tireSerialNo.text  = tyre.tireSerialNo?.toString() ?? '';
+      brandNo.text       = tyre.brandNo?.toString()      ?? '';
+      evaluationNo.text  = tyre.evaluationNo?.toString() ?? '';
+      lotNo.text         = tyre.lotNo?.toString()        ?? '';
+      poNo.text          = tyre.poNo?.toString()         ?? '';
 
-      currentHours.text = formatNum(tyre.currentHours);
-      currentKm.text = formatNum(tyre.currentMiles);
+      currentHours.text  = formatNum(tyre.currentHours);
+      currentKm.text     = formatNum(tyre.currentMiles);
 
       final mileage = tyre.mileageType?.toString() ?? "1";
       switch (mileage) {
         case "1":
         case "hours":
           selectedTrackingMethod.value = "Hours";
-          trackingMethodText.value = "Hours";
+          trackingMethodText.value     = "Hours";
           break;
         case "2":
         case "distance":
         case "miles":
           selectedTrackingMethod.value = "Distance";
-          trackingMethodText.value = "Distance";
+          trackingMethodText.value     = "Distance";
           break;
         case "3":
         case "both":
           selectedTrackingMethod.value = "Both";
-          trackingMethodText.value = "Both";
+          trackingMethodText.value     = "Both";
           break;
         default:
           selectedTrackingMethod.value = "Hours";
-          trackingMethodText.value = "Hours";
+          trackingMethodText.value     = "Hours";
       }
 
-      // ✅ FIX: Date ko dd/MM/yyyy (slash) format mein set karo
-      // Pehle kuch format try karo — API se koi bhi format aa sakta hai
+      // ✅ FIX: string split — DateTime/toUtc nahi
       try {
-        final dt = DateTime.parse(tyre.registeredDate.toString()).toLocal();
+        final raw      = tyre.registeredDate.toString();
+        final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+        final parts    = datePart.split('-');
+        final year     = int.parse(parts[0]);
+        final month    = int.parse(parts[1]);
+        final day      = int.parse(parts[2]);
+
         registeredDate.text =
-        "${dt.day.toString().padLeft(2, '0')}/"
-            "${dt.month.toString().padLeft(2, '0')}/"
-            "${dt.year}";
-        registeredDateApi = dt.toUtc().toIso8601String();
+        "${day.toString().padLeft(2, '0')}/"
+            "${month.toString().padLeft(2, '0')}/"
+            "$year";
+        registeredDateApi =
+        "$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}T00:00:00";
       } catch (_) {
-        // Agar parse fail ho toh aaj ki date
         final now = DateTime.now();
         registeredDate.text =
         "${now.day.toString().padLeft(2, '0')}/"
             "${now.month.toString().padLeft(2, '0')}/"
             "${now.year}";
-        registeredDateApi = now.toUtc().toIso8601String();
+        registeredDateApi =
+        "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
       }
 
       if (statusIdList.isNotEmpty) {
@@ -504,7 +509,7 @@ class EditTyreController extends GetxController {
       );
 
       starRatingId.text = tyre.starRatingId?.toString() ?? '0';
-      starRating.value = tyre.starRatingId ?? 0;
+      starRating.value  = tyre.starRatingId ?? 0;
 
       setDropdownById(
         id: tyre.indCodeId,
@@ -542,14 +547,14 @@ class EditTyreController extends GetxController {
         selectedId: selectedTypeId,
       );
 
-      originalTread.text = formatNum(tyre.originalTread);
-      purchasedTread.text = formatNum(tyre.purchasedTread);
-      removeAt.text = formatNum(tyre.removeAt);
-      outsideTread.text = formatNum(tyre.outsideTread);
-      insideTread.text = formatNum(tyre.insideTread);
+      originalTread.text   = formatNum(tyre.originalTread);
+      purchasedTread.text  = formatNum(tyre.purchasedTread);
+      removeAt.text        = formatNum(tyre.removeAt);
+      outsideTread.text    = formatNum(tyre.outsideTread);
+      insideTread.text     = formatNum(tyre.insideTread);
 
-      purchaseCost.text = formatNum(tyre.purchaseCost);
-      casingValue.text = formatNum(tyre.casingValue);
+      purchaseCost.text    = formatNum(tyre.purchaseCost);
+      casingValue.text     = formatNum(tyre.casingValue);
       setDropdownById(
         id: tyre.fillTypeId,
         idList: fillTypeIdList.toList(),
@@ -557,24 +562,21 @@ class EditTyreController extends GetxController {
         controller: fillTypeId,
         selectedId: selectedFillTypeId,
       );
-      fillCost.text = formatNum(tyre.fillCost);
-      repairCost.text = formatNum(tyre.repairCost);
-      retreadCost.text = formatNum(tyre.retreadCost);
+      fillCost.text           = formatNum(tyre.fillCost);
+      repairCost.text         = formatNum(tyre.repairCost);
+      retreadCost.text        = formatNum(tyre.retreadCost);
       warrantyAdjustment.text = formatNum(tyre.warrantyAdjustment);
-      costAdjustment.text = formatNum(tyre.costAdjustment);
-      soldAmount.text = formatNum(tyre.soldAmount);
-      netCost.text = formatNum(tyre.netCost);
+      costAdjustment.text     = formatNum(tyre.costAdjustment);
+      soldAmount.text         = formatNum(tyre.soldAmount);
+      netCost.text            = formatNum(tyre.netCost);
 
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => AppLoader.hide());
+      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
       update();
     } catch (e) {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => AppLoader.hide());
+      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
       Get.snackbar("Error", e.toString());
     }
   }
-
   void setDropdownById({
     required int? id,
     required List<int> idList,

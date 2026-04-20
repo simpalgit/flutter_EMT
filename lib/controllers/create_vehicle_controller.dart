@@ -316,7 +316,6 @@ class VehicleController extends GetxController {
         tireSizeId:          tireSizeId.value,
         typeId:              typeId.value,
         vehicleNumber:       vehicleNumber.value,
-        // ✅ FIX: mileageType = int (1/2/3), toJson() will convert to string "1"/"2"/"3"
         mileageType:         trackingMethodValue,
         trackingMethod:      trackingMethodValue,
         removalTread:        double.parse(removalTread.value),
