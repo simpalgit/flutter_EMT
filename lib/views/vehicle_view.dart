@@ -54,14 +54,22 @@ class _VehicleViewState extends State<VehicleView> {
   int get parsedVehicleId =>
       int.tryParse(vehicle?.vehicleId.toString() ?? "0") ?? 0;
 
-  /// Readable label for mileage type
   String get _trackingLabel {
     switch (vehicle!.mileageType) {
-      case 1: return "Hours";
-      case 2: return "Distance";
-      case 3: return "Both";
+      case 1:  return "Hours";
+      case 2:  return "Distance";
+      case 3:  return "Both";
       default: return "-";
     }
+  }
+
+  // ✅ FIX: recommendedPressure ab String? hai — parse करके display karo
+  // API returns e.g. "32,45" → split by comma → show per axle
+  List<String> get _pressureValues {
+    final raw = vehicle?.recommendedPressure ?? "";
+    if (raw.isEmpty) return [];
+    // Agar comma hai toh split karo, warna single value
+    return raw.split(',').map((p) => p.trim()).toList();
   }
 
   @override
@@ -98,8 +106,7 @@ class _VehicleViewState extends State<VehicleView> {
             _row("Tracking Method", _trackingLabel),
 
             // ✅ Current Hours — only when Hours or Both
-            if (vehicle!.mileageType == 1 ||
-                vehicle!.mileageType == 3)
+            if (vehicle!.mileageType == 1 || vehicle!.mileageType == 3)
               _row(
                 "Current Hours",
                 vehicle!.currentHours != null
@@ -108,8 +115,7 @@ class _VehicleViewState extends State<VehicleView> {
               ),
 
             // ✅ Current KM — only when Distance or Both
-            if (vehicle!.mileageType == 2 ||
-                vehicle!.mileageType == 3)
+            if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
                 "Current KM",
                 vehicle!.currentMiles != null
@@ -127,8 +133,7 @@ class _VehicleViewState extends State<VehicleView> {
                   ? vehicle!.removalTread!.toStringAsFixed(0)
                   : '-',
             ),
-            _row("Vehicle Comments",
-                vehicle!.severityComments ?? "-"),
+            _row("Vehicle Comments", vehicle!.severityComments ?? "-"),
 
             const SizedBox(height: 20),
             const Text("Vehicle Diagram"),
@@ -147,21 +152,15 @@ class _VehicleViewState extends State<VehicleView> {
 
             const SizedBox(height: 20),
 
-            // ✅ Pressure rows — only shown when relevant
-            if (vehicle!.mileageType != 2)
-              _row(
-                "Recommended Pressure for Axel1",
-                vehicle!.recommendedPressure != null
-                    ? "${vehicle!.recommendedPressure!.toStringAsFixed(0)} PSI"
-                    : "-",
-              ),
-            if (vehicle!.mileageType != 2)
-              _row(
-                "Recommended Pressure for Axel2",
-                vehicle!.recommendedPressure != null
-                    ? "${vehicle!.recommendedPressure!.toStringAsFixed(0)} PSI"
-                    : "-",
-              ),
+            // ✅ FIX: Pressure rows — dynamically from comma string "32,45"
+            // Parse each axle pressure and display separately
+            if (_pressureValues.isNotEmpty)
+              ...List.generate(_pressureValues.length, (i) => _row(
+                "Recommended Pressure for Axle ${i + 1}",
+                "${_pressureValues[i]} PSI",
+              ))
+            else
+              _row("Recommended Pressure", "-"),
 
             const SizedBox(height: 100),
           ],

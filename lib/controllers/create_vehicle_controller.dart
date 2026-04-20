@@ -42,8 +42,8 @@ class VehicleController extends GetxController {
   RxString selectedTyreSize     = "".obs;
 
   /* ---------------- PRESSURE ---------------- */
-  RxInt axel1Pressure = 0.obs;
-  RxInt axel2Pressure = 0.obs;
+  // ✅ FIX: pressure per axle — stored as list matching axle count from config
+  RxList<int> axlePressures = <int>[0, 0].obs;
 
   /* ---------------- IDS ---------------- */
   RxInt manufacturerId = 0.obs;
@@ -167,6 +167,7 @@ class VehicleController extends GetxController {
     modelList.clear();
     _selectedConfigurationId = 0;
     _selectedAxleConfigName  = "";
+    _resetPressures();
     if (typeList.isEmpty) _showDialog('Type');
   }
 
@@ -185,6 +186,7 @@ class VehicleController extends GetxController {
         .toList();
     model.value = ''; modelId.value = 0;
     _selectedConfigurationId = 0; _selectedAxleConfigName = "";
+    _resetPressures();
     if (modelList.isEmpty) _showDialog('Model');
   }
 
@@ -214,6 +216,9 @@ class VehicleController extends GetxController {
     } else {
       _selectedAxleConfigName = "22";
     }
+    // ✅ FIX: Initialize pressure array to match number of axles in config
+    _resetPressures();
+    print("🔧 Axle config selected: $_selectedAxleConfigName → ${axlePressures.length} axles");
   }
 
   /* ---------------- TYRE SIZE ---------------- */
@@ -228,6 +233,7 @@ class VehicleController extends GetxController {
     tireSizeId.value = matched.first.tireSizeId;
   }
 
+  // ✅ FIX: trackingMethodValue returns integer (1/2/3) — correct
   int get trackingMethodValue {
     switch (trackingMethodText.value) {
       case 'Hours':    return 1;
@@ -251,58 +257,39 @@ class VehicleController extends GetxController {
         .fold(0, (sum, c) => sum + (int.tryParse(c) ?? 0));
   }
 
-  // ─── ✅ Wheel positions generator ────────────────────────────────────────
-  // axleConfig "22" → 1L,1R,2L,2R
-  // axleConfig "222" → 1L,1R,2L,2R,3L,3R
-  // axleConfig "24" → 1L,1R, 2LO,2LI,2RO,2RI
-  List<Map<String, dynamic>> _buildInstalledTires() {
-    final List<Map<String, dynamic>> tires = [];
-    final String config = axleConfigValue;
-
-    final double hrs = double.tryParse(currentHours.value) ?? 0.0;
-    final double kms = double.tryParse(currentKm.value) ?? 0.0;
-
-    int axleNumber = 1;
-    for (int i = 0; i < config.length; i++) {
-      final int tireCount = int.tryParse(config[i]) ?? 0;
-
-      if (tireCount == 4) {
-        // Dual tire each side: LO, LI, RI, RO
-        tires.add(_emptyTire("${axleNumber}LO", hrs, kms));
-        tires.add(_emptyTire("${axleNumber}LI", hrs, kms));
-        tires.add(_emptyTire("${axleNumber}RI", hrs, kms));
-        tires.add(_emptyTire("${axleNumber}RO", hrs, kms));
-      } else {
-        // Single tire each side: L, R (covers tireCount 1, 2, or default)
-        tires.add(_emptyTire("${axleNumber}L", hrs, kms));
-        tires.add(_emptyTire("${axleNumber}R", hrs, kms));
-      }
-      axleNumber++;
-    }
-
-    print("🔧 axleConfig: $config → ${tires.length} positions: "
-        "${tires.map((t) => t['wheelPosition']).join(', ')}");
-    return tires;
+  /* ──────────────────────────────────────────────────────────
+     ✅ FIX: recommendedPressure as COMMA STRING matching old app
+     Old app: pressure[0]+","+pressure[1]+... trimmed
+     e.g. axleConfig "22" → 2 axles → "32,45"
+     ────────────────────────────────────────────────────────── */
+  String get recommendedPressureString {
+    if (axlePressures.isEmpty) return "0,0";
+    return axlePressures.join(',');
   }
 
-  Map<String, dynamic> _emptyTire(
-      String wheelPosition, double hrs, double kms) {
-    return {
-      "tireId":            0,
-      "tireSerialNo":      "",
-      "wheelPosition":     wheelPosition,
-      "currentTreadDepth": 0.0,
-      "currentPressure":   0.0,
-      "currentHours":      hrs,
-      "currentMiles":      kms,
-      "outsideTread":      0.0,
-      "insideTread":       0.0,
-      "dispositionId":     0,
-      "casingConditionId": 0,
-      "wearConditionId":   0,
-      "percentageWorn":    0.0,
-      "originalTread":     0.0,
-    };
+  /* ──────────────────────────────────────────────────────────
+     Reset pressures to match axle count from config
+     axleConfig "22" → 2 axles → [0, 0]
+     axleConfig "222" → 3 axles → [0, 0, 0]
+     ────────────────────────────────────────────────────────── */
+  void _resetPressures() {
+    final config = axleConfigValue;
+    final int axleCount = config.replaceAll(RegExp(r'[^0-9]'), '').length;
+    axlePressures.value = List.filled(axleCount > 0 ? axleCount : 2, 0);
+  }
+
+  void incrementPressure(int axleIndex) {
+    if (axleIndex < axlePressures.length) {
+      axlePressures[axleIndex]++;
+      axlePressures.refresh();
+    }
+  }
+
+  void decrementPressure(int axleIndex) {
+    if (axleIndex < axlePressures.length && axlePressures[axleIndex] > 0) {
+      axlePressures[axleIndex]--;
+      axlePressures.refresh();
+    }
   }
 
   /* ---------------- SUBMIT ---------------- */
@@ -320,8 +307,6 @@ class VehicleController extends GetxController {
         parsedMiles = double.tryParse(currentKm.value) ?? 0;
       }
 
-      final List<Map<String, dynamic>> installedTires = [];
-
       final vehicle = VehicleModel(
         locationId:          int.parse(locId.toString()),
         manufacturerId:      manufacturerId.value,
@@ -331,7 +316,9 @@ class VehicleController extends GetxController {
         tireSizeId:          tireSizeId.value,
         typeId:              typeId.value,
         vehicleNumber:       vehicleNumber.value,
+        // ✅ FIX: mileageType = int (1/2/3), toJson() will convert to string "1"/"2"/"3"
         mileageType:         trackingMethodValue,
+        trackingMethod:      trackingMethodValue,
         removalTread:        double.parse(removalTread.value),
         manufacturer:        manufacturer.value,
         typeName:            type.value,
@@ -339,13 +326,14 @@ class VehicleController extends GetxController {
         hoursDate:           DateTime.now(),
         vehjsonFootprint:    '{}',
         tireSize:            tyreSize.value,
+        // ✅ FIX: axleConfig = actual string e.g. "22", NOT empty ""
         axleConfig:          axleConfigValue,
+        axleConfigId:        axleConfigIdValue,
         areaOfOperation:     '',
         modifications:       '',
         imagesLocation:      '',
-        installedTireCount:  installedTyreCount,
-        installedTires:      installedTires,
-        axleConfigId:        axleConfigIdValue,
+        installedTireCount:  0,
+        installedTires:      [],
         currentMiles:        parsedMiles,
         currentHours:        double.tryParse(currentHours.value) ?? 0,
         averageLoadingReqId: 0,
@@ -354,16 +342,17 @@ class VehicleController extends GetxController {
         speed:               '',
         cutting:             '',
         cuttingId:           0,
-        trackingMethod:      trackingMethodValue,
         severityComments:    comments.value,
-        recommendedPressure:
-        ((axel1Pressure.value + axel2Pressure.value) / 2).toDouble(),
+        // ✅ FIX: recommendedPressure = comma string e.g. "32,45" matching old app
+        recommendedPressure: recommendedPressureString,
         createdBy:           parentAccountId,
         createdDate:         DateTime.now(),
         updatedBy:           parentAccountId,
         updatedDate:         DateTime.now(),
         lastUpdatedDate:     DateTime.now(),
       );
+
+      print("📤 VEHICLE PAYLOAD: ${vehicle.toJson()}");
 
       int? vehicleId = await _vehicleService.createVehicle(vehicle);
 
@@ -405,6 +394,7 @@ class VehicleController extends GetxController {
       isSubmitting.value = false;
     }
   }
+
   /* ---------------- VALIDATION ---------------- */
   bool _validateForm() {
     _clearErrors();
@@ -430,7 +420,6 @@ class VehicleController extends GetxController {
       isValid = false;
     }
 
-    // ✅ Validate Hours only when Hours or Both
     if (trackingMethodValue == 1 || trackingMethodValue == 3) {
       if (currentHours.value.trim().isEmpty) {
         currentHoursError.value = "Current hours is required.";
@@ -444,7 +433,6 @@ class VehicleController extends GetxController {
       }
     }
 
-    // ✅ Validate KM only when Distance or Both
     if (trackingMethodValue == 2 || trackingMethodValue == 3) {
       if (currentKm.value.trim().isEmpty) {
         currentKmError.value = "Current KM is required.";
@@ -527,8 +515,7 @@ class VehicleController extends GetxController {
     tireSizeId.value     = 0;
     _selectedConfigurationId = 0;
     _selectedAxleConfigName  = "";
-    axel1Pressure.value  = 32;
-    axel2Pressure.value  = 32;
+    axlePressures.value  = [0, 0];
     currentHoursCtrl.clear();
     currentKmCtrl.clear();
   }

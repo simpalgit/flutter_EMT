@@ -450,8 +450,12 @@ class CreateVehicleView extends StatelessWidget {
                 const SizedBox(height: 20),
                 AxleTyreLayout(),
                 const SizedBox(height: 8),
-                _pressureRow(context, "Axel 1", vc.axel1Pressure),
-                _pressureRow(context, "Axel 2", vc.axel2Pressure),
+                // ✅ FIX: Dynamic pressure rows matching axle config (e.g. "22" = 2 axles, "222" = 3)
+                Obx(() => Column(
+                  children: List.generate(vc.axlePressures.length, (i) =>
+                      _pressureRowDynamic(context, "Axle \${i + 1}", i, vc),
+                  ),
+                )),
               ],
             );
           }),
@@ -568,8 +572,9 @@ class CreateVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _pressureRow(
-      BuildContext context, String axleLabel, RxInt pressure) {
+  // ✅ FIX: Dynamic pressure row using index into axlePressures list
+  Widget _pressureRowDynamic(
+      BuildContext context, String axleLabel, int index, vc) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -579,18 +584,18 @@ class CreateVehicleView extends StatelessWidget {
         Row(
           children: [
             _pressureBtn(context, Icons.remove,
-                    () { if (pressure.value > 0) pressure.value--; }),
-            Obx(() => Container(
+                    () => vc.decrementPressure(index)),
+            Container(
               width: MediaQuery.of(context).size.width * 0.3,
               color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text("${pressure.value} PSI",
+                child: Text("\${vc.axlePressures[index]} PSI",
                     style:
                     const TextStyle(fontWeight: FontWeight.bold)),
               ),
-            )),
-            _pressureBtn(context, Icons.add, () => pressure.value++),
+            ),
+            _pressureBtn(context, Icons.add, () => vc.incrementPressure(index)),
           ],
         ),
       ],
@@ -642,7 +647,7 @@ class CreateVehicleView extends StatelessWidget {
                 Container(width: 1, color: Colors.grey.shade300),
                 Expanded(
                     child: InkWell(
-                          onTap: () {
+                        onTap: () {
                           vc.clearTrackingMethodError();
                           Get.back();
                         },
