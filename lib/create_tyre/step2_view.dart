@@ -347,6 +347,7 @@ class _Step2ViewState extends State<Step2View> {
         controller: controller,
         readOnly: true,
         validator: validator,
+        autovalidateMode: AutovalidateMode.onUserInteraction, // ✅ ADD THIS
         decoration: _dec(hint: hintText, prefix: const Icon(Icons.search)),
         onTap: () => _showPickerDialog(
           context: context,
@@ -362,7 +363,6 @@ class _Step2ViewState extends State<Step2View> {
       ),
     );
   }
-
   void _showPickerDialog({
     required BuildContext context,
     required String hintText,
@@ -423,6 +423,7 @@ class _Step2ViewState extends State<Step2View> {
                           trailing: isSelected
                               ? const Icon(Icons.check, color: Colors.red)
                               : null,
+                          // ✅ Sirf selection update karo, dialog band mat karo
                           onTap: () => ss(() {
                             tempName = item;
                             int origIdx = displayList.indexOf(item);
@@ -456,13 +457,17 @@ class _Step2ViewState extends State<Step2View> {
                         Container(width: 1, color: Colors.grey),
                         Expanded(
                           child: InkWell(
+                            // ✅ OK pe value save karo aur validation clear karo
                             onTap: () {
                               if (tempName != null && tempId != null) {
-                                controller.text = tempName!;
-                                selectedId.value = tempId!;
-                                onChanged?.call(tempId!, tempName!);
+                                controller.text = tempName ?? '';
+                                selectedId.value = tempId ?? 0;
+                                onChanged?.call(tempId ?? 0, tempName ?? '');
                               }
                               Navigator.pop(ctx);
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                c.formKey.currentState?.validate();
+                              });
                             },
                             child: const Center(
                               child: Text(
@@ -487,7 +492,6 @@ class _Step2ViewState extends State<Step2View> {
       },
     );
   }
-
   Widget _label(String text, {bool required = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 4, top: 10),
     child: Row(

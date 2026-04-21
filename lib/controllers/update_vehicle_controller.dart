@@ -51,7 +51,6 @@ class UpdateVehicleController extends GetxController {
 
   /* ── PRESSURE — dynamic per axle ── */
   RxInt vehicleId = 0.obs;
-  // ✅ FIX: axlePressures list — dynamically sized from loaded vehicle axleConfig
   RxList<int> axlePressures = <int>[0, 0].obs;
 
   /* ── IDS ── */
@@ -106,10 +105,16 @@ class UpdateVehicleController extends GetxController {
 
   int get axleConfigIdValue => _loadedAxleConfigId > 0 ? _loadedAxleConfigId : 1;
 
-  // ✅ FIX: recommendedPressure as comma string — same as Create & Postman <string>
   String get recommendedPressureString {
     if (axlePressures.isEmpty) return "0,0";
     return axlePressures.join(',');
+  }
+
+  /* ── HELPER: Remove trailing .0 from double values ── */
+  String _cleanDecimal(dynamic value) {
+    if (value == null) return '0';
+    final d = double.tryParse(value.toString()) ?? 0;
+    return d % 1 == 0 ? d.toInt().toString() : d.toString();
   }
 
   @override
@@ -150,16 +155,17 @@ class UpdateVehicleController extends GetxController {
     vehicleNumberCtrl.text = vehicleNumber.value;
     trackingMethodText.value = _trackingTextFromValue(vehicle.mileageType);
 
-    removalTread.value    = vehicle.removalTread?.toString() ?? '';
+    removalTread.value    = _cleanDecimal(vehicle.removalTread);
     removalTreadCtrl.text = removalTread.value;
 
     comments.value    = vehicle.severityComments ?? '';
     commentsCtrl.text = comments.value;
 
-    currentHours.value    = vehicle.currentHours?.toString() ?? '0';
+    // ✅ FIX: Use _cleanDecimal to strip trailing .0
+    currentHours.value    = _cleanDecimal(vehicle.currentHours);
     currentHoursCtrl.text = currentHours.value;
 
-    currentKm.value    = vehicle.currentMiles?.toString() ?? '0';
+    currentKm.value    = _cleanDecimal(vehicle.currentMiles);
     currentKmCtrl.text = currentKm.value;
 
     manufacturerId.value = vehicle.manufacturerId ?? 0;
@@ -182,12 +188,9 @@ class UpdateVehicleController extends GetxController {
         .map((e) => e.typeName)
         .toList();
 
-    // ✅ FIX: Store loaded axleConfig to send back correctly on update
     _loadedAxleConfig   = vehicle.axleConfig ?? "22";
     _loadedAxleConfigId = vehicle.axleConfigId ?? 0;
 
-    // ✅ FIX: Parse existing recommendedPressure string "32,45" → list [32, 45]
-    // API returns it as string, we split and populate pressure rows
     final String recPressureStr = vehicle.recommendedPressure ?? "";
     if (recPressureStr.isNotEmpty && recPressureStr.contains(',')) {
       final parts = recPressureStr.split(',');
@@ -195,7 +198,6 @@ class UpdateVehicleController extends GetxController {
           .map((p) => int.tryParse(p.trim()) ?? 0)
           .toList();
     } else {
-      // Fallback: set pressures based on axle count from config
       final int axleCountFromConfig = _loadedAxleConfig
           .replaceAll(RegExp(r'[^0-9]'), '')
           .length;
@@ -364,7 +366,6 @@ class UpdateVehicleController extends GetxController {
       hoursDate:           DateTime.now(),
       vehjsonFootprint:    '{}',
       tireSize:            tyreSize.value,
-      // ✅ FIX: send back the original loaded axleConfig, not a computed one
       axleConfig:          axleConfigValue,
       axleConfigId:        axleConfigIdValue,
       areaOfOperation:     '',
@@ -380,7 +381,6 @@ class UpdateVehicleController extends GetxController {
       cutting:             '',
       cuttingId:           0,
       severityComments:    comments.value,
-      // ✅ FIX: recommendedPressure as comma string "32,45" — NOT a double
       recommendedPressure: recommendedPressureString,
       createdBy:           parentAccountId,
       createdDate:         DateTime.now(),
@@ -410,7 +410,7 @@ class UpdateVehicleController extends GetxController {
       resetForm();
       Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);
     } catch (e) {
-      print("❌ Update error: \$e");
+      print("❌ Update error: $e");
       Get.snackbar('Error', 'Something went wrong. Please try again.');
     } finally {
       isSubmitting.value = false;
