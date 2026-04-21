@@ -30,12 +30,10 @@ class VehicleInspeController extends GetxController {
   RxBool showHourWarning = true.obs;
   RxBool isUploadingImages = false.obs;
 
-  // ✅ Server se fetch ki gayi image URLs
   RxList<String> serverImages = <String>[].obs;
 
   Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
 
-  // ✅ uploadedImages — yeh kabhi auto-clear nahi hoga
   RxList<File> uploadedImages = <File>[].obs;
   final ImagePicker _picker   = ImagePicker();
 
@@ -263,14 +261,14 @@ class VehicleInspeController extends GetxController {
       }
 
       if (allSuccess) {
-        // ✅ Submit ke baad images clear karo — successfully upload ho gayi
+        await _fetchServerImages();
         uploadedImages.clear();
         Get.toNamed(AppPages.HOME);
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
           backgroundColor: Colors.green,
-          colorText:       Colors.white,
-          snackPosition:   SnackPosition.TOP,
+          colorText: Colors.white,
+          snackPosition: SnackPosition.TOP,
         );
       } else {
         Get.snackbar(

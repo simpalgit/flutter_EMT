@@ -69,6 +69,13 @@ class InstallTyreController extends GetxController {
     return v;
   }
 
+  String clean(dynamic val) {
+    if (val == null) return '';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -77,11 +84,12 @@ class InstallTyreController extends GetxController {
     final args = Get.arguments ?? {};
     print('📦 InstallTyre args => $args');
 
-    final int    vehicleId = args['vehicleId']     ?? 0;
-    final String vNumber   = args['vehicleNumber'] ?? '';
-    final String wheelPos  = args['wheelPosition'] ?? '';
-    final int    tireId    = args['tireId']        ?? 0;
-    final String serialNo  = args['serialNo']      ?? '';
+    final int    vehicleId      = args['vehicleId']      ?? 0;
+    final String vNumber        = args['vehicleNumber']  ?? '';
+    final String wheelPos       = args['wheelPosition']  ?? '';
+    final int    tireId         = args['tireId']         ?? 0;
+    final String serialNo       = args['serialNo']       ?? '';
+    final String inspectionDate = args['inspectionDate'] ?? ''; // ✅
 
     vehicleNumber.value = vNumber;
 
@@ -93,10 +101,25 @@ class InstallTyreController extends GetxController {
       m.currentTreadDepth = 0.0;
     });
 
+    // ✅ Args se date set karo — API aane se pehle bhi dikhega
+    if (inspectionDate.isNotEmpty) {
+      try {
+        final parsed = DateTime.parse(inspectionDate);
+        final day   = parsed.day.toString().padLeft(2, '0');
+        final month = parsed.month.toString().padLeft(2, '0');
+        final year  = parsed.year.toString();
+        lastInspectionDateStr.value = '$day/$month/$year';
+      } catch (_) {
+        lastInspectionDateStr.value = 'No Record';
+      }
+    } else {
+      lastInspectionDateStr.value = 'No Record';
+    }
+
     loadMasterData();
 
     if (tireId > 0) {
-      _loadTyreFromApi(tireId);
+      _loadTyreFromApi(tireId); // ✅ API se aur accurate date mile toh overwrite
     }
   }
 
@@ -128,7 +151,7 @@ class InstallTyreController extends GetxController {
       tyreList..clear()..addAll(tyres);
 
       if (tyreList.isNotEmpty) {
-        final t  = tyreList.first;
+        final t = tyreList.first;
         safeOriginalTread = _sanitizeOriginal(t.originalTread);
         safeRemoveAt      = _sanitizeRemoveAt(t.removeAt);
 
@@ -138,19 +161,20 @@ class InstallTyreController extends GetxController {
         final av = double.parse(((o + i) / 2).toStringAsFixed(2));
         avgTread.value = av;
 
+        if (t.inspectionDate != null) {
+          lastInspectionDateStr.value =
+              DateFormat('dd/MM/yyyy').format(t.inspectionDate!);
+          print('✅ Date from API: ${lastInspectionDateStr.value}');
+        }
+
         model.update((m) {
           m!.outsideTread     = o;
           m.insideTread       = i;
           m.currentTreadDepth = av;
           m.currentPressure   = p;
-          if (m.inspectionDate != null) {
-            lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(m.inspectionDate!);
-          } else {
-            lastInspectionDateStr.value = "No Record";
-          }
         });
 
-        print('✅ API data loaded: serial=${t.tireSerialNo} | outside=$o | inside=$i | pressure=$p');
+        print('✅ Loaded: serial=${t.tireSerialNo} | outside=$o | inside=$i | pressure=$p');
       }
     } catch (e) {
       print('⚠️ API load failed: $e');
@@ -158,7 +182,6 @@ class InstallTyreController extends GetxController {
       isInitialLoading.value = false;
     }
   }
-
   Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
@@ -264,9 +287,6 @@ class InstallTyreController extends GetxController {
       final int locationId      = int.tryParse(locationIdStr ?? '0') ?? 0;
       final int parentAccountId = int.tryParse(parentAccountIdStr ?? '0') ?? 0;
 
-      // ✅ FIX: Vehicle ke lastRecordedHours/Miles use karo — tire ki nahi
-      // Tire ki currentHours kaafi zyada hoti hai (e.g. 2000) jab ki
-      // vehicle ki hours sirf 3 hoti hai — isse API 500 deta hai
       double vehicleHours = 0.0;
       double vehicleMiles = 0.0;
       try {
@@ -289,9 +309,9 @@ class InstallTyreController extends GetxController {
         'wheelPosition':     wheelPos,
         'tireId':            m.tireId!,
         'inspectionId':      0,
-        'currentHours':      vehicleHours,   // ✅ Vehicle ke hours (3.0)
+        'currentHours':      vehicleHours,
         'currentTreadDepth': middle,
-        'currentMiles':      vehicleMiles,   // ✅ Vehicle ke miles/km
+        'currentMiles':      vehicleMiles,
         'tireSerialNo':      tireSerialNo,
         'vehicleId':         m.vehicleId ?? 0,
         'locationId':        locationId,

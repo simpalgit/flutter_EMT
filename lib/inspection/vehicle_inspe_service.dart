@@ -90,6 +90,7 @@ class VehicleInspeService {
   }
 
   /// ✅ Fetch uploaded images list for a vehicle
+  /// ✅ Fetch uploaded images list for a vehicle — ALL formats handled
   Future<List<String>> fetchInspectionImages(String vehicleId) async {
     try {
       final headers = await SecureStorage.authHeaders();
@@ -97,20 +98,23 @@ class VehicleInspeService {
         "${ApiConstants.baseUrl}/api/Inspection/ListImages?vehicleId=$vehicleId",
       );
 
-      print("🖼️ LIST IMAGES URL => $url");
       final response = await http.get(url, headers: headers);
       print("🖼️ LIST IMAGES STATUS => ${response.statusCode}");
       print("🖼️ LIST IMAGES BODY => ${response.body}");
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        // API list of URLs return kare toh
-        if (data is List) {
-          return data.map((e) => e.toString()).toList();
-        }
-        // Ya model ke andar ho
-        if (data['images'] is List) {
-          return (data['images'] as List).map((e) => e.toString()).toList();
+
+        // ✅ API "message" key mein comma-separated URLs deta hai
+        if (data is Map && data['message'] is String) {
+          final messageStr = data['message'] as String;
+          if (messageStr.trim().isEmpty) return [];
+
+          return messageStr
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.startsWith('http'))
+              .toList();
         }
       }
       return [];
@@ -118,9 +122,7 @@ class VehicleInspeService {
       print("❌ fetchInspectionImages Exception: $e");
       return [];
     }
-  }
-
-  /// ✅ Remove Tires for Rotation
+  }  /// ✅ Remove Tires for Rotation
   Future<bool> removeTiresForRotation({
     required List<Map<String, dynamic>> tiresData,
   }) async {

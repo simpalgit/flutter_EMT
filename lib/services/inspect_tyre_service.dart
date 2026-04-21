@@ -158,12 +158,20 @@ class InspectTyreService {
   // =========================================================
   // 🔹 GET : List Tire Images
   // =========================================================
-  Future<List<String>> fetchTireImages(int tireId) async {
+  Future<List<String>> fetchTireImages(int tireId, {int? vehicleId}) async {
     try {
       final cookie = await SecureStorage.getCookie();
-      if (cookie == null || cookie.isEmpty) throw Exception("Authentication cookie missing");
+      if (cookie == null || cookie.isEmpty) return [];
 
-      final url = Uri.parse('$baseUrl/api/Tire/ListImages?tireId=$tireId');
+      // ✅ Tire/ListImages exist nahi — Inspection/ListImages use karo vehicleId se
+      if (vehicleId == null || vehicleId <= 0) {
+        print("⚠️ vehicleId nahi mila, images skip");
+        return [];
+      }
+
+      final url = Uri.parse(
+        'https://emtrackotrapi-staging.azurewebsites.net/api/Inspection/ListImages?vehicleId=$vehicleId',
+      );
       print("🖼️ TIRE LIST IMAGES URL => $url");
 
       final response = await http.get(
@@ -172,28 +180,17 @@ class InspectTyreService {
       );
 
       print("🖼️ LIST STATUS => ${response.statusCode}");
-      print("🖼️ LIST BODY => ${response.body}");
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-
-        // Possible formats — sab handle karo
-        if (data is List) {
-          return data.map((e) => e.toString()).toList();
-        }
-        if (data is Map) {
-          // { "model": [...] }
-          if (data['model'] is List) {
-            return (data['model'] as List).map((e) => e.toString()).toList();
-          }
-          // { "images": [...] }
-          if (data['images'] is List) {
-            return (data['images'] as List).map((e) => e.toString()).toList();
-          }
-          // { "didError": false, "model": "url" } — single string
-          if (data['model'] is String && (data['model'] as String).isNotEmpty) {
-            return [data['model'] as String];
-          }
+        if (data is Map && data['message'] is String) {
+          final msg = (data['message'] as String).trim();
+          if (msg.isEmpty) return [];
+          return msg
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.startsWith('http'))
+              .toList();
         }
       }
       return [];

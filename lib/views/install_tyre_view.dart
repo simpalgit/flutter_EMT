@@ -9,8 +9,16 @@ class InstallTyreView extends StatelessWidget {
   InstallTyreView({super.key});
 
   final controller = Get.find<InstallTyreController>();
-
   final selectedCtrl = Get.put(SelectedAccountController());
+
+  // ✅ .0 hatao helper
+  String _clean(dynamic val) {
+    if (val == null) return '';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -23,7 +31,6 @@ class InstallTyreView extends StatelessWidget {
         ),
         leading: const BackButton(color: Colors.white),
       ),
-
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -36,7 +43,7 @@ class InstallTyreView extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 🔹 INFO CARD (Screenshot 3)
+                // 🔹 INFO CARD
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -46,42 +53,41 @@ class InstallTyreView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         "Selected Parent Account and Location:",
                         style: TextStyle(fontSize: 12),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
                         "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                         ),
                       ),
-                      Divider(),
-                      Text("Vehicle ID:"),
+                      const Divider(),
+                      const Text("Vehicle ID:"),
                       Text(
                         "${controller.vehicleNumber}",
-                        //  "#${m.vehicleId}",
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      Divider(),
-                      Text(
+                      const Divider(),
+                      const Text(
                         "Tire Serial Number",
                         style: TextStyle(fontSize: 12),
                       ),
                       Text(
                         "${tyreData?.tireSerialNo}",
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      Divider(),
-                      Text("Wheel Position:", style: TextStyle(fontSize: 12)),
+                      const Divider(),
+                      const Text("Wheel Position:", style: TextStyle(fontSize: 12)),
                       Text(
                         "${m.wheelPosition}",
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      Divider(),
-                      Text("Last Inspection:", style: TextStyle(fontSize: 12)),
+                      const Divider(),
+                      const Text("Last Inspection:", style: TextStyle(fontSize: 12)),
                       Obx(() => Text(
                         controller.lastInspectionDateStr.value,
                         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -90,29 +96,30 @@ class InstallTyreView extends StatelessWidget {
                   ),
                 ),
 
+
                 const SizedBox(height: 20),
 
-                // 🔹 Outside Tread Depth
+                // 🔹 Outside Tread Depth — ✅ _clean() use kiya
                 _counter32(
                   title: "Outside Tread Depth",
-                  value: "${m.outsideTread} /32nds",
+                  value: "${_clean(m.outsideTread)} /32nds",
                   onMinus: controller.decOutside,
                   onPlus: controller.incOutside,
                 ),
 
                 const SizedBox(height: 16),
 
-                // 🔹 Inside Tread Depth
+                // 🔹 Inside Tread Depth — ✅ _clean() use kiya
                 _counter32(
                   title: "Inside Tread Depth",
-                  value: "${m.insideTread} /32nds",
+                  value: "${_clean(m.insideTread)} /32nds",
                   onMinus: controller.decInside,
                   onPlus: controller.incInside,
                 ),
 
                 const SizedBox(height: 16),
 
-                // 🔹 Average Tread (Readonly)
+                // 🔹 Average Tread (Readonly) — ✅ _clean() use kiya
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -128,22 +135,25 @@ class InstallTyreView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        m.currentTreadDepth.toString(),
+                        _clean(m.currentTreadDepth),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
                 ),
 
-                SizedBox(height: 11),
+                const SizedBox(height: 11),
+
+                // 🔹 Air Pressure — ✅ _clean() use kiya
                 _counter(
                   "Air Pressure",
-                  "${m.currentPressure} PSI",
+                  "${_clean(m.currentPressure)} PSI",
                   controller.decAir,
                   controller.incAir,
                 ),
 
                 const SizedBox(height: 16),
+
                 searchDropdownDialog(
                   hintText: "Wear Condition",
                   controller: controller.wearConditionsId,
@@ -153,7 +163,7 @@ class InstallTyreView extends StatelessWidget {
                   context: context,
                 ),
                 searchDropdownDialog(
-                  hintText: "Casing Candition",
+                  hintText: "Casing Condition",
                   controller: controller.casingConditionsId,
                   nameList: controller.casingConditionList,
                   idList: controller.casingConditionIdList,
@@ -161,11 +171,6 @@ class InstallTyreView extends StatelessWidget {
                   context: context,
                 ),
 
-                // _dropdown("Wear Condition", m.wearConditionId.toString()),
-
-                // const SizedBox(height: 12),
-
-                //_dropdown("Casing Condition", m.casingConditionId.toString()),
                 const SizedBox(height: 12),
 
                 _textBox(
@@ -193,22 +198,7 @@ class InstallTyreView extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 16),
-
-                // Wrap(
-                //   spacing: 8,
-                //   children: m.images
-                //       .map(
-                //         (e) => Image.file(
-                //           File(e),
-                //           width: 70,
-                //           height: 70,
-                //           fit: BoxFit.cover,
-                //         ),
-                //       )
-                //       .toList(),
-                // ),
                 const SizedBox(height: 12),
-
                 const SizedBox(height: 25),
 
                 Padding(
@@ -238,13 +228,11 @@ class InstallTyreView extends StatelessWidget {
                         onPressed: () {
                           AppDialog.showConfirmDialog(
                             title: "Cancel Request",
-
                             message:
-                                "Are you sure you want to cancel? You will\n lose unsaved data.",
+                            "Are you sure you want to cancel? You will\n lose unsaved data.",
                             okText: "Yes",
                             onOk: () {
                               Get.back(closeOverlays: true);
-
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 Get.offAllNamed(AppPages.HOME);
                               });
@@ -310,7 +298,6 @@ class InstallTyreView extends StatelessWidget {
                     ),
                     body: Column(
                       children: [
-                        /// 🔍 SEARCH
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: TextField(
@@ -325,61 +312,50 @@ class InstallTyreView extends StatelessWidget {
                                 filteredList = nameList
                                     .where(
                                       (item) => item.toLowerCase().contains(
-                                        value.toLowerCase(),
-                                      ),
-                                    )
+                                    value.toLowerCase(),
+                                  ),
+                                )
                                     .toList();
                               });
                             },
                           ),
                         ),
-
-                        /// 📜 LIST
                         Expanded(
                           child: filteredList.isEmpty
                               ? const Center(child: Text("No data found"))
                               : ListView.builder(
-                                  itemCount: filteredList.length,
-                                  itemBuilder: (context, index) {
-                                    final item = filteredList[index];
-                                    final originalIndex = nameList.indexOf(
-                                      item,
-                                    );
+                            itemCount: filteredList.length,
+                            itemBuilder: (context, index) {
+                              final item = filteredList[index];
+                              final originalIndex = nameList.indexOf(item);
+                              final isSelected = tempSelectedName == item;
 
-                                    final isSelected = tempSelectedName == item;
-
-                                    return ListTile(
-                                      title: Text(
-                                        item,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          color: isSelected
-                                              ? Colors.red
-                                              : Colors.black,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.normal,
-                                        ),
-                                      ),
-                                      trailing: isSelected
-                                          ? const Icon(
-                                              Icons.check,
-                                              color: Colors.red,
-                                            )
-                                          : null,
-                                      onTap: () {
-                                        setState(() {
-                                          tempSelectedName = item;
-                                          tempSelectedId =
-                                              idList[originalIndex];
-                                        });
-                                      },
-                                    );
-                                  },
+                              return ListTile(
+                                title: Text(
+                                  item,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: isSelected
+                                        ? Colors.red
+                                        : Colors.black,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
                                 ),
+                                trailing: isSelected
+                                    ? const Icon(Icons.check, color: Colors.red)
+                                    : null,
+                                onTap: () {
+                                  setState(() {
+                                    tempSelectedName = item;
+                                    tempSelectedId = idList[originalIndex];
+                                  });
+                                },
+                              );
+                            },
+                          ),
                         ),
-
-                        /// 🔘 BOTTOM BUTTONS
                         Container(
                           height: 60,
                           decoration: const BoxDecoration(
@@ -387,25 +363,18 @@ class InstallTyreView extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              /// ❌ CANCEL
                               Expanded(
                                 child: InkWell(
                                   onTap: () => Navigator.pop(context),
                                   child: const Center(
                                     child: Text(
                                       "Cancel",
-                                      style: TextStyle(
-                                        color: Colors.red,
-                                        fontSize: 16,
-                                      ),
+                                      style: TextStyle(color: Colors.red, fontSize: 16),
                                     ),
                                   ),
                                 ),
                               ),
-
                               Container(width: 0.5, color: Colors.grey),
-
-                              /// ✅ OK
                               Expanded(
                                 child: InkWell(
                                   onTap: () {
@@ -443,13 +412,12 @@ class InstallTyreView extends StatelessWidget {
     );
   }
 
-  // 🔹 Widgets
   Widget _counter(
-    String title,
-    String value,
-    VoidCallback minus,
-    VoidCallback plus,
-  ) {
+      String title,
+      String value,
+      VoidCallback minus,
+      VoidCallback plus,
+      ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -462,9 +430,7 @@ class InstallTyreView extends StatelessWidget {
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                ),
+                decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
                 child: Text(value),
               ),
             ),
@@ -493,9 +459,7 @@ class InstallTyreView extends StatelessWidget {
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                ),
+                decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
                 child: Text(value),
               ),
             ),
@@ -522,36 +486,12 @@ class InstallTyreView extends StatelessWidget {
     );
   }
 
-  Widget _dropdown(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: const [
-              Icon(Icons.search, size: 18),
-              SizedBox(width: 8),
-              Text("CLEAN"),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _textBox(
-    String label,
-    TextEditingController controller, {
-    bool enabled = true,
-    Function(String)? onChanged,
-  }) {
+      String label,
+      TextEditingController controller, {
+        bool enabled = true,
+        Function(String)? onChanged,
+      }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -568,26 +508,3 @@ class InstallTyreView extends StatelessWidget {
     );
   }
 }
-
-//   Widget _textBox(
-//     String label,
-//     String value, {
-//     bool enabled = true,
-//     Function(String)? onChanged,
-//   }) {
-//     return Column(
-//       crossAxisAlignment: CrossAxisAlignment.start,
-//       children: [
-//         Text(label),
-//         const SizedBox(height: 6),
-//         TextField(
-//           enabled: enabled,
-//           controller: TextEditingController(text: value),
-//           maxLines: 3,
-//           onChanged: onChanged,
-//           decoration: const InputDecoration(border: OutlineInputBorder()),
-//         ),
-//       ],
-//     );
-//   }
-// }

@@ -1,13 +1,9 @@
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
-import 'package:emtrack/views/inspect_tyre_view.dart';
-import 'package:emtrack/views/search_install_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'dart:math';
 
 class VehicleDiagramForView extends StatefulWidget {
   final RxList<InstalledTire> tires;
-
   final int vehicleId;
   final String axleConfig;
 
@@ -72,18 +68,13 @@ class VehicleDiagramForView extends StatefulWidget {
 }
 
 class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
-  String generateRandomSerial() {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    final rand = Random();
 
-    String letters = List.generate(
-      3,
-          (index) => chars[rand.nextInt(chars.length)],
-    ).join();
-
-    String numbers = rand.nextInt(9999).toString().padLeft(4, '0');
-
-    return "$letters$numbers"; // Example: ABC4821
+  // ✅ .0 hatao helper
+  String _clean(dynamic val) {
+    if (val == null) return '';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
   @override
@@ -91,49 +82,69 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
     return Obx(() {
       final tires = widget.tires;
 
-      // Fixed 2 axle system
       InstalledTire? findTire(String position) {
         return tires.firstWhereOrNull((t) => t.wheelPosition == position);
       }
 
-      // axleConfig ke digits count karo — "22" = 1 axle, "222" = 2 axles
-      final int axleCount = widget.axleConfig
+      final List<int> axleDigits = widget.axleConfig
           .split('')
           .where((c) => RegExp(r'[0-9]').hasMatch(c))
-          .length
-          .clamp(1, 6);
+          .map((c) => int.tryParse(c) ?? 2)
+          .toList();
 
-      final double axleLineHeight = (axleCount * 250) + ((axleCount - 1) * 48).toDouble();
+      final int axleCount = axleDigits.length.clamp(1, 6);
+
+      // Dynamic vertical bar height
+      double totalBarHeight = 0;
+      for (int i = 0; i < axleCount; i++) {
+        final double rowH = axleDigits[i] == 4 ? 230.0 : 250.0;
+        if (axleCount == 1) {
+          totalBarHeight = 0;
+        } else if (i == 0) {
+          totalBarHeight += rowH / 2;
+        } else if (i == axleCount - 1) {
+          totalBarHeight += rowH / 2;
+        } else {
+          totalBarHeight += rowH;
+        }
+        if (i < axleCount - 1) totalBarHeight += 48;
+      }
+
+      final double firstRowH  = axleDigits[0] == 4 ? 230.0 : 250.0;
+      final double barTopOffset = 15.0 + (firstRowH / 2) - 5;
 
       return Stack(
         children: [
-          /// CENTER VERTICAL AXLE LINE — dynamic height
-          Padding(
-            padding: const EdgeInsets.only(top: 110.0),
-            child: Align(
-              alignment: Alignment.center,
-              child: Container(
-                width: 10,
-                height: axleLineHeight,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade600,
-                  borderRadius: BorderRadius.circular(4),
+          // ── Vertical center bar ──
+          if (axleCount > 1)
+            Positioned(
+              top: barTopOffset,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  width: 10,
+                  height: totalBarHeight,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade600,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
             ),
-          ),
 
-          /// AXLES — dynamically generated from axleConfig
+          // ── Axle rows ──
           Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 24),
-              for (int i = 1; i <= axleCount; i++) ...[
-                _axleRow(
-                  axleNo: "$i",
-                  left:  findTire("${i}L"),
-                  right: findTire("${i}R"),
+              const SizedBox(height: 15),
+              for (int i = 0; i < axleCount; i++) ...[
+                _buildAxleRow(
+                  axleNo:    "${i + 1}",
+                  tireCount: axleDigits[i],
+                  findTire:  findTire,
                 ),
-                if (i < axleCount) const SizedBox(height: 48),
+                if (i < axleCount - 1) const SizedBox(height: 48),
               ],
             ],
           ),
@@ -142,54 +153,48 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
     });
   }
 
-  Widget _axleRow({
+  Widget _buildAxleRow({
     required String axleNo,
-    InstalledTire? left,
-    InstalledTire? right,
+    required int tireCount,
+    required InstalledTire? Function(String) findTire,
   }) {
+    if (tireCount == 4) {
+      return _dualAxleRow(axleNo: axleNo, findTire: findTire);
+    } else {
+      return _singleAxleRow(axleNo: axleNo, findTire: findTire);
+    }
+  }
+
+  // ── Single axle ──────────────────────────────────────────────────────────
+  Widget _singleAxleRow({
+    required String axleNo,
+    required InstalledTire? Function(String) findTire,
+  }) {
+    final left  = findTire("${axleNo}L");
+    final right = findTire("${axleNo}R");
+
     return SizedBox(
       height: 250,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.center,
-              child: Container(
-                width: MediaQuery.of(context).size.width * 0.5,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade600,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+          Center(
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.5,
+              height: 10,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade600,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              left != null
-                  ? _tyre(left)
-                  : _emptyTyreBox(axleNo: axleNo, side: 'L'),
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.grey.shade800,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  axleNo,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              right != null
-                  ? _tyre(right)
-                  : _emptyTyreBox(axleNo: axleNo, side: 'R'),
+              left  != null ? _tyre(left)  : _emptyTyreBox(axleNo: axleNo, side: 'L'),
+              _axleCircle(axleNo),
+              right != null ? _tyre(right) : _emptyTyreBox(axleNo: axleNo, side: 'R'),
             ],
           ),
         ],
@@ -197,121 +202,242 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
     );
   }
 
-  /// Placeholder box for empty tire positions
-  Widget _emptyTyreBox({required String axleNo, required String side}) {
-    return InkWell(
-      /*  onTap: () async {
-        Get.to(
-          () => SearchInstallView(),
-          arguments: {
-            "vehicleId": widget.vehicleId,
-            "wheelPosition": "$axleNo$side",
-          },
-        );
-      },*/
-      child: Container(
-        width: 92,
-        height: 160,
-        decoration: BoxDecoration(
-          //color: Colors.grey.shade700,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade500, width: 2),
-        ),
+  // ── Dual axle ────────────────────────────────────────────────────────────
+  Widget _dualAxleRow({
+    required String axleNo,
+    required InstalledTire? Function(String) findTire,
+  }) {
+    final lo = findTire("${axleNo}LO");
+    final li = findTire("${axleNo}LI");
+    final ri = findTire("${axleNo}RI");
+    final ro = findTire("${axleNo}RO");
+
+    return SizedBox(
+      height: 230,
+      child: Stack(
         alignment: Alignment.center,
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              "No",
-              style: TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
+        children: [
+          Center(
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.5,
+              height: 10,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade600,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            Text(
-              "tire",
-              style: TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  lo != null ? _tyreDual(lo) : _emptyTyreBoxDual(axleNo: axleNo, side: 'LO'),
+                  const SizedBox(width: 4),
+                  li != null ? _tyreDual(li) : _emptyTyreBoxDual(axleNo: axleNo, side: 'LI'),
+                ],
               ),
-            ),
-            Text(
-              "Installed",
-              style: TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
+              _axleCircle(axleNo),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ri != null ? _tyreDual(ri) : _emptyTyreBoxDual(axleNo: axleNo, side: 'RI'),
+                  const SizedBox(width: 4),
+                  ro != null ? _tyreDual(ro) : _emptyTyreBoxDual(axleNo: axleNo, side: 'RO'),
+                ],
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _tyre(InstalledTire tire) {
-    final percent = (tire.percentageWorn ?? 0).toInt();
+  Widget _axleCircle(String axleNo) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.grey.shade800,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        axleNo,
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
 
-    Color borderColor;
-    if (percent >= 75) {
-      borderColor = Colors.red;
-    } else if (percent >= 50) {
-      borderColor = Colors.orange;
-    } else if (percent >= 25) {
-      borderColor = Colors.yellow;
-    } else {
-      borderColor = Colors.green;
-    }
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      // onTap: () => Get.to(() => InspectTyreView(), arguments: tire),
-      child: Column(
+  Widget _emptyTyreBox({required String axleNo, required String side}) {
+    return Container(
+      width: 72,
+      height: 160,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade500, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          VehicleDiagramForView._serial(tire.tireSerialNo ?? ""),
-          const SizedBox(height: 10),
+          Text("No",       style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text("tire",     style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text("Installed",style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyTyreBoxDual({required String axleNo, required String side}) {
+    return Container(
+      width: 60,
+      height: 130,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade500, width: 2),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        side,
+        style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold, fontSize: 11),
+      ),
+    );
+  }
+
+  // ── Single axle tire ─────────────────────────────────────────────────────
+  Widget _tyre(InstalledTire tire) {
+    final percent     = (tire.percentageWorn ?? 0).toInt();
+    final borderColor = _borderColor(percent);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        VehicleDiagramForView._serial(tire.tireSerialNo ?? ""),
+        const SizedBox(height: 10),
+        Container(
+          width: 92,
+          height: 160,
+          decoration: BoxDecoration(
+            image: const DecorationImage(
+              image: AssetImage("assets/images/tirebackground.jpg"),
+              fit: BoxFit.cover,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 4),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              VehicleDiagramForView._percent("$percent%", borderColor),
+              const SizedBox(height: 10),
+              // ✅ _clean() use kiya — no .0
+              VehicleDiagramForView._value('P',  _clean(tire.currentPressure)),
+              VehicleDiagramForView._value('To', _clean(tire.outsideTread)),
+              VehicleDiagramForView._value('Ti', _clean(tire.insideTread)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          "${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs",
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+        ),
+      ],
+    );
+  }
+
+  // ── Dual axle tire ───────────────────────────────────────────────────────
+  Widget _tyreDual(InstalledTire tire) {
+    final percent     = (tire.percentageWorn ?? 0).toInt();
+    final borderColor = _borderColor(percent);
+
+    return SizedBox(
+      width: 60,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
           Container(
-            width: 92,
-            height: 160,
+            width: 60,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.blue, width: 1.2),
+            ),
+            child: Text(
+              tire.tireSerialNo ?? "",
+              style: const TextStyle(color: Colors.blue, fontSize: 8, fontWeight: FontWeight.w600),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Container(
+            width: 60,
+            height: 130,
             decoration: BoxDecoration(
               image: const DecorationImage(
                 image: AssetImage("assets/images/tirebackground.jpg"),
                 fit: BoxFit.cover,
               ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: borderColor, width: 4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor, width: 3),
             ),
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                VehicleDiagramForView._percent("$percent%", borderColor),
-                const SizedBox(height: 10),
-                VehicleDiagramForView._value(
-                  'P',
-                  tire.currentPressure?.toString() ?? '',
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: borderColor,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    "$percent%",
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
+                  ),
                 ),
-                VehicleDiagramForView._value(
-                  'To',
-                  tire.outsideTread?.toString() ?? '',
-                ),
-                VehicleDiagramForView._value(
-                  'Ti',
-                  tire.insideTread?.toString() ?? '',
-                ),
+                const SizedBox(height: 4),
+                // ✅ _clean() use kiya — no .0
+                _dualValue('P',  _clean(tire.currentPressure)),
+                _dualValue('To', _clean(tire.outsideTread)),
+                _dualValue('Ti', _clean(tire.insideTread)),
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
-            "${tire.currentMiles ?? ''} Miles\n${tire.currentHours ?? ''} hrs",
+            "${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            style: TextStyle(fontSize: 9, color: Colors.grey.shade700),
           ),
         ],
       ),
     );
+  }
+
+  Widget _dualValue(String label, String val) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Text(
+        '$label $val',
+        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
+
+  Color _borderColor(int percent) {
+    if (percent >= 75) return Colors.red;
+    if (percent >= 50) return Colors.orange;
+    if (percent >= 25) return Colors.yellow;
+    return Colors.green;
   }
 }

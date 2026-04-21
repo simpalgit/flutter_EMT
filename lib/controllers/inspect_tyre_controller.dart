@@ -43,8 +43,16 @@ class InspectTyreController extends GetxController {
   RxList<String> serverImages = <String>[].obs;
 
   // ✅ Upload/loading state
-  RxBool isUploadingImages = false.obs;
+  RxBool isUploadingImages    = false.obs;
   RxBool isLoadingServerImages = false.obs;
+
+  // ✅ .0 hatao helper
+  String clean(dynamic val) {
+    if (val == null) return '';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+  }
 
   // =========================================================
   // INIT
@@ -55,7 +63,6 @@ class InspectTyreController extends GetxController {
     tire = Get.arguments as InstalledTire;
     await loadMasterData();
     await loadTireData();
-    // ✅ Server pe already uploaded images fetch karo
     await _loadServerImages();
   }
 
@@ -63,10 +70,12 @@ class InspectTyreController extends GetxController {
   // LOAD SERVER IMAGES
   // =========================================================
   Future<void> _loadServerImages() async {
-    if (tire.tireId == null || tire.tireId! <= 0) return;
+    final vId = tire.vehicleId;
+    if (vId == null || vId <= 0) return;
     try {
       isLoadingServerImages.value = true;
-      final urls = await service.fetchTireImages(tire.tireId!);
+      // ✅ vehicleId pass karo
+      final urls = await service.fetchTireImages(tire.tireId ?? 0, vehicleId: vId);
       serverImages.assignAll(urls);
       print("🖼️ Server images loaded: ${urls.length}");
     } catch (e) {
@@ -75,7 +84,6 @@ class InspectTyreController extends GetxController {
       isLoadingServerImages.value = false;
     }
   }
-
   // =========================================================
   // LOAD MASTER DATA
   // =========================================================
@@ -152,7 +160,12 @@ class InspectTyreController extends GetxController {
       m.originalTread = m.originalTread ?? tire.originalTread;
       m.removeAt      = m.removeAt ?? tire.removeAt;
       m.comments      = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
-      m.averageTread  = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);
+
+      // ✅ averageTread — .0 nahi aayega agar whole number hai
+      final avg = (m.outsideTread + m.insideTread) / 2;
+      m.averageTread  = avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(2);
 
       if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
         try { m.inspectionDate = DateTime.parse(tire.inspectionDate!); } catch (_) {}
@@ -172,12 +185,16 @@ class InspectTyreController extends GetxController {
   void incInside() => model.update((m) { m!.insideTread++; _calcAverage(m); });
   void decInside() => model.update((m) { if (m!.insideTread > 0) m.insideTread--; _calcAverage(m); });
 
+  // ✅ _calcAverage — .0 nahi aayega
   void _calcAverage(InspectTyreModel m) {
-    m.averageTread = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);
+    final avg = (m.outsideTread + m.insideTread) / 2;
+    m.averageTread = avg == avg.truncateToDouble()
+        ? avg.toInt().toString()
+        : avg.toStringAsFixed(2);
   }
 
   // =========================================================
-  // IMAGE PICK — ✅ local list mein add, model.images NAHI
+  // IMAGE PICK
   // =========================================================
   Future<void> pickImage(ImageSource source) async {
     try {
@@ -257,26 +274,26 @@ class InspectTyreController extends GetxController {
       final inside  = model.value.insideTread  ?? 0;
 
       final payload = {
-        "action":          "Inspect",
-        "inspectionDate":  DateTime.now().toIso8601String(),
-        "locationId":      locationId,
-        "parentAccountId": parentAccountId,
-        "vehicleId":       resolvedVehicleId,
-        "inspectionId":    0,
-        "tireId":          resolvedTireId,
-        "currentHours":    (tire.currentHours ?? 0).toDouble(),
-        "currentMiles":    (tire.currentMiles ?? 0).toDouble(),
-        "imagesLocation":  imagesLocation,   // ✅ server URL
-        "tireSerialNo":    tire.tireSerialNo ?? "",
-        "brandNumber":     tire.brandNo      ?? "",
-        "originalTread":   (tire.originalTread ?? 0).toDouble(),
-        "removeAt":        (tire.removeAt    ?? 0).toDouble(),
-        "outsideTread":    outside.toDouble(),
-        "middleTread":     0.0,
-        "insideTread":     inside.toDouble(),
+        "action":            "Inspect",
+        "inspectionDate":    DateTime.now().toIso8601String(),
+        "locationId":        locationId,
+        "parentAccountId":   parentAccountId,
+        "vehicleId":         resolvedVehicleId,
+        "inspectionId":      0,
+        "tireId":            resolvedTireId,
+        "currentHours":      (tire.currentHours ?? 0).toDouble(),
+        "currentMiles":      (tire.currentMiles ?? 0).toDouble(),
+        "imagesLocation":    imagesLocation,
+        "tireSerialNo":      tire.tireSerialNo ?? "",
+        "brandNumber":       tire.brandNo      ?? "",
+        "originalTread":     (tire.originalTread ?? 0).toDouble(),
+        "removeAt":          (tire.removeAt    ?? 0).toDouble(),
+        "outsideTread":      outside.toDouble(),
+        "middleTread":       0.0,
+        "insideTread":       inside.toDouble(),
         "currentTreadDepth": ((outside + inside) / 2).toDouble(),
-        "currentPressure": (model.value.airPressure ?? 0).toDouble(),
-        "pressureUnitId":  1,
+        "currentPressure":   (model.value.airPressure ?? 0).toDouble(),
+        "pressureUnitId":    1,
         "casingConditionId": selectedCasingConditionId.value,
         "wearConditionId":   selectedWearConditionsId.value,
         "comments":          model.value.comments ?? "",
@@ -296,7 +313,7 @@ class InspectTyreController extends GetxController {
       await service.submitInspection(payload);
 
       // ✅ Submit ke baad local images clear karo
-      localImages.clear();
+      await _loadServerImages();
 
       try {
         if (Get.isRegistered<AllVehicleController>()) {

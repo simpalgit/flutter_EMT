@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 
+import '../models/tyre_model.dart';
+
 class SearchInstallView extends StatelessWidget {
   final int vehicleId;
   final String vehicleNumber;
@@ -21,20 +23,29 @@ class SearchInstallView extends StatelessWidget {
   final SearchInstallTireController controller = Get.put(
     SearchInstallTireController(),
   );
-
-  void _goToInstallView({required int tireId, required String serialNo}) {
+  void _goToInstallView({
+    required int tireId,
+    required String serialNo,
+    required TyreModel tyre, // ✅ ADD — pura tyre object lo
+  }) {
     if (Get.isRegistered<InstallTyreController>()) {
       Get.delete<InstallTyreController>(force: true);
     }
 
+    // ✅ inspectionDate TyreModel se lo
+    final String inspectionDate = tyre.inspectionDate != null
+        ? tyre.inspectionDate!.toIso8601String()
+        : '';
+
     Get.toNamed(
       AppPages.INSTALL_TYRE_VIEW,
       arguments: {
-        "vehicleId": vehicleId,
-        "vehicleNumber": vehicleNumber,
-        "wheelPosition": wheelPosition,
-        "tireId": tireId,
-        "serialNo": serialNo,
+        'vehicleId':      vehicleId,
+        'vehicleNumber':  vehicleNumber,
+        'wheelPosition':  wheelPosition,
+        'tireId':         tireId,
+        'serialNo':       serialNo,
+        'inspectionDate': inspectionDate, // ✅ Pass karo
       },
     );
   }
@@ -136,10 +147,10 @@ class SearchInstallView extends StatelessWidget {
 
                   return GestureDetector(
                     onTap: () {
-                      // ✅ FIX: tireId aur serialNo tyre se lo
                       _goToInstallView(
-                        tireId: tyre.tireId ?? 0,
+                        tireId:   tyre.tireId ?? 0,
                         serialNo: tyre.tireSerialNo ?? '',
+                        tyre:     tyre, // ✅ ADD
                       );
                     },
                     child: Card(
@@ -205,10 +216,9 @@ class SearchInstallView extends StatelessWidget {
           onTap: () {
             Get.to(() => CreateTyreScreen());
           },
-          child: SvgPicture.asset(
-            'assets/svgImage/NewTire.svg',
-            height: 50,
-            fit: BoxFit.contain,
+          child: Image.asset(
+            'assets/images/NewTire.png',
+            height: 40,
           ),
         ),
 

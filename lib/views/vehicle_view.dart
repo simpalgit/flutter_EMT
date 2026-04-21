@@ -19,12 +19,12 @@ class VehicleView extends StatefulWidget {
 class _VehicleViewState extends State<VehicleView> {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
   final selectedCtrl = Get.put(SelectedAccountController());
-  final VehicleInspeController c = Get.put(VehicleInspeController());
 
   VehicleModel? vehicle;
   bool isLoading = true;
 
-  final RxList<InstalledTire> rxTires = <InstalledTire>[].obs;
+  // ✅ Controller reference — initState ke baad banayenge
+  VehicleInspeController? _inspeController;
 
   @override
   void initState() {
@@ -49,6 +49,35 @@ class _VehicleViewState extends State<VehicleView> {
       vehicle = fetchedVehicle;
       isLoading = false;
     });
+
+    // ✅ Vehicle load hone ke baad controller banao aur data fetch karo
+    if (fetchedVehicle != null) {
+      // Pehle se registered ho to remove karo
+      if (Get.isRegistered<VehicleInspeController>()) {
+        Get.delete<VehicleInspeController>(force: true);
+      }
+
+      // ✅ Arguments set karke controller banao — vehicleId pass karo
+      _inspeController = Get.put(
+        VehicleInspeController(),
+        // tag: 'view_$vehicleId', // optional agar clash ho
+      );
+
+      // ✅ Manually vehicleId set karo aur data fetch karo
+      _inspeController!.vehicleId.value = vehicleId.toString();
+      await _inspeController!.fetchInspectionData();
+
+      // Refresh UI
+      if (mounted) setState(() {});
+    }
+  }
+
+  // ✅ .0 hatao helper
+  String _clean(dynamic val) {
+    if (val == null) return '-';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
   int get parsedVehicleId =>
@@ -62,7 +91,6 @@ class _VehicleViewState extends State<VehicleView> {
       default: return "-";
     }
   }
-
 
   List<String> get _pressureValues {
     final raw = vehicle?.recommendedPressure ?? "";
@@ -89,7 +117,7 @@ class _VehicleViewState extends State<VehicleView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Parent account ────────────────────────────────
+            // ── Parent account ─────────────────────────────────
             const Text("Selected parent account & Location"),
             Obx(() => Text(
               "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
@@ -106,17 +134,15 @@ class _VehicleViewState extends State<VehicleView> {
             if (vehicle!.mileageType == 1 || vehicle!.mileageType == 3)
               _row(
                 "Current Hours",
-                vehicle!.currentHours != null
-                    ? vehicle!.currentHours!.toStringAsFixed(0)
-                    : '-',
+                // ✅ .0 fix
+                _clean(vehicle!.currentHours),
               ),
 
             if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
                 "Current KM",
-                vehicle!.currentMiles != null
-                    ? vehicle!.currentMiles!.toStringAsFixed(0)
-                    : '-',
+                // ✅ .0 fix
+                _clean(vehicle!.currentMiles),
               ),
 
             _row("Manufacturer", vehicle!.manufacturer ?? "-"),
@@ -125,35 +151,50 @@ class _VehicleViewState extends State<VehicleView> {
             _row("Tyre Size", vehicle!.tireSize ?? "-"),
             _row(
               "Removal Tread",
-              vehicle!.removalTread != null
-                  ? vehicle!.removalTread!.toStringAsFixed(0)
-                  : '-',
+              // ✅ .0 fix
+              _clean(vehicle!.removalTread),
             ),
             _row("Vehicle Comments", vehicle!.severityComments ?? "-"),
 
             const SizedBox(height: 20),
             const Text("Vehicle Diagram"),
 
-            Obx(() {
-              final response = c.inspectionResponse.value;
+            // ✅ FIX: _inspeController null check + Obx
+            _inspeController == null
+                ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+                : Obx(() {
+              final response = _inspeController!.inspectionResponse.value;
               if (response == null) {
-                return const Center(child: Text(""));
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text(
+                      "No inspection data",
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                );
               }
               return VehicleDiagramForView(
-                tires: c.tires,
-                vehicleId: parsedVehicleId,
+                tires:      _inspeController!.tires,
+                vehicleId:  parsedVehicleId,
                 axleConfig: vehicle?.axleConfig ?? "22",
               );
             }),
 
             const SizedBox(height: 20),
 
-
             if (_pressureValues.isNotEmpty)
-              ...List.generate(_pressureValues.length, (i) => _row(
-                "Recommended Pressure for Axle ${i + 1}",
-                "${_pressureValues[i]} PSI",
-              ))
+              ...List.generate(
+                _pressureValues.length,
+                    (i) => _row(
+                  "Recommended Pressure for Axle ${i + 1}",
+                  "${_pressureValues[i]} PSI",
+                ),
+              )
             else
               _row("Recommended Pressure", "-"),
 
@@ -170,15 +211,24 @@ class _VehicleViewState extends State<VehicleView> {
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () {
-              Get.to(() => VehicleInspeView(),
-                  arguments: vehicle?.vehicleId);
+              // ✅ Pehle se registered controller delete karo
+              if (Get.isRegistered<VehicleInspeController>()) {
+                Get.delete<VehicleInspeController>(force: true);
+              }
+              Get.to(
+                    () => VehicleInspeView(),
+                arguments: vehicle?.vehicleId,
+              );
             },
             child: const Center(
-              child: Text("Inspect",
-                  style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                "Inspect",
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),
@@ -194,11 +244,21 @@ class _VehicleViewState extends State<VehicleView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label),
-          Text(value,
-              style:
-              const TextStyle(fontSize: 20, color: Colors.black87)),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 20, color: Colors.black87),
+          ),
         ],
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    // ✅ View close hone pe controller cleanup
+    if (Get.isRegistered<VehicleInspeController>()) {
+      Get.delete<VehicleInspeController>(force: true);
+    }
+    super.dispose();
   }
 }
