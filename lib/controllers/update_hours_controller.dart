@@ -202,25 +202,25 @@ class UpdateHoursController extends GetxController {
     );
   }
 
-  void pickSurveyDate(BuildContext context) async {
-    DateTime initialDate;
-    try {
-      initialDate = DateFormat("dd/MM/yyyy").parse(surveyDate.value);
-    } catch (_) {
-      initialDate = DateTime.now();
-    }
-    final result = await showCustomDatePicker(context, initialDate);
-    if (result != null) {
-      if (result.year == 1900) {
-        surveyDateController.text = "";
-        surveyDate.value = "";
-      } else {
-        final formatted = DateFormat("dd/MM/yyyy").format(result);
-        surveyDateController.text = formatted;
-        surveyDate.value = formatted;
+    void pickSurveyDate(BuildContext context) async {
+      DateTime initialDate;
+      try {
+        initialDate = DateFormat("dd/MM/yyyy").parse(surveyDate.value);
+      } catch (_) {
+        initialDate = DateTime.now();
+      }
+      final result = await showCustomDatePicker(context, initialDate);
+      if (result != null) {
+        if (result.year == 1900) {
+          surveyDateController.text = "";
+          surveyDate.value = "";
+        } else {
+          final formatted = DateFormat("dd/MM/yyyy").format(result);
+          surveyDateController.text = formatted;
+          surveyDate.value = formatted;
+        }
       }
     }
-  }
 
   Future<void> submitUpdateHours() async {
     loading.value = true;

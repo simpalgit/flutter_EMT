@@ -74,7 +74,12 @@ class _Step3ViewState extends State<Step3View> {
     });
   }
 
-  // ✅ Common red focused border decoration
+  String? _requiredWithWorn(String? v, double percent) {
+    if (v == null || v.trim().isEmpty) return null;
+    if (num.tryParse(v) == null) return "Only numeric values are allowed.";
+    return null;
+  }
+
   InputDecoration _inputDecoration({
     String? hint,
     Widget? suffixIcon,
@@ -109,9 +114,23 @@ class _Step3ViewState extends State<Step3View> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          "Tread Depth(/32)",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        Builder(
+          builder: (_) {
+            final outside = double.tryParse(c.outsideTread.text);
+            final inside  = double.tryParse(c.insideTread.text);
+            String depthText = "Tread Depth(/32)";
+            if (outside != null && inside != null) {
+              final avg = (outside + inside) / 2;
+              final avgStr = avg == avg.truncateToDouble()
+                  ? avg.toInt().toString()
+                  : avg.toStringAsFixed(1);
+              depthText = "Tread Depth: $avgStr/32";
+            }
+            return Text(
+              depthText,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            );
+          },
         ),
         const SizedBox(height: 11),
 
@@ -166,17 +185,16 @@ class _Step3ViewState extends State<Step3View> {
           controller: c.outsideTread,
           percent: outsidePercen ?? 0,
           warn: outsideWarn,
-          validator: _required,
+          validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0),
           onChanged: (_) => _calculate(),
         ),
-
         // ── Inside (c)
         _label("Inside(c)", required: true),
         _suffixTF(
           controller: c.insideTread,
           percent: insidePercent ?? 0,
           warn: insideWarn,
-          validator: _required,
+          validator: (v) => _requiredWithWorn(v, insidePercent ?? 0),
           onChanged: (_) => _calculate(),
         ),
 
@@ -209,10 +227,12 @@ class _Step3ViewState extends State<Step3View> {
         onChanged: onChanged,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         inputFormatters: [_decimalOnlyFormatter()],
-        decoration: _inputDecoration(hint: hint), // ✅ red focused
+        decoration: _inputDecoration(hint: hint),
       ),
     );
   }
+
+
 
   Widget _suffixTF({
     required TextEditingController controller,
@@ -221,6 +241,8 @@ class _Step3ViewState extends State<Step3View> {
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
+    final isEmpty = controller.text.trim().isEmpty;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -234,23 +256,37 @@ class _Step3ViewState extends State<Step3View> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             inputFormatters: [_decimalOnlyFormatter()],
             decoration: _inputDecoration(
-              warn: warn,
-              suffixText: (warn && controller.text.trim().isNotEmpty)
-                  ? null
-                  : "${percent.toStringAsFixed(0)}% worn",
+              warn: warn || isEmpty,
+              suffixText: (warn || isEmpty) ? null : "${percent.toStringAsFixed(0)}% worn",
               suffixStyle: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-          if (warn && controller.text.trim().isNotEmpty)
+
+          // 1️⃣ % worn warning — empty ho ya out of range
+          if (warn || isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                "${percent.toInt()}% worn - Warning, you are decreasing "
-                "tread on a tire past it's set pull point.",
+                isEmpty
+                    ? "0% worn - Warning, you are decreasing tread on a tire past it's set pull point."
+                    : "${percent.toInt()}% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
                 style: const TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+
+          if (isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                "⚠️ Enter valid details.",
+                style: TextStyle(
                   color: Colors.red,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -260,9 +296,7 @@ class _Step3ViewState extends State<Step3View> {
         ],
       ),
     );
-  }
-
-  TextInputFormatter _decimalOnlyFormatter() {
+  }  TextInputFormatter _decimalOnlyFormatter() {
     return TextInputFormatter.withFunction((oldValue, newValue) {
       final text = newValue.text;
       if (text.contains(',')) return oldValue;

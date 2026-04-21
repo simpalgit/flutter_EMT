@@ -768,7 +768,23 @@ class _Step1ViewState extends State<Step1View> {
   );
 
   Future<void> pickDate(BuildContext context) async {
+    // ✅ Pehle se selected date parse karo
     DateTime initialDate = DateTime.now();
+    if (c.registeredDate.text.isNotEmpty) {
+      try {
+        final parts = c.registeredDate.text.split('/');
+        if (parts.length == 3) {
+          initialDate = DateTime(
+            int.parse(parts[2]), // year
+            int.parse(parts[1]), // month
+            int.parse(parts[0]), // day
+          );
+        }
+      } catch (_) {
+        initialDate = DateTime.now();
+      }
+    }
+
     final result = await showCustomDarkDatePicker(context, initialDate);
     if (result != null) {
       if (result.year == 1900) {
@@ -783,7 +799,8 @@ class _Step1ViewState extends State<Step1View> {
         "${result.year}-${result.month.toString().padLeft(2, '0')}-${result.day.toString().padLeft(2, '0')}T00:00:00";
       }
     }
-  }  Future<DateTime?> showCustomDarkDatePicker(
+  }
+  Future<DateTime?> showCustomDarkDatePicker(
     BuildContext context,
     DateTime initialDate,
   ) async {

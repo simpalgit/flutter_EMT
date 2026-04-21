@@ -395,7 +395,7 @@ class VehicleInspeView extends StatelessWidget {
                                     TextButton(
                                       onPressed: () {
                                         Get.back();
-                                        c.uploadedImages.removeAt(i);
+                                        c.removeUploadedImage(i);
                                       },
                                       child: const Text('YES',
                                           style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
@@ -427,57 +427,6 @@ class VehicleInspeView extends StatelessWidget {
               );
             }),
 
-            // ─── SERVER IMAGES ─────────────────────────────────────────────
-            Obx(() {
-              if (c.serverImages.isEmpty) return const SizedBox();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Previously Uploaded',
-                    style: TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 140,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: c.serverImages.length,
-                      itemBuilder: (_, i) => Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            c.serverImages[i],
-                            width: 160,
-                            height: 130,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (ctx, child, progress) {
-                              if (progress == null) return child;
-                              return Container(
-                                width: 160, height: 130,
-                                color: Colors.grey.shade200,
-                                child: const Center(
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.red,
-                                  ),
-                                ),
-                              );
-                            },
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 160, height: 130,
-                              color: Colors.grey.shade200,
-                              child: const Icon(Icons.broken_image, color: Colors.grey),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-              );
-            }),
 
             // ─── SUBMIT ────────────────────────────────────────────────────
             Obx(

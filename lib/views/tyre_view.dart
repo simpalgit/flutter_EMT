@@ -94,7 +94,7 @@ class _TyreViewState extends State<TyreView> {
           Text(
             tyre.vehicleNumber != null && tyre.vehicleNumber!.isNotEmpty
                 ? tyre.vehicleNumber!
-                : 'Not Mounted',
+                : 'N/A',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ],
@@ -304,39 +304,65 @@ class _TyreViewState extends State<TyreView> {
   }
 
   Widget _treadDepthTab(TyreViewModel tyre) {
-    String worn(double? tread) {
-      final orig = tyre.originalTread ?? 0;
-      final remove = tyre.removeAt ?? 0;
-      if (orig <= remove || tread == null) return '0';
-      final pct = ((1 - (tread - remove) / (orig - remove)) * 100).round();
-      return pct.clamp(0, 100).toString();
+    final orig   = tyre.originalTread ?? 0;
+    final remove = tyre.removeAt ?? 0;
+
+    // ✅ Worn % calculate karo
+    String wornPct(double? tread) {
+      if (orig <= remove) return '0';
+      final t   = tread ?? 0;
+      final pct = ((1 - (t - remove) / (orig - remove)) * 100).round();
+      return pct.toString();
+    }
+
+    // ✅ Warning dikhani chahiye?
+    bool isWarn(double? tread) {
+      if (orig <= remove) return false;
+      final t   = tread ?? 0;
+      final pct = ((1 - (t - remove) / (orig - remove)) * 100).round();
+      return pct > 100 || pct < 0;
+    }
+
+    // ✅ Row + warning message niche
+    Widget rowWithWarn(String label, double? tread) {
+      final pct  = wornPct(tread);
+      final warn = isWarn(tread);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _row(label, _fmt(tread), subvalue: pct),
+          // if (warn)
+            // Padding(
+            //   padding: const EdgeInsets.only(bottom: 10, top: 2),
+            //   child: Text(
+            //     "$pct% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
+            //     style: const TextStyle(
+            //       color: Colors.red,
+            //       fontSize: 12,
+            //       fontWeight: FontWeight.w500,
+            //     ),
+            //   ),
+            // ),
+        ],
+      );
     }
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Original Tread", _fmt(tyre.originalTread)),
-        _row("Remove At", _fmt(tyre.removeAt)),
-        _row("Purchased Tread", _fmt(tyre.purchasedTread)),
-        _row(
-          "Outside Tread",
-          _fmt(tyre.outsideTread),
-          subvalue: worn(tyre.outsideTread),
-        ),
-        _row(
-          "Inside Tread",
-          _fmt(tyre.insideTread),
-          subvalue: worn(tyre.insideTread),
-        ),
-        _row("Middle Tread", _fmt(tyre.middleTread)),
+        _row("Original Tread",      _fmt(tyre.originalTread)),
+        _row("Remove At",           _fmt(tyre.removeAt)),
+        _row("Purchased Tread",     _fmt(tyre.purchasedTread)),
+        rowWithWarn("Outside Tread", tyre.outsideTread), // ✅
+        rowWithWarn("Inside Tread",  tyre.insideTread),  // ✅
+        _row("Middle Tread",        _fmt(tyre.middleTread)),
         _row("Current Tread Depth", _fmt(tyre.currentTreadDepth)),
-        _row("% Worn", "${_fmt(tyre.percentageWorn)}%"),
+        _row("% Worn",              "${_fmt(tyre.percentageWorn)}%"),
         _row("Recommended Pressure", _fmt(tyre.recommendedPressure)),
-        _row("Current Pressure", _fmt(tyre.currentPressure)),
+        _row("Current Pressure",    _fmt(tyre.currentPressure)),
       ],
     );
   }
-
   Widget _costsTab(TyreViewModel tyre) {
     return ListView(
       padding: const EdgeInsets.all(16),

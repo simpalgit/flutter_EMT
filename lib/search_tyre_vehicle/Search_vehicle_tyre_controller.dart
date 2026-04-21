@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/views/inspect_tyre_view.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
@@ -11,19 +12,18 @@ import 'package:get/get.dart';
 class SearchVehicleTyreController extends GetxController {
   final SearchApi api = SearchApi();
 
-  /// 0 = Vehicle, 1 = Tyre
   RxInt selectedTab = 0.obs;
   RxString searchText = ''.obs;
 
-  RxList<VehicleItem> vehicles = <VehicleItem>[].obs;
-  RxList<TireItem> tyres = <TireItem>[].obs;
-
+  RxList<VehicleItem> vehicles    = <VehicleItem>[].obs;
+  RxList<TireItem> tyres          = <TireItem>[].obs;
   RxList<VehicleItem> recentVehicles = <VehicleItem>[].obs;
-  RxList<TireItem> recentTyres = <TireItem>[].obs;
+  RxList<TireItem> recentTyres    = <TireItem>[].obs;
+  RxList<dynamic> visibleList     = <dynamic>[].obs;
 
-  RxList<dynamic> visibleList = <dynamic>[].obs;
+  RxBool isLoading = false.obs;
 
-  bool _isNavigating = false; // Prevent double navigation
+  bool _isNavigating = false;
 
   @override
   void onInit() {
@@ -32,9 +32,9 @@ class SearchVehicleTyreController extends GetxController {
     loadRecentFromStorage();
   }
 
-  /// ================= LOAD DATA =================
   Future<void> loadData() async {
     try {
+      isLoading.value = true;
       final String? accountIdStr = await SecureStorage.getParentAccountId();
       if (accountIdStr == null || accountIdStr.isEmpty) return;
 
@@ -42,119 +42,89 @@ class SearchVehicleTyreController extends GetxController {
       if (accountId == null) return;
 
       vehicles.value = await api.fetchVehicles(accountId);
-      tyres.value = await api.fetchTyres(accountId);
+      tyres.value    = await api.fetchTyres(accountId);
+
+      print("✅ Vehicles loaded: ${vehicles.length}");
+      print("✅ Tyres loaded: ${tyres.length}");
 
       updateVisibleList();
     } catch (e) {
       print("❌ loadData Error: $e");
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  /// ================= RECENT STORAGE =================
   Future<void> loadRecentFromStorage() async {
-    // Vehicles
-    final savedVehiclesStr = await SecureStorage.getVehicle();
-    if (savedVehiclesStr != null && savedVehiclesStr.isNotEmpty) {
-      final List decoded = jsonDecode(savedVehiclesStr);
-      recentVehicles.value = decoded
-          .map((e) => VehicleItem.fromJson(e))
-          .toList();
-    }
+    try {
+      final savedVehiclesStr = await SecureStorage.getVehicle();
+      if (savedVehiclesStr != null && savedVehiclesStr.isNotEmpty) {
+        final List decoded = jsonDecode(savedVehiclesStr);
+        recentVehicles.value = decoded.map((e) => VehicleItem.fromJson(e)).toList();
+      }
 
-    // Tyres
-    final savedTyresStr = await SecureStorage.getTyre();
-    if (savedTyresStr != null && savedTyresStr.isNotEmpty) {
-      final List decoded = jsonDecode(savedTyresStr);
-      recentTyres.value = decoded.map((e) => TireItem.fromJson(e)).toList();
+      final savedTyresStr = await SecureStorage.getTyre();
+      if (savedTyresStr != null && savedTyresStr.isNotEmpty) {
+        final List decoded = jsonDecode(savedTyresStr);
+        recentTyres.value = decoded.map((e) => TireItem.fromJson(e)).toList();
+      }
+    } catch (e) {
+      print("⚠️ loadRecentFromStorage error: $e");
     }
   }
 
   Future<void> _saveRecentVehicles() async {
-    final List<Map<String, dynamic>> list = recentVehicles
-        .map((e) => e.toJson())
-        .toList();
+    final list = recentVehicles.map((e) => e.toJson()).toList();
     await SecureStorage.saveVehicle(jsonEncode(list));
   }
 
   Future<void> _saveRecentTyres() async {
-    final List<Map<String, dynamic>> list = recentTyres
-        .map((e) => e.toJson())
-        .toList();
+    final list = recentTyres.map((e) => e.toJson()).toList();
     await SecureStorage.saveTyre(jsonEncode(list));
   }
 
-  /// ================= TAB SWITCH =================
   void switchTab(int index) {
     selectedTab.value = index;
-    searchText.value = '';
+    searchText.value  = '';
     updateVisibleList();
   }
 
-  /// ================= SEARCH =================
   void onSearch(String value) {
     searchText.value = value;
     updateVisibleList();
   }
 
-  /// ================= FILTER =================
   void updateVisibleList() {
-    if (selectedTab.value == 0) {
-      visibleList.value = searchText.value.isEmpty
-          ? vehicles
-          : vehicles
-          .where(
-            (v) =>
-        v.vehicleNumber?.toString().contains(searchText.value) ??
-            false,
-      )
-          .toList();
-    } else {
-      visibleList.value = searchText.value.isEmpty
-          ? tyres
-          : tyres
-          .where((t) => t.tireSerialNo.toString().contains(searchText.value))
-          .toList();
-    }
-  }
+    final query = searchText.value.toLowerCase().trim();
 
-  /// ================= SELECT ITEM =================
-  // void selectItem(dynamic item) {
-  //   if (selectedTab.value == 0) {
-  //     final vehicle = item as VehicleItem;
-  //
-  //     if (!recentVehicles.any((e) => e.vehicleId == vehicle.vehicleId)) {
-  //       recentVehicles.add(vehicle);
-  //       _saveRecentVehicles();
-  //     }
-  //
-  //     if (!_isNavigating) {
-  //       _isNavigating = true;
-  //       Get.to(
-  //         () => VehicleInspeView(),
-  //         arguments: vehicle.vehicleId,
-  //       )?.then((_) => _isNavigating = false);
-  //     }
-  //   } else {
-  //     final tyre = item as TireItem;
-  //
-  //     if (!recentTyres.any((e) => e.tireId == tyre.tireId)) {
-  //       recentTyres.add(tyre);
-  //       _saveRecentTyres();
-  //     }
-  //
-  //     if (!_isNavigating) {
-  //       _isNavigating = true;
-  //       Get.to(
-  //         () => InspectTyreView(),
-  //         arguments: tyre.tireId,
-  //       )?.then((_) => _isNavigating = false);
-  //     }
-  //   }
-  // }
+    if (selectedTab.value == 0) {
+      // ✅ Vehicle search — vehicleNumber, manufacturer, typeName, modelName se
+      if (query.isEmpty) {
+        visibleList.value = List.from(vehicles);
+      } else {
+        visibleList.value = vehicles.where((v) {
+          return (v.vehicleNumber ?? '').toLowerCase().contains(query) ||
+              (v.manufacturer  ?? '').toLowerCase().contains(query) ||
+              (v.typeName      ?? '').toLowerCase().contains(query) ||
+              (v.modelName     ?? '').toLowerCase().contains(query);
+        }).toList();
+      }
+    } else {
+      // ✅ Tyre search — tireSerialNo se
+      if (query.isEmpty) {
+        visibleList.value = List.from(tyres);
+      } else {
+        visibleList.value = tyres.where((t) {
+          return (t.tireSerialNo ?? '').toLowerCase().contains(query);
+        }).toList();
+      }
+    }
+
+    print("🔍 Search '$query' → ${visibleList.length} results");
+  }
 
   void selectItem(dynamic item) {
     if (selectedTab.value == 0) {
-      // ✅ Vehicle — navigate to VehicleInspeView
       final vehicle = item as VehicleItem;
 
       if (!recentVehicles.any((e) => e.vehicleId == vehicle.vehicleId)) {
@@ -164,14 +134,19 @@ class SearchVehicleTyreController extends GetxController {
 
       if (!_isNavigating) {
         _isNavigating = true;
-        Get.back(); // dialog band karo
+        Get.back();
+
+        // ✅ Controller force delete karo
+        if (Get.isRegistered<VehicleInspeController>()) {
+          Get.delete<VehicleInspeController>(force: true);
+        }
+
         Get.to(
               () => VehicleInspeView(),
           arguments: vehicle.vehicleId,
         )?.then((_) => _isNavigating = false);
       }
     } else {
-      // ✅ Tyre — poora data pass karo InstalledTire mein
       final tyre = item as TireItem;
 
       if (!recentTyres.any((e) => e.tireId == tyre.tireId)) {
@@ -183,24 +158,28 @@ class SearchVehicleTyreController extends GetxController {
         _isNavigating = true;
 
         final passingData = InstalledTire(
-          tireId:           tyre.tireId,
-          tireSerialNo:     tyre.tireSerialNo,
-          wheelPosition:    tyre.wheelPosition,
-          currentHours:     tyre.currentHours,
-          currentMiles:     tyre.currentMiles,
+          tireId:            tyre.tireId,
+          tireSerialNo:      tyre.tireSerialNo,
+          wheelPosition:     tyre.wheelPosition,
+          currentHours:      tyre.currentHours,
+          currentMiles:      tyre.currentMiles,
           currentTreadDepth: tyre.currentTreadDepth,
-          percentageWorn:   tyre.percentageWorn,
-          vehicleId:        0,
+          percentageWorn:    tyre.percentageWorn,
+          vehicleId:         tyre.vehicleId,       // ✅ 0 → tyre.vehicleId
+          inspectionDate:    tyre.inspectionDate,  // ✅ ADD
+          outsideTread:      tyre.outsideTread,    // ✅ ADD
+          insideTread:       tyre.insideTread,     // ✅ ADD
+          currentPressure:   tyre.currentPressure, // ✅ ADD
+          originalTread:     tyre.originalTread,   // ✅ ADD
+          removeAt:          tyre.removeAt,        // ✅ ADD
         );
-
-        Get.back(); // dialog band karo
+        Get.back();
         Get.to(() => InspectTyreView(), arguments: passingData)
             ?.then((_) => _isNavigating = false);
       }
     }
   }
 
-  /// ================= REMOVE RECENT =================
   void removeRecentVehicle(VehicleItem item) {
     recentVehicles.removeWhere((e) => e.vehicleId == item.vehicleId);
     _saveRecentVehicles();
@@ -211,7 +190,6 @@ class SearchVehicleTyreController extends GetxController {
     _saveRecentTyres();
   }
 
-  /// ================= CLEAR =================
   void clearSearch() {
     searchText.value = '';
     updateVisibleList();

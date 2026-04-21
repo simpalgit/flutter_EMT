@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../controllers/all_tyre_controller.dart';
 import '../color/app_color.dart';
 import '../controllers/preferences_controller.dart';
+import 'create_vehicle_view.dart';
 
 class AllTyresView extends StatelessWidget {
   AllTyresView({super.key});
@@ -31,6 +32,9 @@ class AllTyresView extends StatelessWidget {
                 hintText: 'Filter Tires',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2),
+                ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2),
                 ),
@@ -50,15 +54,18 @@ class AllTyresView extends StatelessWidget {
           ),
 
           // TAB VIEW + LIST
-// TAB VIEW + LIST
+          // TAB VIEW + LIST
           Expanded(
             child: TabBarView(
               controller: controller.tabController,
               children: controller.tabs.map((_) {
                 return Obx(() {
                   // LOADING CASE
-                  if (controller.isLoading.value && controller.allTyres.isEmpty) {
-                    return const Center(child: CircularProgressIndicator());
+                  if (controller.isLoading.value &&
+                      controller.allTyres.isEmpty) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: Colors.red),
+                    );
                   }
 
                   // EMPTY CASE
@@ -76,7 +83,7 @@ class AllTyresView extends StatelessWidget {
                         final tyre = controller.visibleTyres[i];
                         return GestureDetector(
                           onTap: () => controller.openBottomSheet(tyre),
-                          child:Card(
+                          child: Card(
                             color: Colors.red.shade50.withOpacity(0.9),
                             margin: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -204,28 +211,26 @@ class AllTyresView extends StatelessWidget {
                 });
               }).toList(),
             ),
-          ),        ],
+          ),
+        ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Material(
         color: Colors.transparent,
         type: MaterialType.transparency,
         child: InkWell(
-          onTap: () => Get.toNamed(AppPages.CREATE_TYRE),
+          onTap: () => Get.to(() => CreateVehicleView()),
           borderRadius: BorderRadius.circular(24),
           splashColor: Colors.transparent,
 
-
+          highlightColor: Colors.transparent,
           child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Image.asset(
-              'assets/images/NewTire.png',
-              height: 40,
-            ),
+            padding: const EdgeInsets.all(5),
+
+            child: Image.asset('assets/images/NewTire.png', height: 47),
           ),
         ),
       ),
-
       //_createTireFAB(),
     );
   }
@@ -234,7 +239,6 @@ class AllTyresView extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        // 🟡 CREATE NEW VEHICLE BUTTON
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.yellow.shade800,

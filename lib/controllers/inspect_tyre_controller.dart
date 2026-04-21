@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class InspectTyreController extends GetxController {
   final InspectTyreService service = InspectTyreService();
@@ -36,17 +37,17 @@ class InspectTyreController extends GetxController {
   Rx<TyreModel?> tyre = Rx<TyreModel?>(null);
   final RxString lastInspectionDateStr = 'N/A'.obs;
 
-  // ✅ Local images — user ne abhi pick ki hain
+  // ✅ Local images — device pe persist hoti hain
   RxList<File> localImages = <File>[].obs;
 
-  // ✅ Server images — pehle se uploaded hain
-  RxList<String> serverImages = <String>[].obs;
+  RxBool isUploadingImages = false.obs;
 
-  // ✅ Upload/loading state
-  RxBool isUploadingImages    = false.obs;
-  RxBool isLoadingServerImages = false.obs;
+  // ✅ Pressure Type Toggle: false = Cold, true = Hot
+  final RxBool isHotPressure = false.obs;
 
-  // ✅ .0 hatao helper
+  // SharedPreferences key — tireId se unique
+  String get _prefsKey => 'inspect_tire_images_${tire.tireId ?? 0}';
+
   String clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
@@ -54,43 +55,51 @@ class InspectTyreController extends GetxController {
     return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
-  // =========================================================
-  // INIT
-  // =========================================================
   @override
   void onInit() async {
     super.onInit();
     tire = Get.arguments as InstalledTire;
     await loadMasterData();
     await loadTireData();
-    await _loadServerImages();
+    await _loadSavedImages(); // ✅ device se reload
   }
 
   // =========================================================
-  // LOAD SERVER IMAGES
+  // ✅ SharedPreferences se local images reload
   // =========================================================
-  Future<void> _loadServerImages() async {
-    final vId = tire.vehicleId;
-    if (vId == null || vId <= 0) return;
+  Future<void> _loadSavedImages() async {
     try {
-      isLoadingServerImages.value = true;
-      // ✅ vehicleId pass karo
-      final urls = await service.fetchTireImages(tire.tireId ?? 0, vehicleId: vId);
-      serverImages.assignAll(urls);
-      print("🖼️ Server images loaded: ${urls.length}");
+      final prefs = await SharedPreferences.getInstance();
+      final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
+      final existing = paths
+          .map((p) => File(p))
+          .where((f) => f.existsSync())
+          .toList();
+      localImages.assignAll(existing);
+      print("📂 Tire saved images loaded: ${existing.length}");
     } catch (e) {
-      print("⚠️ _loadServerImages error: $e");
-    } finally {
-      isLoadingServerImages.value = false;
+      print("⚠️ _loadSavedImages error: $e");
     }
   }
+
+  // ✅ Pick/delete ke baad paths save karo
+  Future<void> _saveImagePaths() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final paths = localImages.map((f) => f.path).toList();
+      await prefs.setStringList(_prefsKey, paths);
+      print("💾 Tire image paths saved: ${paths.length}");
+    } catch (e) {
+      print("⚠️ _saveImagePaths error: $e");
+    }
+  }
+
   // =========================================================
   // LOAD MASTER DATA
   // =========================================================
   Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
-
       wearConditionsList.assignAll(
         (data['wearConditions'] as List)
             .map((e) => e['wearConditionName'].toString())
@@ -126,7 +135,6 @@ class InspectTyreController extends GetxController {
         lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(parsedDate);
       } catch (e) {
         lastInspectionDateStr.value = tire.inspectionDate!;
-        print("❌ Date parse error: $e");
       }
     } else {
       lastInspectionDateStr.value = "No Previous Record";
@@ -161,7 +169,6 @@ class InspectTyreController extends GetxController {
       m.removeAt      = m.removeAt ?? tire.removeAt;
       m.comments      = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
 
-      // ✅ averageTread — .0 nahi aayega agar whole number hai
       final avg = (m.outsideTread + m.insideTread) / 2;
       m.averageTread  = avg == avg.truncateToDouble()
           ? avg.toInt().toString()
@@ -176,8 +183,6 @@ class InspectTyreController extends GetxController {
   // =========================================================
   // COUNTERS
   // =========================================================
-  void incAir() => model.update((m) { m!.airPressure = (m.airPressure ?? 0) + 1; });
-  void decAir() => model.update((m) { if ((m!.airPressure ?? 0) > 0) m.airPressure = m.airPressure! - 1; });
 
   void incOutside() => model.update((m) { m!.outsideTread++; _calcAverage(m); });
   void decOutside() => model.update((m) { if (m!.outsideTread > 0) m.outsideTread--; _calcAverage(m); });
@@ -185,13 +190,30 @@ class InspectTyreController extends GetxController {
   void incInside() => model.update((m) { m!.insideTread++; _calcAverage(m); });
   void decInside() => model.update((m) { if (m!.insideTread > 0) m.insideTread--; _calcAverage(m); });
 
-  // ✅ _calcAverage — .0 nahi aayega
   void _calcAverage(InspectTyreModel m) {
     final avg = (m.outsideTread + m.insideTread) / 2;
     m.averageTread = avg == avg.truncateToDouble()
         ? avg.toInt().toString()
         : avg.toStringAsFixed(2);
   }
+
+
+  void incAir() => model.update((m) {
+    m!.airPressure = double.parse(
+      ((m.airPressure ?? 0) + 0.5).toStringAsFixed(1),
+    );
+  });
+
+  // PSI: 0.5 step decrement, floor at 0 — never goes negative
+  void decAir() => model.update((m) {
+    final current = m!.airPressure ?? 0;
+    if (current > 0) {
+      m.airPressure = double.parse(
+        (current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1),
+      );
+    }
+  });
+
 
   // =========================================================
   // IMAGE PICK
@@ -201,6 +223,7 @@ class InspectTyreController extends GetxController {
       final img = await picker.pickImage(source: source, imageQuality: 80);
       if (img != null) {
         localImages.add(File(img.path));
+        await _saveImagePaths();
         print("📸 Local image added. Total: ${localImages.length}");
       }
     } catch (e) {
@@ -211,9 +234,10 @@ class InspectTyreController extends GetxController {
   // =========================================================
   // REMOVE LOCAL IMAGE
   // =========================================================
-  void removeLocalImage(int index) {
+  Future<void> removeLocalImage(int index) async {
     if (index >= 0 && index < localImages.length) {
       localImages.removeAt(index);
+      await _saveImagePaths();
     }
   }
 
@@ -258,7 +282,7 @@ class InspectTyreController extends GetxController {
 
       print('🔍 Submit: vehicleId=$resolvedVehicleId | tireId=$resolvedTireId');
 
-      // ✅ Step 1: Pehle images server pe upload karo
+      // ✅ Step 1: images upload karo
       String imagesLocation = '';
       if (localImages.isNotEmpty) {
         isUploadingImages.value = true;
@@ -303,7 +327,8 @@ class InspectTyreController extends GetxController {
         "wheelPosition":     tire.wheelPosition ?? "",
         "mountedRimId":      tire.mountedRimId  ?? 0,
         "createdBy":         "mobile",
-        "pressureType":      "Hot",
+        // ✅ Dynamic pressure type from toggle
+        "pressureType":      isHotPressure.value ? "Hot" : "Cold",
         "hoursAdjustToTire": 0.0,
         "milesAdjustToTire": 0.0,
         "isMobInstall":      false,
@@ -311,9 +336,6 @@ class InspectTyreController extends GetxController {
 
       print("📤 PAYLOAD => $payload");
       await service.submitInspection(payload);
-
-      // ✅ Submit ke baad local images clear karo
-      await _loadServerImages();
 
       try {
         if (Get.isRegistered<AllVehicleController>()) {

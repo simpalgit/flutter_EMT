@@ -651,7 +651,7 @@ class CreateTyreController extends GetxController {
     selectedCompoundId.value = tyre.compoundId ?? 0;
     selectedStatusId.value = tyre.tireStatusId ?? 0;
 
-    brandNo.text = tyre.brandNo ?? '';
+    brandNo.clear();
     evaluationNo.text = tyre.evaluationNo ?? '';
     lotNo.text = tyre.lotNo ?? '';
     poNo.text = tyre.poNo ?? '';
@@ -659,7 +659,6 @@ class CreateTyreController extends GetxController {
     currentHours.text = formatNum(tyre.currentHours);
     currentKm.text    = formatNum(tyre.currentMiles);
 
-    // ✅ FIX: DateTime parse/toUtc nahi — string split karo
     try {
       final raw      = tyre.registeredDate.toString();
       final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];

@@ -9,6 +9,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class VehicleInspeController extends GetxController {
   final VehicleInspeService service = VehicleInspeService();
@@ -22,20 +23,20 @@ class VehicleInspeController extends GetxController {
   final TextEditingController hoursCtrl         = TextEditingController();
   final TextEditingController kmCtrl            = TextEditingController();
 
-  RxString vehicleId     = ''.obs;
-  RxString hours         = ''.obs;
-  RxString km            = ''.obs;
-  RxString mileageType   = 'Both'.obs;
-  RxBool isSubmitting    = false.obs;
-  RxBool showHourWarning = true.obs;
+  RxString vehicleId       = ''.obs;
+  RxString hours           = ''.obs;
+  RxString km              = ''.obs;
+  RxString mileageType     = 'Both'.obs;
+  RxBool isSubmitting      = false.obs;
+  RxBool showHourWarning   = true.obs;
   RxBool isUploadingImages = false.obs;
-
-  RxList<String> serverImages = <String>[].obs;
-
-  Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
 
   RxList<File> uploadedImages = <File>[].obs;
   final ImagePicker _picker   = ImagePicker();
+
+  Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
+
+  String get _prefsKey => 'vehicle_images_${vehicleId.value}';
 
   bool get showHours =>
       mileageType.value == '1' ||
@@ -56,8 +57,59 @@ class VehicleInspeController extends GetxController {
     vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
+    _loadSavedImages(); // ✅ pehle se saved images reload karo
   }
 
+  // =========================================================
+  // ✅ SharedPreferences se images reload karo
+  // =========================================================
+  Future<void> _loadSavedImages() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
+      // Sirf woh files load karo jo abhi bhi exist karti hain device pe
+      final existing = paths
+          .map((p) => File(p))
+          .where((f) => f.existsSync())
+          .toList();
+      uploadedImages.assignAll(existing);
+      print("📂 Saved images loaded: ${existing.length}");
+    } catch (e) {
+      print("⚠️ _loadSavedImages error: $e");
+    }
+  }
+
+  // =========================================================
+  // ✅ Image paths SharedPreferences mein save karo
+  // =========================================================
+  Future<void> _saveImagePaths() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final paths = uploadedImages.map((f) => f.path).toList();
+      await prefs.setStringList(_prefsKey, paths);
+      print("💾 Image paths saved: ${paths.length}");
+    } catch (e) {
+      print("⚠️ _saveImagePaths error: $e");
+    }
+  }
+
+  // =========================================================
+  // ✅ Submit ke baad saved paths clear karo
+  // =========================================================
+  Future<void> _clearSavedImages() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefsKey);
+      uploadedImages.clear();
+      print("🗑️ Saved image paths cleared");
+    } catch (e) {
+      print("⚠️ _clearSavedImages error: $e");
+    }
+  }
+
+  // =========================================================
+  // FETCH INSPECTION DATA
+  // =========================================================
   Future<void> fetchInspectionData() async {
     final response = await service.getInspectionRecord(vehicleId.value);
 
@@ -77,7 +129,6 @@ class VehicleInspeController extends GetxController {
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
       mileageType.value = model?.vehicleMileageType ?? 'Both';
 
-      // ✅ FIX .0 — toInt() se decimal nahi aayega
       final rawHours = model?.lastRecordedHours;
       hours.value    = rawHours != null ? rawHours.toInt().toString() : "";
       hoursCtrl.text = hours.value;
@@ -88,22 +139,11 @@ class VehicleInspeController extends GetxController {
 
       commentsCtrl.text = model?.comments ?? "";
 
-      // ✅ uploadedImages yahan CLEAR NAHI HOGA — preserve rehta hai
-      // Sirf server images fetch karo
-      _fetchServerImages();
-
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
     } else {
       print("❌ Failed to load inspection data");
     }
-  }
-
-  /// Server pe already uploaded images fetch karo aur dikhao
-  Future<void> _fetchServerImages() async {
-    final urls = await service.fetchInspectionImages(vehicleId.value);
-    serverImages.assignAll(urls);
-    print("🖼️ Server images fetched: ${urls.length}");
   }
 
   String _resolveFromAxleConfigId(int axleConfigId) {
@@ -155,6 +195,36 @@ class VehicleInspeController extends GetxController {
     return "Inspect";
   }
 
+  // =========================================================
+  // IMAGE PICK
+  // =========================================================
+  Future<void> pickImageMobile(ImageSource source) async {
+    try {
+      if (!Platform.isAndroid && !Platform.isIOS) return;
+      final XFile? image = await _picker.pickImage(source: source, imageQuality: 80);
+      if (image != null) {
+        uploadedImages.add(File(image.path));
+        await _saveImagePaths(); // ✅ pick ke baad save karo
+        print("📸 Image added. Total: ${uploadedImages.length}");
+      }
+    } catch (e) {
+      debugPrint('Mobile pick error: $e');
+    }
+  }
+
+  // =========================================================
+  // REMOVE LOCAL IMAGE
+  // =========================================================
+  Future<void> removeUploadedImage(int index) async {
+    if (index >= 0 && index < uploadedImages.length) {
+      uploadedImages.removeAt(index);
+      await _saveImagePaths(); // ✅ delete ke baad bhi update karo
+    }
+  }
+
+  // =========================================================
+  // SUBMIT
+  // =========================================================
   Future<void> submit() async {
     try {
       isSubmitting.value = true;
@@ -175,21 +245,18 @@ class VehicleInspeController extends GetxController {
         return;
       }
 
-      // ✅ Step 1: Pehle images server pe upload karo
       String imagesLocation = '';
       List<String> base64Images = [];
 
       if (uploadedImages.isNotEmpty) {
         isUploadingImages.value = true;
 
-        // Server upload
         imagesLocation = await service.uploadInspectionImages(
           images: uploadedImages,
           vehicleId: vehicleId.value,
         );
         print("📸 Images uploaded to server. Location: $imagesLocation");
 
-        // Base64 bhi bhejo backup ke liye
         for (final file in uploadedImages) {
           try {
             final bytes = await file.readAsBytes();
@@ -213,7 +280,6 @@ class VehicleInspeController extends GetxController {
       bool allSuccess = true;
       List<String> failedTires = [];
 
-      // ✅ Step 2: Har tire ke liye inspection submit karo
       for (var tire in tires) {
         final String action = _getTireAction(tire);
         final vehicleData = {
@@ -226,8 +292,8 @@ class VehicleInspeController extends GetxController {
           "tireId":            tire.tireId ?? 0,
           "currentHours":      submittedHours,
           "currentMiles":      submittedKm,
-          "imagesLocation":    imagesLocation,   // ✅ server URL
-          "imgsrc":            base64Images,     // ✅ base64 backup
+          "imagesLocation":    imagesLocation,
+          "imgsrc":            base64Images,
           "tireSerialNo":      tire.tireSerialNo ?? "",
           "brandNumber":       tire.brandNo ?? "",
           "originalTread":     tire.originalTread ?? 0.0,
@@ -261,8 +327,6 @@ class VehicleInspeController extends GetxController {
       }
 
       if (allSuccess) {
-        await _fetchServerImages();
-        uploadedImages.clear();
         Get.toNamed(AppPages.HOME);
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
@@ -418,38 +482,79 @@ class VehicleInspeController extends GetxController {
       }
 
       if (parsedHours != null) {
-        // ✅ FIX .0
         hours.value    = parsedHours.toInt().toString();
         hoursCtrl.text = parsedHours.toInt().toString();
         model?.lastRecordedHours = parsedHours;
       }
 
       if (parsedKm != null) {
-        // ✅ FIX .0
         km.value    = parsedKm.toInt().toString();
         kmCtrl.text = parsedKm.toInt().toString();
         model?.lastRecordedMiles = parsedKm;
       }
 
+      // ✅ YEH ADD KARO — tires ke hours/miles mein +1 karo
+      _updateTireHoursAndMiles(parsedHours, parsedKm);
+
       print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
-  void closeWarning() => showHourWarning.value = false;
+// ✅ YEH PURA METHOD ADD KARO — goToUpdateHours() ke BAAD
+  void _updateTireHoursAndMiles(double? newHours, double? newKm) {
+    final updatedTires = tires.map((tire) {
+      return InstalledTire(
+        tireId:            tire.tireId,
+        tireSerialNo:      tire.tireSerialNo,
+        wheelPosition:     tire.wheelPosition,
+        currentTreadDepth: tire.currentTreadDepth,
+        currentPressure:   tire.currentPressure,
 
-  Future<void> pickImageMobile(ImageSource source) async {
-    try {
-      if (!Platform.isAndroid && !Platform.isIOS) return;
-      final XFile? image = await _picker.pickImage(source: source, imageQuality: 80);
-      if (image != null) {
-        // ✅ List mein add karo — yeh tab tak rahega jab tak user delete na kare ya submit na ho
-        uploadedImages.add(File(image.path));
-        print("📸 Image added. Total: ${uploadedImages.length}");
-      }
-    } catch (e) {
-      debugPrint('Mobile pick error: $e');
-    }
+        // ✅ Har update pe +1
+        currentHours: newHours != null
+            ? (tire.currentHours ?? 0.0) + 1
+            : tire.currentHours,
+
+        currentMiles: newKm != null
+            ? (tire.currentMiles ?? 0.0) + 1
+            : tire.currentMiles,
+
+        outsideTread:      tire.outsideTread,
+        middleTread:       tire.middleTread,
+        insideTread:       tire.insideTread,
+        originalTread:     tire.originalTread,
+        removeAt:          tire.removeAt,
+        dispositionId:     tire.dispositionId,
+        casingConditionId: tire.casingConditionId,
+        wearConditionId:   tire.wearConditionId,
+        percentageWorn:    tire.percentageWorn,
+        sizeName:          tire.sizeName,
+        typeName:          tire.typeName,
+        manufacturerName:  tire.manufacturerName,
+        brandNo:           tire.brandNo,
+        mountedRimId:      tire.mountedRimId,
+        pressureType:      tire.pressureType,
+        vehicleId:         tire.vehicleId,
+        removalReasonId:   tire.removalReasonId,
+        comments:          tire.comments,
+        inspectionDate:    tire.inspectionDate,
+        mileageType:       tire.mileageType,
+        imagesLocation:    tire.imagesLocation,
+        locationId:        tire.locationId,
+        parentAccountId:   tire.parentAccountId,
+        registeredDate:    tire.registeredDate,
+        manufacturerId:    tire.manufacturerId,
+        typeId:            tire.typeId,
+        sizeId:            tire.sizeId,
+        wearNonSkid:       tire.wearNonSkid,
+        createdBy:         tire.createdBy,
+      );
+    }).toList();
+
+    tires.assignAll(updatedTires);
+    print("🔄 Tires +1 — Hours updated: ${newHours != null} | KM updated: ${newKm != null}");
   }
+  void closeWarning() => showHourWarning.value = false;
 
   @override
   void onClose() {

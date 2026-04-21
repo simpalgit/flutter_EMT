@@ -85,9 +85,11 @@ class LoginView extends StatelessWidget {
                         decoration: InputDecoration(
                           hintText: "Username",
                           border: UnderlineInputBorder(),
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: Colors.red, width: 2),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 15),
+                      ),                      SizedBox(height: 15),
 
                       // PASSWORD
                       Obx(
@@ -98,6 +100,9 @@ class LoginView extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: "Password",
                             border: UnderlineInputBorder(),
+                            focusedBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: Colors.red, width: 2),
+                            ),
                             suffixIcon: IconButton(
                               icon: Icon(
                                 auth.showPassword.value

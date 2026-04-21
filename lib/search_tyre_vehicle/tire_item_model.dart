@@ -12,6 +12,15 @@ class TireItem {
   final String dispositionName;
   final String vehicleNumber;
 
+  // ✅ YEH TEEN FIELDS ADD KARO
+  final int? vehicleId;
+  final String? inspectionDate;
+  final double? outsideTread;
+  final double? insideTread;
+  final double? currentPressure;
+  final double? originalTread;
+  final double? removeAt;
+
   TireItem({
     required this.tireId,
     required this.tireSerialNo,
@@ -25,9 +34,16 @@ class TireItem {
     required this.wheelPosition,
     required this.dispositionName,
     required this.vehicleNumber,
+    // ✅ ADD
+    this.vehicleId,
+    this.inspectionDate,
+    this.outsideTread,
+    this.insideTread,
+    this.currentPressure,
+    this.originalTread,
+    this.removeAt,
   });
 
-  /// ================= FROM JSON =================
   factory TireItem.fromJson(Map<String, dynamic> json) {
     return TireItem(
       tireId: json['tireId'] as int,
@@ -36,24 +52,33 @@ class TireItem {
       sizeName: json['sizeName'] as String? ?? '',
       typeName: json['typeName'] as String? ?? '',
       currentHours: json['currentHours'] != null
-          ? (json['currentHours'] as num).toDouble()
-          : 0.0,
+          ? (json['currentHours'] as num).toDouble() : 0.0,
       currentMiles: json['currentMiles'] != null
-          ? (json['currentMiles'] as num).toDouble()
-          : 0.0,
+          ? (json['currentMiles'] as num).toDouble() : 0.0,
       currentTreadDepth: json['currentTreadDepth'] != null
-          ? (json['currentTreadDepth'] as num).toDouble()
-          : 0.0,
+          ? (json['currentTreadDepth'] as num).toDouble() : 0.0,
       percentageWorn: json['percentageWorn'] != null
-          ? (json['percentageWorn'] as num).toDouble()
-          : 0.0,
+          ? (json['percentageWorn'] as num).toDouble() : 0.0,
       wheelPosition: json['wheelPosition'] as String? ?? '',
       dispositionName: json['dispositionName'] as String? ?? '',
       vehicleNumber: json['vehicleNumber'] as String? ?? '',
+
+      // ✅ ADD THESE
+      vehicleId: json['vehicleId'] as int?,
+      inspectionDate: json['inspectionDate'] as String?,
+      outsideTread: json['outsideTread'] != null
+          ? (json['outsideTread'] as num).toDouble() : null,
+      insideTread: json['insideTread'] != null
+          ? (json['insideTread'] as num).toDouble() : null,
+      currentPressure: json['currentPressure'] != null
+          ? (json['currentPressure'] as num).toDouble() : null,
+      originalTread: json['originalTread'] != null
+          ? (json['originalTread'] as num).toDouble() : null,
+      removeAt: json['removeAt'] != null
+          ? (json['removeAt'] as num).toDouble() : null,
     );
   }
 
-  /// ================= TO JSON =================
   Map<String, dynamic> toJson() {
     return {
       'tireId': tireId,
@@ -68,6 +93,14 @@ class TireItem {
       'wheelPosition': wheelPosition,
       'dispositionName': dispositionName,
       'vehicleNumber': vehicleNumber,
+      // ✅ ADD
+      'vehicleId': vehicleId,
+      'inspectionDate': inspectionDate,
+      'outsideTread': outsideTread,
+      'insideTread': insideTread,
+      'currentPressure': currentPressure,
+      'originalTread': originalTread,
+      'removeAt': removeAt,
     };
   }
 }

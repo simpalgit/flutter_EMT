@@ -82,10 +82,10 @@ class AllVehicleListView extends StatelessWidget {
           highlightColor: Colors.transparent,
           child: Padding(
             padding: const EdgeInsets.all(5),
-            child: Image.asset(
-              'assets/images/CreateVehicle.png',
-              height: 40,
-            ),
+              child:SvgPicture.asset(
+                'assets/svgImage/CreateVehicle.svg',
+                height: 47,
+              )
           ),
         ),
       ),
@@ -119,123 +119,118 @@ class AllVehicleListView extends StatelessWidget {
       child: Card(
         color: Colors.red.shade50.withValues(alpha: 0.8),
         elevation: 4,
-        margin: const EdgeInsets.all(10),
+        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         shape: RoundedRectangleBorder(
-          side: const BorderSide(
-            color: Colors.red,
-            width: 1,
-          ),
+          side: const BorderSide(color: Colors.red, width: 1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // ─── LEFT: Vehicle Info ───
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '#${vehicle.vehicleNumber ?? ''}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red,
+                        fontSize: 20,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+
+                    // Make:
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(color: Colors.black, fontSize: 14),
+                        children: [
+                          const TextSpan(text: "Make: "),
+                          TextSpan(
+                            text: vehicle.manufacturerName ?? '',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Model:
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(color: Colors.black, fontSize: 14),
+                        children: [
+                          const TextSpan(text: "Model: "),
+                          TextSpan(
+                            text: vehicle.modelName ?? '',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Axel:
+                    RichText(
+                      text: TextSpan(
+                        style: const TextStyle(color: Colors.black, fontSize: 14),
+                        children: [
+                          const TextSpan(text: "Axel: "),
+                          TextSpan(
+                            text: 'Axel ${formatAxleConfig(vehicle.axleConfig)} ${_getTireCount(vehicle)} Tires',
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ─── RIGHT: Image + Type ───
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '#${vehicle.vehicleNumber ?? ''}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
-                          fontSize: 20,
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Text("Make: ${vehicle.manufacturerName ?? ''} "),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const Text("Model: "),
-                          Text(
-                            vehicle.modelName ?? "",
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const Text("Axel: "),
-                          Text(
-                            formatAxleConfig(vehicle.axleConfig),
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _getTireCount(vehicle),
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Text("Tires"),
-                        ],
-                      ),
-                      // const SizedBox(height: 4),
-                      // Row(
-                      //   children: [
-                      //     const Text("Tires: "),
-                      //     Text(
-                      //       _getTireCount(vehicle),
-                      //       style: TextStyle(
-                      //         color: AppColors.primary,
-                      //         fontWeight: FontWeight.bold,
-                      //       ),
-                      //     ),
-                      //   ],
-                      // ),
-                    ],
-                  ),
                   Image.network(
                     Uri.encodeFull(vehicle.assetNumber ?? ""),
-                    height: 40,
-                    fit: BoxFit.fill,
+                    height: 60,
+                    width: 80,
+                    fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) {
                       return _buildVehicleImage();
                     },
                     loadingBuilder: (context, child, loadingProgress) {
                       if (loadingProgress == null) return child;
                       return const SizedBox(
-                        height: 40,
-                        width: 40,
+                        height: 60,
+                        width: 80,
                         child: Center(
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       );
                     },
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    vehicle.typeName ?? "",
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ],
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  vehicle.typeName ?? "",
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  String formatAxleConfig(String? value) {
+  }  String formatAxleConfig(String? value) {
     if (value == null || value.isEmpty) return '';
     String result = value.replaceAll(RegExp(r'\s*\(.*?\)'), '');
     result = result.replaceAll('Axles', 'Axle');

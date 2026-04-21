@@ -306,8 +306,6 @@ class _HomeViewState extends State<HomeView> {
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  // ✅ FIX: ctrl.tyreCount directly
-                                                  // — always reflects local + offline count
                                                   Obx(
                                                     () => Text(
                                                       ctrl.tyreCount.value
@@ -587,12 +585,10 @@ class _HomeViewState extends State<HomeView> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end, 
           children: [
-            Image.asset(
-              'assets/images/Start-Insp.png',
-              height: 50,
-            ),
+            Image.asset('assets/images/Start-Insp.png', height: 47),
+
             const SizedBox(width: 10),
-          ],
+          ]
         )
       ),
     );
