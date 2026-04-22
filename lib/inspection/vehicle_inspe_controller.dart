@@ -305,6 +305,7 @@ class VehicleInspeController extends GetxController {
         imagesLocation = await service.uploadInspectionImages(
           images: uploadedImages,
           vehicleId: vehicleId.value,
+
         );
         print("📸 Images uploaded to server. Location: $imagesLocation");
 
