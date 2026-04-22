@@ -47,6 +47,11 @@ class InspectTyreController extends GetxController {
   // ✅ Pressure Type Toggle: false = Cold, true = Hot
   final RxBool isHotPressure = false.obs;
 
+  // ─── Preferences (from user settings) ───
+  final RxString pressureUnit = 'PSI'.obs;        // PSI / KPA / Bar
+  final RxString measurementUnit = '/32nds'.obs;  // /32nds (Imperial) or mm (Metric)
+  final RxString kmMilesLabel = 'KM'.obs;         // KM or Miles
+
   // SharedPreferences key — tireId se unique
   String get _prefsKey => 'inspect_tire_images_${tire.tireId ?? 0}';
 
@@ -61,6 +66,7 @@ class InspectTyreController extends GetxController {
   void onInit() async {
     super.onInit();
     tire = Get.arguments as InstalledTire;
+    await _loadPreferences(); // ✅ user preferences load karo
     await loadMasterData();
     await loadTireData();
     await _loadSavedImages(); // ✅ device se reload
@@ -93,6 +99,36 @@ class InspectTyreController extends GetxController {
       print("💾 Tire image paths saved: ${paths.length}");
     } catch (e) {
       print("⚠️ _saveImagePaths error: $e");
+    }
+  }
+
+  // =========================================================
+  // ✅ LOAD USER PREFERENCES (pressure unit + measurement)
+  // =========================================================
+  Future<void> _loadPreferences() async {
+    try {
+      final pressure    = await SecureStorage.getPreference('pref_pressure');
+      final measurement = await SecureStorage.getPreference('pref_measurement');
+
+      // Pressure unit: PSI (default), KPA, Bar
+      if (pressure != null && pressure.isNotEmpty) {
+        pressureUnit.value = pressure;
+      }
+
+      // Measurement: Imperial = /32nds, Metric = mm
+      if (measurement != null && measurement.isNotEmpty) {
+        if (measurement.toLowerCase() == 'metric') {
+          measurementUnit.value = 'mm';
+          kmMilesLabel.value = 'KM';
+        } else {
+          measurementUnit.value = '/32nds';
+          kmMilesLabel.value = 'Miles';
+        }
+      }
+
+      print('✅ Preferences loaded: pressure=${pressureUnit.value}, measurement=${measurementUnit.value}');
+    } catch (e) {
+      print('⚠️ _loadPreferences error: $e');
     }
   }
 

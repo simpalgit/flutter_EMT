@@ -1,5 +1,6 @@
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/models/tyre_view_model.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tyre_view_controller.dart';
@@ -14,6 +15,8 @@ class TyreView extends StatefulWidget {
 class _TyreViewState extends State<TyreView> {
   late final TyreViewController controller;
   late final SelectedAccountController selectController;
+  String _pressureUnitLabel = 'PSI';
+  String _kmMilesLabel      = 'KM';
 
   @override
   void initState() {
@@ -21,6 +24,21 @@ class _TyreViewState extends State<TyreView> {
     final int? tireId = Get.arguments is int ? Get.arguments as int : null;
     controller = Get.put(TyreViewController(tireId: tireId));
     selectController = Get.put(SelectedAccountController());
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    final pressure    = await SecureStorage.getPreference('pref_pressure');
+    final measurement = await SecureStorage.getPreference('pref_measurement');
+    if (!mounted) return;
+    setState(() {
+      if (pressure != null && pressure.isNotEmpty) {
+        _pressureUnitLabel = pressure;
+      }
+      if (measurement != null && measurement.isNotEmpty) {
+        _kmMilesLabel = (measurement.toLowerCase() == 'metric') ? 'KM' : 'Miles';
+      }
+    });
   }
 
   @override
@@ -81,7 +99,7 @@ class _TyreViewState extends State<TyreView> {
           ),
           const SizedBox(height: 4),
           Obx(
-            () => Text(
+                () => Text(
               "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
@@ -227,7 +245,7 @@ class _TyreViewState extends State<TyreView> {
       children: [
         _row("Tire Serial Number",  tyre.tireSerialNo ?? '-'),
         _row("Brand Number",        brandNoDisplay),
-        _row("Registered Date",     fmtDate(tyre.registeredDate)),   
+        _row("Registered Date",     fmtDate(tyre.registeredDate)),
         _row("Evaluation Number",   tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
         _row("Lot Number",          tyre.lotNo ?? '-'),
@@ -248,7 +266,7 @@ class _TyreViewState extends State<TyreView> {
         _row("Tracking Method", controller.getTrackingMethod(tyre.mileageType)),
         _row("Wheel Position",  tyre.wheelPosition ?? '-'),
         if (showHours) _row("Current Hours", _fmt(tyre.currentHours)),
-        if (showKm)    _row("Current KM",    _fmt(tyre.currentMiles)),
+        if (showKm)    _row("Current $_kmMilesLabel",    _fmt(tyre.currentMiles)),
       ],
     );
   }
@@ -277,10 +295,10 @@ class _TyreViewState extends State<TyreView> {
         _row(
           "Star Rating",
           (tyre.starRatingId != null &&
-                  tyre.starRatingId! >= 1 &&
-                  tyre.starRatingId! <= 5)
+              tyre.starRatingId! >= 1 &&
+              tyre.starRatingId! <= 5)
               ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! -
-                    1]
+              1]
               : (tyre.ratingName ?? "-"),
         ),
         _row("Ind. Code", controller.getIndCodeName(tyre.indCodeId ?? 0)),
@@ -332,17 +350,17 @@ class _TyreViewState extends State<TyreView> {
         children: [
           _row(label, _fmt(tread), subvalue: pct),
           // if (warn)
-            // Padding(
-            //   padding: const EdgeInsets.only(bottom: 10, top: 2),
-            //   child: Text(
-            //     "$pct% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
-            //     style: const TextStyle(
-            //       color: Colors.red,
-            //       fontSize: 12,
-            //       fontWeight: FontWeight.w500,
-            //     ),
-            //   ),
-            // ),
+          // Padding(
+          //   padding: const EdgeInsets.only(bottom: 10, top: 2),
+          //   child: Text(
+          //     "$pct% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
+          //     style: const TextStyle(
+          //       color: Colors.red,
+          //       fontSize: 12,
+          //       fontWeight: FontWeight.w500,
+          //     ),
+          //   ),
+          // ),
         ],
       );
     }
@@ -358,8 +376,8 @@ class _TyreViewState extends State<TyreView> {
         _row("Middle Tread",        _fmt(tyre.middleTread)),
         _row("Current Tread Depth", _fmt(tyre.currentTreadDepth)),
         _row("% Worn",              "${_fmt(tyre.percentageWorn)}%"),
-        _row("Recommended Pressure", _fmt(tyre.recommendedPressure)),
-        _row("Current Pressure",    _fmt(tyre.currentPressure)),
+        _row("Recommended Pressure (${_pressureUnitLabel})", _fmt(tyre.recommendedPressure)),
+        _row("Current Pressure (${_pressureUnitLabel})",    _fmt(tyre.currentPressure)),
       ],
     );
   }

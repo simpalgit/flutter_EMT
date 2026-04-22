@@ -8,14 +8,13 @@ import '../services/preferences_service.dart';
 class PreferencesController extends GetxController {
   final PreferencesService service = PreferencesService();
 
-  // 🔹 Country Data
-  // RxList<CountryModel> countries = <CountryModel>[].obs;
-  // Rx<CountryModel?> selectedCountry = Rx<CountryModel?>(null);
+  // ─── Loading State ───
+  final RxBool isLoading = false.obs;
 
-  // 🔹 Dropdown static data
-  final measurementSystems = ['Metric', 'Imperial'];
-  final pressureUnits = ['PSI', 'KPA', 'Bar'];
-  final languages = [
+  // ─── Static dropdown options (same as old Ionic app) ───
+  final List<String> measurementSystems = ['Metric', 'Imperial'];
+  final List<String> pressureUnits = ['PSI', 'KPA', 'Bar'];
+  final List<String> languages = [
     'English (US/Canada)',
     'Español',
     'English(uk/Australia)',
@@ -28,115 +27,216 @@ class PreferencesController extends GetxController {
     'polski',
     'serbian',
   ];
-  // 🔹 Selected values
+
+  // ─── Selected reactive values ───
   RxString selectedLanguage = 'English (US/Canada)'.obs;
   RxString selectedMeasurement = 'Imperial'.obs;
   RxString selectedPressure = 'PSI'.obs;
-  //=========
 
-  // Future<void> getCountries() async {
-  //   try {
-  //     final response = await service.getCountries();
-  //     countries.assignAll(response.model ?? []);
-  //   } catch (e) {
-  //     Get.snackbar("Error", e.toString());
-  //   }
-  // }
+  // ─── Language → internal code mapper (same as old app logic) ───
+  String _mapLanguageDisplayToCode(String displayName) {
+    switch (displayName) {
+      case 'English (US/Canada)':
+        return 'en';
+      case 'Español':
+        return 'es';
+      case 'English(uk/Australia)':
+        return 'en-uk';
+      case 'Deutsche':
+        return 'de';
+      case 'Italiano':
+        return 'it';
+      case 'français':
+        return 'fr';
+      case '中文':
+        return 'zh';
+      case 'русский':
+        return 'ru';
+      case 'português':
+        return 'pt';
+      case 'polski':
+        return 'pl';
+      case 'serbian':
+        return 'ser';
+      default:
+        return 'en';
+    }
+  }
 
-  // 🔹 Language → Locale mapper
-  Locale _mapLanguageToLocale(String language) {
-    switch (language) {
-      case 'Hindi':
-        return const Locale('hi');
+  String _mapCodeToDisplayName(String code) {
+    switch (code) {
+      case 'en':
+      case 'en-us':
+      case 'enus':
+        return 'English (US/Canada)';
+      case 'es':
+        return 'Español';
+      case 'en-uk':
+        return 'English(uk/Australia)';
+      case 'de':
+        return 'Deutsche';
+      case 'it':
+        return 'Italiano';
+      case 'fr':
+        return 'français';
+      case 'zh':
+        return '中文';
+      case 'ru':
+        return 'русский';
+      case 'pt':
+        return 'português';
+      case 'pl':
+        return 'polski';
+      case 'ser':
+        return 'serbian';
+      default:
+        return 'English (US/Canada)';
+    }
+  }
+
+  // ─── Language → Flutter Locale mapper ───
+  Locale _mapLanguageToLocale(String displayName) {
+    switch (displayName) {
       case 'Español':
         return const Locale('es');
       case 'Deutsche':
         return const Locale('de');
       case 'Italiano':
         return const Locale('it');
+      case 'français':
+        return const Locale('fr');
+      case '中文':
+        return const Locale('zh');
+      case 'русский':
+        return const Locale('ru');
+      case 'português':
+        return const Locale('pt');
+      case 'polski':
+        return const Locale('pl');
       default:
         return const Locale('en');
     }
   }
 
-  // 🔹 Update methods
+  // ─── Update Methods ───
   void updateLanguage(String value) {
     selectedLanguage.value = value;
+    // Apply locale immediately (like old app did)
     Get.updateLocale(_mapLanguageToLocale(value));
-    SecureStorage.savePreference('language', value);
+    // Persist to secure storage
+    SecureStorage.savePreference('pref_language_display', value);
+    SecureStorage.savePreference(
+        'pref_language_code', _mapLanguageDisplayToCode(value));
   }
 
   void updateMeasurement(String value) {
     selectedMeasurement.value = value;
-    SecureStorage.savePreference('measurement', value);
+    SecureStorage.savePreference('pref_measurement', value);
   }
 
   void updatePressure(String value) {
     selectedPressure.value = value;
-    SecureStorage.savePreference('pressure', value);
+    SecureStorage.savePreference('pref_pressure', value);
   }
 
-  // 🔹 Load saved preferences
+  // ─── Load saved preferences on open ───
   Future<void> _loadSavedPreferences() async {
-    final lang = await SecureStorage.getPreference('language');
-    if (lang != null) {
-      selectedLanguage.value = lang;
-      Get.updateLocale(_mapLanguageToLocale(lang));
-    }
+    isLoading.value = true;
+    try {
+      // Load language (try display name first, then code)
+      final langDisplay =
+      await SecureStorage.getPreference('pref_language_display');
+      final langCode =
+      await SecureStorage.getPreference('pref_language_code');
 
-    final measurement = await SecureStorage.getPreference('measurement');
-    if (measurement != null) {
-      selectedMeasurement.value = measurement;
-    }
+      if (langDisplay != null && langDisplay.isNotEmpty) {
+        selectedLanguage.value = langDisplay;
+        Get.updateLocale(_mapLanguageToLocale(langDisplay));
+      } else if (langCode != null && langCode.isNotEmpty) {
+        final display = _mapCodeToDisplayName(langCode);
+        selectedLanguage.value = display;
+        Get.updateLocale(_mapLanguageToLocale(display));
+      }
 
-    final pressure = await SecureStorage.getPreference('pressure');
-    if (pressure != null) {
-      selectedPressure.value = pressure;
+      // Load measurement
+      final measurement =
+      await SecureStorage.getPreference('pref_measurement');
+      if (measurement != null && measurement.isNotEmpty) {
+        selectedMeasurement.value = measurement;
+      }
+
+      // Load pressure
+      final pressure = await SecureStorage.getPreference('pref_pressure');
+      if (pressure != null && pressure.isNotEmpty) {
+        selectedPressure.value = pressure;
+      }
+    } catch (e) {
+      debugPrint('PreferencesController _loadSavedPreferences error: $e');
+    } finally {
+      isLoading.value = false;
     }
   }
-
-  // 🔹 Load Country API
-  // Future<void> loadCountries() async {
-  //   try {
-  //     CountryResponse response = await service.getCountries();
-  //     countries.assignAll(response.model ?? []);
-  //   } catch (e) {
-  //     Get.snackbar("Error", "Failed to load countries");
-  //   }
-  // }
 
   @override
   void onInit() {
     super.onInit();
     _loadSavedPreferences();
-    // getCountries();
-    // loadCountries();
   }
 
-  // 🔹 Save Preferences API
+  // ─── Save to API + local (same flow as old Ionic app) ───
   Future<void> updatePre() async {
-    final username = await SecureStorage.getUserName();
-
-    final model = PreferencesModel(
-      userId: username,
-      updatedBy: username,
-      language: selectedLanguage.value,
-      measurementSystem: selectedMeasurement.value,
-      pressureUnit: selectedPressure.value,
-      logoLocation: "",
-      updatedDate: DateTime.now(),
-      lastAccessedAccountId: 0,
-      lastAccessedLocationId: 0,
-      lastAccessedAccountName: "",
-      lastAccessedLocationName: "",
-    );
-
+    isLoading.value = true;
     try {
+      final username = await SecureStorage.getUserName();
+
+      final model = PreferencesModel(
+        userId: username ?? '',
+        updatedBy: username ?? '',
+        language: _mapLanguageDisplayToCode(selectedLanguage.value),
+        measurementSystem: selectedMeasurement.value,
+        pressureUnit: selectedPressure.value,
+        logoLocation: '',
+        updatedDate: DateTime.now(),
+        lastAccessedAccountId: 0,
+        lastAccessedLocationId: 0,
+        lastAccessedAccountName: '',
+        lastAccessedLocationName: '',
+      );
+
       await service.updatePreferences(model);
-      Get.snackbar("Success", "Preferences updated");
+
+      // Also persist locally so it survives app restarts
+      SecureStorage.savePreference(
+          'pref_language_display', selectedLanguage.value);
+      SecureStorage.savePreference(
+          'pref_language_code', model.language);
+      SecureStorage.savePreference(
+          'pref_measurement', selectedMeasurement.value);
+      SecureStorage.savePreference(
+          'pref_pressure', selectedPressure.value);
+
+      Get.snackbar(
+        'Success',
+        'User Preference Updated Successfully.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade600,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 2),
+      );
+
+      // Navigate to Home (same as old app: navigateForward('/offline-sync') → home)
+      await Future.delayed(const Duration(milliseconds: 800));
       Get.offAllNamed(AppPages.HOME);
     } catch (e) {
-      Get.snackbar("Error", e.toString());
+      Get.snackbar(
+        'Error',
+        e.toString(),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade600,
+        colorText: Colors.white,
+      );
+    } finally {
+      isLoading.value = false;
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/vehicle_model.dart';
@@ -22,6 +23,8 @@ class _VehicleViewState extends State<VehicleView> {
 
   VehicleModel? vehicle;
   bool isLoading = true;
+  String _pressureUnitLabel = 'PSI';   // from preferences
+  String _kmMilesLabel      = 'KM';    // from preferences (KM or Miles)
 
   // ✅ Controller reference — initState ke baad banayenge
   VehicleInspeController? _inspeController;
@@ -33,6 +36,16 @@ class _VehicleViewState extends State<VehicleView> {
   }
 
   Future<void> _loadVehicle() async {
+    // ─── Load preferences ───────────────────────────────────
+    final pressure    = await SecureStorage.getPreference('pref_pressure');
+    final measurement = await SecureStorage.getPreference('pref_measurement');
+    if (pressure != null && pressure.isNotEmpty) {
+      _pressureUnitLabel = pressure;
+    }
+    if (measurement != null && measurement.isNotEmpty) {
+      _kmMilesLabel = (measurement.toLowerCase() == 'metric') ? 'KM' : 'Miles';
+    }
+
     final int? vehicleId = Get.arguments;
     if (vehicleId == null) {
       Get.snackbar("Error", "No Vehicle ID provided");
@@ -140,7 +153,7 @@ class _VehicleViewState extends State<VehicleView> {
 
             if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
-                "Current KM",
+                "Current ${_kmMilesLabel}",
                 // ✅ .0 fix
                 _clean(vehicle!.currentMiles),
               ),
@@ -192,7 +205,7 @@ class _VehicleViewState extends State<VehicleView> {
                 _pressureValues.length,
                     (i) => _row(
                   "Recommended Pressure for Axle ${i + 1}",
-                  "${_pressureValues[i]} PSI",
+                  "${_pressureValues[i]} ${_pressureUnitLabel}",
                 ),
               )
             else

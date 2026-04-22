@@ -88,7 +88,7 @@ class InspectTyreView extends StatelessWidget {
 
                 _counter32(
                   title: "Outside Tread Depth:",
-                  value: "${_clean(m.outsideTread)} /32nds",
+                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value}",
                   onMinus: controller.decOutside,
                   onPlus: controller.incOutside,
                 ),
@@ -96,7 +96,7 @@ class InspectTyreView extends StatelessWidget {
 
                 _counter32(
                   title: "Inside Tread Depth:",
-                  value: "${_clean(m.insideTread)} /32nds",
+                  value: "${_clean(m.insideTread)} ${controller.measurementUnit.value}",
                   onMinus: controller.decInside,
                   onPlus: controller.incInside,
                 ),
@@ -193,7 +193,7 @@ class InspectTyreView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Obx(() => Text(
-                      "Air Pressure (${controller.isHotPressure.value ? 'Hot' : 'Cold'}) PSI:",
+                      "Air Pressure (${controller.isHotPressure.value ? 'Hot' : 'Cold'}) ${controller.pressureUnit.value}:",
                     )),
                     const SizedBox(height: 6),
                     Row(

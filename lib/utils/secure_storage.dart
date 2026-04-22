@@ -150,11 +150,21 @@ class SecureStorage {
   static Future<String?> getLastTyre() async => _get('last_tyre');
   static Future<void> clearLastTyre() => _delete('last_tyre');
 
-  // ─── PREFERENCES (in-memory only) ───
-  static final _prefs = <String, String>{};
-  static Future<void> savePreference(String key, String value) async =>
-      _prefs[key] = value;
-  static Future<String?> getPreference(String key) async => _prefs[key];
+  // ─── PREFERENCES (persistent — flutter_secure_storage mein save hoti hain) ───
+  static Future<void> savePreference(String key, String value) =>
+      _write('pref_$key', value);
+
+  static Future<String?> getPreference(String key) async =>
+      _get('pref_$key');
+
+  static Future<void> clearPreferences() async {
+    await Future.wait([
+      _delete('pref_language_display'),
+      _delete('pref_language_code'),
+      _delete('pref_measurement'),
+      _delete('pref_pressure'),
+    ]);
+  }
 
   static Future<void> saveDashboardCounts({
     required int vehicleCount,
