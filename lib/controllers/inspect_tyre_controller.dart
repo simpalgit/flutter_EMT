@@ -13,6 +13,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../inspection/vehicle_inspe_controller.dart';
+
 class InspectTyreController extends GetxController {
   final InspectTyreService service = InspectTyreService();
   final MasterDataService _masterService = MasterDataService();
@@ -129,10 +131,12 @@ class InspectTyreController extends GetxController {
   // LOAD TIRE DATA
   // =========================================================
   Future<void> loadTireData() async {
+    // ── Last inspection date ──────────────────────────────────
     if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
       try {
         final parsedDate = DateTime.parse(tire.inspectionDate!);
-        lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(parsedDate);
+        lastInspectionDateStr.value =
+            DateFormat('dd/MM/yyyy').format(parsedDate);
       } catch (e) {
         lastInspectionDateStr.value = tire.inspectionDate!;
       }
@@ -140,9 +144,11 @@ class InspectTyreController extends GetxController {
       lastInspectionDateStr.value = "No Previous Record";
     }
 
+    // ── API se tire data load karo ────────────────────────────
     if (tire.tireId != null && tire.tireId! > 0) {
       try {
         final data = await service.getTireById(tire.tireId!);
+        print("📥 getTireById response: $data");
         model.value = InspectTyreModel.fromJson(data);
         selectedCasingConditionId.value = model.value.casingConditionId ?? 0;
         selectedWearConditionsId.value  = model.value.wearConditionId   ?? 0;
@@ -151,36 +157,59 @@ class InspectTyreController extends GetxController {
       }
     }
 
+    // ── Model fields fill karo ────────────────────────────────
     model.update((m) {
+      // Outside / Inside tread
       m!.outsideTread = (m.outsideTread == 0.0 && tire.outsideTread != null)
-          ? tire.outsideTread! : m.outsideTread;
-      m.insideTread   = (m.insideTread == 0.0 && tire.insideTread != null)
-          ? tire.insideTread! : m.insideTread;
-      m.airPressure   = (m.airPressure == null || m.airPressure == 0)
-          ? (tire.currentPressure ?? 0.0) : m.airPressure;
-      m.vehicleId     = m.vehicleId ?? tire.vehicleId;
-      m.wheelPosition = (m.wheelPosition == null || m.wheelPosition!.isEmpty)
-          ? (tire.wheelPosition?.isNotEmpty == true ? tire.wheelPosition : 'N/A')
-          : m.wheelPosition;
-      m.tireSerialNo  = m.tireSerialNo ?? tire.tireSerialNo;
-      m.currentHours  = m.currentHours ?? tire.currentHours;
-      m.currentMiles  = m.currentMiles ?? tire.currentMiles;
-      m.originalTread = m.originalTread ?? tire.originalTread;
-      m.removeAt      = m.removeAt ?? tire.removeAt;
-      m.comments      = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
+          ? tire.outsideTread!
+          : m.outsideTread;
+      m.insideTread = (m.insideTread == 0.0 && tire.insideTread != null)
+          ? tire.insideTread!
+          : m.insideTread;
 
+      // ✅ KEY FIX: airPressure priority:
+      // 1. API se jo currentPressure aaya (fromJson mein set hua)
+      // 2. Agar woh bhi 0 hai toh tire.currentPressure lo
+      // 3. Sab 0 hain toh 0 hi rakho
+      if ((m.airPressure ?? 0) == 0) {
+        final tirePressure = tire.currentPressure ?? 0.0;
+        m.airPressure = tirePressure > 0 ? tirePressure : 0.0;
+      }
+      // currentPressure bhi sync karo
+      m.currentPressure = m.airPressure ?? 0.0;
+
+      // Baaki fields
+      m.vehicleId = m.vehicleId ?? tire.vehicleId;
+      m.wheelPosition =
+      (m.wheelPosition == null || m.wheelPosition!.isEmpty)
+          ? (tire.wheelPosition?.isNotEmpty == true
+          ? tire.wheelPosition
+          : 'N/A')
+          : m.wheelPosition;
+      m.tireSerialNo  = m.tireSerialNo  ?? tire.tireSerialNo;
+      m.currentHours  = m.currentHours  ?? tire.currentHours;
+      m.currentMiles  = m.currentMiles  ?? tire.currentMiles;
+      m.originalTread = m.originalTread ?? tire.originalTread;
+      m.removeAt      = m.removeAt      ?? tire.removeAt;
+      m.comments =
+      m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
+
+      // Average tread
       final avg = (m.outsideTread + m.insideTread) / 2;
-      m.averageTread  = avg == avg.truncateToDouble()
+      m.averageTread = avg == avg.truncateToDouble()
           ? avg.toInt().toString()
           : avg.toStringAsFixed(2);
 
+      // Inspection date
       if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
-        try { m.inspectionDate = DateTime.parse(tire.inspectionDate!); } catch (_) {}
+        try {
+          m.inspectionDate = DateTime.parse(tire.inspectionDate!);
+        } catch (_) {}
       }
     });
-  }
 
-  // =========================================================
+    print("✅ loadTireData done — airPressure: ${model.value.airPressure}");
+  }  // =========================================================
   // COUNTERS
   // =========================================================
 
@@ -258,7 +287,7 @@ class InspectTyreController extends GetxController {
       final locationIdStr      = await SecureStorage.getLocationId();
 
       final parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
-      final locationId      = int.tryParse(locationIdStr ?? '') ?? 0;
+      final locationId      = int.tryParse(locationIdStr      ?? '') ?? 0;
 
       final int? resolvedVehicleId =
       (tire.vehicleId != null && tire.vehicleId! > 0)
@@ -282,7 +311,7 @@ class InspectTyreController extends GetxController {
 
       print('🔍 Submit: vehicleId=$resolvedVehicleId | tireId=$resolvedTireId');
 
-      // ✅ Step 1: images upload karo
+      // ── Images upload ─────────────────────────────────────
       String imagesLocation = '';
       if (localImages.isNotEmpty) {
         isUploadingImages.value = true;
@@ -294,8 +323,18 @@ class InspectTyreController extends GetxController {
         isUploadingImages.value = false;
       }
 
-      final outside = model.value.outsideTread ?? 0;
-      final inside  = model.value.insideTread  ?? 0;
+      final outside = model.value.outsideTread;
+      final inside  = model.value.insideTread;
+
+      // ✅ KEY FIX: airPressure ko priority do, currentPressure fallback
+      final double finalPressure =
+      (model.value.airPressure != null && model.value.airPressure! > 0)
+          ? model.value.airPressure!
+          : model.value.currentPressure;
+
+      print("💨 Submitting pressure: $finalPressure "
+          "(airPressure=${model.value.airPressure}, "
+          "currentPressure=${model.value.currentPressure})");
 
       final payload = {
         "action":            "Inspect",
@@ -311,12 +350,12 @@ class InspectTyreController extends GetxController {
         "tireSerialNo":      tire.tireSerialNo ?? "",
         "brandNumber":       tire.brandNo      ?? "",
         "originalTread":     (tire.originalTread ?? 0).toDouble(),
-        "removeAt":          (tire.removeAt    ?? 0).toDouble(),
+        "removeAt":          (tire.removeAt     ?? 0).toDouble(),
         "outsideTread":      outside.toDouble(),
         "middleTread":       0.0,
         "insideTread":       inside.toDouble(),
         "currentTreadDepth": ((outside + inside) / 2).toDouble(),
-        "currentPressure":   (model.value.airPressure ?? 0).toDouble(),
+        "currentPressure":   finalPressure,       // ✅ KEY FIX
         "pressureUnitId":    1,
         "casingConditionId": selectedCasingConditionId.value,
         "wearConditionId":   selectedWearConditionsId.value,
@@ -327,7 +366,6 @@ class InspectTyreController extends GetxController {
         "wheelPosition":     tire.wheelPosition ?? "",
         "mountedRimId":      tire.mountedRimId  ?? 0,
         "createdBy":         "mobile",
-        // ✅ Dynamic pressure type from toggle
         "pressureType":      isHotPressure.value ? "Hot" : "Cold",
         "hoursAdjustToTire": 0.0,
         "milesAdjustToTire": 0.0,
@@ -337,25 +375,93 @@ class InspectTyreController extends GetxController {
       print("📤 PAYLOAD => $payload");
       await service.submitInspection(payload);
 
+      // ── SharedPreferences images clear karo ──────────────
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_prefsKey);
+        localImages.clear();
+        print("🗑️ Local images cleared after submit");
+      } catch (e) {
+        print("⚠️ Clear images error: $e");
+      }
+
+      // ── Vehicle list refresh ──────────────────────────────
+      // ── Vehicle list refresh ──────────────────────────────
       try {
         if (Get.isRegistered<AllVehicleController>()) {
-          print("🔄 Refreshing vehicle list...");
           await Get.find<AllVehicleController>().refreshVehicles();
         }
       } catch (refreshError) {
         print("⚠️ Vehicle list refresh failed (non-critical): $refreshError");
       }
 
+      try {
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final vehicleCtrl = Get.find<VehicleInspeController>();
+
+          final updatedTires = vehicleCtrl.tires.map((t) {
+            if (t.tireId == resolvedTireId) {
+              return InstalledTire(
+                tireId:            t.tireId,
+                tireSerialNo:      t.tireSerialNo,
+                wheelPosition:     t.wheelPosition,
+                currentPressure:   finalPressure,           // ✅ updated pressure
+                currentTreadDepth: ((outside + inside) / 2),// ✅ updated tread
+                outsideTread:      outside,                 // ✅ updated outside
+                insideTread:       inside,                  // ✅ updated inside
+                currentHours:      t.currentHours,
+                currentMiles:      t.currentMiles,
+                middleTread:       t.middleTread,
+                originalTread:     t.originalTread,
+                removeAt:          t.removeAt,
+                dispositionId:     t.dispositionId,
+                casingConditionId: selectedCasingConditionId.value,
+                wearConditionId:   selectedWearConditionsId.value,
+                percentageWorn:    t.percentageWorn,
+                sizeName:          t.sizeName,
+                typeName:          t.typeName,
+                manufacturerName:  t.manufacturerName,
+                brandNo:           t.brandNo,
+                mountedRimId:      t.mountedRimId,
+                pressureType:      isHotPressure.value ? "Hot" : "Cold",
+                vehicleId:         t.vehicleId,
+                removalReasonId:   t.removalReasonId,
+                comments:          model.value.comments ?? t.comments,
+                inspectionDate:    DateTime.now().toIso8601String(),
+                mileageType:       t.mileageType,
+                imagesLocation:    imagesLocation,
+                locationId:        t.locationId,
+                parentAccountId:   t.parentAccountId,
+                registeredDate:    t.registeredDate,
+                manufacturerId:    t.manufacturerId,
+                typeId:            t.typeId,
+                sizeId:            t.sizeId,
+                wearNonSkid:       t.wearNonSkid,
+                createdBy:         t.createdBy,
+              );
+            }
+            return t; // baaki tires same rahenge
+          }).toList();
+
+          vehicleCtrl.tires.assignAll(updatedTires);
+          print("✅ VehicleInspeController tires instantly updated for tireId: $resolvedTireId");
+        }
+      } catch (e) {
+        print("⚠️ Instant tire update error: $e");
+      }
+
       Get.back();
-      Get.snackbar("Success", "Inspection Submitted!",
-          backgroundColor: Colors.green, colorText: Colors.white);
+      Get.snackbar(
+        "Success", "Inspection Submitted!",
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
     } catch (e) {
       Get.snackbar("Error", e.toString());
     } finally {
       isUploadingImages.value = false;
     }
   }
-
   @override
   void onClose() {
     wearConditionsId.dispose();

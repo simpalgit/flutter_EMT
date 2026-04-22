@@ -286,6 +286,7 @@ class _Step3ViewState extends State<Step3View> {
               padding: EdgeInsets.only(top: 4),
               child: Text(
                 "⚠️ Enter valid details.",
+
                 style: TextStyle(
                   color: Colors.red,
                   fontSize: 12,

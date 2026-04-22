@@ -183,6 +183,17 @@ class VehicleInspeView extends StatelessWidget {
                 fillColor: Colors.white,
                 hintText: 'Comments go here (Max 200 characters)',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                focusedErrorBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2),
+                ),
+
+                errorBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 1),
+                ),
+
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2),
+                ),
               ),
             ),
 
@@ -398,12 +409,12 @@ class VehicleInspeView extends StatelessWidget {
                                         c.removeUploadedImage(i);
                                       },
                                       child: const Text('YES',
-                                          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                                          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
                                     ),
                                     TextButton(
                                       onPressed: () => Get.back(),
                                       child: const Text('NO',
-                                          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
+                                          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
                                     ),
                                   ],
                                 ),

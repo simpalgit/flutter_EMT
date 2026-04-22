@@ -34,7 +34,6 @@ class SearchInstallTireController extends GetxController {
       final tyres = await service.getTyresByAccount(int.parse(parentAccountId));
 
       // ✅ FIX: Sirf pure inventory tires dikhao
-      // TyreModel mein dispositionGroupId aur vehicleId dono available hain
       final inventoryTyres = tyres.where((t) {
         final groupId  = t.dispositionGroupId ?? 0;
         final dispName = (t.dispositionName ?? '').toLowerCase().trim();

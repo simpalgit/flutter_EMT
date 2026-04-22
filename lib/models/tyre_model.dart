@@ -114,13 +114,17 @@ class TyreModel {
     this.comments,
     this.casingConditionId,
     this.wearConditionId,
-    this.inspectionDate, // ✅ ADDED
+    this.inspectionDate,
   });
 
   factory TyreModel.fromJson(Map<String, dynamic> json) {
-    // ✅ Debug — API mein exact key dekhne ke liye (baad mein hata dena)
+    print('🔍 averageTreadDepth raw: ${json['averageTreadDepth']}');
     print('🔍 TyreModel RAW JSON keys: ${json.keys.toList()}');
     print('🔍 inspectionDate raw value: ${json['inspectionDate']}');
+    // YE TEEN LINES HATA DO
+    print('🔍 TyreModel RAW JSON keys: ${json.keys.toList()}');
+    print('🔍 inspectionDate raw value: ${json['inspectionDate']}');
+    print('🔍 averageTreadDepth raw: ${json['averageTreadDepth']}');
 
     return TyreModel(
       tireId:              _toInt(json['tireId']),

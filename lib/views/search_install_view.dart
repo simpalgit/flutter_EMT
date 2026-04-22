@@ -104,6 +104,18 @@ class SearchInstallView extends StatelessWidget {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
+
+                focusedErrorBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2),
+                ),
+
+                errorBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 1),
+                ),
+
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2),
+                ),
               ),
             ),
           ),
@@ -175,19 +187,18 @@ class SearchInstallView extends StatelessWidget {
                             ),
                             Text(
                               'Status: ${tyre.tireStatusName ?? '-'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              'Tread Depth: ${tyre.averageTreadDepth ?? '-'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              'Tread Depth: ${tyre.currentTreadDepth != null ? tyre.currentTreadDepth!.toStringAsFixed(2) : '-'}',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
+                            // Text(
+                            //   'Last Inspection: N/A',
+                            //   style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            // ),
                           ],
-                        ),
-                        trailing: const Icon(
+                        ),                        trailing: const Icon(
                           Icons.settings,
                           color: AppColors.buttonDanger,
                           size: 30,

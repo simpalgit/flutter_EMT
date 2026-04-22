@@ -121,13 +121,63 @@ class VehicleInspeController extends GetxController {
         final axle = model!.axleConfig?.trim() ?? '';
         if (axle.isEmpty) {
           model!.axleConfig = _resolveFromAxleConfigId(model!.axleConfigId ?? 1);
-          print("⚠️ axleConfig resolved: ${model!.axleConfig}");
         }
       }
 
-      tires.assignAll(model?.installedTires ?? []);
+      // ✅ lastRecordedHours/Miles se tires ke hours override karo
+      // kyunki server tire-level hours UpdateInspection se update nahi karta
+      final vehicleHours = model?.lastRecordedHours;
+      final vehicleKm    = model?.lastRecordedMiles;
+
+      final rawTires = model?.installedTires ?? [];
+      final syncedTires = rawTires.map((tire) {
+        return InstalledTire(
+          tireId:            tire.tireId,
+          tireSerialNo:      tire.tireSerialNo,
+          wheelPosition:     tire.wheelPosition,
+          currentTreadDepth: tire.currentTreadDepth,
+          currentPressure:   tire.currentPressure,
+
+          // ✅ Vehicle ke lastRecordedHours se override karo
+          currentHours: vehicleHours ?? tire.currentHours,
+          currentMiles: vehicleKm    ?? tire.currentMiles,
+
+          outsideTread:      tire.outsideTread,
+          middleTread:       tire.middleTread,
+          insideTread:       tire.insideTread,
+          originalTread:     tire.originalTread,
+          removeAt:          tire.removeAt,
+          dispositionId:     tire.dispositionId,
+          casingConditionId: tire.casingConditionId,
+          wearConditionId:   tire.wearConditionId,
+          percentageWorn:    tire.percentageWorn,
+          sizeName:          tire.sizeName,
+          typeName:          tire.typeName,
+          manufacturerName:  tire.manufacturerName,
+          brandNo:           tire.brandNo,
+          mountedRimId:      tire.mountedRimId,
+          pressureType:      tire.pressureType,
+          vehicleId:         tire.vehicleId,
+          removalReasonId:   tire.removalReasonId,
+          comments:          tire.comments,
+          inspectionDate:    tire.inspectionDate,
+          mileageType:       tire.mileageType,
+          imagesLocation:    tire.imagesLocation,
+          locationId:        tire.locationId,
+          parentAccountId:   tire.parentAccountId,
+          registeredDate:    tire.registeredDate,
+          manufacturerId:    tire.manufacturerId,
+          typeId:            tire.typeId,
+          sizeId:            tire.sizeId,
+          wearNonSkid:       tire.wearNonSkid,
+          createdBy:         tire.createdBy,
+        );
+      }).toList();
+
+      tires.assignAll(syncedTires);
+
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-      mileageType.value = model?.vehicleMileageType ?? 'Both';
+      mileageType.value      = model?.vehicleMileageType ?? 'Both';
 
       final rawHours = model?.lastRecordedHours;
       hours.value    = rawHours != null ? rawHours.toInt().toString() : "";
@@ -141,11 +191,11 @@ class VehicleInspeController extends GetxController {
 
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
+      print("✅ Tires synced with vehicle hours: $vehicleHours | km: $vehicleKm");
     } else {
       print("❌ Failed to load inspection data");
     }
   }
-
   String _resolveFromAxleConfigId(int axleConfigId) {
     switch (axleConfigId) {
       case 1:  return "22";
@@ -269,55 +319,65 @@ class VehicleInspeController extends GetxController {
         isUploadingImages.value = false;
       }
 
+      // ✅ KEY FIX: hoursCtrl aur kmCtrl se latest value lo
       final double submittedHours = showHours
-          ? (double.tryParse(hoursCtrl.text) ?? 0.0)
+          ? (double.tryParse(hoursCtrl.text) ?? model?.lastRecordedHours ?? 0.0)
           : (model?.lastRecordedHours ?? 0.0);
 
       final double submittedKm = showKm
-          ? (double.tryParse(kmCtrl.text) ?? 0.0)
+          ? (double.tryParse(kmCtrl.text) ?? model?.lastRecordedMiles ?? 0.0)
           : (model?.lastRecordedMiles ?? 0.0);
+
+      print("📊 Submitting — Hours: $submittedHours | KM: $submittedKm");
 
       bool allSuccess = true;
       List<String> failedTires = [];
 
       for (var tire in tires) {
         final String action = _getTireAction(tire);
+
         final vehicleData = {
           "action":            action,
           "inspectionDate":    DateTime.now().toIso8601String(),
-          "locationId":        int.tryParse(locationId ?? "0") ?? 0,
+          "locationId":        int.tryParse(locationId   ?? "0") ?? 0,
           "parentAccountId":   int.tryParse(parentAccountId ?? "0") ?? 0,
           "vehicleId":         model!.vehicleId ?? 0,
           "inspectionId":      0,
           "tireId":            tire.tireId ?? 0,
+
+          // ✅ KEY FIX: tire ka purana hours nahi,
+          //    hoursCtrl se latest submitted value bhejo
           "currentHours":      submittedHours,
           "currentMiles":      submittedKm,
+
           "imagesLocation":    imagesLocation,
           "imgsrc":            base64Images,
-          "tireSerialNo":      tire.tireSerialNo ?? "",
-          "brandNumber":       tire.brandNo ?? "",
+          "tireSerialNo":      tire.tireSerialNo  ?? "",
+          "brandNumber":       tire.brandNo       ?? "",
           "originalTread":     tire.originalTread ?? 0.0,
-          "removeAt":          tire.removeAt ?? 0.0,
-          "outsideTread":      tire.outsideTread ?? 0.0,
-          "middleTread":       tire.middleTread ?? 0.0,
-          "insideTread":       tire.insideTread ?? 0.0,
+          "removeAt":          tire.removeAt      ?? 0.0,
+          "outsideTread":      tire.outsideTread  ?? 0.0,
+          "middleTread":       tire.middleTread   ?? 0.0,
+          "insideTread":       tire.insideTread   ?? 0.0,
           "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
-          "currentPressure":   tire.currentPressure ?? 0.0,
+          "currentPressure":   tire.currentPressure   ?? 0.0,
           "pressureUnitId":    0,
           "casingConditionId": tire.casingConditionId ?? 0,
-          "wearConditionId":   tire.wearConditionId ?? 0,
+          "wearConditionId":   tire.wearConditionId   ?? 0,
           "comments":          commentsCtrl.text.trim(),
-          "removalReasonId":   tire.removalReasonId ?? 0,
-          "dispositionId":     tire.dispositionId ?? 0,
-          "rimDispositionId":  tire.dispositionId ?? 0,
-          "wheelPosition":     tire.wheelPosition ?? "",
-          "mountedRimId":      tire.mountedRimId ?? 0,
-          "createdBy":         parentAccountName ?? "",
-          "pressureType":      tire.pressureType ?? "",
+          "removalReasonId":   tire.removalReasonId   ?? 0,
+          "dispositionId":     tire.dispositionId     ?? 0,
+          "rimDispositionId":  tire.dispositionId     ?? 0,
+          "wheelPosition":     tire.wheelPosition     ?? "",
+          "mountedRimId":      tire.mountedRimId      ?? 0,
+          "createdBy":         parentAccountName      ?? "",
+          "pressureType":      tire.pressureType      ?? "",
           "hoursAdjustToTire": 0.0,
           "milesAdjustToTire": 0.0,
           "isMobInstall":      false,
         };
+
+        print("📤 Tire [${tire.tireSerialNo}] payload hours: $submittedHours");
 
         final result = await service.submitInspection(vehicleData: vehicleData);
         if (!result) {
@@ -326,13 +386,16 @@ class VehicleInspeController extends GetxController {
         }
       }
 
+      // ✅ Submit ke baad images clear karo
+      await _clearSavedImages();
+
       if (allSuccess) {
         Get.toNamed(AppPages.HOME);
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
           backgroundColor: Colors.green,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+          colorText:       Colors.white,
+          snackPosition:   SnackPosition.TOP,
         );
       } else {
         Get.snackbar(
@@ -343,13 +406,13 @@ class VehicleInspeController extends GetxController {
         );
       }
     } catch (e) {
+      print("❌ submit error: $e");
       Get.snackbar("Error", "Something went wrong: $e");
     } finally {
       isSubmitting.value = false;
       isUploadingImages.value = false;
     }
   }
-
   Future<bool> submitRotationOnly() async {
     try {
       final parentAccountId = await SecureStorage.getParentAccountId();
@@ -510,14 +573,9 @@ class VehicleInspeController extends GetxController {
         currentTreadDepth: tire.currentTreadDepth,
         currentPressure:   tire.currentPressure,
 
-        // ✅ Har update pe +1
-        currentHours: newHours != null
-            ? (tire.currentHours ?? 0.0) + 1
-            : tire.currentHours,
-
-        currentMiles: newKm != null
-            ? (tire.currentMiles ?? 0.0) + 1
-            : tire.currentMiles,
+        // ✅ FIX: +1 nahi, exact submitted value set karo
+        currentHours: newHours ?? tire.currentHours,
+        currentMiles: newKm    ?? tire.currentMiles,
 
         outsideTread:      tire.outsideTread,
         middleTread:       tire.middleTread,
@@ -552,9 +610,8 @@ class VehicleInspeController extends GetxController {
     }).toList();
 
     tires.assignAll(updatedTires);
-    print("🔄 Tires +1 — Hours updated: ${newHours != null} | KM updated: ${newKm != null}");
-  }
-  void closeWarning() => showHourWarning.value = false;
+    print("✅ Tires hours/km updated — Hours: $newHours | KM: $newKm");
+  }  void closeWarning() => showHourWarning.value = false;
 
   @override
   void onClose() {

@@ -97,6 +97,7 @@ class InspectTyreModel {
 
   /// ---------- FROM JSON ----------
   factory InspectTyreModel.fromJson(Map<String, dynamic> json) {
+    final pressure = (json['currentPressure'] as num?)?.toDouble() ?? 0;
     return InspectTyreModel(
       action: json['action'],
       inspectionDate: json['inspectionDate'] != null
@@ -118,7 +119,8 @@ class InspectTyreModel {
       middleTread: (json['middleTread'] as num?)?.toDouble() ?? 0,
       insideTread: (json['insideTread'] as num?)?.toDouble() ?? 0,
       currentTreadDepth: (json['currentTreadDepth'] as num?)?.toDouble(),
-      currentPressure: (json['currentPressure'] as num?)?.toDouble() ?? 0,
+      currentPressure: pressure,
+      airPressure: pressure,       // ✅ KEY FIX
       pressureUnitId: json['pressureUnitId'],
       casingConditionId: json['casingConditionId'],
       wearConditionId: json['wearConditionId'],
@@ -135,7 +137,6 @@ class InspectTyreModel {
       isMobInstall: json['isMobInstall'] ?? true,
     );
   }
-
   /// ---------- TO JSON (PUT API) ----------
   Map<String, dynamic> toJson() {
     return {
