@@ -124,10 +124,10 @@ class VehicleInspeController extends GetxController {
         }
       }
 
-      // ✅ lastRecordedHours/Miles se tires ke hours override karo
-      // kyunki server tire-level hours UpdateInspection se update nahi karta
-      final vehicleHours = model?.lastRecordedHours;
-      final vehicleKm    = model?.lastRecordedMiles;
+      // Vehicle ke lastRecordedHours/Miles se base lo aur +1 add karo
+      // Server tire-level hours update nahi karta, isliye vehicle value reliable hai
+      final vehicleHours = model?.lastRecordedHours ?? 0.0;
+      final vehicleKm    = model?.lastRecordedMiles  ?? 0.0;
 
       final rawTires = model?.installedTires ?? [];
       final syncedTires = rawTires.map((tire) {
@@ -138,9 +138,10 @@ class VehicleInspeController extends GetxController {
           currentTreadDepth: tire.currentTreadDepth,
           currentPressure:   tire.currentPressure,
 
-          // ✅ Vehicle ke lastRecordedHours se override karo
-          currentHours: vehicleHours ?? tire.currentHours,
-          currentMiles: vehicleKm    ?? tire.currentMiles,
+          // Vehicle ka lastRecordedHours + 1 = tire display value
+          // (server tire.currentHours unreliable hai)
+          currentHours: vehicleHours + 1.0,
+          currentMiles: vehicleKm    + 1.0,
 
           outsideTread:      tire.outsideTread,
           middleTread:       tire.middleTread,
@@ -556,15 +557,20 @@ class VehicleInspeController extends GetxController {
         model?.lastRecordedMiles = parsedKm;
       }
 
-      // ✅ YEH ADD KARO — tires ke hours/miles mein +1 karo
-      _updateTireHoursAndMiles(parsedHours, parsedKm);
+      // Tires display: sirf +1 karo — vehicle ka naya value tire pe set mat karo
+      _addOneTireHours(
+        doHours: parsedHours != null && showHours,
+        doKm:    parsedKm    != null && showKm,
+      );
 
       print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
-// ✅ YEH PURA METHOD ADD KARO — goToUpdateHours() ke BAAD
-  void _updateTireHoursAndMiles(double? newHours, double? newKm) {
+  // ─── Har UpdateHours pe tire display mein sirf +1 add karo ─────────
+  // Vehicle ka naya value (3000, 5000) tire pe set nahi hoga
+  // Sirf: tire.currentHours + 1  (2010 → 2011 → 2012 ...)
+  void _addOneTireHours({required bool doHours, required bool doKm}) {
     final updatedTires = tires.map((tire) {
       return InstalledTire(
         tireId:            tire.tireId,
@@ -573,9 +579,9 @@ class VehicleInspeController extends GetxController {
         currentTreadDepth: tire.currentTreadDepth,
         currentPressure:   tire.currentPressure,
 
-        // ✅ FIX: +1 nahi, exact submitted value set karo
-        currentHours: newHours ?? tire.currentHours,
-        currentMiles: newKm    ?? tire.currentMiles,
+        // Sirf +1 — pichla tire value + 1
+        currentHours: doHours ? (tire.currentHours ?? 0.0) + 1.0 : tire.currentHours,
+        currentMiles: doKm    ? (tire.currentMiles ?? 0.0) + 1.0 : tire.currentMiles,
 
         outsideTread:      tire.outsideTread,
         middleTread:       tire.middleTread,
@@ -610,8 +616,10 @@ class VehicleInspeController extends GetxController {
     }).toList();
 
     tires.assignAll(updatedTires);
-    print("✅ Tires hours/km updated — Hours: $newHours | KM: $newKm");
-  }  void closeWarning() => showHourWarning.value = false;
+    print("✅ Tire +1 done — doHours=$doHours | doKm=$doKm");
+  }
+
+  void closeWarning() => showHourWarning.value = false;
 
   @override
   void onClose() {
