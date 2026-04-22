@@ -11,7 +11,6 @@ class PreferencesController extends GetxController {
   // ─── Loading State ───
   final RxBool isLoading = false.obs;
 
-  // ─── Static dropdown options (same as old Ionic app) ───
   final List<String> measurementSystems = ['Metric', 'Imperial'];
   final List<String> pressureUnits = ['PSI', 'KPA', 'Bar'];
   final List<String> languages = [
@@ -33,9 +32,9 @@ class PreferencesController extends GetxController {
   RxString selectedMeasurement = 'Imperial'.obs;
   RxString selectedPressure = 'PSI'.obs;
 
-  // ─── Language → internal code mapper (same as old app logic) ───
   String _mapLanguageDisplayToCode(String displayName) {
     switch (displayName) {
+
       case 'English (US/Canada)':
         return 'en';
       case 'Español':

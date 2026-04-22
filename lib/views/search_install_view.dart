@@ -21,6 +21,17 @@ class SearchInstallView extends StatelessWidget {
   final SearchInstallTireController controller = Get.put(
     SearchInstallTireController(),
   );
+
+  String clean(dynamic val) {
+    if (val == null) return '-';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+
+    // agar .0 hai to hata do
+    return d == d.truncateToDouble()
+        ? d.toInt().toString()
+        : d.toString();
+  }
   void _goToInstallView({
     required int tireId,
     required String serialNo,
@@ -188,7 +199,7 @@ class SearchInstallView extends StatelessWidget {
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              'Tread Depth: ${tyre.currentTreadDepth != null ? tyre.currentTreadDepth!.toStringAsFixed(2) : '-'}',
+                              'Tread Depth: ${clean(tyre.currentTreadDepth)}',
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             // Text(

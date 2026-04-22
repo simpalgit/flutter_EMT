@@ -124,13 +124,14 @@ class VehicleInspeController extends GetxController {
         }
       }
 
-      // Vehicle ke lastRecordedHours/Miles se base lo aur +1 add karo
-      // Server tire-level hours update nahi karta, isliye vehicle value reliable hai
       final vehicleHours = model?.lastRecordedHours ?? 0.0;
       final vehicleKm    = model?.lastRecordedMiles  ?? 0.0;
 
       final rawTires = model?.installedTires ?? [];
       final syncedTires = rawTires.map((tire) {
+        final tireH = tire.currentHours ?? 0.0;
+        final tireK = tire.currentMiles ?? 0.0;
+
         return InstalledTire(
           tireId:            tire.tireId,
           tireSerialNo:      tire.tireSerialNo,
@@ -138,10 +139,9 @@ class VehicleInspeController extends GetxController {
           currentTreadDepth: tire.currentTreadDepth,
           currentPressure:   tire.currentPressure,
 
-          // Vehicle ka lastRecordedHours + 1 = tire display value
-          // (server tire.currentHours unreliable hai)
-          currentHours: vehicleHours + 1.0,
-          currentMiles: vehicleKm    + 1.0,
+          // ✅ Yahan daalo
+          currentHours: tireH + 1.0,
+          currentMiles: tireK + 1.0,
 
           outsideTread:      tire.outsideTread,
           middleTread:       tire.middleTread,
@@ -346,12 +346,8 @@ class VehicleInspeController extends GetxController {
           "vehicleId":         model!.vehicleId ?? 0,
           "inspectionId":      0,
           "tireId":            tire.tireId ?? 0,
-
-          // ✅ KEY FIX: tire ka purana hours nahi,
-          //    hoursCtrl se latest submitted value bhejo
-          "currentHours":      submittedHours,
-          "currentMiles":      submittedKm,
-
+          "currentHours": tire.currentHours ?? 0.0,
+          "currentMiles": tire.currentMiles ?? 0.0,
           "imagesLocation":    imagesLocation,
           "imgsrc":            base64Images,
           "tireSerialNo":      tire.tireSerialNo  ?? "",
@@ -580,7 +576,6 @@ class VehicleInspeController extends GetxController {
         currentTreadDepth: tire.currentTreadDepth,
         currentPressure:   tire.currentPressure,
 
-        // Sirf +1 — pichla tire value + 1
         currentHours: doHours ? (tire.currentHours ?? 0.0) + 1.0 : tire.currentHours,
         currentMiles: doKm    ? (tire.currentMiles ?? 0.0) + 1.0 : tire.currentMiles,
 

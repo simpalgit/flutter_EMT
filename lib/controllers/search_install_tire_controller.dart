@@ -17,7 +17,7 @@ class SearchInstallTireController extends GetxController {
   final RxString searchText = ''.obs;
 
   @override
-  void onInit() {
+void onInit() {
     super.onInit();
     fetchInventoryTyres();
   }

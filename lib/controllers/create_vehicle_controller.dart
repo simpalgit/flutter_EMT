@@ -1,3 +1,4 @@
+import 'package:emtrack/controllers/preferences_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
@@ -27,6 +28,11 @@ class VehicleController extends GetxController {
   /* ---------------- LOADING STATE ---------------- */
   RxBool isLoadingMasterData = true.obs;
   RxBool isSubmitting        = false.obs;
+
+// Dynamic preferences
+  final RxString pressureUnit = 'PSI'.obs;
+  final RxString measurementUnit = '/32nds'.obs;
+  final RxString kmMilesLabel = 'KM'.obs;
 
   /* ---------------- BASIC ---------------- */
   RxString vehicleNumber      = ''.obs;

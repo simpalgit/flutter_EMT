@@ -11,7 +11,6 @@ class InstallTyreView extends StatelessWidget {
   final controller = Get.find<InstallTyreController>();
   final selectedCtrl = Get.put(SelectedAccountController());
 
-  // ✅ .0 hatao helper
   String _clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
@@ -149,8 +148,9 @@ class InstallTyreView extends StatelessWidget {
                 // 🔹 Air Pressure — ✅ _clean() use kiya
                 _counter(
                   "Air Pressure",
-                  "${_clean(m.currentPressure)} PSI",
+                  "${_clean(m.currentPressure)} ${controller.pressureUnit.value}:",
                   controller.decAir,
+
                   controller.incAir,
                 ),
 
@@ -271,9 +271,32 @@ class InstallTyreView extends StatelessWidget {
         controller: controller,
         readOnly: true,
         decoration: InputDecoration(
-          border: const OutlineInputBorder(),
           hintText: hintText,
           prefixIcon: const Icon(Icons.search),
+
+          // Normal Border jab khali ho
+          border: const OutlineInputBorder(),
+
+          // Jab value select ho jaye toh border red dikhane ke liye
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(
+              color: controller.text.isNotEmpty ? Colors.red : Colors.grey.shade400,
+              width: controller.text.isNotEmpty ? 1.5 : 1,
+            ),
+          ),
+
+          // Jab click karein ya focus ho
+          focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 2),
+          ),
+
+          // Error states (Safety ke liye)
+          focusedErrorBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 2),
+          ),
+          errorBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Colors.red, width: 1),
+          ),
         ),
         onTap: () {
           showDialog(
@@ -504,7 +527,24 @@ class InstallTyreView extends StatelessWidget {
           controller: controller,
           maxLines: 3,
           onChanged: onChanged,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+
+            focusedBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.red, width: 2),
+            ),
+
+            focusedErrorBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.red, width: 2),
+            ),
+            errorBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.red, width: 1),
+            ),
+
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.grey.shade400),
+            ),
+          ),
         ),
       ],
     );

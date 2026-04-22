@@ -19,6 +19,9 @@ class InstallTyreController extends GetxController {
   final _masterService  = MasterDataService();
   final _installService = InstallTyreService();
   final RxString lastInspectionDateStr = 'N/A'.obs;
+  final RxString pressureUnit = 'PSI'.obs;        // PSI / KPA / Bar
+  final RxString measurementUnit = '/32nds'.obs;  // /32nds (Imperial) or mm (Metric)
+  final RxString kmMilesLabel = 'KM'.obs;
 
   final RxBool isSubmitting     = false.obs;
   final RxBool isInitialLoading = false.obs;

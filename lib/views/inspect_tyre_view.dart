@@ -129,7 +129,6 @@ class InspectTyreView extends StatelessWidget {
                 const SizedBox(height: 8),
                 Obx(() => Row(
                   children: [
-                    // Cold label: bold black when active, grey when inactive
                     Text(
                       "Cold",
                       style: TextStyle(
@@ -184,11 +183,7 @@ class InspectTyreView extends StatelessWidget {
                 )),
                 const SizedBox(height: 16),
 
-                // ─── AIR PRESSURE COUNTER ──────────────────────────────────
-                // Label: "Air Pressure (Cold) PSI:" or "Air Pressure (Hot) PSI:"
-                //        — driven by toggle, updates instantly
-                // Value: tire ka currentPressure load hote hi set hota hai
-                //        — sirf +/- se change hota hai, tab tak persist karta hai
+
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

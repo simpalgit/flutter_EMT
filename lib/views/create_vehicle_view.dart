@@ -8,8 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../controllers/preferences_controller.dart';
+
 class CreateVehicleView extends StatelessWidget {
   final vc = Get.put(VehicleController());
+
   final allVehicleController = Get.isRegistered<AllVehicleController>()
       ? Get.find<AllVehicleController>()
       : Get.put(AllVehicleController());
@@ -110,7 +113,7 @@ class CreateVehicleView extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircularProgressIndicator(color: AppColors.primary),
+                          CircularProgressIndicator(color: Colors.red),
                           const SizedBox(height: 16),
                           const Text("Creating vehicle...",
                               style: TextStyle(fontSize: 14)),
@@ -606,7 +609,7 @@ class CreateVehicleView extends StatelessWidget {
                   color: Colors.white,
                   alignment: Alignment.center,
                   child: Obx(() => Text(
-                    "${vc.axlePressures[index]} PSI",
+                    "${vc.axlePressures[index]}",
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,

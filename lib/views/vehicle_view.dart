@@ -154,7 +154,6 @@ class _VehicleViewState extends State<VehicleView> {
             if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
                 "Current ${_kmMilesLabel}",
-                // ✅ .0 fix
                 _clean(vehicle!.currentMiles),
               ),
 
@@ -164,7 +163,6 @@ class _VehicleViewState extends State<VehicleView> {
             _row("Tyre Size", vehicle!.tireSize ?? "-"),
             _row(
               "Removal Tread",
-              // ✅ .0 fix
               _clean(vehicle!.removalTread),
             ),
             _row("Vehicle Comments", vehicle!.severityComments ?? "-"),
@@ -172,7 +170,6 @@ class _VehicleViewState extends State<VehicleView> {
             const SizedBox(height: 20),
             const Text("Vehicle Diagram"),
 
-            // ✅ FIX: _inspeController null check + Obx
             _inspeController == null
                 ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
@@ -224,7 +221,6 @@ class _VehicleViewState extends State<VehicleView> {
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () {
-              // ✅ Pehle se registered controller delete karo
               if (Get.isRegistered<VehicleInspeController>()) {
                 Get.delete<VehicleInspeController>(force: true);
               }
@@ -268,7 +264,6 @@ class _VehicleViewState extends State<VehicleView> {
 
   @override
   void dispose() {
-    // ✅ View close hone pe controller cleanup
     if (Get.isRegistered<VehicleInspeController>()) {
       Get.delete<VehicleInspeController>(force: true);
     }
