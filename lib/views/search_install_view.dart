@@ -3,9 +3,7 @@ import 'package:emtrack/controllers/install_tyre_controller.dart';
 import 'package:emtrack/controllers/search_install_tire_controller.dart';
 import 'package:emtrack/create_tyre/create_tyre_screen.dart';
 import 'package:emtrack/routes/app_pages.dart';
-import 'package:emtrack/views/install_tyre_view.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 
 import '../models/tyre_model.dart';
