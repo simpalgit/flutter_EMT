@@ -53,7 +53,6 @@ class InspectTyreController extends GetxController {
 
   RxBool isUploadingImages = false.obs;
 
-
   // SharedPreferences key — tireId se unique
   String get _prefsKey => 'inspect_tire_images_${tire.tireId ?? 0}';
 
@@ -70,7 +69,7 @@ class InspectTyreController extends GetxController {
     tire = Get.arguments as InstalledTire;
     await loadMasterData();
     await loadTireData();
-    await _loadSavedImages(); // ✅ device se reload
+    await _loadSavedImages();
   }
 
   // =========================================================
@@ -112,13 +111,13 @@ class InspectTyreController extends GetxController {
   }
 
   // SharedPreferences keys
-  String get _hotColdKey    => 'inspect_tire_hotcold_${tire.tireId ?? 0}';
+  String get _hotColdKey => 'inspect_tire_hotcold_${tire.tireId ?? 0}';
 
-  // ✅ Toggle method — save bhi karo
+  // ✅ Toggle method
   void toggleHotCold() {
     isHotPressure.value = !isHotPressure.value;
-    // _saveHotColdToggle(isHotPressure.value);
   }
+
   void onAirPressureChanged(String value) {
     final parsed = double.tryParse(value);
     if (parsed != null) {
@@ -129,18 +128,31 @@ class InspectTyreController extends GetxController {
   }
 
   // =========================================================
-  // AIR PRESSURE — + / - buttons
+  // ✅ FIX 1: AIR PRESSURE — + / - buttons (TextField bhi sync hoga)
   // =========================================================
   void incAir() {
     model.update((m) {
       m!.airPressure = double.parse(
           ((m.airPressure ?? 0) + 0.5).toStringAsFixed(1));
       m.currentPressure = m.airPressure!;
-      // ✅ TextField bhi update karo
-      airPressureController.text = clean(m.airPressure);
     });
+    // ✅ TextField bahar update karo (model.update ke baad)
+    airPressureController.text = clean(model.value.airPressure);
   }
 
+  void decAir() {
+    model.update((m) {
+      final current = m!.airPressure ?? 0;
+      if (current > 0) {
+        m.airPressure = double.parse(
+          (current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1),
+        );
+        m.currentPressure = m.airPressure!;
+      }
+    });
+    // ✅ FIX: decAir mein bhi TextField sync karo (pehle yeh missing tha!)
+    airPressureController.text = clean(model.value.airPressure);
+  }
 
   // ✅ Pick/delete ke baad paths save karo
   Future<void> _saveImagePaths() async {
@@ -238,12 +250,15 @@ class InspectTyreController extends GetxController {
         try { m.inspectionDate = DateTime.parse(tire.inspectionDate!); } catch (_) {}
       }
     });
+
+    // ✅ FIX 2: loadTireData ke baad TextField mein initial value set karo
+    airPressureController.text = clean(model.value.airPressure);
+    print("🔢 Initial airPressure set in TextField: ${airPressureController.text}");
   }
 
   // =========================================================
   // COUNTERS
   // =========================================================
-
   void incOutside() => model.update((m) { m!.outsideTread++; _calcAverage(m); });
   void decOutside() => model.update((m) { if (m!.outsideTread > 0) m.outsideTread--; _calcAverage(m); });
 
@@ -256,19 +271,6 @@ class InspectTyreController extends GetxController {
         ? avg.toInt().toString()
         : avg.toStringAsFixed(2);
   }
-
-
-
-  // PSI: 0.5 step decrement, floor at 0 — never goes negative
-  void decAir() => model.update((m) {
-    final current = m!.airPressure ?? 0;
-    if (current > 0) {
-      m.airPressure = double.parse(
-        (current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1),
-      );
-    }
-  });
-
 
   // =========================================================
   // IMAGE PICK
@@ -305,7 +307,7 @@ class InspectTyreController extends GetxController {
   }
 
   // =========================================================
-  // SUBMIT
+  // ✅ FIX 3: SUBMIT — vehicle list refresh instantly
   // =========================================================
   Future<void> submit() async {
     try {
@@ -382,7 +384,6 @@ class InspectTyreController extends GetxController {
         "wheelPosition":     tire.wheelPosition ?? "",
         "mountedRimId":      tire.mountedRimId  ?? 0,
         "createdBy":         "mobile",
-        // ✅ Dynamic pressure type from toggle
         "pressureType":      isHotPressure.value ? "Hot" : "Cold",
         "hoursAdjustToTire": 0.0,
         "milesAdjustToTire": 0.0,
@@ -392,18 +393,21 @@ class InspectTyreController extends GetxController {
       print("📤 PAYLOAD => $payload");
       await service.submitInspection(payload);
 
+      // ✅ FIX 3: Submit ke baad vehicle list FORCE refresh karo
       try {
         if (Get.isRegistered<AllVehicleController>()) {
-          print("🔄 Refreshing vehicle list...");
+          print("🔄 Force refreshing vehicle list after tire inspection...");
           await Get.find<AllVehicleController>().refreshVehicles();
+          print("✅ Vehicle list refreshed!");
         }
       } catch (refreshError) {
         print("⚠️ Vehicle list refresh failed (non-critical): $refreshError");
       }
 
-      Get.back();
+      Get.back(result: true); // result: true — parent screen detect kar sakta hai
       Get.snackbar("Success", "Inspection Submitted!",
           backgroundColor: Colors.green, colorText: Colors.white);
+
     } catch (e) {
       Get.snackbar("Error", e.toString());
     } finally {
@@ -413,6 +417,7 @@ class InspectTyreController extends GetxController {
 
   @override
   void onClose() {
+    airPressureController.dispose();
     wearConditionsId.dispose();
     casingConditionsId.dispose();
     super.onClose();

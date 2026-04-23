@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/inspection/update_hours_view.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/inspection/vehicle_inspe_service.dart';
@@ -67,7 +68,7 @@ class VehicleInspeController extends GetxController {
   }
 
   // =========================================================
-  // ✅ IMAGE: SharedPreferences se images reload karo
+  // IMAGE: SharedPreferences se images reload karo
   // =========================================================
   Future<void> _loadSavedImages() async {
     try {
@@ -84,7 +85,6 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // ✅ IMAGE: Image paths SharedPreferences mein save karo
   Future<void> _saveImagePaths() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -96,7 +96,6 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // ✅ IMAGE: Submit ke baad saved paths clear karo
   Future<void> _clearSavedImages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -109,7 +108,7 @@ class VehicleInspeController extends GetxController {
   }
 
   // =========================================================
-  // ✅ TIRE DIFF: Accumulate diff — hamesha locally persist karo
+  // TIRE DIFF: Accumulate diff
   // =========================================================
   Future<void> _saveTireDiff({
     required double hoursDiff,
@@ -140,17 +139,14 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // ✅ Original tire hours save karo (pehli baar fetch ke time)
-  // Taaki server update detect kar sakein
   Future<void> _saveOriginalTireHours(List<InstalledTire> serverTires) async {
     try {
       final prefs       = await SharedPreferences.getInstance();
       final String key  = 'original_tire_hours_${vehicleId.value}';
       final alreadySaved = prefs.getString(key);
-      if (alreadySaved != null) return; // Sirf ek baar save karo
+      if (alreadySaved != null) return;
       if (serverTires.isEmpty) return;
 
-      // Har tire ka tireId → currentHours map save karo
       final Map<String, double> hoursMap = {};
       for (final t in serverTires) {
         if (t.tireId != null) {
@@ -164,7 +160,6 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // ✅ Check karo — server ne tire hours update kiye ya nahi
   Future<bool> _serverTiresAlreadyUpdated(List<InstalledTire> serverTires) async {
     try {
       final prefs      = await SharedPreferences.getInstance();
@@ -172,7 +167,6 @@ class VehicleInspeController extends GetxController {
       final saved      = prefs.getString(key);
       if (saved == null || saved.isEmpty) return false;
 
-      // Parse saved map
       final Map<String, double> originalMap = {};
       for (final entry in saved.split(',')) {
         final parts = entry.split(':');
@@ -184,10 +178,9 @@ class VehicleInspeController extends GetxController {
       final double savedHoursDiff = prefs.getDouble(_tiresHoursDiffKey) ?? 0.0;
       if (savedHoursDiff == 0.0) return false;
 
-      // Kisi ek tire ka check karo
       for (final tire in serverTires) {
-        final String id         = tire.tireId?.toString() ?? '';
-        final double origHours  = originalMap[id] ?? 0.0;
+        final String id          = tire.tireId?.toString() ?? '';
+        final double origHours   = originalMap[id] ?? 0.0;
         final double serverHours = tire.currentHours ?? 0.0;
         if (origHours > 0 && serverHours > origHours) {
           print("✅ Server tire $id updated: $origHours → $serverHours");
@@ -248,24 +241,19 @@ class VehicleInspeController extends GetxController {
 
       final List<InstalledTire> serverTires = model?.installedTires ?? [];
 
-      // ✅ Pehli baar original tire hours save karo (sirf ek baar)
       await _saveOriginalTireHours(serverTires);
 
-      // ✅ Saved diff load karo
       final savedDiff             = await _loadTireDiff();
       final double savedHoursDiff = savedDiff['hoursDiff'] ?? 0.0;
       final double savedKmDiff    = savedDiff['kmDiff']    ?? 0.0;
 
       if (savedHoursDiff > 0.0 || savedKmDiff > 0.0) {
-        // ✅ Check karo — server pe already update reflect hua ya nahi
         final bool alreadyUpdated = await _serverTiresAlreadyUpdated(serverTires);
 
         if (alreadyUpdated) {
-          // Server updated — diff clear karo, double count nahi hoga
           await _clearTireDiff();
           print("✅ Server already has updated tire hours — diff cleared");
         } else {
-          // Server abhi purana data de raha hai — locally diff apply karo
           print("🔄 Applying saved diff — hours: $savedHoursDiff | km: $savedKmDiff");
           _addDiffToTireHours(hoursDiff: savedHoursDiff, kmDiff: savedKmDiff);
         }
@@ -355,7 +343,7 @@ class VehicleInspeController extends GetxController {
   }
 
   // =========================================================
-  // ✅ TIRE DIFF: Diff apply karo tires pe
+  // TIRE DIFF: Diff apply karo tires pe
   // =========================================================
   void _addDiffToTireHours({
     required double hoursDiff,
@@ -370,11 +358,8 @@ class VehicleInspeController extends GetxController {
         wheelPosition:     tire.wheelPosition,
         currentTreadDepth: tire.currentTreadDepth,
         currentPressure:   tire.currentPressure,
-
-        // ✅ Difference add karo
-        currentHours: (tire.currentHours ?? 0.0) + hoursDiff,
-        currentMiles: (tire.currentMiles ?? 0.0) + kmDiff,
-
+        currentHours:      (tire.currentHours ?? 0.0) + hoursDiff,
+        currentMiles:      (tire.currentMiles ?? 0.0) + kmDiff,
         outsideTread:      tire.outsideTread,
         middleTread:       tire.middleTread,
         insideTread:       tire.insideTread,
@@ -412,7 +397,7 @@ class VehicleInspeController extends GetxController {
   }
 
   // =========================================================
-  // SUBMIT
+  // ✅ FIX 4: SUBMIT — instant list refresh + proper navigation
   // =========================================================
   Future<void> submit() async {
     try {
@@ -521,9 +506,19 @@ class VehicleInspeController extends GetxController {
       await _clearSavedImages();
 
       if (allSuccess) {
-        // ✅ Diff clear NAHI karo — server pe update reflect hone mein time lagta hai
-        // Diff tab tak locally rahega jab tak server se updated tire hours wapas na aayein
-        Get.toNamed(AppPages.HOME);
+        // ✅ FIX 4: Submit ke BAAD AllVehicleController force refresh karo
+        try {
+          if (Get.isRegistered<AllVehicleController>()) {
+            print("🔄 Force refreshing AllVehicleController after submit...");
+            await Get.find<AllVehicleController>().refreshVehicles();
+            print("✅ AllVehicleController refreshed!");
+          }
+        } catch (refreshError) {
+          print("⚠️ AllVehicleController refresh failed (non-critical): $refreshError");
+        }
+
+        // ✅ offAllNamed use karo — back stack clear hoga, HOME fresh load hoga
+        Get.offAllNamed(AppPages.HOME);
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
           backgroundColor: Colors.green,
@@ -662,7 +657,6 @@ class VehicleInspeController extends GetxController {
   // GO TO UPDATE HOURS
   // =========================================================
   Future<void> goToUpdateHours() async {
-    // ✅ Old values save karo BEFORE navigation
     final double oldHours = double.tryParse(hoursCtrl.text) ?? model?.lastRecordedHours ?? 0.0;
     final double oldKm    = double.tryParse(kmCtrl.text)    ?? model?.lastRecordedMiles  ?? 0.0;
 
@@ -700,7 +694,6 @@ class VehicleInspeController extends GetxController {
         model?.lastRecordedMiles = parsedKm;
       }
 
-      // ✅ Difference calculate karo
       final double hoursDiff = (parsedHours != null && showHours)
           ? (parsedHours - oldHours).clamp(0.0, double.infinity)
           : 0.0;
@@ -711,10 +704,7 @@ class VehicleInspeController extends GetxController {
 
       print("📊 Hours Diff: $hoursDiff | KM Diff: $kmDiff");
 
-      // ✅ SharedPreferences mein save karo (accumulate)
       await _saveTireDiff(hoursDiff: hoursDiff, kmDiff: kmDiff);
-
-      // ✅ Tires pe apply karo
       _addDiffToTireHours(hoursDiff: hoursDiff, kmDiff: kmDiff);
 
       print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
