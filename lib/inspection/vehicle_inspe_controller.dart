@@ -36,7 +36,10 @@ class VehicleInspeController extends GetxController {
 
   Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
 
-  String get _prefsKey => 'vehicle_images_${vehicleId.value}';
+  // ─── SharedPreferences Keys ───────────────────────────────────────────────
+  String get _prefsKey          => 'vehicle_images_${vehicleId.value}';
+  String get _tiresHoursDiffKey => 'tires_hours_diff_${vehicleId.value}';
+  String get _tiresKmDiffKey    => 'tires_km_diff_${vehicleId.value}';
 
   bool get showHours =>
       mileageType.value == '1' ||
@@ -50,6 +53,9 @@ class VehicleInspeController extends GetxController {
           mileageType.value == 'Distance' ||
           mileageType.value == 'Both';
 
+  // =========================================================
+  // INIT
+  // =========================================================
   @override
   void onInit() {
     super.onInit();
@@ -57,17 +63,16 @@ class VehicleInspeController extends GetxController {
     vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
-    _loadSavedImages(); // ✅ pehle se saved images reload karo
+    _loadSavedImages();
   }
 
   // =========================================================
-  // ✅ SharedPreferences se images reload karo
+  // ✅ IMAGE: SharedPreferences se images reload karo
   // =========================================================
   Future<void> _loadSavedImages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
-      // Sirf woh files load karo jo abhi bhi exist karti hain device pe
       final existing = paths
           .map((p) => File(p))
           .where((f) => f.existsSync())
@@ -79,9 +84,7 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // =========================================================
-  // ✅ Image paths SharedPreferences mein save karo
-  // =========================================================
+  // ✅ IMAGE: Image paths SharedPreferences mein save karo
   Future<void> _saveImagePaths() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -93,9 +96,7 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // =========================================================
-  // ✅ Submit ke baad saved paths clear karo
-  // =========================================================
+  // ✅ IMAGE: Submit ke baad saved paths clear karo
   Future<void> _clearSavedImages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -104,6 +105,111 @@ class VehicleInspeController extends GetxController {
       print("🗑️ Saved image paths cleared");
     } catch (e) {
       print("⚠️ _clearSavedImages error: $e");
+    }
+  }
+
+  // =========================================================
+  // ✅ TIRE DIFF: Accumulate diff — hamesha locally persist karo
+  // =========================================================
+  Future<void> _saveTireDiff({
+    required double hoursDiff,
+    required double kmDiff,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final double oldHoursDiff = prefs.getDouble(_tiresHoursDiffKey) ?? 0.0;
+      final double oldKmDiff    = prefs.getDouble(_tiresKmDiffKey)    ?? 0.0;
+      await prefs.setDouble(_tiresHoursDiffKey, oldHoursDiff + hoursDiff);
+      await prefs.setDouble(_tiresKmDiffKey,    oldKmDiff    + kmDiff);
+      print("💾 Tire diff saved — totalHours: ${oldHoursDiff + hoursDiff} | totalKm: ${oldKmDiff + kmDiff}");
+    } catch (e) {
+      print("⚠️ _saveTireDiff error: $e");
+    }
+  }
+
+  Future<Map<String, double>> _loadTireDiff() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final double hoursDiff = prefs.getDouble(_tiresHoursDiffKey) ?? 0.0;
+      final double kmDiff    = prefs.getDouble(_tiresKmDiffKey)    ?? 0.0;
+      print("📂 Tire diff loaded — hoursDiff: $hoursDiff | kmDiff: $kmDiff");
+      return {'hoursDiff': hoursDiff, 'kmDiff': kmDiff};
+    } catch (e) {
+      print("⚠️ _loadTireDiff error: $e");
+      return {'hoursDiff': 0.0, 'kmDiff': 0.0};
+    }
+  }
+
+  // ✅ Original tire hours save karo (pehli baar fetch ke time)
+  // Taaki server update detect kar sakein
+  Future<void> _saveOriginalTireHours(List<InstalledTire> serverTires) async {
+    try {
+      final prefs       = await SharedPreferences.getInstance();
+      final String key  = 'original_tire_hours_${vehicleId.value}';
+      final alreadySaved = prefs.getString(key);
+      if (alreadySaved != null) return; // Sirf ek baar save karo
+      if (serverTires.isEmpty) return;
+
+      // Har tire ka tireId → currentHours map save karo
+      final Map<String, double> hoursMap = {};
+      for (final t in serverTires) {
+        if (t.tireId != null) {
+          hoursMap[t.tireId.toString()] = t.currentHours ?? 0.0;
+        }
+      }
+      await prefs.setString(key, hoursMap.entries.map((e) => '${e.key}:${e.value}').join(','));
+      print("💾 Original tire hours saved: $hoursMap");
+    } catch (e) {
+      print("⚠️ _saveOriginalTireHours error: $e");
+    }
+  }
+
+  // ✅ Check karo — server ne tire hours update kiye ya nahi
+  Future<bool> _serverTiresAlreadyUpdated(List<InstalledTire> serverTires) async {
+    try {
+      final prefs      = await SharedPreferences.getInstance();
+      final String key = 'original_tire_hours_${vehicleId.value}';
+      final saved      = prefs.getString(key);
+      if (saved == null || saved.isEmpty) return false;
+
+      // Parse saved map
+      final Map<String, double> originalMap = {};
+      for (final entry in saved.split(',')) {
+        final parts = entry.split(':');
+        if (parts.length == 2) {
+          originalMap[parts[0]] = double.tryParse(parts[1]) ?? 0.0;
+        }
+      }
+
+      final double savedHoursDiff = prefs.getDouble(_tiresHoursDiffKey) ?? 0.0;
+      if (savedHoursDiff == 0.0) return false;
+
+      // Kisi ek tire ka check karo
+      for (final tire in serverTires) {
+        final String id         = tire.tireId?.toString() ?? '';
+        final double origHours  = originalMap[id] ?? 0.0;
+        final double serverHours = tire.currentHours ?? 0.0;
+        if (origHours > 0 && serverHours > origHours) {
+          print("✅ Server tire $id updated: $origHours → $serverHours");
+          return true;
+        }
+      }
+      return false;
+    } catch (e) {
+      print("⚠️ _serverTiresAlreadyUpdated error: $e");
+      return false;
+    }
+  }
+
+  Future<void> _clearTireDiff() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_tiresHoursDiffKey);
+      await prefs.remove(_tiresKmDiffKey);
+      await prefs.remove('original_tire_hours_${vehicleId.value}');
+      print("🗑️ Tire diff + original hours cleared");
+    } catch (e) {
+      print("⚠️ _clearTireDiff error: $e");
     }
   }
 
@@ -121,62 +227,14 @@ class VehicleInspeController extends GetxController {
         final axle = model!.axleConfig?.trim() ?? '';
         if (axle.isEmpty) {
           model!.axleConfig = _resolveFromAxleConfigId(model!.axleConfigId ?? 1);
+          print("⚠️ axleConfig resolved: ${model!.axleConfig}");
         }
       }
 
-      final vehicleHours = model?.lastRecordedHours ?? 0.0;
-      final vehicleKm    = model?.lastRecordedMiles  ?? 0.0;
-
-      final rawTires = model?.installedTires ?? [];
-      final syncedTires = rawTires.map((tire) {
-        final tireH = tire.currentHours ?? 0.0;
-        final tireK = tire.currentMiles ?? 0.0;
-
-        return InstalledTire(
-          tireId:            tire.tireId,
-          tireSerialNo:      tire.tireSerialNo,
-          wheelPosition:     tire.wheelPosition,
-          currentTreadDepth: tire.currentTreadDepth,
-          currentPressure:   tire.currentPressure,
-          currentHours:      tireH + 1.0,
-          currentMiles:      tireK + 1.0,
-          outsideTread:      tire.outsideTread,
-          middleTread:       tire.middleTread,
-          insideTread:       tire.insideTread,
-          originalTread:     tire.originalTread,
-          removeAt:          tire.removeAt,
-          dispositionId:     tire.dispositionId,
-          casingConditionId: tire.casingConditionId,
-          wearConditionId:   tire.wearConditionId,
-          percentageWorn:    tire.percentageWorn,
-          sizeName:          tire.sizeName,
-          typeName:          tire.typeName,
-          manufacturerName:  tire.manufacturerName,
-          brandNo:           tire.brandNo,
-          mountedRimId:      tire.mountedRimId,
-          pressureType:      tire.pressureType,
-
-          vehicleId: int.tryParse(vehicleId.value) ?? model?.vehicleId,
-          removalReasonId:   tire.removalReasonId,
-          comments:          tire.comments,
-          inspectionDate:    tire.inspectionDate,
-          mileageType:       tire.mileageType,
-          imagesLocation:    tire.imagesLocation,
-          locationId:        tire.locationId,
-          parentAccountId:   tire.parentAccountId,
-          registeredDate:    tire.registeredDate,
-          manufacturerId:    tire.manufacturerId,
-          typeId:            tire.typeId,
-          sizeId:            tire.sizeId,
-          wearNonSkid:       tire.wearNonSkid,
-          createdBy:         tire.createdBy,
-        );
-      }).toList();
-
-      tires.assignAll(syncedTires);
+      tires.assignAll(model?.installedTires ?? []);
 
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
-      mileageType.value      = model?.vehicleMileageType ?? 'Both';
+      mileageType.value = model?.vehicleMileageType ?? 'Both';
 
       final rawHours = model?.lastRecordedHours;
       hours.value    = rawHours != null ? rawHours.toInt().toString() : "";
@@ -188,13 +246,38 @@ class VehicleInspeController extends GetxController {
 
       commentsCtrl.text = model?.comments ?? "";
 
+      final List<InstalledTire> serverTires = model?.installedTires ?? [];
+
+      // ✅ Pehli baar original tire hours save karo (sirf ek baar)
+      await _saveOriginalTireHours(serverTires);
+
+      // ✅ Saved diff load karo
+      final savedDiff             = await _loadTireDiff();
+      final double savedHoursDiff = savedDiff['hoursDiff'] ?? 0.0;
+      final double savedKmDiff    = savedDiff['kmDiff']    ?? 0.0;
+
+      if (savedHoursDiff > 0.0 || savedKmDiff > 0.0) {
+        // ✅ Check karo — server pe already update reflect hua ya nahi
+        final bool alreadyUpdated = await _serverTiresAlreadyUpdated(serverTires);
+
+        if (alreadyUpdated) {
+          // Server updated — diff clear karo, double count nahi hoga
+          await _clearTireDiff();
+          print("✅ Server already has updated tire hours — diff cleared");
+        } else {
+          // Server abhi purana data de raha hai — locally diff apply karo
+          print("🔄 Applying saved diff — hours: $savedHoursDiff | km: $savedKmDiff");
+          _addDiffToTireHours(hoursDiff: savedHoursDiff, kmDiff: savedKmDiff);
+        }
+      }
+
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
-      print("✅ Tires synced with vehicle hours: $vehicleHours | km: $vehicleKm");
     } else {
       print("❌ Failed to load inspection data");
     }
   }
+
   String _resolveFromAxleConfigId(int axleConfigId) {
     switch (axleConfigId) {
       case 1:  return "22";
@@ -211,31 +294,34 @@ class VehicleInspeController extends GetxController {
   }
 
   void addInstalledTyreLocally(TyreModel tyreModel) {
-    tires.removeWhere(
-          (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
-    );
-    final installedTire = InstalledTire(
-      tireId:            tyreModel.tireId,
-      tireSerialNo:      tyreModel.tireSerialNo,
-      wheelPosition:     tyreModel.wheelPosition,
-      currentTreadDepth: tyreModel.currentTreadDepth,
-      currentPressure:   tyreModel.currentPressure,
-      currentHours:      tyreModel.currentHours,
-      outsideTread:      tyreModel.outsideTread,
-      insideTread:       tyreModel.insideTread,
-      dispositionId:     tyreModel.dispositionId,
-      casingConditionId: tyreModel.casingConditionId,
-      wearConditionId:   tyreModel.wearConditionId,
-      percentageWorn:    tyreModel.percentageWorn,
-      originalTread:     tyreModel.originalTread,
-      sizeName:          tyreModel.sizeName,
-      typeName:          tyreModel.typeName,
-      manufacturerName:  tyreModel.manufacturerName,
-
-      vehicleId: model?.vehicleId,
-    );
-    tires.add(installedTire);
+    try {
+      tires.removeWhere(
+            (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
+      );
+      final installedTire = InstalledTire(
+        tireId:            tyreModel.tireId,
+        tireSerialNo:      tyreModel.tireSerialNo,
+        wheelPosition:     tyreModel.wheelPosition,
+        currentTreadDepth: tyreModel.currentTreadDepth,
+        currentPressure:   tyreModel.currentPressure,
+        currentHours:      tyreModel.currentHours,
+        outsideTread:      tyreModel.outsideTread,
+        insideTread:       tyreModel.insideTread,
+        dispositionId:     tyreModel.dispositionId,
+        casingConditionId: tyreModel.casingConditionId,
+        wearConditionId:   tyreModel.wearConditionId,
+        percentageWorn:    tyreModel.percentageWorn,
+        originalTread:     tyreModel.originalTread,
+        sizeName:          tyreModel.sizeName,
+        typeName:          tyreModel.typeName,
+        manufacturerName:  tyreModel.manufacturerName,
+      );
+      tires.add(installedTire);
+    } catch (e) {
+      print("⚠️ addInstalledTyreLocally error: $e");
+    }
   }
+
   String _getTireAction(InstalledTire tire) {
     if (tire.tireId == null || tire.tireId == 0) return "Install";
     return "Inspect";
@@ -266,6 +352,63 @@ class VehicleInspeController extends GetxController {
       uploadedImages.removeAt(index);
       await _saveImagePaths();
     }
+  }
+
+  // =========================================================
+  // ✅ TIRE DIFF: Diff apply karo tires pe
+  // =========================================================
+  void _addDiffToTireHours({
+    required double hoursDiff,
+    required double kmDiff,
+  }) {
+    if (hoursDiff == 0.0 && kmDiff == 0.0) return;
+
+    final updatedTires = tires.map((tire) {
+      return InstalledTire(
+        tireId:            tire.tireId,
+        tireSerialNo:      tire.tireSerialNo,
+        wheelPosition:     tire.wheelPosition,
+        currentTreadDepth: tire.currentTreadDepth,
+        currentPressure:   tire.currentPressure,
+
+        // ✅ Difference add karo
+        currentHours: (tire.currentHours ?? 0.0) + hoursDiff,
+        currentMiles: (tire.currentMiles ?? 0.0) + kmDiff,
+
+        outsideTread:      tire.outsideTread,
+        middleTread:       tire.middleTread,
+        insideTread:       tire.insideTread,
+        originalTread:     tire.originalTread,
+        removeAt:          tire.removeAt,
+        dispositionId:     tire.dispositionId,
+        casingConditionId: tire.casingConditionId,
+        wearConditionId:   tire.wearConditionId,
+        percentageWorn:    tire.percentageWorn,
+        sizeName:          tire.sizeName,
+        typeName:          tire.typeName,
+        manufacturerName:  tire.manufacturerName,
+        brandNo:           tire.brandNo,
+        mountedRimId:      tire.mountedRimId,
+        pressureType:      tire.pressureType,
+        vehicleId:         int.tryParse(vehicleId.value) ?? model?.vehicleId,
+        removalReasonId:   tire.removalReasonId,
+        comments:          tire.comments,
+        inspectionDate:    tire.inspectionDate,
+        mileageType:       tire.mileageType,
+        imagesLocation:    tire.imagesLocation,
+        locationId:        tire.locationId,
+        parentAccountId:   tire.parentAccountId,
+        registeredDate:    tire.registeredDate,
+        manufacturerId:    tire.manufacturerId,
+        typeId:            tire.typeId,
+        sizeId:            tire.sizeId,
+        wearNonSkid:       tire.wearNonSkid,
+        createdBy:         tire.createdBy,
+      );
+    }).toList();
+
+    tires.assignAll(updatedTires);
+    print("✅ Tire hours updated — hoursDiff=$hoursDiff | kmDiff=$kmDiff");
   }
 
   // =========================================================
@@ -300,7 +443,6 @@ class VehicleInspeController extends GetxController {
         imagesLocation = await service.uploadInspectionImages(
           images: uploadedImages,
           vehicleId: vehicleId.value,
-
         );
         print("📸 Images uploaded to server. Location: $imagesLocation");
 
@@ -316,7 +458,6 @@ class VehicleInspeController extends GetxController {
         isUploadingImages.value = false;
       }
 
-      // ✅ KEY FIX: hoursCtrl aur kmCtrl se latest value lo
       final double submittedHours = showHours
           ? (double.tryParse(hoursCtrl.text) ?? model?.lastRecordedHours ?? 0.0)
           : (model?.lastRecordedHours ?? 0.0);
@@ -332,17 +473,16 @@ class VehicleInspeController extends GetxController {
 
       for (var tire in tires) {
         final String action = _getTireAction(tire);
-
         final vehicleData = {
           "action":            action,
           "inspectionDate":    DateTime.now().toIso8601String(),
-          "locationId":        int.tryParse(locationId   ?? "0") ?? 0,
+          "locationId":        int.tryParse(locationId ?? "0") ?? 0,
           "parentAccountId":   int.tryParse(parentAccountId ?? "0") ?? 0,
           "vehicleId":         model!.vehicleId ?? 0,
           "inspectionId":      0,
           "tireId":            tire.tireId ?? 0,
-          "currentHours": tire.currentHours ?? 0.0,
-          "currentMiles": tire.currentMiles ?? 0.0,
+          "currentHours":      submittedHours,
+          "currentMiles":      submittedKm,
           "imagesLocation":    imagesLocation,
           "imgsrc":            base64Images,
           "tireSerialNo":      tire.tireSerialNo  ?? "",
@@ -370,8 +510,6 @@ class VehicleInspeController extends GetxController {
           "isMobInstall":      false,
         };
 
-        print("📤 Tire [${tire.tireSerialNo}] payload hours: $submittedHours");
-
         final result = await service.submitInspection(vehicleData: vehicleData);
         if (!result) {
           allSuccess = false;
@@ -379,10 +517,12 @@ class VehicleInspeController extends GetxController {
         }
       }
 
-      // ✅ Submit ke baad images clear karo
+      // ✅ Images clear karo
       await _clearSavedImages();
 
       if (allSuccess) {
+        // ✅ Diff clear NAHI karo — server pe update reflect hone mein time lagta hai
+        // Diff tab tak locally rahega jab tak server se updated tire hours wapas na aayein
         Get.toNamed(AppPages.HOME);
         Get.snackbar(
           "Success", "Vehicle Inspection Submitted Successfully",
@@ -402,10 +542,14 @@ class VehicleInspeController extends GetxController {
       print("❌ submit error: $e");
       Get.snackbar("Error", "Something went wrong: $e");
     } finally {
-      isSubmitting.value = false;
+      isSubmitting.value      = false;
       isUploadingImages.value = false;
     }
   }
+
+  // =========================================================
+  // SUBMIT ROTATION ONLY
+  // =========================================================
   Future<bool> submitRotationOnly() async {
     try {
       final parentAccountId = await SecureStorage.getParentAccountId();
@@ -514,7 +658,14 @@ class VehicleInspeController extends GetxController {
     }
   }
 
+  // =========================================================
+  // GO TO UPDATE HOURS
+  // =========================================================
   Future<void> goToUpdateHours() async {
+    // ✅ Old values save karo BEFORE navigation
+    final double oldHours = double.tryParse(hoursCtrl.text) ?? model?.lastRecordedHours ?? 0.0;
+    final double oldKm    = double.tryParse(kmCtrl.text)    ?? model?.lastRecordedMiles  ?? 0.0;
+
     final result = await Get.to(
           () => UpdateHoursView(),
       arguments: int.parse(vehicleId.value),
@@ -549,69 +700,32 @@ class VehicleInspeController extends GetxController {
         model?.lastRecordedMiles = parsedKm;
       }
 
-      // Tires display: sirf +1 karo — vehicle ka naya value tire pe set mat karo
-      _addOneTireHours(
-        doHours: parsedHours != null && showHours,
-        doKm:    parsedKm    != null && showKm,
-      );
+      // ✅ Difference calculate karo
+      final double hoursDiff = (parsedHours != null && showHours)
+          ? (parsedHours - oldHours).clamp(0.0, double.infinity)
+          : 0.0;
+
+      final double kmDiff = (parsedKm != null && showKm)
+          ? (parsedKm - oldKm).clamp(0.0, double.infinity)
+          : 0.0;
+
+      print("📊 Hours Diff: $hoursDiff | KM Diff: $kmDiff");
+
+      // ✅ SharedPreferences mein save karo (accumulate)
+      await _saveTireDiff(hoursDiff: hoursDiff, kmDiff: kmDiff);
+
+      // ✅ Tires pe apply karo
+      _addDiffToTireHours(hoursDiff: hoursDiff, kmDiff: kmDiff);
 
       print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
-  // ─── Har UpdateHours pe tire display mein sirf +1 add karo ─────────
-  // Vehicle ka naya value (3000, 5000) tire pe set nahi hoga
-  // Sirf: tire.currentHours + 1  (2010 → 2011 → 2012 ...)
-  void _addOneTireHours({required bool doHours, required bool doKm}) {
-    final updatedTires = tires.map((tire) {
-      return InstalledTire(
-        tireId:            tire.tireId,
-        tireSerialNo:      tire.tireSerialNo,
-        wheelPosition:     tire.wheelPosition,
-        currentTreadDepth: tire.currentTreadDepth,
-        currentPressure:   tire.currentPressure,
-
-        currentHours: doHours ? (tire.currentHours ?? 0.0) + 1.0 : tire.currentHours,
-        currentMiles: doKm    ? (tire.currentMiles ?? 0.0) + 1.0 : tire.currentMiles,
-
-        outsideTread:      tire.outsideTread,
-        middleTread:       tire.middleTread,
-        insideTread:       tire.insideTread,
-        originalTread:     tire.originalTread,
-        removeAt:          tire.removeAt,
-        dispositionId:     tire.dispositionId,
-        casingConditionId: tire.casingConditionId,
-        wearConditionId:   tire.wearConditionId,
-        percentageWorn:    tire.percentageWorn,
-        sizeName:          tire.sizeName,
-        typeName:          tire.typeName,
-        manufacturerName:  tire.manufacturerName,
-        brandNo:           tire.brandNo,
-        mountedRimId:      tire.mountedRimId,
-        pressureType:      tire.pressureType,
-        vehicleId:         tire.vehicleId,
-        removalReasonId:   tire.removalReasonId,
-        comments:          tire.comments,
-        inspectionDate:    tire.inspectionDate,
-        mileageType:       tire.mileageType,
-        imagesLocation:    tire.imagesLocation,
-        locationId:        tire.locationId,
-        parentAccountId:   tire.parentAccountId,
-        registeredDate:    tire.registeredDate,
-        manufacturerId:    tire.manufacturerId,
-        typeId:            tire.typeId,
-        sizeId:            tire.sizeId,
-        wearNonSkid:       tire.wearNonSkid,
-        createdBy:         tire.createdBy,
-      );
-    }).toList();
-
-    tires.assignAll(updatedTires);
-    print("✅ Tire +1 done — doHours=$doHours | doKm=$doKm");
-  }
-
   void closeWarning() => showHourWarning.value = false;
 
+  // =========================================================
+  // DISPOSE
+  // =========================================================
   @override
   void onClose() {
     commentsCtrl.dispose();

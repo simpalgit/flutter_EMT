@@ -12,6 +12,7 @@ void main() async {
   await SecureStorage.loadAll();
 
   Get.put(GlobalLogoutHandler(), permanent: true);
+
   runApp(const YokohamaApp());
 }
 

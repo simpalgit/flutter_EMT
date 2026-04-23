@@ -8,22 +8,23 @@ class SecureStorage {
   static Map<String, String?> _cache = {};
   static bool _cacheLoaded = false;
 
+  // Purane loadAll ko isse replace karein
   static Future<void> loadAll() async {
     try {
+      // Kill hone ke baad cache hamesha khali hota hai, isliye readAll zaroori hai
       final all = await _storage.readAll();
       _cache = Map<String, String?>.from(all);
       _cacheLoaded = true;
-      print('⚡ SecureStorage: data loaded into cache (${_cache.length} keys)');
+      print('⚡ SecureStorage: Data synchronized from Disk (${_cache.length} keys)');
     } catch (e) {
-      print('⚠️ SecureStorage loadAll error: $e');
+      print('⚠️ SecureStorage Load Error: $e');
     }
   }
+
   static String? _get(String key) {
-    if (!_cacheLoaded) {
-      print("⚠️ Warning: Accessing storage before cache load!");
-    }
     return _cache[key];
   }
+
   static Future<void> _write(String key, String value) async {
     _cache[key] = value;
     await _storage.write(key: key, value: value);

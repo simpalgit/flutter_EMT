@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:emtrack/controllers/inspect_tyre_controller.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -10,8 +11,8 @@ import '../inspection/vehicle_inspe_controller.dart';
 class InspectTyreView extends StatelessWidget {
   InspectTyreView({super.key});
 
-  final controller = Get.put(InspectTyreController());
-  final selectedCtrl = Get.put(SelectedAccountController());
+  final controller     = Get.put(InspectTyreController());
+  final selectedCtrl   = Get.put(SelectedAccountController());
 
   String _clean(dynamic val) {
     if (val == null) return '';
@@ -20,14 +21,14 @@ class InspectTyreView extends StatelessWidget {
     return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
-  // No trailing zeros: 32.00 → "32", 32.50 → "32.5", 32.25 → "32.25"
   String _cleanPsi(dynamic val) {
     if (val == null) return '0';
     final d = double.tryParse(val.toString());
     if (d == null) return '0';
     if (d == d.truncateToDouble()) return d.toInt().toString();
-    // Remove trailing zeros after decimal
-    return d.toString().replaceAll(RegExp(r'(\.\d*?)0+$'), r'$1').replaceAll(RegExp(r'\.$'), '');
+    return d.toString()
+        .replaceAll(RegExp(r'(\.\d*?)0+$'), r'$1')
+        .replaceAll(RegExp(r'\.$'), '');
   }
 
   @override
@@ -69,7 +70,9 @@ class InspectTyreView extends StatelessWidget {
                       )),
                       const Divider(),
                       const Text("Vehicle ID:", style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text(Get.find<VehicleInspeController>().vehicleNumberCtrl.text),                   const Divider(),
+                      Text(Get.find<VehicleInspeController>().vehicleNumberCtrl.text),
+                      const Divider(),
+                      const Divider(),
                       const Text("Tire Serial Number:", style: TextStyle(fontSize: 12)),
                       Text(tire.tireSerialNo ?? '-',
                           style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -118,8 +121,12 @@ class InspectTyreView extends StatelessWidget {
                         color: const Color(0xffF5F5F5),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(m.averageTread.isNotEmpty ? m.averageTread : _clean(m.currentTreadDepth),
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      child: Text(
+                        m.averageTread.isNotEmpty
+                            ? m.averageTread
+                            : _clean(m.currentTreadDepth),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ],
                 ),
@@ -141,7 +148,8 @@ class InspectTyreView extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: () => controller.isHotPressure.toggle(),
+                      // ✅ toggleHotCold() — save bhi karta hai
+                      onTap: controller.toggleHotCold,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         width: 52,
@@ -170,7 +178,6 @@ class InspectTyreView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    // Hot label: bold black when active, grey when inactive
                     Text(
                       "Hot",
                       style: TextStyle(
@@ -184,9 +191,7 @@ class InspectTyreView extends StatelessWidget {
                 )),
                 const SizedBox(height: 16),
 
-
-// Build method ke andar Air Pressure wala section aise update karein:
-
+                // ─── AIR PRESSURE — +/- aur manual typing ─────────────────
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -196,32 +201,42 @@ class InspectTyreView extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
+                        // ─ Minus Button ─
                         _redBtn("-", controller.decAir),
+
+                        // ─ TextField — manual typing ─
                         Expanded(
                           child: Container(
                             height: 48,
-                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               border: Border.all(color: Colors.grey.shade300),
                             ),
                             child: TextField(
                               controller: controller.airPressureController,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                              ],
                               textAlign: TextAlign.center,
-                              onChanged: controller.onAirPressureChanged,
+                              style: const TextStyle(
+                                  fontSize: 15, fontWeight: FontWeight.w500),
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
-                                contentPadding: EdgeInsets.zero,
+                                contentPadding: EdgeInsets.symmetric(vertical: 12),
                               ),
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                              onChanged: controller.onAirPressureChanged,
                             ),
                           ),
                         ),
+
+                        // ─ Plus Button ─
                         _redBtn("+", controller.incAir),
                       ],
                     ),
                   ],
-                ),                const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
+
 
                 searchDropdownDialog(
                   hintText: "Wear Condition",
@@ -547,27 +562,20 @@ class InspectTyreView extends StatelessWidget {
         const SizedBox(height: 6),
         TextField(
           enabled: enabled,
-          // Note: Agar typing me cursor jump kare toh controller ko upar define karein
           controller: TextEditingController(text: value),
           maxLines: 3,
           onChanged: onChanged,
           decoration: InputDecoration(
             border: const OutlineInputBorder(),
-
-            // Jab click karein (Focus ho) toh border red dikhe
             focusedBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Colors.red, width: 2),
             ),
-
-            // Jab error state ho tab ke liye borders
             focusedErrorBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Colors.red, width: 2),
             ),
             errorBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Colors.red, width: 1),
             ),
-
-            // Enabled border (optional: agar bina click kiye bhi red chahiye)
             enabledBorder: OutlineInputBorder(
               borderSide: BorderSide(color: Colors.grey.shade400),
             ),
@@ -616,24 +624,16 @@ class InspectTyreView extends StatelessWidget {
             decoration: InputDecoration(
               hintText: hintText,
               prefixIcon: const Icon(Icons.search),
-
-              // Normal Border jab khali ho
               border: const OutlineInputBorder(),
-
-              // Jab value select ho jaye toh border red dikhane ke liye
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
                   color: controller.text.isNotEmpty ? Colors.red : Colors.grey.shade400,
                   width: controller.text.isNotEmpty ? 1.5 : 1,
                 ),
               ),
-
-              // Jab click karein ya focus ho
               focusedBorder: const OutlineInputBorder(
                 borderSide: BorderSide(color: Colors.red, width: 2),
               ),
-
-              // Error states (Safety ke liye)
               focusedErrorBorder: const OutlineInputBorder(
                 borderSide: BorderSide(color: Colors.red, width: 2),
               ),
@@ -648,7 +648,8 @@ class InspectTyreView extends StatelessWidget {
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   TextEditingController searchController = TextEditingController();
-                  String? selectedValue = controller.text.isEmpty ? null : controller.text;
+                  String? selectedValue =
+                  controller.text.isEmpty ? null : controller.text;
 
                   return StatefulBuilder(
                     builder: (context, setState) {
@@ -671,9 +672,9 @@ class InspectTyreView extends StatelessWidget {
                                   hintText: "Search...",
                                   prefixIcon: Icon(Icons.search),
                                   border: OutlineInputBorder(),
-                                  // Search box ke andar bhi focus red
                                   focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(color: Colors.red, width: 2),
+                                    borderSide:
+                                    BorderSide(color: Colors.red, width: 2),
                                   ),
                                 ),
                                 onChanged: (value) {
@@ -694,18 +695,23 @@ class InspectTyreView extends StatelessWidget {
                                   ? const Center(child: Text("No data found"))
                                   : ListView.separated(
                                 itemCount: filteredList.length,
-                                separatorBuilder: (_, __) => const Divider(height: 1),
+                                separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
                                 itemBuilder: (context, index) {
                                   final item = filteredList[index];
                                   final isSelected = selectedValue == item;
                                   return ListTile(
                                     title: Text(item,
                                         style: TextStyle(
-                                            color: isSelected ? Colors.red : Colors.black)),
+                                            color: isSelected
+                                                ? Colors.red
+                                                : Colors.black)),
                                     trailing: isSelected
-                                        ? const Icon(Icons.check, color: Colors.red)
+                                        ? const Icon(Icons.check,
+                                        color: Colors.red)
                                         : null,
-                                    onTap: () => setState(() => selectedValue = item),
+                                    onTap: () =>
+                                        setState(() => selectedValue = item),
                                   );
                                 },
                               ),
@@ -713,14 +719,18 @@ class InspectTyreView extends StatelessWidget {
                             Container(
                               height: 56,
                               decoration: const BoxDecoration(
-                                  border: Border(top: BorderSide(color: Colors.grey))),
+                                  border: Border(
+                                      top: BorderSide(color: Colors.grey))),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: InkWell(
                                       onTap: () => Navigator.pop(context),
                                       child: const Center(
-                                          child: Text("Cancel", style: TextStyle(color: Colors.red, fontSize: 16))),
+                                          child: Text("Cancel",
+                                              style: TextStyle(
+                                                  color: Colors.red,
+                                                  fontSize: 16))),
                                     ),
                                   ),
                                   Container(width: 0.5, color: Colors.grey),
@@ -728,9 +738,13 @@ class InspectTyreView extends StatelessWidget {
                                     child: InkWell(
                                       onTap: () {
                                         if (selectedValue != null) {
-                                          final index = list.indexOf(selectedValue!);
+                                          final index =
+                                          list.indexOf(selectedValue!);
                                           controller.text = selectedValue!;
-                                          if (selectedId != null && idList != null && index >= 0 && index < idList.length) {
+                                          if (selectedId != null &&
+                                              idList != null &&
+                                              index >= 0 &&
+                                              index < idList.length) {
                                             selectedId.value = idList[index];
                                           }
                                         }
@@ -741,7 +755,8 @@ class InspectTyreView extends StatelessWidget {
                                               style: TextStyle(
                                                   color: Colors.red,
                                                   fontSize: 16,
-                                                  fontWeight: FontWeight.bold))),
+                                                  fontWeight:
+                                                  FontWeight.bold))),
                                     ),
                                   ),
                                 ],
@@ -760,8 +775,8 @@ class InspectTyreView extends StatelessWidget {
       ),
     );
   }
-  void _showImageSourceDialog(
-      BuildContext context, InspectTyreController c) {
+
+  void _showImageSourceDialog(BuildContext context, InspectTyreController c) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,

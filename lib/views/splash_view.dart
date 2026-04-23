@@ -28,29 +28,31 @@ class _SplashViewState extends State<SplashView>
   }
 
   Future<void> _navigate() async {
-    // 1. Force load storage again just to be safe
+    // 1. Sabse pehle disk se data memory (cache) mein load hone ka wait karein
     await SecureStorage.loadAll();
 
-    // 2. Ab values uthao
-    final token = await SecureStorage.getToken();
-    final user = await SecureStorage.getUserName();
-    final pass = await SecureStorage.getPassword();
+    // 2. Ab cache se values uthayein
+    final cookie = await SecureStorage.getCookie();
+    final user   = await SecureStorage.getUserName();
+    final pass   = await SecureStorage.getPassword();
 
-    print("DEBUG: Splash Token Check => $token");
+    print("DEBUG: Cookie found: ${cookie != null}");
+    print("DEBUG: Username: $user");
 
-    if (token != null && token.isNotEmpty) {
-      // 3. Session refresh logic (Silent Login)
-      if (user != null && pass != null) {
-        print("🔄 Splash: Attempting silent session refresh for $user");
-        // Wait mat karo, dashboard load hone do, login peeche hota rahega
-        AuthService.login(user, pass);
-      }
+    // 3. Kyunki aapka app Cookie-based hai, isliye cookie check karein
+    if (cookie != null && cookie.isNotEmpty && user != null && pass != null) {
+
+      // Silent Login: Background mein session refresh karein taaki dashboard error na de
+      AuthService.login(user, pass);
+
+      // Seedha Home par bhejein
       Get.offAllNamed(AppPages.HOME);
     } else {
-      print("❌ Splash: No token found, going to login");
+      // Agar kuch bhi missing hai toh Login screen
       Get.offAllNamed(AppPages.LOGIN);
     }
-  }  @override
+  }
+  @override
   void dispose() {
     _anim.dispose();
     super.dispose();
