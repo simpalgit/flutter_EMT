@@ -9,19 +9,21 @@ class SecureStorage {
   static bool _cacheLoaded = false;
 
   static Future<void> loadAll() async {
-    if (_cacheLoaded) return;
     try {
       final all = await _storage.readAll();
       _cache = Map<String, String?>.from(all);
       _cacheLoaded = true;
-      print('⚡ SecureStorage: all keys loaded (${_cache.length} keys)');
+      print('⚡ SecureStorage: data loaded into cache (${_cache.length} keys)');
     } catch (e) {
       print('⚠️ SecureStorage loadAll error: $e');
     }
   }
-
-  static String? _get(String key) => _cache[key];
-
+  static String? _get(String key) {
+    if (!_cacheLoaded) {
+      print("⚠️ Warning: Accessing storage before cache load!");
+    }
+    return _cache[key];
+  }
   static Future<void> _write(String key, String value) async {
     _cache[key] = value;
     await _storage.write(key: key, value: value);
@@ -56,6 +58,13 @@ class SecureStorage {
   static Future<String?> getUserName() async => _get('username');
   static Future<void> clearUserName() => _delete('username');
 
+  // ─── PASSWORD (Silent login ke liye) ───
+  static const _passwordKey = 'auth_password';
+
+  static Future<void> savePassword(String password) => _write(_passwordKey, password);
+  static Future<String?> getPassword() async => _get(_passwordKey);
+  static Future<void> clearPassword() => _delete(_passwordKey);
+
   // ─── USER PROFILE ───
   static Future<void> saveUserProfileName(String username) =>
       _write('userprofilename', username);
@@ -70,6 +79,7 @@ class SecureStorage {
       _write('last_inspection_date', date);
   static Future<String?> getLastInspectionDate() async =>
       _get('last_inspection_date');
+
 
   // ─── ACCOUNT TYPE ───
   static Future<void> saveAccountType(String type) =>
@@ -185,6 +195,9 @@ class SecureStorage {
     final v = _get('dashboard_tyre_count');
     return v != null ? int.tryParse(v) : null;
   }
+
+
+
 
   // ─── CLEAR ALL ───
   static Future<void> clearAll() async {

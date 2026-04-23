@@ -9,6 +9,7 @@ import '../models/role/profile_model.dart';
 
 class AuthService {
   // ******** LOGIN FUNCTION ********
+// ******** UPDATED LOGIN (Silent support) ********
   static Future<UserModel?> login(String username, String password) async {
     final url = Uri.parse(ApiConstants.baseUrl + ApiConstants.login);
 
@@ -20,37 +21,28 @@ class AuthService {
       },
       body: jsonEncode({"username": username, "password": password}),
     );
+
+    // Agar unauthorized hai, toh purana cookie clear karein par navigate na karein
     if (response.statusCode == 401 || response.statusCode == 403) {
-      // print("🔐 SESSION EXPIRED");
-      // Get.find<GlobalLogoutHandler>().forceLogout();
+      await SecureStorage.clearCookie();
       return null;
     }
+
     final rawCookie = response.headers['set-cookie'];
-    String? authCookie;
-
     if (rawCookie != null) {
-      // Take only name=value part (before first ;)
-      authCookie = rawCookie.split(';').first;
-
+      String authCookie = rawCookie.split(';').first;
       await SecureStorage.saveCookie(authCookie);
-
-      print("🍪 CLEAN COOKIE SAVED 👉 $authCookie");
+      print("🍪 CLEAN COOKIE REFRESHED 👉 $authCookie");
     }
-
-    print("LOGIN STATUS 👉 ${response.statusCode}");
-    print("BODY 👉 ${response.body}");
 
     if (response.statusCode < 200 || response.statusCode >= 300) return null;
 
     final json = jsonDecode(response.body);
-    if (json['message'] != null &&
-        json['message'].toString().toLowerCase().contains('access granted')) {
+    if (json['message'] != null && json['message'].toString().toLowerCase().contains('access granted')) {
       return UserModel.fromJson(json);
     }
-
     return null;
   }
-
   // ******** LOGOUT FUNCTION ********
   static Future<bool> logout() async {
     final url = Uri.parse(ApiConstants.baseUrl + ApiConstants.logout);

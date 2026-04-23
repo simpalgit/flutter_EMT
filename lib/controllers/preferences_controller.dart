@@ -4,28 +4,20 @@ import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import '../models/preferences_model.dart';
 import '../services/preferences_service.dart';
+import '../services/master_data_service.dart';
 
 class PreferencesController extends GetxController {
   final PreferencesService service = PreferencesService();
+  final MasterDataService masterDataService = MasterDataService();
 
   // ─── Loading State ───
   final RxBool isLoading = false.obs;
+  final RxBool isListsLoading = false.obs;
 
-  final List<String> measurementSystems = ['Metric', 'Imperial'];
-  final List<String> pressureUnits = ['PSI', 'KPA', 'Bar'];
-  final List<String> languages = [
-    'English (US/Canada)',
-    'Español',
-    'English(uk/Australia)',
-    'Deutsche',
-    'Italiano',
-    'français',
-    '中文',
-    'русский',
-    'português',
-    'polski',
-    'serbian',
-  ];
+  // ─── Dynamic lists from MasterDataService ───
+  RxList<String> measurementSystems = <String>[].obs;
+  RxList<String> pressureUnits = <String>[].obs;
+  RxList<String> languages = <String>[].obs;
 
   // ─── Selected reactive values ───
   RxString selectedLanguage = 'English (US/Canada)'.obs;
@@ -176,9 +168,49 @@ class PreferencesController extends GetxController {
     }
   }
 
+  // ─── Load lists from MasterDataService ───
+  Future<void> _loadMasterLists() async {
+    isListsLoading.value = true;
+    try {
+      final results = await Future.wait([
+        masterDataService.fetchLanguageList(),
+        masterDataService.fetchMeasurementSystems(),
+        masterDataService.fetchPressureUnits(),
+      ]);
+
+      languages.assignAll(results[0]);
+      measurementSystems.assignAll(results[1]);
+      pressureUnits.assignAll(results[2]);
+
+      print('✅ PreferencesController: lists loaded from MasterDataService');
+      print('   Languages: \${languages.length}');
+      print('   Measurements: \${measurementSystems.length}');
+      print('   PressureUnits: \${pressureUnits.length}');
+    } catch (e) {
+      debugPrint('⚠️ _loadMasterLists error: \$e');
+      // Fallback defaults
+      if (languages.isEmpty) {
+        languages.assignAll([
+          'English (US/Canada)', 'Español', 'English(uk/Australia)',
+          'Deutsche', 'Italiano', 'français', '中文', 'русский',
+          'português', 'polski', 'serbian',
+        ]);
+      }
+      if (measurementSystems.isEmpty) {
+        measurementSystems.assignAll(['Metric', 'Imperial']);
+      }
+      if (pressureUnits.isEmpty) {
+        pressureUnits.assignAll(['PSI', 'KPA', 'BAR']);
+      }
+    } finally {
+      isListsLoading.value = false;
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _loadMasterLists();
     _loadSavedPreferences();
   }
 

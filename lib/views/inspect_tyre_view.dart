@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../inspection/vehicle_inspe_controller.dart';
+
 class InspectTyreView extends StatelessWidget {
   InspectTyreView({super.key});
 
@@ -67,8 +69,7 @@ class InspectTyreView extends StatelessWidget {
                       )),
                       const Divider(),
                       const Text("Vehicle ID:", style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text(tire.vehicleId?.toString() ?? 'N/A'),
-                      const Divider(),
+                      Text(Get.find<VehicleInspeController>().vehicleNumberCtrl.text),                   const Divider(),
                       const Text("Tire Serial Number:", style: TextStyle(fontSize: 12)),
                       Text(tire.tireSerialNo ?? '-',
                           style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -184,6 +185,8 @@ class InspectTyreView extends StatelessWidget {
                 const SizedBox(height: 16),
 
 
+// Build method ke andar Air Pressure wala section aise update karein:
+
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -201,19 +204,24 @@ class InspectTyreView extends StatelessWidget {
                             decoration: BoxDecoration(
                               border: Border.all(color: Colors.grey.shade300),
                             ),
-                            child: Obx(() => Text(
-                              _cleanPsi(controller.model.value.airPressure),
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w500),
-                            )),
+                            child: TextField(
+                              controller: controller.airPressureController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              textAlign: TextAlign.center,
+                              onChanged: controller.onAirPressureChanged,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                            ),
                           ),
                         ),
                         _redBtn("+", controller.incAir),
                       ],
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
+                ),                const SizedBox(height: 16),
 
                 searchDropdownDialog(
                   hintText: "Wear Condition",

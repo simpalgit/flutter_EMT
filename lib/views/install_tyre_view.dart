@@ -145,13 +145,14 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 11),
 
-                // 🔹 Air Pressure — ✅ _clean() use kiya
+                // 🔹 Air Pressure counter call update
                 _counter(
                   "Air Pressure",
-                  "${_clean(m.currentPressure)} ${controller.pressureUnit.value}:",
+                  "Air Pressure (${controller.pressureUnit.value}):", // Label
                   controller.decAir,
-
                   controller.incAir,
+                  controller.airPressureController, // Controller pass karein
+                  controller.onAirPressureChanged,   // OnChanged pass karein
                 ),
 
                 const SizedBox(height: 16),
@@ -439,14 +440,16 @@ class InstallTyreView extends StatelessWidget {
 
   Widget _counter(
       String title,
-      String value,
+      String label,
       VoidCallback minus,
       VoidCallback plus,
+      TextEditingController textCtrl, // Naya parameter
+      Function(String) onChanged,    // Naya parameter
       ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title),
+        Text(label), // Title label
         const SizedBox(height: 6),
         Row(
           children: [
@@ -454,9 +457,18 @@ class InstallTyreView extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 44,
-                alignment: Alignment.center,
                 decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
-                child: Text(value),
+                child: TextField(
+                  controller: textCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  textAlign: TextAlign.center,
+                  onChanged: onChanged,
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ),
             _redBtn("+", plus),
@@ -465,7 +477,6 @@ class InstallTyreView extends StatelessWidget {
       ],
     );
   }
-
   Widget _counter32({
     required String title,
     required String value,

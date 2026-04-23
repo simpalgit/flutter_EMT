@@ -24,6 +24,9 @@ class InspectTyreController extends GetxController {
 
   late InstalledTire tire;
 
+
+  final airPressureController = TextEditingController();
+
   // Dropdown Data
   final wearConditionsId      = TextEditingController();
   final wearConditionsList    = <String>[].obs;
@@ -65,11 +68,40 @@ class InspectTyreController extends GetxController {
   @override
   void onInit() async {
     super.onInit();
-    tire = Get.arguments as InstalledTire;
-    await _loadPreferences(); // ✅ user preferences load karo
+
+    // 1. Sabse pehle Arguments se basic tire data uthao
+    if (Get.arguments is InstalledTire) {
+      tire = Get.arguments as InstalledTire;
+    }
+
+    // 2. Preferences (Units) load karo
+    await _loadPreferences();
+
+    // 3. Dropdowns ke liye Master Data fetch karo
     await loadMasterData();
+
+    // 4. API se tire ka detailed data load karo
+    // Note: Iske andar model update hoga aur airPressure sync hoga
     await loadTireData();
-    await _loadSavedImages(); // ✅ device se reload
+
+    // 5. SACHIN30 FIX: Parent Controller se Vehicle Number sync karo
+    if (Get.isRegistered<VehicleInspeController>()) {
+      final parentCtrl = Get.find<VehicleInspeController>();
+
+      // Parent screen ka actual vehicle number (sachin30) uthao
+      String currentVehicleName = parentCtrl.vehicleNumberCtrl.text;
+      print("🎯 Syncing Vehicle Number from Parent: $currentVehicleName");
+
+      // Agar aapke tire model mein field hai toh update karein
+      // tire.vehicleNumber = currentVehicleName;
+    }
+
+    // 6. Local images reload karo (SharedPreferences se)
+    await _loadSavedImages();
+
+    // 7. TextField mein initial air pressure set karo (Manual typing ke liye)
+    // Ye line ensure karegi ki box khali na dikhe
+    airPressureController.text = clean(model.value.airPressure ?? 0.0);
   }
 
   // =========================================================
@@ -243,7 +275,7 @@ class InspectTyreController extends GetxController {
         } catch (_) {}
       }
     });
-
+    airPressureController.text = clean(model.value.airPressure);
     print("✅ loadTireData done — airPressure: ${model.value.airPressure}");
   }  // =========================================================
   // COUNTERS
@@ -263,21 +295,36 @@ class InspectTyreController extends GetxController {
   }
 
 
-  void incAir() => model.update((m) {
-    m!.airPressure = double.parse(
-      ((m.airPressure ?? 0) + 0.5).toStringAsFixed(1),
-    );
-  });
-
-  // PSI: 0.5 step decrement, floor at 0 — never goes negative
-  void decAir() => model.update((m) {
-    final current = m!.airPressure ?? 0;
-    if (current > 0) {
-      m.airPressure = double.parse(
-        (current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1),
-      );
+  // 1. Manual Typing Handler (Ye UI ke TextField se connect hoga)
+  void onAirPressureChanged(String value) {
+    double? parsed = double.tryParse(value);
+    if (parsed != null) {
+      // Model ki value update karein (Bina update() call kiye taaki cursor jump na kare)
+      model.value.airPressure = parsed;
+      print("⌨️ Manual Air Pressure Update: $parsed");
     }
-  });
+  }
+
+// 2. Plus Button Update (TextField ke saath sync)
+  void incAir() {
+    model.update((m) {
+      m!.airPressure = double.parse(((m.airPressure ?? 0) + 0.5).toStringAsFixed(1));
+      // Box ke andar ka text bhi badlo
+      airPressureController.text = clean(m.airPressure);
+    });
+  }
+
+// 3. Minus Button Update (TextField ke saath sync)
+  void decAir() {
+    model.update((m) {
+      final current = m!.airPressure ?? 0;
+      if (current > 0) {
+        m.airPressure = double.parse((current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1));
+        // Box ke andar ka text bhi ghatao
+        airPressureController.text = clean(m.airPressure);
+      }
+    });
+  }
 
 
   // =========================================================
@@ -362,7 +409,6 @@ class InspectTyreController extends GetxController {
       final outside = model.value.outsideTread;
       final inside  = model.value.insideTread;
 
-      // ✅ KEY FIX: airPressure ko priority do, currentPressure fallback
       final double finalPressure =
       (model.value.airPressure != null && model.value.airPressure! > 0)
           ? model.value.airPressure!
@@ -391,7 +437,7 @@ class InspectTyreController extends GetxController {
         "middleTread":       0.0,
         "insideTread":       inside.toDouble(),
         "currentTreadDepth": ((outside + inside) / 2).toDouble(),
-        "currentPressure":   finalPressure,       // ✅ KEY FIX
+        "currentPressure":   finalPressure,
         "pressureUnitId":    1,
         "casingConditionId": selectedCasingConditionId.value,
         "wearConditionId":   selectedWearConditionsId.value,
@@ -406,6 +452,7 @@ class InspectTyreController extends GetxController {
         "hoursAdjustToTire": 0.0,
         "milesAdjustToTire": 0.0,
         "isMobInstall":      false,
+
       };
 
       print("📤 PAYLOAD => $payload");
@@ -441,10 +488,10 @@ class InspectTyreController extends GetxController {
                 tireId:            t.tireId,
                 tireSerialNo:      t.tireSerialNo,
                 wheelPosition:     t.wheelPosition,
-                currentPressure:   finalPressure,           // ✅ updated pressure
-                currentTreadDepth: ((outside + inside) / 2),// ✅ updated tread
-                outsideTread:      outside,                 // ✅ updated outside
-                insideTread:       inside,                  // ✅ updated inside
+                currentPressure:   finalPressure,
+                currentTreadDepth: ((outside + inside) / 2),
+                outsideTread:      outside,
+                insideTread:       inside,
                 currentHours:      t.currentHours,
                 currentMiles:      t.currentMiles,
                 middleTread:       t.middleTread,

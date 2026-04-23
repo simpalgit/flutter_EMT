@@ -138,11 +138,8 @@ class VehicleInspeController extends GetxController {
           wheelPosition:     tire.wheelPosition,
           currentTreadDepth: tire.currentTreadDepth,
           currentPressure:   tire.currentPressure,
-
-          // ✅ Yahan daalo
-          currentHours: tireH + 1.0,
-          currentMiles: tireK + 1.0,
-
+          currentHours:      tireH + 1.0,
+          currentMiles:      tireK + 1.0,
           outsideTread:      tire.outsideTread,
           middleTread:       tire.middleTread,
           insideTread:       tire.insideTread,
@@ -158,7 +155,8 @@ class VehicleInspeController extends GetxController {
           brandNo:           tire.brandNo,
           mountedRimId:      tire.mountedRimId,
           pressureType:      tire.pressureType,
-          vehicleId:         tire.vehicleId,
+
+          vehicleId: int.tryParse(vehicleId.value) ?? model?.vehicleId,
           removalReasonId:   tire.removalReasonId,
           comments:          tire.comments,
           inspectionDate:    tire.inspectionDate,
@@ -213,34 +211,31 @@ class VehicleInspeController extends GetxController {
   }
 
   void addInstalledTyreLocally(TyreModel tyreModel) {
-    try {
-      tires.removeWhere(
-            (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
-      );
-      final installedTire = InstalledTire(
-        tireId:            tyreModel.tireId,
-        tireSerialNo:      tyreModel.tireSerialNo,
-        wheelPosition:     tyreModel.wheelPosition,
-        currentTreadDepth: tyreModel.currentTreadDepth,
-        currentPressure:   tyreModel.currentPressure,
-        currentHours:      tyreModel.currentHours,
-        outsideTread:      tyreModel.outsideTread,
-        insideTread:       tyreModel.insideTread,
-        dispositionId:     tyreModel.dispositionId,
-        casingConditionId: tyreModel.casingConditionId,
-        wearConditionId:   tyreModel.wearConditionId,
-        percentageWorn:    tyreModel.percentageWorn,
-        originalTread:     tyreModel.originalTread,
-        sizeName:          tyreModel.sizeName,
-        typeName:          tyreModel.typeName,
-        manufacturerName:  tyreModel.manufacturerName,
-      );
-      tires.add(installedTire);
-    } catch (e) {
-      print("⚠️ addInstalledTyreLocally error: $e");
-    }
-  }
+    tires.removeWhere(
+          (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
+    );
+    final installedTire = InstalledTire(
+      tireId:            tyreModel.tireId,
+      tireSerialNo:      tyreModel.tireSerialNo,
+      wheelPosition:     tyreModel.wheelPosition,
+      currentTreadDepth: tyreModel.currentTreadDepth,
+      currentPressure:   tyreModel.currentPressure,
+      currentHours:      tyreModel.currentHours,
+      outsideTread:      tyreModel.outsideTread,
+      insideTread:       tyreModel.insideTread,
+      dispositionId:     tyreModel.dispositionId,
+      casingConditionId: tyreModel.casingConditionId,
+      wearConditionId:   tyreModel.wearConditionId,
+      percentageWorn:    tyreModel.percentageWorn,
+      originalTread:     tyreModel.originalTread,
+      sizeName:          tyreModel.sizeName,
+      typeName:          tyreModel.typeName,
+      manufacturerName:  tyreModel.manufacturerName,
 
+      vehicleId: model?.vehicleId,
+    );
+    tires.add(installedTire);
+  }
   String _getTireAction(InstalledTire tire) {
     if (tire.tireId == null || tire.tireId == 0) return "Install";
     return "Inspect";
@@ -255,7 +250,7 @@ class VehicleInspeController extends GetxController {
       final XFile? image = await _picker.pickImage(source: source, imageQuality: 80);
       if (image != null) {
         uploadedImages.add(File(image.path));
-        await _saveImagePaths(); // ✅ pick ke baad save karo
+        await _saveImagePaths();
         print("📸 Image added. Total: ${uploadedImages.length}");
       }
     } catch (e) {
@@ -269,7 +264,7 @@ class VehicleInspeController extends GetxController {
   Future<void> removeUploadedImage(int index) async {
     if (index >= 0 && index < uploadedImages.length) {
       uploadedImages.removeAt(index);
-      await _saveImagePaths(); // ✅ delete ke baad bhi update karo
+      await _saveImagePaths();
     }
   }
 

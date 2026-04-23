@@ -27,6 +27,7 @@ class AuthController extends GetxController {
     userName.value = await SecureStorage.getUserProfileName() ?? '';
   }
 
+// ******** UPDATED LOGIN ********
   Future<UserModel?> login(String username, String password) async {
     try {
       LoadingHelper.showLoading();
@@ -36,17 +37,15 @@ class AuthController extends GetxController {
 
       if (loggedUser == null) {
         LoadingHelper.hideLoading();
-        Get.snackbar(
-          'Login Failed',
-          'Invalid username or password',
-          backgroundColor: Colors.redAccent,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Login Failed', 'Invalid username or password',
+            backgroundColor: Colors.redAccent, colorText: Colors.white);
         return null;
       }
 
       await SecureStorage.saveUserName(username);
-      await SecureStorage.saveToken(loggedUser.token ?? 'logged_in');
+      await SecureStorage.savePassword(password);
+      await SecureStorage.saveToken(loggedUser.token ?? 'session_active');
+
       await getUserProfile();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
@@ -57,11 +56,11 @@ class AuthController extends GetxController {
       return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar('Error', 'Connection problem.',
-          backgroundColor: Colors.orange);
+      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
       return null;
     }
   }
+
 
   Future<UserProfile?> getUserProfile() async {
     try {
@@ -88,9 +87,10 @@ class AuthController extends GetxController {
       await SecureStorage.clearToken();
       await SecureStorage.clearCookie();
       await SecureStorage.clearXsrfToken();
+      await SecureStorage.clearUserName();
+      await SecureStorage.clearPassword(); // Important
       await SecureStorage.saveUserProfileRole('');
       await SecureStorage.saveUserProfileName('');
-
       user.value = null;
 
       Get.snackbar(
