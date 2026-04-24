@@ -814,6 +814,7 @@ class InspectTyreView extends StatelessWidget {
             leading: const Icon(Icons.cancel, color: Colors.grey),
             title: const Text('Cancel'),
             onTap: () => Navigator.pop(context),
+
           ),
         ],
       ),

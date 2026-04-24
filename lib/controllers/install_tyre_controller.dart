@@ -377,7 +377,7 @@ class InstallTyreController extends GetxController {
       Get.back();
 
       AppSnackbar.success(
-        'Tire with serial no: $tireSerialNo installed successfully on Vehicle $vehicleNumber',
+        'Tire with Serial No: $tireSerialNo Installed successfully on Vehicle $vehicleNumber',
         title: 'Tire Installed Successfully',
       );
     } catch (e) {
