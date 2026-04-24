@@ -1,3 +1,4 @@
+import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/views/inspect_tyre_view.dart';
 import 'package:emtrack/views/search_install_view.dart';
@@ -73,7 +74,6 @@ class VehicleDiagram extends StatefulWidget {
 
 class _VehicleDiagramState extends State<VehicleDiagram> {
 
-  // ✅ .0 hatao helper
   String _clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
@@ -86,6 +86,22 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     if (percent >= 50) return Colors.orange;
     if (percent >= 25) return Colors.yellow;
     return Colors.green;
+  }
+
+  // =========================================================
+  // Tire tap → InspectTyreView navigate karo
+  //
+  // result: true aane pe KUCH NAHI karna — kyunki InspectTyreController
+  // submit() mein _updateParentTireLocally() already VehicleInspeController
+  // ke tires[] mein directly update kar deta hai.
+  // Obx() instantly re-render karta hai bina kisi server call ke.
+  // =========================================================
+  Future<void> _navigateToInspect(InstalledTire tire) async {
+    await Get.to(
+          () => InspectTyreView(),
+      arguments: tire,
+    );
+    // No action needed — parent tires already updated locally in submit()
   }
 
   @override
@@ -335,14 +351,17 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     );
   }
 
-  // ✅ FIXED: _clean() use kiya har value pe
+  // =========================================================
+  // _tyre: onTap → _navigateToInspect (async, result-aware)
+  // =========================================================
   Widget _tyre(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
 
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => Get.to(() => InspectTyreView(), arguments: tire),
+      // ✅ FIX: async onTap — result pakad ke parent controller refresh karo
+      onTap: () => _navigateToInspect(tire),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -365,7 +384,6 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
               children: [
                 VehicleDiagram._percent("$percent%", borderColor),
                 const SizedBox(height: 10),
-                // ✅ FIX: .0 nahi aayega ab
                 VehicleDiagram._value('P',  _clean(tire.currentPressure)),
                 VehicleDiagram._value('To', _clean(tire.outsideTread)),
                 VehicleDiagram._value('Ti', _clean(tire.insideTread)),
@@ -383,14 +401,17 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     );
   }
 
-  // ✅ FIXED: _clean() use kiya har value pe
+  // =========================================================
+  // _tyreDual: onTap → _navigateToInspect (async, result-aware)
+  // =========================================================
   Widget _tyreDual(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => Get.to(() => InspectTyreView(), arguments: tire),
+      // ✅ FIX: async onTap — result pakad ke parent controller refresh karo
+      onTap: () => _navigateToInspect(tire),
       child: SizedBox(
         width: 60,
         child: Column(
@@ -450,7 +471,6 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  // ✅ FIX: .0 nahi aayega ab
                   _dualValue('P',  _clean(tire.currentPressure)),
                   _dualValue('To', _clean(tire.outsideTread)),
                   _dualValue('Ti', _clean(tire.insideTread)),

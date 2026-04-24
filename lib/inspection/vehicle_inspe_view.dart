@@ -186,11 +186,9 @@ class VehicleInspeView extends StatelessWidget {
                 focusedErrorBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2),
                 ),
-
                 errorBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 1),
                 ),
-
                 focusedBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2),
                 ),
@@ -250,7 +248,6 @@ class VehicleInspeView extends StatelessWidget {
                       ],
                     ),
                   ),
-// ✅ FIX: empty axleConfig handle karo
                   VehicleDiagram(
                     tires: c.tires,
                     vehicleId: int.tryParse(c.vehicleId.value) ?? 0,
@@ -258,7 +255,8 @@ class VehicleInspeView extends StatelessWidget {
                     axleConfig: (c.model?.axleConfig?.trim().isNotEmpty == true)
                         ? c.model!.axleConfig!
                         : "22",
-                  ),                ],
+                  ),
+                ],
               );
             }),
 
@@ -291,7 +289,6 @@ class VehicleInspeView extends StatelessWidget {
                   ),
                   const SizedBox(height: 11),
                   Obx(() {
-                    print("DEBUG: UI checking tires count: ${c.tires.length}");
                     return c.tires.isNotEmpty
                         ? Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -438,7 +435,6 @@ class VehicleInspeView extends StatelessWidget {
               );
             }),
 
-
             // ─── SUBMIT ────────────────────────────────────────────────────
             Obx(
                   () => Container(
@@ -468,7 +464,7 @@ class VehicleInspeView extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            // ─── CANCEL ────────────────────────────────────────────────────
+            //  CANCEL
             Center(
               child: TextButton(
                 onPressed: () {
