@@ -19,8 +19,8 @@ class InstallTyreController extends GetxController {
   final _masterService  = MasterDataService();
   final _installService = InstallTyreService();
   final RxString lastInspectionDateStr = 'N/A'.obs;
-  final RxString pressureUnit = 'PSI'.obs;        // PSI / KPA / Bar
-  final RxString measurementUnit = '/32nds'.obs;  // /32nds (Imperial) or mm (Metric)
+  final RxString pressureUnit = 'PSI'.obs;
+  final RxString measurementUnit = '/32nds'.obs;
   final RxString kmMilesLabel = 'KM'.obs;
 
   final RxBool isSubmitting     = false.obs;
@@ -62,10 +62,9 @@ class InstallTyreController extends GetxController {
   }
 
   double _sanitizePressure(double? v) {
-    if (v == null || v <= 0 || v > 500) return 28.0;
+    if (v == null || v < 0 || v > 500) return 0.0;
     return v;
   }
-
   double sanitizeOriginal(double? v) {
     if (v == null || v <= 0 || v > 1000) return 140.0;
     return v;
@@ -87,7 +86,6 @@ class InstallTyreController extends GetxController {
   void onInit() {
     super.onInit();
 
-    // 1. Pehle arguments handle karein (Vehicle ID, Serial No etc.)
     final args = Get.arguments ?? {};
     print('📦 InstallTyre args => $args');
 
@@ -98,21 +96,19 @@ class InstallTyreController extends GetxController {
     final String serialNo       = args['serialNo']       ?? '';
     final String inspectionDate = args['inspectionDate'] ?? '';
 
-    // UI variables update karein
     vehicleNumber.value = vNumber;
 
     model.update((m) {
       m!.vehicleId        = vId;
-
       m.wheelPosition     = wheelPos;
       m.tireId            = tId;
       m.tireSerialNo      = serialNo;
       m.currentTreadDepth = 0.0;
-      m.currentPressure   = 0.0;
+      m.currentPressure   = 0.0; // ✅ default 0
     });
 
-    airPressureController.text = clean(model.value.currentPressure);
-
+    // ✅ Controller bhi 0 se start karo
+    airPressureController.text = '0';
     commentsController.text = model.value.comments ?? '';
 
     if (inspectionDate.isNotEmpty) {
@@ -129,10 +125,8 @@ class InstallTyreController extends GetxController {
       lastInspectionDateStr.value = 'No Record';
     }
 
-    // 5. Master Data load karein (Dropdowns ke liye)
     loadMasterData();
 
-    // 6. Agar tireId hai toh API se detailed data fetch karein
     if (tId > 0) {
       _loadTyreFromApi(tId);
     }
@@ -197,8 +191,12 @@ class InstallTyreController extends GetxController {
           m!.outsideTread     = _sanitizeTread(t.outsideTread, 1.0);
           m.insideTread       = _sanitizeTread(t.insideTread,  1.0);
           m.currentPressure   = _sanitizePressure(t.currentPressure);
-          m.currentTreadDepth = double.parse(((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2));
+          m.currentTreadDepth = double.parse(
+            ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2),
+          );
         });
+
+        // ✅ Controller bhi update karo
         airPressureController.text = clean(model.value.currentPressure);
       }
     } catch (e) {
@@ -206,7 +204,8 @@ class InstallTyreController extends GetxController {
     } finally {
       isInitialLoading.value = false;
     }
-  }  Future<void> loadMasterData() async {
+  }
+  Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
 

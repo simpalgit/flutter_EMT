@@ -26,12 +26,22 @@ class   GrandparentAccountController extends GetxController {
   final selectedParentName = ''.obs;
   final selectedGrandparentName = ''.obs;
 
+
+  // GrandparentAccountController mein
+  final accountTypeController = TextEditingController();
+  final RxString accountType = ''.obs;
+
+  @override
+  void onClose() {
+    accountTypeController.dispose();
+    super.onClose();
+  }
+
   /// Validation
   final createFormKey = GlobalKey<FormState>();
 
 
   /// Step-1 fields
-  RxString accountType = 'OWNED'.obs;
   RxString grandparentName = ''.obs;
 
   /// Step-2 dropdown selections

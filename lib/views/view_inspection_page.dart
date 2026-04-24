@@ -13,17 +13,16 @@ class ViewInspectionPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primary,
-        iconTheme: IconThemeData(color: Colors.white),
+        iconTheme: const IconThemeData(color: Colors.white),
         title: Text(
           'View Inspection',
           style: TextStyle(color: AppColors.textWhite),
         ),
         centerTitle: true,
         bottom: TabBar(
-          padding: EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
           labelPadding: EdgeInsets.zero,
           controller: controller.tabController,
-
           tabs: [
             _tabUI(title: 'Unsynced', index: 0, controller: controller),
             _tabUI(title: 'Synced', index: 1, controller: controller),
@@ -33,19 +32,19 @@ class ViewInspectionPage extends StatelessWidget {
       body: TabBarView(
         controller: controller.tabController,
         children: [
-          inspectionList(controller.unsyncedList),
-          inspectionList(controller.syncedList),
+          _inspectionList(controller.unsyncedList),
+          _inspectionList(controller.syncedList),
         ],
       ),
     );
   }
 
-  Widget inspectionList(List list) {
+  Widget _inspectionList(RxList list) {
     return Obx(() {
       if (list.isEmpty) {
-        return Column(
+        return const Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             Icon(Icons.folder_open, size: 100, color: Colors.black),
             SizedBox(height: 12),
             Text('No Data To Display', style: TextStyle(fontSize: 18)),
@@ -60,8 +59,8 @@ class ViewInspectionPage extends StatelessWidget {
           return Card(
             margin: const EdgeInsets.all(12),
             child: ListTile(
-              title: Text(item.vehicleNo),
-              subtitle: Text('ID: ${item.id}'),
+              title: Text(item.vehicleNo ?? ''),
+              subtitle: Text('ID: ${item.id ?? ''}'),
             ),
           );
         },
@@ -81,13 +80,9 @@ class ViewInspectionPage extends StatelessWidget {
 
         return Container(
           width: double.infinity,
-
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
           decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors
-                      .buttonDanger // 🔴 selected
-                : Colors.white, // ⚪ unselected
+            color: isSelected ? AppColors.buttonDanger : Colors.white,
             borderRadius: BorderRadius.circular(0),
           ),
           child: Center(

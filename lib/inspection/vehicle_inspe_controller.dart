@@ -31,28 +31,12 @@ class VehicleInspeController extends GetxController {
   RxBool showHourWarning   = true.obs;
   RxBool isUploadingImages = false.obs;
 
-  // ─── Raw server values — NEVER touched by display/delta logic ───────────
-  // Yeh sirf server se aata hai fetchInspectionData() mein.
-  // goToUpdateHours() mein difference calculate karne ke liye yahi use hoga.
-  double _serverHours = 0.0;
-  double _serverKm    = 0.0;
-
   RxList<File> uploadedImages = <File>[].obs;
   final ImagePicker _picker   = ImagePicker();
 
   Rxn<VehicleInspectionResponse> inspectionResponse = Rxn<VehicleInspectionResponse>();
 
-  String get _prefsKey        => 'vehicle_images_${vehicleId.value}';
-  // ─── Persistent delta keys ───────────────────────────────────────────────
-  String get _hoursDeltaKey   => 'vehicle_hours_delta_${vehicleId.value}';
-  String get _kmDeltaKey      => 'vehicle_km_delta_${vehicleId.value}';
-  // Stores the last recorded hours/km BEFORE the user updates, so we can
-  // compute the real difference when they update.
-  String get _prevHoursKey    => 'vehicle_prev_hours_${vehicleId.value}';
-  String get _prevKmKey       => 'vehicle_prev_km_${vehicleId.value}';
-  // Stores the already-applied cumulative delta per tire (tireId → delta)
-  String get _tireDeltaMapKey => 'tire_hours_delta_map_${vehicleId.value}';
-  String get _tireMileDeltaMapKey => 'tire_km_delta_map_${vehicleId.value}';
+  String get _prefsKey => 'vehicle_images_${vehicleId.value}';
 
   bool get showHours =>
       mileageType.value == '1' ||
@@ -73,16 +57,17 @@ class VehicleInspeController extends GetxController {
     vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
-    _loadSavedImages();
+    _loadSavedImages(); // ✅ pehle se saved images reload karo
   }
 
   // =========================================================
-  // SharedPreferences — images
+  // ✅ SharedPreferences se images reload karo
   // =========================================================
   Future<void> _loadSavedImages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
+      // Sirf woh files load karo jo abhi bhi exist karti hain device pe
       final existing = paths
           .map((p) => File(p))
           .where((f) => f.existsSync())
@@ -94,6 +79,9 @@ class VehicleInspeController extends GetxController {
     }
   }
 
+  // =========================================================
+  // ✅ Image paths SharedPreferences mein save karo
+  // =========================================================
   Future<void> _saveImagePaths() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -105,6 +93,9 @@ class VehicleInspeController extends GetxController {
     }
   }
 
+  // =========================================================
+  // ✅ Submit ke baad saved paths clear karo
+  // =========================================================
   Future<void> _clearSavedImages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -113,55 +104,6 @@ class VehicleInspeController extends GetxController {
       print("🗑️ Saved image paths cleared");
     } catch (e) {
       print("⚠️ _clearSavedImages error: $e");
-    }
-  }
-
-  // =========================================================
-  // Persistent delta helpers
-  // =========================================================
-
-  /// Load the cumulative hours delta that was previously saved for each tire.
-  Future<Map<String, double>> _loadTireHoursDeltaMap() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_tireDeltaMapKey);
-      if (raw == null) return {};
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
-    } catch (e) {
-      print("⚠️ _loadTireHoursDeltaMap error: $e");
-      return {};
-    }
-  }
-
-  Future<Map<String, double>> _loadTireKmDeltaMap() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_tireMileDeltaMapKey);
-      if (raw == null) return {};
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
-    } catch (e) {
-      print("⚠️ _loadTireKmDeltaMap error: $e");
-      return {};
-    }
-  }
-
-  Future<void> _saveTireHoursDeltaMap(Map<String, double> map) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_tireDeltaMapKey, jsonEncode(map));
-    } catch (e) {
-      print("⚠️ _saveTireHoursDeltaMap error: $e");
-    }
-  }
-
-  Future<void> _saveTireKmDeltaMap(Map<String, double> map) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_tireMileDeltaMapKey, jsonEncode(map));
-    } catch (e) {
-      print("⚠️ _saveTireKmDeltaMap error: $e");
     }
   }
 
@@ -183,74 +125,19 @@ class VehicleInspeController extends GetxController {
         }
       }
 
+      tires.assignAll(model?.installedTires ?? []);
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
       mileageType.value = model?.vehicleMileageType ?? 'Both';
 
       final rawHours = model?.lastRecordedHours;
       hours.value    = rawHours != null ? rawHours.toInt().toString() : "";
       hoursCtrl.text = hours.value;
-      _serverHours   = rawHours ?? 0.0; // raw server value — diff ke liye
 
       final rawKm = model?.lastRecordedMiles;
       km.value    = rawKm != null ? rawKm.toInt().toString() : "";
       kmCtrl.text = km.value;
-      _serverKm    = rawKm ?? 0.0;    // raw server value — diff ke liye
 
       commentsCtrl.text = model?.comments ?? "";
-
-      // ─── Apply any previously saved tire deltas on top of fresh API data ──
-      final rawTires = model?.installedTires ?? [];
-      final hoursDeltaMap = await _loadTireHoursDeltaMap();
-      final kmDeltaMap    = await _loadTireKmDeltaMap();
-
-      final adjustedTires = rawTires.map((tire) {
-        final key          = _tireKey(tire);
-        final hoursDelta   = hoursDeltaMap[key] ?? 0.0;
-        final kmDelta      = kmDeltaMap[key]    ?? 0.0;
-
-        if (hoursDelta == 0.0 && kmDelta == 0.0) return tire;
-
-        return InstalledTire(
-          tireId:            tire.tireId,
-          tireSerialNo:      tire.tireSerialNo,
-          wheelPosition:     tire.wheelPosition,
-          currentTreadDepth: tire.currentTreadDepth,
-          currentPressure:   tire.currentPressure,
-          currentHours:      (tire.currentHours  ?? 0.0) + hoursDelta,
-          currentMiles:      (tire.currentMiles  ?? 0.0) + kmDelta,
-          outsideTread:      tire.outsideTread,
-          middleTread:       tire.middleTread,
-          insideTread:       tire.insideTread,
-          originalTread:     tire.originalTread,
-          removeAt:          tire.removeAt,
-          dispositionId:     tire.dispositionId,
-          casingConditionId: tire.casingConditionId,
-          wearConditionId:   tire.wearConditionId,
-          percentageWorn:    tire.percentageWorn,
-          sizeName:          tire.sizeName,
-          typeName:          tire.typeName,
-          manufacturerName:  tire.manufacturerName,
-          brandNo:           tire.brandNo,
-          mountedRimId:      tire.mountedRimId,
-          pressureType:      tire.pressureType,
-          vehicleId:         tire.vehicleId,
-          removalReasonId:   tire.removalReasonId,
-          comments:          tire.comments,
-          inspectionDate:    tire.inspectionDate,
-          mileageType:       tire.mileageType,
-          imagesLocation:    tire.imagesLocation,
-          locationId:        tire.locationId,
-          parentAccountId:   tire.parentAccountId,
-          registeredDate:    tire.registeredDate,
-          manufacturerId:    tire.manufacturerId,
-          typeId:            tire.typeId,
-          sizeId:            tire.sizeId,
-          wearNonSkid:       tire.wearNonSkid,
-          createdBy:         tire.createdBy,
-        );
-      }).toList();
-
-      tires.assignAll(adjustedTires);
 
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
@@ -258,10 +145,6 @@ class VehicleInspeController extends GetxController {
       print("❌ Failed to load inspection data");
     }
   }
-
-  /// Unique string key per tire for delta maps
-  String _tireKey(InstalledTire tire) =>
-      '${tire.tireId ?? 0}_${tire.wheelPosition ?? ""}';
 
   String _resolveFromAxleConfigId(int axleConfigId) {
     switch (axleConfigId) {
@@ -321,7 +204,7 @@ class VehicleInspeController extends GetxController {
       final XFile? image = await _picker.pickImage(source: source, imageQuality: 80);
       if (image != null) {
         uploadedImages.add(File(image.path));
-        await _saveImagePaths();
+        await _saveImagePaths(); // ✅ pick ke baad save karo
         print("📸 Image added. Total: ${uploadedImages.length}");
       }
     } catch (e) {
@@ -335,7 +218,7 @@ class VehicleInspeController extends GetxController {
   Future<void> removeUploadedImage(int index) async {
     if (index >= 0 && index < uploadedImages.length) {
       uploadedImages.removeAt(index);
-      await _saveImagePaths();
+      await _saveImagePaths(); // ✅ delete ke baad bhi update karo
     }
   }
 
@@ -575,116 +458,67 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // =========================================================
-  // goToUpdateHours — REAL difference vehicle se tire pe add karo
-  // =========================================================
   Future<void> goToUpdateHours() async {
-    // _serverHours/_serverKm = woh value jo server se aayi thi (fetchInspectionData mein set hoti hai).
-    // Yeh KABHI display ya delta se affect nahi hoti — isliye yahi use karo
-    // difference nikalne ke liye, hoursCtrl.text se NAHI.
-    //
-    // Example:
-    //   Vehicle server hours = 500  (_serverHours = 500)
-    //   User ne update kiya  = 1000 (newHours = 1000)
-    //   Difference           = 500  → har tire ke currentHours mein 500 add hoga
-    final double baseHours = _serverHours; // e.g. 500
-    final double baseKm    = _serverKm;    // e.g. 0 ya jo bhi tha
-
     final result = await Get.to(
           () => UpdateHoursView(),
       arguments: int.parse(vehicleId.value),
     );
 
     if (result != null) {
-      double? newHours;
-      double? newKm;
+      double? parsedHours;
+      double? parsedKm;
 
       if (result is Map) {
         final rawHours = result['hours'] ?? result['currentHours'];
         final rawKm    = result['km']    ?? result['currentMiles'];
-        newHours = (rawHours as num?)?.toDouble();
-        newKm    = (rawKm    as num?)?.toDouble();
+        parsedHours = (rawHours as num?)?.toDouble();
+        parsedKm    = (rawKm    as num?)?.toDouble();
       } else if (result is double) {
-        newHours = result;
+        parsedHours = result;
       } else if (result is int) {
-        newHours = result.toDouble();
+        parsedHours = result.toDouble();
       } else if (result is String) {
-        newHours = double.tryParse(result);
+        parsedHours = double.tryParse(result);
       }
 
-      // ─── Display fields update karo ──────────────────────────────────────
-      if (newHours != null) {
-        hours.value    = newHours.toInt().toString();
-        hoursCtrl.text = newHours.toInt().toString();
-        model?.lastRecordedHours = newHours;
-      }
-      if (newKm != null) {
-        km.value    = newKm.toInt().toString();
-        kmCtrl.text = newKm.toInt().toString();
-        model?.lastRecordedMiles = newKm;
+      if (parsedHours != null) {
+        hours.value    = parsedHours.toInt().toString();
+        hoursCtrl.text = parsedHours.toInt().toString();
+        model?.lastRecordedHours = parsedHours;
       }
 
-      // ─── REAL difference = newValue − server ki purani value ─────────────
-      // newHours=1000, baseHours=500  → diff=500 ✅
-      // newHours=500,  baseHours=500  → diff=0   (kuch nahi badla)
-      // newHours=300,  baseHours=500  → diff=0   (kam kiya, ignore)
-      final double hoursDiff = (newHours != null && newHours > baseHours)
-          ? (newHours - baseHours)
-          : 0.0;
-      final double kmDiff    = (newKm != null && newKm > baseKm)
-          ? (newKm - baseKm)
-          : 0.0;
-
-      print("📊 Vehicle hours: base=$baseHours → new=$newHours → diff=$hoursDiff");
-      print("📊 Vehicle KM:    base=$baseKm    → new=$newKm    → diff=$kmDiff");
-
-      if (hoursDiff > 0 || kmDiff > 0) {
-        await _applyDeltaToTires(hoursDiff: hoursDiff, kmDiff: kmDiff);
-
-        // ─── Server base update karo — taaki NEXT update bhi sahi diff le ──
-        // Agar user dobara update kare (1000 → 1500), toh base 1000 hona chahiye
-        if (newHours != null) _serverHours = newHours;
-        if (newKm    != null) _serverKm    = newKm;
+      if (parsedKm != null) {
+        km.value    = parsedKm.toInt().toString();
+        kmCtrl.text = parsedKm.toInt().toString();
+        model?.lastRecordedMiles = parsedKm;
       }
+
+      // ✅ YEH ADD KARO — tires ke hours/miles mein +1 karo
+      _updateTireHoursAndMiles(parsedHours, parsedKm);
 
       print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
-  // =========================================================
-  // FIX 2 (core): Apply real delta to tires & persist forever
-  // =========================================================
-  Future<void> _applyDeltaToTires({
-    required double hoursDiff,
-    required double kmDiff,
-  }) async {
-    // Load existing cumulative deltas from SharedPreferences
-    final hoursDeltaMap = await _loadTireHoursDeltaMap();
-    final kmDeltaMap    = await _loadTireKmDeltaMap();
-
+// ✅ YEH PURA METHOD ADD KARO — goToUpdateHours() ke BAAD
+  void _updateTireHoursAndMiles(double? newHours, double? newKm) {
     final updatedTires = tires.map((tire) {
-      final key = _tireKey(tire);
-
-      // Accumulate delta (adds on top of whatever was already stored)
-      final prevHoursDelta = hoursDeltaMap[key] ?? 0.0;
-      final prevKmDelta    = kmDeltaMap[key]    ?? 0.0;
-
-      final newHoursDelta = prevHoursDelta + hoursDiff;
-      final newKmDelta    = prevKmDelta    + kmDiff;
-
-      // Save updated cumulative deltas
-      hoursDeltaMap[key] = newHoursDelta;
-      kmDeltaMap[key]    = newKmDelta;
-
       return InstalledTire(
         tireId:            tire.tireId,
         tireSerialNo:      tire.tireSerialNo,
         wheelPosition:     tire.wheelPosition,
         currentTreadDepth: tire.currentTreadDepth,
         currentPressure:   tire.currentPressure,
-        // Add ONLY the new delta increment on top of current displayed value
-        currentHours:      (tire.currentHours ?? 0.0) + hoursDiff,
-        currentMiles:      (tire.currentMiles ?? 0.0) + kmDiff,
+
+        // ✅ Har update pe +1
+        currentHours: newHours != null
+            ? (tire.currentHours ?? 0.0) + 1
+            : tire.currentHours,
+
+        currentMiles: newKm != null
+            ? (tire.currentMiles ?? 0.0) + 1
+            : tire.currentMiles,
+
         outsideTread:      tire.outsideTread,
         middleTread:       tire.middleTread,
         insideTread:       tire.insideTread,
@@ -718,26 +552,8 @@ class VehicleInspeController extends GetxController {
     }).toList();
 
     tires.assignAll(updatedTires);
-
-    // Persist both delta maps so they survive restarts/back navigation
-    await _saveTireHoursDeltaMap(hoursDeltaMap);
-    await _saveTireKmDeltaMap(kmDeltaMap);
-
-    print(
-      "✅ Tire deltas applied & saved — "
-          "Hours+$hoursDiff | KM+$kmDiff | "
-          "Tires updated: ${updatedTires.length}",
-    );
+    print("🔄 Tires +1 — Hours updated: ${newHours != null} | KM updated: ${newKm != null}");
   }
-
-  // =========================================================
-  // FIX 1: Call this from VehicleInspeView when returning from InspectTyreView
-  // Refreshes tire data from server but re-applies all persisted deltas.
-  // =========================================================
-  Future<void> refreshAfterTireInspection() async {
-    await fetchInspectionData(); // already re-applies persisted deltas inside
-  }
-
   void closeWarning() => showHourWarning.value = false;
 
   @override

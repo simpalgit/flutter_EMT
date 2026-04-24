@@ -70,7 +70,7 @@ class VehicleInspeView extends StatelessWidget {
                           child: Padding(
                             padding: EdgeInsets.only(top: 4),
                             child: Text(
-                              "You haven't updated the Hours",
+                              "You haven't updated the Hours & Miles and Vehicle.",
                               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                             ),
                           ),

@@ -18,7 +18,9 @@ class ChangeAccountView extends StatelessWidget {
       ),
       body: Obx(() {
         if (ctrl.isLoading.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator(
+            color: Colors.red,
+          ));
         }
 
         return SingleChildScrollView(
@@ -125,7 +127,15 @@ class ChangeAccountView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: "Search account", border: OutlineInputBorder()),
+                cursorColor: Colors.red,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: "Search account",
+                  border: OutlineInputBorder(),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.red, width: 2),
+                  ),
+                ),
                 onChanged: (v) => ctrl.accountSearchQuery.value = v,
               ),
             ),
@@ -174,9 +184,18 @@ class ChangeAccountView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: "Search location", border: OutlineInputBorder()),
+                cursorColor: Colors.red,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: "Search location",
+                  border: OutlineInputBorder(),
+                  focusedBorder: OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.red, width: 2),
+                  ),
+                ),
                 onChanged: (v) => ctrl.locationSearchQuery.value = v,
               ),
+
             ),
             Expanded(
               child: Obx(() {

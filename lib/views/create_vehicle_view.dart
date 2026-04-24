@@ -87,7 +87,7 @@ class CreateVehicleView extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(color: AppColors.primary),
+                  CircularProgressIndicator(color: Colors.red),
                   const SizedBox(height: 16),
                   const Text("Loading master data...",
                       style: TextStyle(fontSize: 14, color: Colors.grey)),
@@ -609,7 +609,7 @@ class CreateVehicleView extends StatelessWidget {
                   color: Colors.white,
                   alignment: Alignment.center,
                   child: Obx(() => Text(
-                    "${vc.axlePressures[index]}",
+                    "PSI: ${vc.axlePressures[index]}",
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,

@@ -75,10 +75,7 @@ class UserManagementListView extends StatelessWidget {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: Colors.red,
-                    width: 2.0,
-                  ),
+                  borderSide: const BorderSide(color: Colors.red, width: 2.0),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -93,7 +90,9 @@ class UserManagementListView extends StatelessWidget {
           Expanded(
             child: Obx(() {
               if (c.loading.value) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: CircularProgressIndicator(
+                  color: Colors.red,
+                ));
               }
 
               if (c.filteredUsers.isEmpty) {
@@ -107,7 +106,7 @@ class UserManagementListView extends StatelessWidget {
 
               return RefreshIndicator(
                 color: Colors.red,
-                onRefresh: c.fetchUsers, // ✅ Pull-to-refresh bhi kaam karega
+                onRefresh: c.fetchUsers,
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: c.filteredUsers.length,
@@ -138,26 +137,41 @@ class UserManagementListView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // ── Name ──
                   if (user.firstName != null && user.firstName!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        "${user.firstName ?? ''} ${user.middleName ?? ''} ${user.lastName ?? ''}".trim(),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ),
+
+                  // ── Role ──
+                  if (user.userRole != null && user.userRole.toString().isNotEmpty)
+                    Text(user.userRole.toString(), style: const TextStyle(fontSize: 12)),
+
+                  // ── Email ──
+                  if (user.emailAddress != null && user.emailAddress!.isNotEmpty)
+                    Text(user.emailAddress!, style: const TextStyle(fontSize: 12)),
+
+                  // ── Country Code ──
+                  if (user.countryCode != null && user.countryCode!.isNotEmpty)
+                    Text(user.countryCode!, style: const TextStyle(fontSize: 12)),
+
+                  // ── Updated Date ──
+                  if (user.updatedDate != null)
+                    Text(user.updatedDate.toString(), style: const TextStyle(fontSize: 12)),
+
+                  // ── Phone ──
+                  if (user.phoneNumber != null && user.phoneNumber!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        "${user.firstName ?? ''} ${user.lastName ?? ''}".trim(),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                        "Phone: ${user.phoneNumber}",
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ),
-                  Text(
-                    user.userRole?.toString() ?? '',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    "Phone: ${user.phoneNumber ?? 'N/A'}",
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
                 ],
               ),
             ),
@@ -177,5 +191,4 @@ class UserManagementListView extends StatelessWidget {
         ),
       ),
     );
-  }
-}
+  }}

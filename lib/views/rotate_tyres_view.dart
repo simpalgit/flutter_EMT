@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/widgets/vehicle_daigram_Rotate_tyres.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,7 +8,6 @@ import 'package:get/get.dart';
 import '../create_tyre/tyre_rotation_controller.dart';
 import '../models/tyre_data.dart';
 import '../models/tyre_drag_data.dart';
-import '../utils/app_snackbar.dart';
 import '../inspection/vehicle_inspe_controller.dart';
 
 class RotateTyresView extends StatefulWidget {
@@ -18,6 +18,33 @@ class RotateTyresView extends StatefulWidget {
 }
 
 class _RotateTyresViewState extends State<RotateTyresView> {
+  String _parentAccountName = '';
+  String _vehicleId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInfo();
+  }
+
+  Future<void> _loadInfo() async {
+    try {
+      final inspeController = Get.find<VehicleInspeController>();
+      final parentName = await SecureStorage.getParentAccountName();
+      final locationName = await SecureStorage.getLocationId();
+
+      setState(() {
+        _parentAccountName =
+        '${parentName ?? ''}${locationName != null && locationName.isNotEmpty ? '-$locationName' : ''}';
+
+        _vehicleId = inspeController.vehicleNumberCtrl.text.isNotEmpty
+            ? inspeController.vehicleNumberCtrl.text
+            : inspeController.vehicleId.value;
+      });
+    } catch (e) {
+      print('⚠️ _loadInfo error: $e');
+    }
+  }
 
   void _showSnackbar({
     required String title,
@@ -64,6 +91,49 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+
+              // ─── ACCOUNT & VEHICLE INFO CARD ──────────────────────────────
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F5F0),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Selected Parent Account and Location:',
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _parentAccountName.isNotEmpty ? _parentAccountName : '—',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const Divider(height: 20, color: Colors.black26),
+                    const Text(
+                      'Vehicle ID:',
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _vehicleId.isNotEmpty ? _vehicleId : '—',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ─── DIAGRAM + BUFFER ──────────────────────────────────────────
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -75,6 +145,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
               const SizedBox(height: 20),
 
+              // ─── COLOR LEGEND ──────────────────────────────────────────────
               Row(
                 children: [
                   _colorBox('N/I', Colors.grey.shade300),
@@ -92,7 +163,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
               ),
               const SizedBox(height: 30),
 
-              // ── Save Button ────────────────────────────────────────────
+              // ─── SAVE BUTTON ───────────────────────────────────────────────
               InkWell(
                 onTap: () async {
                   final controller = TyreRotationController.instance;
@@ -101,8 +172,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   if (controller.bufferTyre != null) {
                     _showSnackbar(
                       title: "Cannot Save",
-                      message:
-                      "Please place the tyre in a slot before saving.",
+                      message: "Please place the tyre in a slot before saving.",
                       backgroundColor: Colors.red,
                     );
                     return;
@@ -110,7 +180,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
                   if (!mounted) return;
 
-                  // Step 1: Apply rotation to in-memory tires list (update wheelPositions)
+                  // Step 1: Apply rotation to in-memory tires list
                   TyreRotationController.instance.applyRotationToInspection();
 
                   // Step 2: Show loading and submit to server
@@ -129,10 +199,9 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                     final inspeController = Get.find<VehicleInspeController>();
                     vehicleId = inspeController.model?.vehicleId?.toString() ?? '';
 
-                    // submitRotationOnly: only API calls, no navigation
                     submitSuccess = await inspeController.submitRotationOnly();
 
-                    // Step 3: Reload fresh data from server so UI shows updated positions
+                    // Step 3: Reload fresh data from server
                     await inspeController.fetchInspectionData();
                   } catch (e) {
                     print("⚠️ Rotation submit error: $e");
@@ -141,7 +210,9 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   if (mounted) Navigator.of(context).pop(); // close loader
 
                   _showSnackbar(
-                    title: submitSuccess ? "Tire Rotation Successful." : "Rotation Save Failed",
+                    title: submitSuccess
+                        ? "Tire Rotation Successful."
+                        : "Rotation Save Failed",
                     message: vehicleId.isNotEmpty
                         ? submitSuccess
                         ? "Tire rotation saved successfully on Vehicle $vehicleId."
@@ -153,7 +224,6 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                     duration: const Duration(seconds: 3),
                   );
 
-                  // Wait so user can see the snackbar, then go back
                   await Future.delayed(const Duration(seconds: 2));
 
                   if (mounted) {
@@ -181,6 +251,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
               const SizedBox(height: 11),
 
+              // ─── CANCEL BUTTON ─────────────────────────────────────────────
               Center(
                 child: TextButton(
                   onPressed: () {
@@ -309,14 +380,8 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                 ),
                 const SizedBox(height: 8),
                 Text('P   ${d.p}', style: const TextStyle(color: Colors.white)),
-                Text(
-                  'To  ${d.to}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                Text(
-                  'Ti  ${d.ti}',
-                  style: const TextStyle(color: Colors.white),
-                ),
+                Text('To  ${d.to}', style: const TextStyle(color: Colors.white)),
+                Text('Ti  ${d.ti}', style: const TextStyle(color: Colors.white)),
               ],
             ),
           ),
@@ -462,8 +527,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                                 _dismiss();
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                Colors.white.withOpacity(0.25),
+                                backgroundColor: Colors.white.withOpacity(0.25),
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(

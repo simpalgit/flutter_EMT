@@ -19,7 +19,7 @@ class GrandparentAccountView extends StatelessWidget {
             if (Navigator.canPop(context)) {
               Get.back();
             } else {
-              Get.offAllNamed('/home'); // Fallback to home if no back stack
+              Get.offAllNamed('/home');
             }
           },
         ),
@@ -115,28 +115,28 @@ class GrandparentAccountView extends StatelessWidget {
           children: [
             const Text(
               "Create Grandparent Account",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             TextFormField(
-              initialValue: "OWNED",
-              readOnly: true,
-              cursorColor: Colors.red, // Cursor ka color bhi red karne ke liye
-
+              controller: c.accountTypeController,
+              cursorColor: Colors.red,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               decoration: InputDecoration(
                 labelText: "Account Type",
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                border: const OutlineInputBorder(),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2.0),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(
-                    color: Colors.grey, // Border red hoga
-                    width: 2.0,        // Outline thodi moti dikhegi
-                  ),
+                floatingLabelStyle: const TextStyle(color: Colors.red),
+                errorBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red),
                 ),
-                floatingLabelStyle: const TextStyle(color: Colors.grey),
               ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? "Account Type is required"
+                  : null,
+              onChanged: (v) => c.accountType.value = v,
             ),            const SizedBox(height: 12),
             TextFormField(
               autovalidateMode: AutovalidateMode.onUserInteraction,

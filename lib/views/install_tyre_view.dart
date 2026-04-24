@@ -148,11 +148,11 @@ class InstallTyreView extends StatelessWidget {
                 // 🔹 Air Pressure counter call update
                 _counter(
                   "Air Pressure",
-                  "Air Pressure (${controller.pressureUnit.value}):", // Label
+                  "Air Pressure (${controller.pressureUnit.value}):",
                   controller.decAir,
                   controller.incAir,
-                  controller.airPressureController, // Controller pass karein
-                  controller.onAirPressureChanged,   // OnChanged pass karein
+                  controller.airPressureController,
+                  controller.onAirPressureChanged,
                 ),
 
                 const SizedBox(height: 16),

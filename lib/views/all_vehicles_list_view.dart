@@ -230,13 +230,24 @@ class AllVehicleListView extends StatelessWidget {
         ),
       ),
     );
-  }  String formatAxleConfig(String? value) {
+  }
+
+  String formatAxleConfig(String? value) {
     if (value == null || value.isEmpty) return '';
+
+
+    if (RegExp(r'^\d+$').hasMatch(value.trim())) {
+      return value.trim().length.toString();
+      // "22"   → "2"
+      // "24"   → "2"
+      // "222"  → "3"
+      // "2222" → "4"
+    }
+
     String result = value.replaceAll(RegExp(r'\s*\(.*?\)'), '');
     result = result.replaceAll('Axles', 'Axle');
     return result.trim();
   }
-
   int calculateTireCount(String? axleConfig) {
     if (axleConfig == null || axleConfig.isEmpty) return 0;
 
