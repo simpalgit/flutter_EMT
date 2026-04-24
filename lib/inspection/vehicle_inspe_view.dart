@@ -357,7 +357,7 @@ class VehicleInspeView extends StatelessWidget {
             Obx(() {
               if (c.uploadedImages.isEmpty) return const SizedBox();
               return SizedBox(
-                height: 160,
+                height: 250,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: c.uploadedImages.length,
@@ -379,7 +379,7 @@ class VehicleInspeView extends StatelessWidget {
                             child: Image.file(
                               c.uploadedImages[i],
                               width: 200,
-                              height: 120,
+                              height: 250,
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -434,6 +434,8 @@ class VehicleInspeView extends StatelessWidget {
                 ),
               );
             }),
+
+            SizedBox(height: 24,),
 
             // ─── SUBMIT ────────────────────────────────────────────────────
             Obx(

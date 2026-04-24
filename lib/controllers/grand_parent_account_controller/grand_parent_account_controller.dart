@@ -13,7 +13,7 @@ import 'package:get/get.dart';
 
 import '../../views/grand_parent_account_view/grandparent_account_list_view.dart';
 
-class GrandparentAccountController extends GetxController {
+class   GrandparentAccountController extends GetxController {
   final service = GrandparentAccountService();
 
   /// Stepper
@@ -21,6 +21,10 @@ class GrandparentAccountController extends GetxController {
   final int totalSteps = 2;
 
   final isloading = false.obs;
+
+  // GrandparentAccountController mein add karo
+  final selectedParentName = ''.obs;
+  final selectedGrandparentName = ''.obs;
 
   /// Validation
   final createFormKey = GlobalKey<FormState>();

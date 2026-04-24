@@ -1,53 +1,55 @@
 import 'dart:convert';
+import 'package:emtrack/user_management/user_management_list_controller.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
-
 import '../services/api_constants.dart';
 
 class UserManagementController extends GetxController {
 
-  // ── Form Keys ─────────────────────────────────────────────────────────────────
+  // ── Form Keys ──────────────────────────────────────────────────────────────
   final loginFormKey      = GlobalKey<FormState>();
   final personalFormKey   = GlobalKey<FormState>();
   final preferenceFormKey = GlobalKey<FormState>();
 
-  // ── Step ──────────────────────────────────────────────────────────────────────
+  // ── Step ───────────────────────────────────────────────────────────────────
   final currentStep = 0.obs;
   final int totalSteps = 3;
 
-  // ── Loading ───────────────────────────────────────────────────────────────────
+  // ── Loading ────────────────────────────────────────────────────────────────
   final isLoading = false.obs;
 
-  // ── Focus Nodes ───────────────────────────────────────────────────────────────
+  // ── Focus Nodes ────────────────────────────────────────────────────────────
   final firstNameFocus  = FocusNode();
   final middleNameFocus = FocusNode();
 
-  // ── Text Controllers ──────────────────────────────────────────────────────────
+  // ── Text Controllers ───────────────────────────────────────────────────────
   final usernameC   = TextEditingController();
   final passwordC   = TextEditingController();
-  final emailC      = TextEditingController(); // Step 1 mein email bhi lo
+  final emailC      = TextEditingController();
   final firstNameC  = TextEditingController();
   final middleNameC = TextEditingController();
   final lastNameC   = TextEditingController();
   final phoneC      = TextEditingController();
 
-  // ── Dropdown Values ───────────────────────────────────────────────────────────
+  // ── Dropdown Values ────────────────────────────────────────────────────────
   final role         = ''.obs;
   final country      = ''.obs;
   final language     = ''.obs;
   final measurement  = ''.obs;
   final pressureUnit = ''.obs;
 
-  // ── Dropdown Lists ────────────────────────────────────────────────────────────
-  RxList<String> roles         = <String>[].obs;
-  RxList<String> countries     = <String>[].obs;
-  List<String>   languages     = ApiConstants.languages;
-  List<String>   measurements  = ApiConstants.measurements;
-  List<String>   pressureUnits = ApiConstants.pressureUnits;
+  // ── Dropdown Lists ─────────────────────────────────────────────────────────
+  final RxList<String> roles     = <String>[].obs;
+  final RxList<String> countries = <String>[].obs;
 
-  // ── Country code map (name -> code) ───────────────────────────────────────────
+  // ── Preference lists ──────────────────────────────────────────────────────
+  final RxList<String> languages     = <String>[].obs;
+  final RxList<String> measurements  = <String>[].obs;
+  final RxList<String> pressureUnits = <String>[].obs;
+
+  // ── Country code map ───────────────────────────────────────────────────────
   final Map<String, String> _countryCodeMap = {};
 
   @override
@@ -55,33 +57,38 @@ class UserManagementController extends GetxController {
     super.onInit();
     _loadRoles();
     _loadCountries();
+    _loadPreferenceLists();
   }
 
-  // ── Load Roles ────────────────────────────────────────────────────────────────
+  // ── Load preference lists ──────────────────────────────────────────────────
+  void _loadPreferenceLists() {
+    languages.assignAll([
+      'English (US/Canada)', 'Español', 'English(uk/Australia)',
+      'Deutsche', 'Italiano', 'français', '中文', 'русский',
+      'português', 'polski', 'serbian',
+    ]);
+    measurements.assignAll(['Metric', 'Imperial']);
+    pressureUnits.assignAll(['PSI', 'KPA', 'BAR']);
+  }
+
+  // ── Load Roles from API ────────────────────────────────────────────────────
   Future<void> _loadRoles() async {
     try {
       final cookie = await SecureStorage.getCookie();
-      final uri = Uri.parse(
-          '${ApiConstants.baseUrl}${ApiConstants.getRoleList}');
-      final res = await http.get(uri, headers: {
-        'Content-Type': 'application/json',
-        'Cookie': cookie ?? '',
-      });
-
-      print('📡 GetRoles STATUS: ${res.statusCode}');
-      print('📡 GetRoles BODY:   ${res.body}');
+      final res = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}${ApiConstants.getRoleList}'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Cookie': cookie ?? '',
+        },
+      );
 
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
-        // Response list of strings ya list of objects ho sakta hai
         List raw = [];
-        if (decoded is List) {
-          raw = decoded;
-        } else if (decoded['model'] is List) {
-          raw = decoded['model'];
-        } else if (decoded['data'] is List) {
-          raw = decoded['data'];
-        }
+        if (decoded is List)               raw = decoded;
+        else if (decoded['model'] is List) raw = decoded['model'];
+        else if (decoded['data'] is List)  raw = decoded['data'];
 
         roles.value = raw.map<String>((r) {
           if (r is String) return r;
@@ -89,116 +96,106 @@ class UserManagementController extends GetxController {
               ?? r['name']?.toString()
               ?? r.toString();
         }).where((s) => s.isNotEmpty).toList();
-
-        print('✅ Roles: $roles');
       }
     } catch (e) {
-      print('❌ _loadRoles error: $e');
-      roles.value = ['Admin', 'Manager', 'User', 'Viewer'];
+      roles.value = ['EMTADMIN', 'EMTUSER', 'EMTAUSER', 'EMTCADMIN', 'EMTVO', 'EMTSUADMIN'];
     }
   }
 
-  // ── Load Countries ────────────────────────────────────────────────────────────
+  // ── Load Countries from API ────────────────────────────────────────────────
   Future<void> _loadCountries() async {
     try {
       final cookie = await SecureStorage.getCookie();
-      final uri = Uri.parse(
-          '${ApiConstants.baseUrl}${ApiConstants.getAllCountryName}');
-      final res = await http.get(uri, headers: {
-        'Content-Type': 'application/json',
-        'Cookie': cookie ?? '',
-      });
-
-      print('📡 GetCountries STATUS: ${res.statusCode}');
+      final res = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}${ApiConstants.getAllCountryName}'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Cookie': cookie ?? '',
+        },
+      );
 
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
         List raw = [];
-        if (decoded is List) {
-          raw = decoded;
-        } else if (decoded['model'] is List) {
-          raw = decoded['model'];
-        } else if (decoded['data'] is List) {
-          raw = decoded['data'];
-        }
+        if (decoded is List)               raw = decoded;
+        else if (decoded['model'] is List) raw = decoded['model'];
+        else if (decoded['data'] is List)  raw = decoded['data'];
 
         _countryCodeMap.clear();
         countries.value = [];
         for (final c in raw) {
-          // countryCode = "IN", "US" etc.
-          final name = c['countryName']?.toString() ?? c['name']?.toString() ?? '';
+          final name = c['countryName']?.toString()
+              ?? c['name']?.toString() ?? '';
           final code = c['countryCode']?.toString()
               ?? c['code']?.toString()
-              ?? c['countryId']?.toString()
-              ?? '';
+              ?? c['countryId']?.toString() ?? '';
           if (name.isNotEmpty) {
             countries.add(name);
             _countryCodeMap[name] = code;
           }
         }
-        print('✅ Countries loaded: ${countries.length}');
       }
     } catch (e) {
-      print('❌ _loadCountries error: $e');
       countries.value = ['India', 'USA', 'UK', 'Australia'];
       _countryCodeMap.addAll({
-        'India': 'IN', 'USA': 'US', 'UK': 'GB', 'Australia': 'AU'
+        'India': 'IN', 'USA': 'US', 'UK': 'GB', 'Australia': 'AU',
       });
     }
   }
 
-  // ── Navigation ────────────────────────────────────────────────────────────────
-  void next() {
-    if (currentStep.value < totalSteps - 1) currentStep.value++;
-  }
+  // ── Navigation ─────────────────────────────────────────────────────────────
+  void next()     { if (currentStep.value < totalSteps - 1) currentStep.value++; }
+  void previous() { if (currentStep.value > 0) currentStep.value--; }
 
-  void previous() {
-    if (currentStep.value > 0) currentStep.value--;
-  }
-
-  // ── Submit — 4 API calls in sequence ─────────────────────────────────────────
+  // ── Submit ─────────────────────────────────────────────────────────────────
   Future<void> submit() async {
     isLoading.value = true;
-
     try {
-      // ── STEP 1: Create User ──────────────────────────────────────────────────
       final username = usernameC.text.trim();
-      final userId   = await _createUser(username);
-      if (userId == null) { isLoading.value = false; return; }
-      print('✅ User created: $userId');
 
-      // ── STEP 2: Create User Profile ──────────────────────────────────────────
+      // Step 1: Create User
+      final userId = await _createUser(username);
+      if (userId == null) { isLoading.value = false; return; }
+
+      // Step 2: Create Profile
       final profileOk = await _createUserProfile(userId, username);
       if (!profileOk) { isLoading.value = false; return; }
-      print('✅ Profile created');
 
-      // ── STEP 3: Assign Role ──────────────────────────────────────────────────
+      // Step 3: Assign Role
       final roleOk = await _assignRole(username);
       if (!roleOk) { isLoading.value = false; return; }
-      print('✅ Role assigned');
 
-      // ── STEP 4: Create Preference (non-critical) ─────────────────────────────
+      // Step 4: Create Preference (non-critical)
       await _createUserPreference(userId);
-      print('✅ Preferences saved');
 
       isLoading.value = false;
+
+      // ✅ Pehle back jao
       Get.back();
+
+      // ✅ List refresh karo — naya user turant dikhega
+      try {
+        Get.find<UserManagementListController>().fetchUsers();
+      } catch (_) {
+        // Controller nahi mila toh ignore karo
+      }
+
       Get.snackbar(
         'Success', 'User created successfully',
-        backgroundColor: Colors.green, colorText: Colors.white,
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
       );
     } catch (e) {
       isLoading.value = false;
-      print('❌ submit error: $e');
       Get.snackbar(
         'Error', 'Something went wrong. Please try again.',
-        backgroundColor: Colors.red, colorText: Colors.white,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
       );
     }
   }
 
-  // ── API 1: CreateUser ─────────────────────────────────────────────────────────
-  // Postman: { username, password, email }
+  // ── API 1: Create User ─────────────────────────────────────────────────────
   Future<String?> _createUser(String username) async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -207,8 +204,6 @@ class UserManagementController extends GetxController {
         "password": passwordC.text.trim(),
         "email"   : emailC.text.trim(),
       };
-
-      print('📦 CreateUser BODY => $body');
 
       final res = await http.post(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.createUser}'),
@@ -224,17 +219,19 @@ class UserManagementController extends GetxController {
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         final decoded = jsonDecode(res.body);
-        if (decoded is String) return decoded;
-        return decoded['model']?.toString()
-            ?? decoded['userId']?.toString()
-            ?? decoded['id']?.toString();
+        if (decoded is String)       return decoded;
+        if (decoded['model'] != null) return decoded['model'].toString();
+        if (decoded['userId'] != null) return decoded['userId'].toString();
+        if (decoded['id'] != null)    return decoded['id'].toString();
+        if (decoded['message'] != null &&
+            decoded['message'].toString().contains('created successfully')) {
+          return username;
+        }
       }
 
-      // ✅ 400 error — "errors" array se description nikalo
       try {
         final decoded = jsonDecode(res.body);
         String errorMsg = 'Create user failed';
-
         if (decoded['errors'] is List && decoded['errors'].isNotEmpty) {
           errorMsg = decoded['errors'][0]['description']?.toString() ?? errorMsg;
         } else if (decoded['errorMessage'] != null) {
@@ -242,28 +239,20 @@ class UserManagementController extends GetxController {
         } else if (decoded['message'] != null) {
           errorMsg = decoded['message'].toString();
         }
-
-        Get.snackbar(
-          'Error',
-          errorMsg,
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 5),
-        );
+        Get.snackbar('Error', errorMsg,
+            backgroundColor: Colors.red, colorText: Colors.white,
+            duration: const Duration(seconds: 5));
       } catch (_) {
         _showError('Create user failed (${res.statusCode})', res.body);
       }
-
       return null;
     } catch (e) {
-      print('❌ _createUser error: $e');
       _showError('Network error', 'Could not create user');
       return null;
     }
   }
-  // ── API 2: CreateUserProfile ──────────────────────────────────────────────────
-  // Postman: { countryCode, firstName, lastName, middleName,
-  //            phoneNumber, userId, userRole, updatedDate, emailAddress }
+
+  // ── API 2: Create User Profile ─────────────────────────────────────────────
   Future<bool> _createUserProfile(String userId, String username) async {
     try {
       final cookie      = await SecureStorage.getCookie();
@@ -281,8 +270,6 @@ class UserManagementController extends GetxController {
         "updatedDate" : DateTime.now().toIso8601String(),
       };
 
-      print('📦 CreateUserProfile BODY => $body');
-
       final res = await http.post(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.createUserProfile}'),
         headers: {
@@ -296,18 +283,15 @@ class UserManagementController extends GetxController {
       print('📡 CreateUserProfile BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) return true;
-
       _showError('Create profile failed (${res.statusCode})', res.body);
       return false;
     } catch (e) {
-      print('❌ _createUserProfile error: $e');
       _showError('Network error', 'Could not create profile');
       return false;
     }
   }
 
-  // ── API 3: AssignRole ─────────────────────────────────────────────────────────
-  // Postman: { roleName, username }   ← userId NAHI, username chahiye!
+  // ── API 3: Assign Role ─────────────────────────────────────────────────────
   Future<bool> _assignRole(String username) async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -315,8 +299,6 @@ class UserManagementController extends GetxController {
         "roleName": role.value,
         "username": username,
       };
-
-      print('📦 AssignRole BODY => $body');
 
       final res = await http.post(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.assignRole}'),
@@ -331,28 +313,22 @@ class UserManagementController extends GetxController {
       print('📡 AssignRole BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) return true;
-
       _showError('Assign role failed (${res.statusCode})', res.body);
       return false;
     } catch (e) {
-      print('❌ _assignRole error: $e');
       _showError('Network error', 'Could not assign role');
       return false;
     }
   }
 
-  // ── API 4: CreateUserPreference ───────────────────────────────────────────────
-  // Postman: { updatedBy, userId, userLanguage, userMeasurementSystemValue,
-  //            userPressureUnit, logoLocation, updatedDate,
-  //            lastAccessedAccountId, lastAccessedLocationId,
-  //            lastAccessedAccountName, lastAccessedLocationName }
+  // ── API 4: Create User Preference ──────────────────────────────────────────
   Future<void> _createUserPreference(String userId) async {
     try {
-      final cookie              = await SecureStorage.getCookie();
-      final parentAccountId     = await SecureStorage.getParentAccountId();
-      final locationId          = await SecureStorage.getLocationId();
-      final parentAccountName   = await SecureStorage.getParentAccountName();
-      final locationName        = await SecureStorage.getLocationName();
+      final cookie            = await SecureStorage.getCookie();
+      final parentAccountId   = await SecureStorage.getParentAccountId();
+      final locationId        = await SecureStorage.getLocationId();
+      final parentAccountName = await SecureStorage.getParentAccountName();
+      final locationName      = await SecureStorage.getLocationName();
 
       final body = {
         "userId"                    : userId,
@@ -368,11 +344,8 @@ class UserManagementController extends GetxController {
         "lastAccessedLocationName"  : locationName      ?? "",
       };
 
-      print('📦 CreateUserPreference BODY => $body');
-
       final res = await http.post(
-        Uri.parse(
-            '${ApiConstants.baseUrl}${ApiConstants.createUserPreference}'),
+        Uri.parse('${ApiConstants.baseUrl}${ApiConstants.createUserPreference}'),
         headers: {
           'Content-Type': 'application/json',
           'Cookie': cookie ?? '',
@@ -382,15 +355,13 @@ class UserManagementController extends GetxController {
 
       print('📡 CreateUserPreference STATUS: ${res.statusCode}');
       print('📡 CreateUserPreference BODY:   ${res.body}');
-      // Non-critical — fail hone par bhi success dikhao
     } catch (e) {
-      print('❌ _createUserPreference error (non-critical): $e');
+      print('❌ _createUserPreference (non-critical): $e');
     }
   }
 
-  // ── Helper ────────────────────────────────────────────────────────────────────
+  // ── Error Helper ───────────────────────────────────────────────────────────
   void _showError(String title, String msg) {
-    // Server error message extract karo agar ho
     String display = msg;
     try {
       final decoded = jsonDecode(msg);
@@ -398,10 +369,9 @@ class UserManagementController extends GetxController {
           ?? decoded['message']?.toString()
           ?? msg;
     } catch (_) {}
-
     Get.snackbar(
       title,
-      display.length > 100 ? '${display.substring(0, 100)}...' : display,
+      display.length > 120 ? '${display.substring(0, 120)}...' : display,
       backgroundColor: Colors.red,
       colorText: Colors.white,
       duration: const Duration(seconds: 4),

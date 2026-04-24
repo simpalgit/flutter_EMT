@@ -472,7 +472,7 @@ class CreateVehicleView extends StatelessWidget {
               width: double.infinity,
               decoration: BoxDecoration(
                 color: vc.isSubmitting.value
-                    ? Colors.grey
+                    ? Colors.red
                     : AppColors.buttonDanger,
                 borderRadius: BorderRadius.circular(5),
               ),

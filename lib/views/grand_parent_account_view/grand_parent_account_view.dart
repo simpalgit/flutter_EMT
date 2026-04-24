@@ -13,8 +13,17 @@ class GrandparentAccountView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primary,
-        leading: BackButton(color: Colors.white),
-        title: Text(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Get.back();
+            } else {
+              Get.offAllNamed('/home'); // Fallback to home if no back stack
+            }
+          },
+        ),
+        title: const Text(
           "GRANDPARENT ACCOUNT INFORMATION",
           style: TextStyle(
             fontSize: 16,
@@ -25,7 +34,7 @@ class GrandparentAccountView extends StatelessWidget {
         centerTitle: true,
       ),
       body: Obx(
-        () => Stack(
+            () => Stack(
           children: [
             Column(
               children: [
@@ -36,7 +45,7 @@ class GrandparentAccountView extends StatelessWidget {
             if (c.isloading.value)
               Container(
                 color: Colors.black.withOpacity(0.5),
-                child: Center(
+                child: const Center(
                   child: CircularProgressIndicator(color: Colors.white),
                 ),
               ),
@@ -72,39 +81,35 @@ class GrandparentAccountView extends StatelessWidget {
     final isCompleted = step < c.currentStep.value;
     final isCurrent = step == c.currentStep.value;
 
-    Color color;
-    Widget child;
-
-    if (isCompleted) {
-      color = Colors.green;
-      child = const Icon(Icons.check, color: Colors.white);
-    } else if (isCurrent) {
-      color = Colors.yellow.shade700;
-      child = Text("${step + 1}", style: const TextStyle(color: Colors.white));
-    } else {
-      color = Colors.grey;
-      child = Text("${step + 1}", style: const TextStyle(color: Colors.white));
-    }
+    Color color = isCompleted
+        ? Colors.green
+        : (isCurrent ? Colors.yellow.shade700 : Colors.grey);
 
     return Column(
       children: [
-        CircleAvatar(radius: 18, backgroundColor: color, child: child),
+        CircleAvatar(
+          radius: 18,
+          backgroundColor: color,
+          child: isCompleted
+              ? const Icon(Icons.check, color: Colors.white)
+              : Text("${step + 1}", style: const TextStyle(color: Colors.white)),
+        ),
         const SizedBox(height: 6),
-        Text(title),
+        Text(title, style: TextStyle(fontSize: 12, color: isCurrent ? Colors.black : Colors.grey)),
       ],
     );
   }
 
-  /// BODY
+  /// BODY SWITCHER
   Widget _stepBody() {
-    return c.currentStep.value == 0 ? _createAccount() : _assignAccount();
+    return c.currentStep.value == 0 ? _createAccountUI() : _assignAccountUI();
   }
 
-  /// STEP-1 UI
-  Widget _createAccount() {
+  /// STEP-1 UI: CREATE ACCOUNT
+  Widget _createAccountUI() {
     return Form(
       key: c.createFormKey,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
@@ -112,53 +117,82 @@ class GrandparentAccountView extends StatelessWidget {
               "Create Grandparent Account",
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
-
+            const SizedBox(height: 16),
             TextFormField(
               initialValue: "OWNED",
               readOnly: true,
-              decoration: const InputDecoration(
-                labelText: "Account Type",
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
+              cursorColor: Colors.red, // Cursor ka color bhi red karne ke liye
 
+              decoration: InputDecoration(
+                labelText: "Account Type",
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(
+                    color: Colors.grey, // Border red hoga
+                    width: 2.0,        // Outline thodi moti dikhegi
+                  ),
+                ),
+                floatingLabelStyle: const TextStyle(color: Colors.grey),
+              ),
+            ),            const SizedBox(height: 12),
             TextFormField(
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              decoration: const InputDecoration(
+              cursorColor: Colors.red, // Typing cursor ko red karne ke liye
+              decoration: InputDecoration(
                 labelText: "Grandparent Account Name",
-                border: OutlineInputBorder(),
+                // Normal border
+                border: const OutlineInputBorder(),
+                // ✅ Click karne par (Focus) border red karne ke liye
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red, width: 2.0),
+                ),
+                // ✅ Focus hone par upar wala text (Label) bhi red ho jayega
+                floatingLabelStyle: const TextStyle(color: Colors.red),
+                // Error aane par border ka color (by default red hi hota hai)
+                errorBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Colors.red),
+                ),
               ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return "Grandparent Account Name is required";
-                }
-                return null;
-              },
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? "Grandparent Account Name is required"
+                  : null,
               onChanged: (v) => c.grandparentName.value = v,
             ),
-            const SizedBox(height: 20),
 
+            const SizedBox(height: 24),
             Row(
               children: [
+                // CANCEL BUTTON
                 Expanded(
-                  child: Obx(
-                    () => _bottomButtons(
-                      onNext: c.grandparentName.value.trim().isEmpty
-                          ? null
-                          : () {
-                              if (c.createFormKey.currentState!.validate()) {
-                                c.createGrandparent();
-                              }
-                            },
-                      nextText: "Save",
+                  child: OutlinedButton(
+                    onPressed: () => Get.back(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: Colors.grey),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
+                    child: const Text("CANCEL", style: TextStyle(color: Colors.black)),
                   ),
                 ),
                 const SizedBox(width: 15),
+                // SAVE BUTTON (Moves to next screen on success)
                 Expanded(
-                  child: _bottomButtons(onNext: c.next, nextText: "Next"),
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (c.createFormKey.currentState!.validate()) {
+                        c.createGrandparent();
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      backgroundColor: Colors.red,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text("SAVE", style: TextStyle(color: Colors.white)),
+                  ),
                 ),
               ],
             ),
@@ -168,108 +202,262 @@ class GrandparentAccountView extends StatelessWidget {
     );
   }
 
-  Widget _assignAccount() {
-    return Obx(
-      () => Padding(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          children: [
-            DropdownButtonFormField(
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: "Parent Account",
-                border: OutlineInputBorder(),
+  /// STEP-2 UI: ASSIGN ACCOUNT
+  /// STEP-2 UI: ASSIGN ACCOUNT
+  Widget _assignAccountUI() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          const Text(
+            "Assign Account",
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Parent Account ──────────────────────────────────────────────
+          _searchableDropdown(
+            label: "Parent Account",
+            selectedValue: c.selectedParentId,
+            displayText: c.selectedParentName, // see note below
+            items: c.parentAccounts,
+            onSelect: (id) => c.selectedParentId.value = id,
+          ),
+
+          const SizedBox(height: 12),
+
+          // ── Grandparent Account ─────────────────────────────────────────
+          _searchableDropdown(
+            label: "Grandparent Account",
+            selectedValue: c.selectedGrandparentId,
+            displayText: c.selectedGrandparentName,
+            items: c.grandparentAccounts,
+            onSelect: (id) => c.selectedGrandparentId.value = id,
+          ),
+
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: c.previous,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    side: const BorderSide(color: Colors.black),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Text("PREVIOUS",
+                      style: TextStyle(color: Colors.black)),
+                ),
               ),
-              items: c.parentAccounts
-                  .map(
-                    (e) => DropdownMenuItem(
-                      value: e['id'],
-                      child: Text("${e['id']} : ${e['name']}"),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (v) => c.selectedParentId.value = v as int? ?? 0,
-            ),
-
-            const SizedBox(height: 12),
-
-            DropdownButtonFormField(
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: "Grandparent Account",
-                border: OutlineInputBorder(),
+              const SizedBox(width: 15),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: c.assignGrandparent,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    backgroundColor: Colors.red,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child:
+                  const Text("ASSIGN", style: TextStyle(color: Colors.white)),
+                ),
               ),
-              items: c.grandparentAccounts
-                  .map(
-                    (e) => DropdownMenuItem(
-                      value: e['id'],
-                      child: Text("${e['id']} : ${e['name']}"),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (v) => c.selectedGrandparentId.value = v as int? ?? 0,
-            ),
-
-            const SizedBox(height: 20),
-
-            _bottomButtons(
-              onPrevious: c.previous,
-              onNext: c.assignGrandparent,
-              nextText: "ASSIGN",
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  /// BUTTONS
-  Widget _bottomButtons({
-    VoidCallback? onPrevious,
-    required VoidCallback? onNext,
-    required String nextText,
+  /// Reusable tappable field that opens a full-screen searchable dialog
+  Widget _searchableDropdown({
+    required String label,
+    required RxInt selectedValue,
+    required RxString displayText,
+    required List<Map<String, dynamic>> items,
+    required Function(int) onSelect,
   }) {
-    return Row(
-      children: [
-        if (onPrevious != null)
-          Expanded(
-            child: OutlinedButton(
-              onPressed: onPrevious,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.blue, width: 1),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
+    return Obx(() {
+      final hasValue = selectedValue.value != 0;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label),
+          const SizedBox(height: 4),
+          GestureDetector(
+            onTap: () => _openFullScreenDialog(
+              label: label,
+              items: items,
+              currentId: selectedValue.value,
+              onSelect: (id, name) {
+                selectedValue.value = id;
+                displayText.value = name;
+              },
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey),
+                borderRadius: BorderRadius.circular(4),
               ),
-              child: const Text(
-                "PREVIOUS",
-                style: TextStyle(color: Colors.blue),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      hasValue ? displayText.value : "Select $label",
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: hasValue ? Colors.black : Colors.grey,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down, color: Colors.red),
+                ],
               ),
             ),
           ),
-        if (onPrevious != null) const SizedBox(width: 12),
-        Expanded(
-          child: ElevatedButton(
-            onPressed: onNext,
-            style: ButtonStyle(
-              backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-                if (states.contains(WidgetState.disabled)) {
-                  return Colors.grey;
+        ],
+      );
+    });
+  }
+
+  /// Full-screen searchable dialog (same pattern as CreateVehicleView)
+  void _openFullScreenDialog({
+    required String label,
+    required List<Map<String, dynamic>> items,
+    required int currentId,
+    required Function(int id, String name) onSelect,
+  }) {
+    final RxList<Map<String, dynamic>> filtered =
+        <Map<String, dynamic>>[].obs;
+    final TextEditingController searchCtrl = TextEditingController();
+    final RxInt tempId = currentId.obs;
+
+    filtered.assignAll(items);
+
+    Get.dialog(
+      Scaffold(
+        appBar: AppBar(
+          title: Text("Select $label",
+              style: const TextStyle(color: Colors.white)),
+          backgroundColor: Colors.black,
+          automaticallyImplyLeading: false,
+        ),
+        body: Column(
+          children: [
+            // ── Search bar ────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                controller: searchCtrl,
+                cursorColor: Colors.red,
+                decoration: const InputDecoration(
+                  hintText: 'Search...',
+                  prefixIcon: Icon(Icons.search, color: Colors.red),
+                  enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.grey)),
+                  focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red, width: 2)),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (q) {
+                  filtered.value = items
+                      .where((e) => "${e['id']} : ${e['name']}"
+                      .toLowerCase()
+                      .contains(q.toLowerCase()))
+                      .toList();
+                },
+              ),
+            ),
+
+            // ── List ──────────────────────────────────────────────────────
+            Expanded(
+              child: Obx(() {
+                if (filtered.isEmpty) {
+                  return const Center(child: Text("No data available"));
                 }
-                return Colors.red;
+                return ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (_, index) {
+                    final item = filtered[index];
+                    final displayText = "${item['id']} : ${item['name']}";
+                    return Obx(() {
+                      final isSelected = item['id'] == tempId.value;
+                      return ListTile(
+                        title: Text(
+                          displayText,
+                          style: TextStyle(
+                            color: isSelected ? Colors.red : Colors.black,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(Icons.check, color: Colors.red)
+                            : null,
+                        onTap: () => tempId.value = item['id'] as int,
+                      );
+                    });
+                  },
+                );
               }),
             ),
-            //  ElevatedButton.styleFrom(
 
-            //   backgroundColor: Colors.red,
-            //   shape: RoundedRectangleBorder(
-            //     borderRadius: BorderRadius.circular(10),
-            //   ),
-            // ),
-            child: Text(nextText, style: const TextStyle(color: Colors.white)),
-          ),
+            // ── Footer buttons ────────────────────────────────────────────
+            Container(
+              decoration: BoxDecoration(
+                  border:
+                  Border(top: BorderSide(color: Colors.grey.shade300))),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Get.back(),
+                      style: TextButton.styleFrom(
+                          padding:
+                          const EdgeInsets.symmetric(vertical: 16)),
+                      child: const Text('Cancel',
+                          style: TextStyle(color: Colors.red, fontSize: 16)),
+                    ),
+                  ),
+                  Container(
+                      width: 1, height: 50, color: Colors.grey.shade300),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () {
+                        if (tempId.value != 0) {
+                          final selected = items.firstWhere(
+                                  (e) => e['id'] == tempId.value,
+                              orElse: () => {});
+                          if (selected.isNotEmpty) {
+                            onSelect(
+                              selected['id'] as int,
+                              "${selected['id']} : ${selected['name']}",
+                            );
+                          }
+                          Get.back();
+                        }
+                      },
+                      style: TextButton.styleFrom(
+                          padding:
+                          const EdgeInsets.symmetric(vertical: 16)),
+                      child: const Text('OK',
+                          style: TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
+      barrierDismissible: false,
     );
-  }
-}
+  }}

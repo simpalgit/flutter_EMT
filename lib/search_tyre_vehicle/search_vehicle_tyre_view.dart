@@ -1,4 +1,3 @@
-import 'package:emtrack/create_tyre/create_tyre_screen.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
@@ -218,166 +217,116 @@ class SearchVehicleTyreView extends StatelessWidget {
                   child: CircularProgressIndicator(color: Colors.red),
                 )
               else
-                Expanded(
-                  child: Column(
-                    children: [
-                      // ─── RESULTS LIST ───
-                      if (hasResults)
-                        Expanded(
-                          child: ListView.builder(
-                            itemCount: c.visibleList.length,
-                            itemBuilder: (_, i) {
-                              final item = c.visibleList[i];
-                              final isVehicle = c.selectedTab.value == 0;
+// ─── RESULTS LIST + CREATE BUTTON ───
+          Expanded(
+          child: SingleChildScrollView(
+          child: Column(
+          children: [
+          // ─── NO RESULTS MESSAGE ───
+          if (!hasResults && isSearching)
+          Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+          children: [
+          Icon(Icons.search_off, size: 48, color: Colors.grey.shade400),
+          const SizedBox(height: 8),
+          Text(
+          isVehicleTab
+          ? "No vehicles found for '${c.searchText.value}'"
+              : "No tires found for '${c.searchText.value}'",
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          ],
+          ),
+          ),
 
-                              String title = '';
-                              String subtitle = '';
+          // ─── EMPTY STATE ───
+          if (!hasResults && !isSearching)
+          const Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Text(
+          'Type to search...',
+          style: TextStyle(color: Colors.grey),
+          ),
+          ),
 
-                              if (isVehicle) {
-                                final v = item as VehicleItem;
-                                title = v.vehicleNumber ?? 'ID: ${v.vehicleId}';
-                                subtitle =
-                                    '${v.manufacturer ?? ''} | ${v.typeName ?? ''} | ${v.modelName ?? ''}';
-                              } else {
-                                final t = item as TireItem;
-                                title = t.tireSerialNo ?? 'ID: ${t.tireId}';
-                                subtitle = t.wheelPosition ?? '';
-                              }
+          // ─── RESULTS LIST ───
+          if (hasResults)
+          ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: c.visibleList.length,
+          itemBuilder: (_, i) {
+          final item = c.visibleList[i];
+          final isVehicle = c.selectedTab.value == 0;
 
-                              return Container(
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.transparent,
-                                  border: Border.all(
-                                    color: Colors.red,
-                                    width: 1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: ListTile(
-                                  title: Text(
-                                    title,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  subtitle: subtitle.isNotEmpty
-                                      ? Text(
-                                          subtitle,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey,
-                                          ),
-                                        )
-                                      : null,
-                                  trailing: const Icon(
-                                    Icons.arrow_forward_ios,
-                                    size: 14,
-                                    color: Colors.red,
-                                  ),
-                                  onTap: () => c.selectItem(item),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+          String title = '';
+          String subtitle = '';
 
-                      // ─── NOT FOUND + CREATE NEW ───
-                      if (!hasResults && isSearching)
-                        Expanded(
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.search_off,
-                                    size: 64,
-                                    color: Colors.grey.shade400,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    isVehicleTab
-                                        ? "No vehicles found for '${c.searchText.value}'"
-                                        : "No tires found for '${c.searchText.value}'",
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
-                                  Text(
-                                    isVehicleTab
-                                        ? "Couldn't find your Vehicle?"
-                                        : "Couldn't find your Tire?",
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  // ✅ CREATE NEW BUTTON
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 50,
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.red,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.add,
-                                        color: Colors.white,
-                                      ),
-                                      label: Text(
-                                        isVehicleTab
-                                            ? 'Create New Vehicle'
-                                            : 'Create New Tire',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      onPressed: () {
-                                        Get.back();
-                                        if (isVehicleTab) {
-                                          Get.to(() => CreateVehicleView());
-                                        } else {
-                                          Get.toNamed(AppPages.CREATE_TYRE);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+          if (isVehicle) {
+          final v = item as VehicleItem;
+          title = v.vehicleNumber ?? 'ID: ${v.vehicleId}';
+          subtitle =
+          '${v.manufacturer ?? ''} | ${v.typeName ?? ''} | ${v.modelName ?? ''}';
+          } else {
+          final t = item as TireItem;
+          title = t.tireSerialNo ?? 'ID: ${t.tireId}';
+          subtitle = t.wheelPosition ?? '';
+          }
 
-                      // ─── EMPTY (no search yet) ───
-                      if (!hasResults && !isSearching)
-                        const Expanded(
-                          child: Center(
-                            child: Text(
-                              'Type to search...',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
+          return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+          color: Colors.transparent,
+          border: Border.all(color: Colors.red, width: 1),
+          borderRadius: BorderRadius.circular(12),
+          ),
+          child: ListTile(
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: subtitle.isNotEmpty
+          ? Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey))
+              : null,
+          trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.red),
+          onTap: () => c.selectItem(item),
+          ),
           );
+          },
+          ),
+
+          // ✅ CREATE BUTTON — list ke seedha neeche
+          Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.red,
+          shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          ),
+          ),
+          icon: const Icon(Icons.add, color: Colors.white),
+          label: Text(
+          isVehicleTab ? 'Create New Vehicle' : 'Create New Tire',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          onPressed: () {
+          Get.back();
+          if (isVehicleTab) {
+          Get.to(() => CreateVehicleView());
+          } else {
+          Get.toNamed(AppPages.CREATE_TYRE);
+          }
+          },
+          ),
+          ),
+          ),
+          ],
+          ),
+          ),
+          ),          ]);
         }),
       ),
     );

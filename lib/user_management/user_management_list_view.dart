@@ -1,11 +1,8 @@
-import 'package:emtrack/models/user_models.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/user_management/user_management_list_controller.dart';
 import 'package:emtrack/utils/app_dialog.dart';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-
 import 'user_list_model.dart';
 
 class UserManagementListView extends StatelessWidget {
@@ -18,7 +15,22 @@ class UserManagementListView extends StatelessWidget {
     final w = MediaQuery.of(context).size.width;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("USER MANAGEMENT"), centerTitle: true),
+      appBar: AppBar(
+        title: const Text("USER MANAGEMENT"),
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (Get.key.currentState?.canPop() ?? false) {
+              Get.back();
+            } else if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              Get.offAllNamed(AppPages.HOME);
+            }
+          },
+        ),
+      ),
       body: Column(
         children: [
           /// 🔴 CREATE USER BUTTON
@@ -29,7 +41,10 @@ class UserManagementListView extends StatelessWidget {
               height: 48,
               child: ElevatedButton(
                 onPressed: () {
-                  Get.toNamed(AppPages.USER_MANAGEMENT_VIEW);
+                  // ✅ KEY FIX: .then() se wapas aane par list refresh hogi
+                  Get.toNamed(AppPages.USER_MANAGEMENT_VIEW)?.then((_) {
+                    c.fetchUsers();
+                  });
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red,
@@ -50,9 +65,21 @@ class UserManagementListView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
               onChanged: c.search,
+              cursorColor: Colors.red,
               decoration: InputDecoration(
                 hintText: "Search User",
                 prefixIcon: const Icon(Icons.search),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Colors.grey),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Colors.red,
+                    width: 2.0,
+                  ),
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -69,14 +96,26 @@ class UserManagementListView extends StatelessWidget {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              return ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: c.filteredUsers.length,
-                itemBuilder: (context, index) {
-                  final user = c.filteredUsers[index];
+              if (c.filteredUsers.isEmpty) {
+                return const Center(
+                  child: Text(
+                    "No users found",
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                );
+              }
 
-                  return _userCard(user);
-                },
+              return RefreshIndicator(
+                color: Colors.red,
+                onRefresh: c.fetchUsers, // ✅ Pull-to-refresh bhi kaam karega
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: c.filteredUsers.length,
+                  itemBuilder: (context, index) {
+                    final user = c.filteredUsers[index];
+                    return _userCard(user);
+                  },
+                ),
               );
             }),
           ),
@@ -99,18 +138,11 @@ class UserManagementListView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Text(
-                  //   user.userRole.toString(),
-                  //   style: const TextStyle(
-                  //     fontWeight: FontWeight.bold,
-                  //     fontSize: 16,
-                  //   ),
-                  // ),
                   if (user.firstName != null && user.firstName!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        "${user.firstName}   ${user.lastName}",
+                        "${user.firstName ?? ''} ${user.lastName ?? ''}".trim(),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -118,13 +150,12 @@ class UserManagementListView extends StatelessWidget {
                       ),
                     ),
                   Text(
-                    user.userRole.toString(),
+                    user.userRole?.toString() ?? '',
                     style: const TextStyle(fontSize: 12),
                   ),
-
                   const SizedBox(height: 6),
                   Text(
-                    "phone: ${user.phoneNumber ?? 'N/A'}",
+                    "Phone: ${user.phoneNumber ?? 'N/A'}",
                     style: const TextStyle(color: Colors.grey, fontSize: 12),
                   ),
                 ],
@@ -136,7 +167,7 @@ class UserManagementListView extends StatelessWidget {
               icon: const Icon(Icons.delete, color: Colors.red),
               onPressed: () => AppDialog.showConfirmDialog(
                 title: 'Delete User',
-                message: 'Are you sure you want to delete this user? ?',
+                message: 'Are you sure you want to delete this user?',
                 onOk: () {
                   Get.find<UserManagementListController>().deleteUser(user);
                 },

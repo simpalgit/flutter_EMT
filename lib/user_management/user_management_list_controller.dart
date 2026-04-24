@@ -6,7 +6,7 @@ import 'package:get/get.dart';
 class UserManagementListController extends GetxController {
   final _service = UserManagementListService();
 
-  RxList<UserlListModel> users = <UserlListModel>[].obs;
+  RxList<UserlListModel> users         = <UserlListModel>[].obs;
   RxList<UserlListModel> filteredUsers = <UserlListModel>[].obs;
   RxBool loading = false.obs;
 
@@ -16,20 +16,23 @@ class UserManagementListController extends GetxController {
     fetchUsers();
   }
 
+  /// ✅ Yeh method public hai — koi bhi bahar se call kar sakta hai
   Future<void> fetchUsers() async {
     try {
       loading.value = true;
       final data = await _service.getUsers();
+      print('👥 Users fetched: ${data.length}');
       users.assignAll(data);
       filteredUsers.assignAll(data);
     } catch (e) {
-      Get.snackbar("Error", "Failed to load users");
+      print('❌ fetchUsers error: $e');
+      Get.snackbar("Error", "Failed to load users: $e");
     } finally {
       loading.value = false;
     }
   }
 
-  /// ✅ Null-safe search — firstName ya lastName se search
+  /// ✅ Search — firstName ya lastName se
   void search(String value) {
     if (value.trim().isEmpty) {
       filteredUsers.assignAll(users);
@@ -38,17 +41,19 @@ class UserManagementListController extends GetxController {
     final query = value.toLowerCase();
     filteredUsers.assignAll(
       users.where((u) {
-        final first = (u.firstName ?? '').toLowerCase();
-        final last = (u.lastName ?? '').toLowerCase();
-        return first.contains(query) || last.contains(query);
+        final first  = (u.firstName ?? '').toLowerCase();
+        final last   = (u.lastName  ?? '').toLowerCase();
+        final userId = (u.userId    ?? '').toLowerCase();
+        return first.contains(query) ||
+            last.contains(query)  ||
+            userId.contains(query);
       }),
     );
   }
 
-  /// ✅ userId se delete karo, firstName se nahi
+  /// ✅ Delete user
   Future<void> deleteUser(UserlListModel user) async {
     try {
-      // ✅ userId use karo, firstName nahi
       final username = user.userId;
       if (username == null || username.isEmpty) {
         Get.snackbar("Error", "Invalid user ID");

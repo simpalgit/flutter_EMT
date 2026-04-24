@@ -9,7 +9,7 @@
 
     // UserManagement
     static const String deleteUser = '/UserManagement/DeleteUser';
-
+      static const String getAllUserList = '/api/UserProfile/GetAllUsers';
 
     static const List<String> languages = [
       'English', 'Hindi', 'Spanish',
@@ -88,7 +88,6 @@
     static const getRoleList = "/Role/GetRoles";
 
     // get All user
-    static const getAllUserList = "/api/UserProfile/GetAllUsers";
 
     static const getUserProfile = "/api/UserProfile";
   }

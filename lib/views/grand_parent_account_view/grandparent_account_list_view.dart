@@ -12,7 +12,17 @@ class GrandparentAccountListView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(color: Colors.white),
+        // ✅ Fixed Back Button Logic
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Get.back();
+            } else {
+              Get.offAllNamed('/home'); // Fallback agar stack khali ho
+            }
+          },
+        ),
         backgroundColor: AppColors.primary,
         title: const Text(
           "GRANDPARENT ACCOUNT OPTIONS",
@@ -35,10 +45,18 @@ class GrandparentAccountListView extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(12),
       child: TextField(
+        cursorColor: Colors.red, // Cursor red
         decoration: InputDecoration(
           hintText: "Search Grandparent",
           prefixIcon: const Icon(Icons.search),
+          // Normal Border
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          // ✅ Red Focus Border
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Colors.red, width: 2.0),
+          ),
+          floatingLabelStyle: const TextStyle(color: Colors.red),
         ),
         onChanged: c.onSearch,
       ),

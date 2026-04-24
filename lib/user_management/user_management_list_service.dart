@@ -10,9 +10,17 @@ class UserManagementListService {
         endpoint: ApiConstants.getAllUserList,
       );
 
-      final model = response['model'];
-      if (model != null && model is List && model.isNotEmpty) {
-        return model.map((e) => UserlListModel.fromJson(e)).toList();
+      List raw = [];
+      if (response is List) {
+        raw = response;
+      } else if (response['model'] is List) {
+        raw = response['model'];
+      } else if (response['data'] is List) {
+        raw = response['data'];
+      }
+
+      if (raw.isNotEmpty) {
+        return raw.map((e) => UserlListModel.fromJson(e)).toList();
       }
       return [];
     } catch (e) {
@@ -20,7 +28,6 @@ class UserManagementListService {
       throw Exception("Failed to load users");
     }
   }
-
   Future<void> deleteUser(String username) async {
     try {
       final response = await ApiService.deleteApi(
