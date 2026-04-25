@@ -161,7 +161,6 @@ class UpdateVehicleController extends GetxController {
     comments.value    = vehicle.severityComments ?? '';
     commentsCtrl.text = comments.value;
 
-    // ✅ FIX: Use _cleanDecimal to strip trailing .0
     currentHours.value    = _cleanDecimal(vehicle.currentHours);
     currentHoursCtrl.text = currentHours.value;
 
@@ -206,10 +205,15 @@ class UpdateVehicleController extends GetxController {
           axleCountFromConfig > 0 ? axleCountFromConfig : 2, singleVal);
     }
 
+    // ✅ Pressure controllers sync
+    for (int i = 0; i < axlePressures.length; i++) {
+      final ctrl = getPressureController(i);
+      ctrl.text = axlePressures[i].toString();
+    }
+
     await fetchInstalledTires(vehicleId.value);
     update();
   }
-
   Future<void> fetchInstalledTires(int vId) async {
     tiresLoading.value = true;
     try {
@@ -269,14 +273,32 @@ class UpdateVehicleController extends GetxController {
   void selectManufacturer(String value) {
     manufacturer.value = value;
     final m = manufacturers.firstWhere(
-            (e) => e.manufacturerName.toUpperCase() == value,
+            (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
         orElse: () => manufacturers.first);
     manufacturerId.value = m.manufacturerId;
+
+    // ✅ 1. Types filter karein (Jo aapne kiya tha)
     typeList.value = types
         .where((t) => t.manufacturerId == manufacturerId.value)
         .map((e) => e.typeName)
+        .toSet()
         .toList();
-    type.value = ''; typeId.value = 0;
+
+    // ✅ 2. Models filter karein (Manufacturer ke basis par)
+    modelList.value = models
+        .where((mod) => mod.vehicleManufacturerId == manufacturerId.value)
+        .map((e) => e.modelName)
+        .toSet()
+        .toList();
+
+    // ✅ 3. Purani selections clear karein taaki galat data na jaye
+    type.value = '';
+    typeId.value = 0;
+    model.value = '';
+    modelId.value = 0;
+    selectedType.value = '';
+    selectedModel.value = '';
+
     if (typeList.isEmpty) _showDialog('Type');
   }
 
@@ -285,6 +307,22 @@ class UpdateVehicleController extends GetxController {
     final t = types.firstWhere((e) => e.typeName == value,
         orElse: () => types.first);
     typeId.value = t.typeId;
+
+    // ✅ Models filter karein (Manufacturer ID aur Type ID dono ke basis par)
+    modelList.value = models
+        .where((m) =>
+    m.vehicleManufacturerId == manufacturerId.value &&
+        m.vehicleTypeId == typeId.value)
+        .map((e) => e.modelName)
+        .toSet()
+        .toList();
+
+    // Purana model clear karein kyunki Type badal gaya hai
+    model.value = '';
+    modelId.value = 0;
+    selectedModel.value = '';
+
+    if (modelList.isEmpty) _showDialog('Model');
   }
 
   void selectModel(String value) {
@@ -309,10 +347,36 @@ class UpdateVehicleController extends GetxController {
     tireSizeId.value = matched.first.tireSizeId;
   }
 
+/* ---------------- PRESSURE CONTROLLERS ---------------- */
+  final List<TextEditingController> _pressureControllers = [];
+
+  TextEditingController getPressureController(int index) {
+    while (_pressureControllers.length <= index) {
+      _pressureControllers.add(TextEditingController(text: '0'));
+    }
+    return _pressureControllers[index];
+  }
+
+  void setPressure(int index, int value) {
+    if (index < axlePressures.length) {
+      axlePressures[index] = value < 0 ? 0 : value;
+      axlePressures.refresh();
+      final ctrl = getPressureController(index);
+      final newText = axlePressures[index].toString();
+      if (ctrl.text != newText) {
+        ctrl.text = newText;
+        ctrl.selection = TextSelection.collapsed(offset: newText.length);
+      }
+    }
+  }
+
   void incrementPressure(int index) {
     if (index < axlePressures.length) {
       axlePressures[index]++;
       axlePressures.refresh();
+      final ctrl = getPressureController(index);
+      ctrl.text = axlePressures[index].toString();
+      ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
     }
   }
 
@@ -320,6 +384,9 @@ class UpdateVehicleController extends GetxController {
     if (index < axlePressures.length && axlePressures[index] > 0) {
       axlePressures[index]--;
       axlePressures.refresh();
+      final ctrl = getPressureController(index);
+      ctrl.text = axlePressures[index].toString();
+      ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
     }
   }
 
@@ -522,6 +589,9 @@ class UpdateVehicleController extends GetxController {
     installedTires.clear();
     currentHoursCtrl.clear();
     currentKmCtrl.clear();
+    for (final ctrl in _pressureControllers) {
+      ctrl.text = '0';
+    }
   }
 
   void _showDialog(String name) {
@@ -551,6 +621,9 @@ class UpdateVehicleController extends GetxController {
     commentsCtrl.dispose();
     currentHoursCtrl.dispose();
     currentKmCtrl.dispose();
+    for (final ctrl in _pressureControllers) {
+      ctrl.dispose();
+    }
     super.onClose();
   }
 }

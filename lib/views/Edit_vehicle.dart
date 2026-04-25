@@ -129,7 +129,7 @@ class UpdateVehicleView extends StatelessWidget {
                     cursorColor: Colors.red,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                      FilteringTextInputFormatter.digitsOnly, // Changed: Block Dots
                     ],
                     decoration: _dec(
                       hint: '0',
@@ -171,7 +171,7 @@ class UpdateVehicleView extends StatelessWidget {
                     cursorColor: Colors.red,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                      FilteringTextInputFormatter.digitsOnly, // Changed: Block Dots
                     ],
                     decoration: _dec(
                       hint: '0',
@@ -326,7 +326,7 @@ class UpdateVehicleView extends StatelessWidget {
               cursorColor: Colors.red,
               keyboardType: TextInputType.number,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                FilteringTextInputFormatter.digitsOnly, // Changed: Block Dots
               ],
               decoration: _dec(
                 hint: 'Removal Tread',
@@ -402,6 +402,7 @@ class UpdateVehicleView extends StatelessWidget {
 
                   Obx(() => Column(
                     children: List.generate(vc.axlePressures.length, (index) {
+                      // Fix: Passing context and logic correctly
                       return _pressureRow(context, "Axel ${index + 1}", index);
                     }),
                   )),
@@ -463,28 +464,73 @@ class UpdateVehicleView extends StatelessWidget {
     );
   }
 
-  // ✅ FIX: index-based pressure row — calls controller's increment/decrementPressure(index)
   Widget _pressureRow(BuildContext context, String label, int index) {
+    // Fix: Removed inner Obx that caused the "improper use of GetX" error
+    final ctrl = vc.getPressureController(index);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 14),
         Text("Recommended Pressure for $label"),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            _pBtn(context, Icons.remove, () => vc.decrementPressure(index)),
-            Obx(() => Container(
-              width: MediaQuery.of(context).size.width * 0.3,
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                "${vc.axlePressures.length > index ? vc.axlePressures[index] : 0} PSI",
-                style: const TextStyle(fontWeight: FontWeight.bold),
+        Container(
+          height: 55,
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Row(
+            children: [
+              // Minus Button
+              Expanded(
+                flex: 1,
+                child: InkWell(
+                  onTap: () => vc.decrementPressure(index),
+                  child: Container(
+                    color: AppColors.buttonDanger,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.remove, color: Colors.white, size: 30),
+                  ),
+                ),
               ),
-            )),
-            _pBtn(context, Icons.add, () => vc.incrementPressure(index)),
-          ],
+              // Editable TextField
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: ctrl,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  cursorColor: Colors.red,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly], // Block Dots
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: '0',
+                  ),
+                  onChanged: (v) {
+                    final val = int.tryParse(v) ?? 0;
+                    vc.setPressure(index, val);
+                  },
+                ),
+              ),
+              // Plus Button
+              Expanded(
+                flex: 1,
+                child: InkWell(
+                  onTap: () => vc.incrementPressure(index),
+                  child: Container(
+                    color: AppColors.buttonDanger,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.add, color: Colors.white, size: 30),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

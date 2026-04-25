@@ -7,10 +7,15 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../utils/app_snackbar.dart';
 import 'all_tyre_controller.dart';
 
 class RemoveTyreController extends GetxController {
   final service = RemoveTyreService();
+
+  RxString tireId       = ''.obs;
+  RxString vehicleId       = ''.obs;
+
 
   Rx<RemoveTyreModel> model = RemoveTyreModel(
     action: "Remove",
@@ -172,11 +177,11 @@ class RemoveTyreController extends GetxController {
         }
 
         Get.back();
-        Get.snackbar(
-          "Success", "Tyre Removed Successfully",
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
+        AppSnackbar.success(
+          'Tire with Serial No. Tire $tireId removed successfully from vehicle $vehicleId',
+          title: 'Remove Tire Successfully',
         );
+
       } else {
         Get.snackbar(
           "Error", "Failed to remove tyre. Please try again.",

@@ -153,7 +153,6 @@ class UpdateHoursView extends StatelessWidget {
                   _requiredLabel("Update Hours"),
                   const SizedBox(height: 10),
                   Obx(() {
-                    // Crash se bachne ke liye safe check
                     final String? errorMsg = updatectrl.updateHoursError.value;
                     final bool hasError = errorMsg != null && errorMsg.isNotEmpty;
 
@@ -161,7 +160,7 @@ class UpdateHoursView extends StatelessWidget {
                       controller: updatectrl.updateHoursController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                        FilteringTextInputFormatter.digitsOnly,
                       ],
                       onChanged: (v) {
                         updatectrl.updateHoursError.value = updatectrl.validateHours();
@@ -170,19 +169,15 @@ class UpdateHoursView extends StatelessWidget {
                         hint: "Enter Hours",
                         errorText: hasError ? errorMsg : null,
                       ).copyWith(
-                        // --- Sirf Outline Focus Border Red ---
 
-                        // Jab user click kare aur error ho
                         focusedErrorBorder: const OutlineInputBorder(
                           borderSide: BorderSide(color: Colors.red, width: 2),
                         ),
 
-                        // Jab error ho par click na kiya ho (Outline hi rakha hai)
                         errorBorder: const OutlineInputBorder(
                           borderSide: BorderSide(color: Colors.red, width: 1),
                         ),
 
-                        // Normal focus (Jab error na ho) - Aap ise blue ya jo chahe rakh sakte hain
                         focusedBorder: const OutlineInputBorder(
                           borderSide: BorderSide(color: Colors.red, width: 2),
                         ),
@@ -217,7 +212,6 @@ class UpdateHoursView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Obx(
                         () {
-                      // Pehle error message ko check kar lo taaki crash na ho
                       final String? errorMsg = updatectrl.updateKmError.value;
                       final bool hasError = errorMsg != null && errorMsg.isNotEmpty;
 
@@ -227,9 +221,7 @@ class UpdateHoursView extends StatelessWidget {
                           decimal: true,
                         ),
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,1}'),
-                          ),
+                          FilteringTextInputFormatter.digitsOnly,
                         ],
                         onChanged: (v) {
                           updatectrl.updateKmError.value = updatectrl.validateKm();

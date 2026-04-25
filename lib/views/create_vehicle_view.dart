@@ -573,7 +573,7 @@ class CreateVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, vc) {
+  Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, VehicleController vc) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -596,26 +596,35 @@ class CreateVehicleView extends StatelessWidget {
                 child: InkWell(
                   onTap: () => vc.decrementPressure(index),
                   child: Container(
-                    color: AppColors.buttonDanger, // Red color
+                    color: AppColors.buttonDanger,
                     alignment: Alignment.center,
                     child: const Icon(Icons.remove, color: Colors.white, size: 30),
                   ),
                 ),
               ),
-              // Value Display
+              // ── Editable Value ──
               Expanded(
-                flex: 1,
-                child: Container(
-                  color: Colors.white,
-                  alignment: Alignment.center,
-                  child: Obx(() => Text(
-                    "PSI: ${vc.axlePressures[index]}",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                flex: 2,
+                child: Obx(() {
+                  final ctrl = vc.getPressureController(index);
+                  return TextField(
+                    controller: ctrl,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    cursorColor: Colors.red,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: '0',
                     ),
-                  )),
-                ),
+                    onChanged: (v) {
+                      final val = int.tryParse(v) ?? 0;
+                      vc.setPressure(index, val);
+                    },
+                  );
+                }),
               ),
               // Plus Button
               Expanded(
@@ -634,8 +643,7 @@ class CreateVehicleView extends StatelessWidget {
         ),
       ],
     );
-  }
-  Widget _pressureBtn(
+  }  Widget _pressureBtn(
       BuildContext context, IconData icon, VoidCallback onTap) {
     return Container(
       width: MediaQuery.of(context).size.width * 0.3,

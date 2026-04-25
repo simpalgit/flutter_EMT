@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/app_snackbar.dart';
+
 class VehicleInspeController extends GetxController {
   final VehicleInspeService service = VehicleInspeService();
 
@@ -445,12 +447,11 @@ class VehicleInspeController extends GetxController {
 
       if (allSuccess) {
         Get.toNamed(AppPages.HOME);
-        Get.snackbar(
-          "Success", "Vehicle Inspection Submitted Successfully",
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
+        AppSnackbar.success(
+          'Vehicle with ID: Vehicle $vehicleId Inspected successfully',
+          title: 'Vehicle Inspection Successful.',
         );
+
       } else {
         Get.snackbar(
           "Partial Failure", "Failed tires: ${failedTires.join(', ')}",

@@ -214,7 +214,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                         : "Rotation Save Failed",
                     message: _vehicleId.isNotEmpty
                         ? submitSuccess
-                        ? "Tire rotation saved successfully on Vehicle $_vehicleId."
+                        ? "Tire rotation update and saved successfully on Vehicle $_vehicleId."
                         : "Could not save rotation to server. Please try again."
                         : submitSuccess
                         ? "Tire rotation saved successfully."
