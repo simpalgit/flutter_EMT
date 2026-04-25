@@ -33,9 +33,6 @@ class VehicleInspeController extends GetxController {
   RxBool showHourWarning   = true.obs;
   RxBool isUploadingImages = false.obs;
 
-  // ─── Raw server values — NEVER touched by display/delta logic ───────────
-  // Yeh sirf server se aata hai fetchInspectionData() mein.
-  // goToUpdateHours() mein difference calculate karne ke liye yahi use hoga.
   double _serverHours = 0.0;
   double _serverKm    = 0.0;
 
@@ -285,6 +282,7 @@ class VehicleInspeController extends GetxController {
       tires.removeWhere(
             (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
+
       final installedTire = InstalledTire(
         tireId:            tyreModel.tireId,
         tireSerialNo:      tyreModel.tireSerialNo,
@@ -292,6 +290,8 @@ class VehicleInspeController extends GetxController {
         currentTreadDepth: tyreModel.currentTreadDepth,
         currentPressure:   tyreModel.currentPressure,
         currentHours:      tyreModel.currentHours,
+        // 👇 YEH LINE ADD KAREIN: Miles/KM value assign karne ke liye
+        currentMiles:      tyreModel.currentMiles ?? 0.0,
         outsideTread:      tyreModel.outsideTread,
         insideTread:       tyreModel.insideTread,
         dispositionId:     tyreModel.dispositionId,
@@ -302,13 +302,17 @@ class VehicleInspeController extends GetxController {
         sizeName:          tyreModel.sizeName,
         typeName:          tyreModel.typeName,
         manufacturerName:  tyreModel.manufacturerName,
+        // Baaki fields jo zaruri ho sakte hain
+        removeAt:          tyreModel.removeAt,
+        brandNo:           tyreModel.brandNo,
       );
+
       tires.add(installedTire);
+      tires.refresh(); // UI ko force update karne ke liye
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
     }
   }
-
   String _getTireAction(InstalledTire tire) {
     if (tire.tireId == null || tire.tireId == 0) return "Install";
     return "Inspect";
@@ -448,7 +452,7 @@ class VehicleInspeController extends GetxController {
       if (allSuccess) {
         Get.toNamed(AppPages.HOME);
         AppSnackbar.success(
-          'Vehicle with ID: Vehicle $vehicleId Inspected successfully',
+          'Vehicle with ID: vehicle ${vehicleNumberCtrl.text} Inspected successfully', // Ya vc.vehicleId.value
           title: 'Vehicle Inspection Successful.',
         );
 

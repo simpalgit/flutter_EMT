@@ -446,6 +446,7 @@ class InspectTyreView extends StatelessWidget {
                     '/remove-tyre',
                     arguments: {
                       "vehicleId":         tire.vehicleId,
+                      "vehicleNo":         _getVehicleId(),   
                       "tireId":            tire.tireId,
                       "wheelPosition":     tire.wheelPosition    ?? "",
                       "tireSerialNo":      tire.tireSerialNo     ?? "",
@@ -460,7 +461,6 @@ class InspectTyreView extends StatelessWidget {
                     },
                   );
                 }),
-
                 const SizedBox(height: 25),
 
                 Padding(

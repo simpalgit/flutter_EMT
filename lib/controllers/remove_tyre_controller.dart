@@ -13,9 +13,8 @@ import 'all_tyre_controller.dart';
 class RemoveTyreController extends GetxController {
   final service = RemoveTyreService();
 
-  RxString tireId       = ''.obs;
-  RxString vehicleId       = ''.obs;
-
+  // ✅ vehicleNo add kiya
+  RxString vehicleNo = ''.obs;
 
   Rx<RemoveTyreModel> model = RemoveTyreModel(
     action: "Remove",
@@ -49,12 +48,10 @@ class RemoveTyreController extends GetxController {
     isMobInstall: false,
   ).obs;
 
-  RxList<TireRemovalReason> reasons      = <TireRemovalReason>[].obs;
-  RxList<TireDisposition>   dispositions = <TireDisposition>[].obs;
+  RxList<TireRemovalReason> reasons = <TireRemovalReason>[].obs;
+  RxList<TireDisposition> dispositions = <TireDisposition>[].obs;
 
-  // ✅ Selected reason track karne ke liye
   final Rxn<TireRemovalReason> selectedReason = Rxn<TireRemovalReason>();
-
   final TextEditingController reasonController = TextEditingController();
 
   @override
@@ -63,26 +60,34 @@ class RemoveTyreController extends GetxController {
     _loadMasterData();
 
     final args = Get.arguments ?? {};
+
+    // ✅ vehicleNo args se load karo
+    vehicleNo.value =
+        args["vehicleNo"]?.toString() ??
+        args["vehicleNumber"]?.toString() ??
+        args["vehicleId"]?.toString() ??
+        "";
+
     model.update((m) {
-      m!.vehicleId        = args["vehicleId"]        ?? 0;
-      m.tireId            = args["tireId"]            ?? 0;
-      m.wheelPosition     = args["wheelPosition"]     ?? "";
-      m.tireSerialNo      = args["tireSerialNo"]      ?? "";
-      m.brandNumber       = args["brandNumber"]       ?? "";   // ✅ NULL fix
-      m.currentHours      = args["currentHours"]      ?? 0.0;
-      m.currentMiles      = args["currentMiles"]      ?? 0.0;
-      m.outsideTread      = args["outsideTread"]      ?? 0.0;
-      m.middleTread       = args["middleTread"]       ?? 0.0;  // ✅ NULL fix
-      m.insideTread       = args["insideTread"]       ?? 0.0;
+      m!.vehicleId = args["vehicleId"] ?? 0;
+      m.tireId = args["tireId"] ?? 0;
+      m.wheelPosition = args["wheelPosition"] ?? "";
+      m.tireSerialNo = args["tireSerialNo"] ?? "";
+      m.brandNumber = args["brandNumber"] ?? "";
+      m.currentHours = args["currentHours"] ?? 0.0;
+      m.currentMiles = args["currentMiles"] ?? 0.0;
+      m.outsideTread = args["outsideTread"] ?? 0.0;
+      m.middleTread = args["middleTread"] ?? 0.0;
+      m.insideTread = args["insideTread"] ?? 0.0;
       m.currentTreadDepth = args["currentTreadDepth"] ?? 0.0;
-      m.currentPressure   = args["currentPressure"]   ?? 0.0;
-      m.originalTread     = (args["originalTread"]    ?? 0.0).toDouble();
-      m.removeAt          = (args["removeAt"]         ?? 0.0).toDouble();
+      m.currentPressure = args["currentPressure"] ?? 0.0;
+      m.originalTread = (args["originalTread"] ?? 0.0).toDouble();
+      m.removeAt = (args["removeAt"] ?? 0.0).toDouble();
     });
   }
 
   void selectReason(TireRemovalReason reason) {
-    selectedReason.value  = reason;                            // ✅ UI update
+    selectedReason.value = reason;
     reasonController.text = reason.reasonName;
     model.update((m) => m!.removalReasonId = reason.reasonId);
   }
@@ -121,26 +126,25 @@ class RemoveTyreController extends GetxController {
 
     try {
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
-      final locationIdStr      = await SecureStorage.getLocationId();
-      final parentAccountName  = await SecureStorage.getParentAccountName();
+      final locationIdStr = await SecureStorage.getLocationId();
+      final parentAccountName = await SecureStorage.getParentAccountName();
 
       model.update((m) {
         m!.parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
-        m.locationId       = int.tryParse(locationIdStr      ?? '') ?? 0;
-        m.action           = "Remove";
-        m.inspectionDate   = DateTime.now().toIso8601String();
-        m.isMobInstall     = true;
-        m.createdBy        = parentAccountName ?? "mobile";
+        m.locationId = int.tryParse(locationIdStr ?? '') ?? 0;
+        m.action = "Remove";
+        m.inspectionDate = DateTime.now().toIso8601String();
+        m.isMobInstall = true;
+        m.createdBy = parentAccountName ?? "mobile";
         m.rimDispositionId = m.dispositionId;
 
-        // ✅ Backend NULL fix — empty string ki jagah proper value
-        m.brandNumber      = (m.brandNumber == null || m.brandNumber!.isEmpty)
+        m.brandNumber = (m.brandNumber == null || m.brandNumber!.isEmpty)
             ? "N/A"
             : m.brandNumber;
-        m.middleTread      = m.middleTread ?? 0.0;
-        m.outsideTread     = m.outsideTread ?? 0.0;
-        m.insideTread      = m.insideTread  ?? 0.0;
-        m.originalTread    = (m.originalTread == null || m.originalTread == 0.0)
+        m.middleTread = m.middleTread ?? 0.0;
+        m.outsideTread = m.outsideTread ?? 0.0;
+        m.insideTread = m.insideTread ?? 0.0;
+        m.originalTread = (m.originalTread == null || m.originalTread == 0.0)
             ? m.outsideTread
             : m.originalTread;
       });
@@ -153,14 +157,20 @@ class RemoveTyreController extends GetxController {
       if (Get.isDialogOpen ?? false) Get.back();
 
       if (success) {
+        final serialNo = model.value.tireSerialNo;
+        final vehicleId = model.value.vehicleId;
+        final vehicleNumber = vehicleNo.value;
+
         try {
           if (Get.isRegistered<VehicleInspeController>()) {
             final vehicleCtrl = Get.find<VehicleInspeController>();
             vehicleCtrl.tires.removeWhere(
-                    (t) => t.tireId == model.value.tireId);
+              (t) => t.tireId == model.value.tireId,
+            );
             vehicleCtrl.inspectionResponse.update((val) {
-              val?.model?.installedTires
-                  ?.removeWhere((t) => t.tireId == model.value.tireId);
+              val?.model?.installedTires?.removeWhere(
+                (t) => t.tireId == model.value.tireId,
+              );
             });
             vehicleCtrl.tires.refresh();
           }
@@ -175,16 +185,15 @@ class RemoveTyreController extends GetxController {
         } catch (e) {
           print("⚠️ AllTyre refresh error: $e");
         }
-
         Get.back();
         AppSnackbar.success(
-          'Tire with Serial No. Tire $tireId removed successfully from vehicle $vehicleId',
-          title: 'Remove Tire Successfully',
+          'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleId\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
+          title: 'Tire Removed Successfully',
         );
-
       } else {
         Get.snackbar(
-          "Error", "Failed to remove tyre. Please try again.",
+          "Error",
+          "Failed to remove tyre. Please try again.",
           backgroundColor: Colors.red,
           colorText: Colors.white,
         );
@@ -193,7 +202,8 @@ class RemoveTyreController extends GetxController {
       if (Get.isDialogOpen ?? false) Get.back();
       print("❌ RemoveTyre submit error: $e");
       Get.snackbar(
-        "Error", "Check connection and try again.",
+        "Error",
+        "Check connection and try again.",
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );

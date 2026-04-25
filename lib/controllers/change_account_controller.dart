@@ -127,9 +127,9 @@ class ChangeAccountController extends GetxController {
         newAccountName: newAccountName,
         newLocationName: newLocationName,
       );
-
-      Get.snackbar('Success', 'Account updated',
-          backgroundColor: Colors.green, colorText: Colors.white);
+      //
+      // Get.snackbar('Success', 'Account updated',
+      //     backgroundColor: Colors.green, colorText: Colors.white);
     } catch (e) {
       Get.snackbar('Error', 'Failed: $e', backgroundColor: Colors.red);
     } finally {

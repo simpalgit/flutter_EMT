@@ -421,7 +421,7 @@ class UpdateVehicleView extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: vc.isSubmitting.value
                       ? Colors.red
-                      : AppColors.buttonDanger,
+                      : Colors.red,
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Center(
@@ -498,27 +498,32 @@ class UpdateVehicleView extends StatelessWidget {
                 flex: 2,
                 child: TextField(
                   controller: ctrl,
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.center,                    // ✅ left karo
                   keyboardType: TextInputType.number,
                   cursorColor: Colors.red,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly], // Block Dots
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12), // ✅ thoda padding
                     hintText: '0',
+                    prefix: const Text(
+                      'PSI: ',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                   onChanged: (v) {
                     final val = int.tryParse(v) ?? 0;
                     vc.setPressure(index, val);
                   },
                 ),
-              ),
-              // Plus Button
-              Expanded(
+              ),              Expanded(
                 flex: 1,
                 child: InkWell(
                   onTap: () => vc.incrementPressure(index),
