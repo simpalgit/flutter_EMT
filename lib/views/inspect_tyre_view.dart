@@ -31,17 +31,23 @@ class InspectTyreView extends StatelessWidget {
         .replaceAll(RegExp(r'\.$'), '');
   }
 
-  // ✅ FIX: VehicleInspeController se vehicle number lo,
-  //         agar woh register nahi hai toh tire ke vehicleId se fallback karo
   String _getVehicleId() {
     try {
+      // 1. Agar Vehicle Inspection Flow chal raha hai (Active Controller)
       if (Get.isRegistered<VehicleInspeController>()) {
         final text = Get.find<VehicleInspeController>().vehicleNumberCtrl.text;
         if (text.isNotEmpty) return text;
       }
     } catch (_) {}
 
-    // Fallback: tire ke vehicleId se
+    // 2. Agar Search se direct aaye hain (Arguments)
+    // Humne 'brandNo' field mein vehicle number pass kiya tha SearchController se
+    final vNumFromSearch = controller.tire.brandNo;
+    if (vNumFromSearch != null && vNumFromSearch.isNotEmpty) {
+      return vNumFromSearch;
+    }
+
+    // 3. Fallback: Agar kuch nahi mila toh Vehicle ID
     final vId = controller.tire.vehicleId;
     if (vId != null && vId > 0) return vId.toString();
 
@@ -87,9 +93,8 @@ class InspectTyreView extends StatelessWidget {
                             fontWeight: FontWeight.bold, fontSize: 14),
                       )),
                       const Divider(),
-                      const Text("Vehicle ID:",
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      // ✅ FIX: _getVehicleId() use karo
+                      // Yeh line same rehti hai — method internally fix ho gaya
+                      const Text("Vehicle ID:", style: TextStyle(fontWeight: FontWeight.bold)),
                       Text(_getVehicleId()),
                       const Divider(),
                       const Text("Tire Serial Number:",

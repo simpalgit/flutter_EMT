@@ -157,28 +157,33 @@
         if (!_isNavigating) {
           _isNavigating = true;
 
+          // ✅ Mapping TireItem to InstalledTire
           final passingData = InstalledTire(
-            tireId:            tyre.tireId,
-            tireSerialNo:      tyre.tireSerialNo,
-            wheelPosition:     tyre.wheelPosition,
-            currentHours:      tyre.currentHours,
-            currentMiles:      tyre.currentMiles,
+            tireId: tyre.tireId,
+            tireSerialNo: tyre.tireSerialNo,
+            wheelPosition: tyre.wheelPosition,
+            currentHours: tyre.currentHours,
+            currentMiles: tyre.currentMiles,
             currentTreadDepth: tyre.currentTreadDepth,
-            percentageWorn:    tyre.percentageWorn,
-            vehicleId:         tyre.vehicleId,       // ✅ 0 → tyre.vehicleId
-            inspectionDate:    tyre.inspectionDate,  // ✅ ADD
-            outsideTread:      tyre.outsideTread,    // ✅ ADD
-            insideTread:       tyre.insideTread,     // ✅ ADD
-            currentPressure:   tyre.currentPressure, // ✅ ADD
-            originalTread:     tyre.originalTread,   // ✅ ADD
-            removeAt:          tyre.removeAt,        // ✅ ADD
+            percentageWorn: tyre.percentageWorn,
+
+            // ✅ Sabse important: Search se milne wala ID aur Number
+            vehicleId: tyre.vehicleId ?? 0,
+            brandNo: tyre.vehicleNumber, // Hum brandNo ya kisi string field mein vehicle number bhej sakte hain temporary display ke liye
+
+            inspectionDate: tyre.inspectionDate,
+            outsideTread: tyre.outsideTread ?? 0.0,
+            insideTread: tyre.insideTread ?? 0.0,
+            currentPressure: tyre.currentPressure ?? 0.0,
+            originalTread: tyre.originalTread ?? 0.0,
+            removeAt: tyre.removeAt ?? 0.0,
           );
+
           Get.back();
           Get.to(() => InspectTyreView(), arguments: passingData)
               ?.then((_) => _isNavigating = false);
         }
-      }
-    }
+      }    }
 
     void removeRecentVehicle(VehicleItem item) {
       recentVehicles.removeWhere((e) => e.vehicleId == item.vehicleId);

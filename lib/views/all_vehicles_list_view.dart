@@ -182,7 +182,7 @@ class AllVehicleListView extends StatelessWidget {
                         children: [
                           const TextSpan(text: "Axel: "),
                           TextSpan(
-                            text: 'Axel ${formatAxleConfig(vehicle.axleConfig)} ${_getTireCount(vehicle)} Tires',
+                            text: '${formatAxleConfig(vehicle.axleConfig)} Axel ${_getTireCount(vehicle)} Tires',
                             style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,

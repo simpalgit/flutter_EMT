@@ -8,7 +8,6 @@ import 'package:get/get.dart';
 import '../create_tyre/tyre_rotation_controller.dart';
 import '../models/tyre_data.dart';
 import '../models/tyre_drag_data.dart';
-import '../inspection/vehicle_inspe_controller.dart';
 
 class RotateTyresView extends StatefulWidget {
   const RotateTyresView({super.key});
@@ -213,9 +212,9 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                     title: submitSuccess
                         ? "Tire Rotation Successful."
                         : "Rotation Save Failed",
-                    message: vehicleId.isNotEmpty
+                    message: _vehicleId.isNotEmpty
                         ? submitSuccess
-                        ? "Tire rotation saved successfully on Vehicle $vehicleId."
+                        ? "Tire rotation saved successfully on Vehicle $_vehicleId."
                         : "Could not save rotation to server. Please try again."
                         : submitSuccess
                         ? "Tire rotation saved successfully."

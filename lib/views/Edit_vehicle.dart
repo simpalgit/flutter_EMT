@@ -261,7 +261,7 @@ class UpdateVehicleView extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // ── Model ───────────────────────────────────────────────────────
+            // ── Model
             _label("Model"),
             Obx(() => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,7 +419,7 @@ class UpdateVehicleView extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: vc.isSubmitting.value
-                      ? Colors.grey
+                      ? Colors.red
                       : AppColors.buttonDanger,
                   borderRadius: BorderRadius.circular(5),
                 ),

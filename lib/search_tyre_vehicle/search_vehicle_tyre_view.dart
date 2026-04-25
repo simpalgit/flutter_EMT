@@ -116,48 +116,55 @@ class SearchVehicleTyreView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    controller.recentTyres.isEmpty
-                        ? const Text(
-                            'No recent tire found',
-                            style: TextStyle(color: Colors.grey),
-                          )
-                        : Column(
-                            children: controller.recentTyres
-                                .map<Widget>(
-                                  (TireItem e) => _recentTile(
-                                    title:
-                                        e.tireSerialNo ?? e.tireId.toString(),
-                                    onTap: () {
-                                      final installedTire = InstalledTire(
-                                        tireId: e.tireId,
-                                        tireSerialNo: e.tireSerialNo,
-                                        wheelPosition: e.wheelPosition,
-                                        currentHours: e.currentHours,
-                                        currentMiles: e.currentMiles,
-                                        currentTreadDepth: e.currentTreadDepth,
-                                        percentageWorn: e.percentageWorn,
-                                        vehicleId:
-                                            e.vehicleId, // ✅ 0 → e.vehicleId
-                                        inspectionDate:
-                                            e.inspectionDate, // ✅ ADD
-                                        outsideTread: e.outsideTread, // ✅ ADD
-                                        insideTread: e.insideTread, // ✅ ADD
-                                        currentPressure:
-                                            e.currentPressure, // ✅ ADD
-                                        originalTread: e.originalTread, // ✅ ADD
-                                        removeAt: e.removeAt, // ✅ ADD
-                                      );
-                                      Get.to(
-                                        () => InspectTyreView(),
-                                        arguments: installedTire,
-                                      );
-                                    },
-                                    onRemove: () =>
-                                        controller.removeRecentTyre(e),
-                                  ),
-                                )
-                                .toList(),
-                          ),
+                // ─── RECENT TYRES SECTION ───
+                controller.recentTyres.isEmpty
+                    ? const Text(
+                  'No recent tire found',
+                  style: TextStyle(color: Colors.grey),
+                )
+                    : Column(
+                  children: controller.recentTyres
+                      .map<Widget>(
+                        (TireItem e) => _recentTile(
+                      title: e.tireSerialNo ?? e.tireId.toString(),
+                      onTap: () {
+                        // ✅ IMPORTANT: Mapping all fields correctly for the inspection view
+                        final installedTire = InstalledTire(
+                          tireId: e.tireId,
+                          tireSerialNo: e.tireSerialNo,
+                          wheelPosition: e.wheelPosition,
+                          currentHours: e.currentHours,
+                          currentMiles: e.currentMiles,
+                          currentTreadDepth: e.currentTreadDepth,
+                          percentageWorn: e.percentageWorn,
+
+                          // ✅ Yahan check kijiye ki 'e.vehicleId' history item mein available hai
+                          vehicleId: (e.vehicleId != null && e.vehicleId! > 0)
+                              ? e.vehicleId
+                              : 0,
+
+                          // ✅ Brand number ya Vehicle Number context ke liye use karein
+                          brandNo: e.vehicleNumber,
+
+                          inspectionDate: e.inspectionDate,
+                          outsideTread: e.outsideTread ?? 0.0,
+                          insideTread: e.insideTread ?? 0.0,
+                          currentPressure: e.currentPressure ?? 0.0,
+                          originalTread: e.originalTread ?? 0.0,
+                          removeAt: e.removeAt ?? 0.0,
+                        );
+
+                        // Navigate to Inspection with the correct context
+                        Get.to(
+                              () => InspectTyreView(),
+                          arguments: installedTire,
+                        );
+                      },
+                      onRemove: () => controller.removeRecentTyre(e),
+                    ),
+                  )
+                      .toList(),
+                ),
                   ],
                 ),
               ),
