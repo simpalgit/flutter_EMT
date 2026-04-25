@@ -160,8 +160,15 @@ class SearchVehicleTyreView extends StatelessWidget {
                           arguments: installedTire,
                         );
                       },
-                      onRemove: () => controller.removeRecentTyre(e),
-                    ),
+                          onRemove: () async {
+                            final confirm =
+                            await _confirmRemoveDialog(context);
+                            if (confirm == true) {
+                              controller.removeRecentTyre(e);
+                            }
+                          },
+
+                        ),
                   )
                       .toList(),
                 ),

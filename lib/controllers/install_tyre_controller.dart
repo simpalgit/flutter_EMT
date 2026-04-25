@@ -417,17 +417,17 @@ class InstallTyreController extends GetxController {
         outsideTread:      outside,
         insideTread:       inside,
         currentPressure:   _sanitizePressure(m.currentPressure),
-        currentHours:      tyreData?.currentHours    ?? 0.0,
-        percentageWorn:    tyreData?.percentageWorn  ?? 0.0,
-        originalTread:     tyreData?.originalTread   ?? safeOriginalTread,
-        sizeName:          tyreData?.sizeName        ?? '',
-        typeName:          tyreData?.typeName        ?? '',
+        currentHours:      tyreData?.currentHours ?? 0.0,
+        currentMiles:      tyreData?.currentMiles ?? 0.0,   // ✅ YEH ADD KAR
+        percentageWorn:    tyreData?.percentageWorn ?? 0.0,
+        originalTread:     tyreData?.originalTread ?? safeOriginalTread,
+        sizeName:          tyreData?.sizeName ?? '',
+        typeName:          tyreData?.typeName ?? '',
         manufacturerName:  tyreData?.manufacturerName ?? '',
         dispositionId:     installedDispositionId.value,
         casingConditionId: selectedCasingConditionId.value,
         wearConditionId:   selectedWearConditionsId.value,
       );
-
       vehicleCtrl.addInstalledTyreLocally(localTyre);
     } catch (e) {
       print('⚠️ VehicleInspeController not found: $e');

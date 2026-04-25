@@ -5,6 +5,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import '../models/preferences_model.dart';
 import '../services/preferences_service.dart';
 import '../services/master_data_service.dart';
+import '../utils/hive_prefe.dart';
 
 class PreferencesController extends GetxController {
   final PreferencesService service = PreferencesService();
@@ -112,62 +113,59 @@ class PreferencesController extends GetxController {
   // ─── Update Methods ───
   void updateLanguage(String value) {
     selectedLanguage.value = value;
-    // Apply locale immediately (like old app did)
-    Get.updateLocale(_mapLanguageToLocale(value));
-    // Persist to secure storage
-    SecureStorage.savePreference('pref_language_display', value);
-    SecureStorage.savePreference(
-        'pref_language_code', _mapLanguageDisplayToCode(value));
+    WidgetsBinding.instance.addPostFrameCallback((_) {  // ✅ build error fix
+      Get.updateLocale(_mapLanguageToLocale(value));
+    });
+    HivePref.set('pref_language_display', value);
+    HivePref.set('pref_language_code', _mapLanguageDisplayToCode(value));
   }
-
   void updateMeasurement(String value) {
     selectedMeasurement.value = value;
-    SecureStorage.savePreference('pref_measurement', value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {  // ✅ build error fix
+      Get.updateLocale(_mapLanguageToLocale(value));
+    });
+    HivePref.set('pref_measurement', value);
   }
 
   void updatePressure(String value) {
     selectedPressure.value = value;
-    SecureStorage.savePreference('pref_pressure', value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {  // ✅ build error fix
+      Get.updateLocale(_mapLanguageToLocale(value));
+    });
+    HivePref.set('pref_pressure', value);
   }
 
   // ─── Load saved preferences on open ───
   Future<void> _loadSavedPreferences() async {
     isLoading.value = true;
     try {
-      // Load language (try display name first, then code)
-      final langDisplay =
-      await SecureStorage.getPreference('pref_language_display');
-      final langCode =
-      await SecureStorage.getPreference('pref_language_code');
+      final langDisplay = HivePref.get<String>('pref_language_display');
+      final langCode = HivePref.get<String>('pref_language_code');
 
-      if (langDisplay != null && langDisplay.isNotEmpty) {
+      if (langDisplay != null) {
         selectedLanguage.value = langDisplay;
         Get.updateLocale(_mapLanguageToLocale(langDisplay));
-      } else if (langCode != null && langCode.isNotEmpty) {
+      } else if (langCode != null) {
         final display = _mapCodeToDisplayName(langCode);
         selectedLanguage.value = display;
         Get.updateLocale(_mapLanguageToLocale(display));
       }
 
-      // Load measurement
-      final measurement =
-      await SecureStorage.getPreference('pref_measurement');
-      if (measurement != null && measurement.isNotEmpty) {
+      final measurement = HivePref.get<String>('pref_measurement');
+      if (measurement != null) {
         selectedMeasurement.value = measurement;
       }
 
-      // Load pressure
-      final pressure = await SecureStorage.getPreference('pref_pressure');
-      if (pressure != null && pressure.isNotEmpty) {
+      final pressure = HivePref.get<String>('pref_pressure');
+      if (pressure != null) {
         selectedPressure.value = pressure;
       }
     } catch (e) {
-      debugPrint('PreferencesController _loadSavedPreferences error: $e');
+      print("Hive load error: $e");
     } finally {
       isLoading.value = false;
     }
   }
-
   // ─── Load lists from MasterDataService ───
   Future<void> _loadMasterLists() async {
     isListsLoading.value = true;
@@ -234,43 +232,29 @@ class PreferencesController extends GetxController {
         lastAccessedLocationName: '',
       );
 
+      /// 🔥 1. API CALL (backend storage)
       await service.updatePreferences(model);
 
-      // Also persist locally so it survives app restarts
-      SecureStorage.savePreference(
-          'pref_language_display', selectedLanguage.value);
-      SecureStorage.savePreference(
-          'pref_language_code', model.language);
-      SecureStorage.savePreference(
-          'pref_measurement', selectedMeasurement.value);
-      SecureStorage.savePreference(
-          'pref_pressure', selectedPressure.value);
+      /// 🔥 2. LOCAL SAVE (Hive)
+      HivePref.set('pref_language_display', selectedLanguage.value);
+      HivePref.set('pref_language_code', model.language);
+      HivePref.set('pref_measurement', selectedMeasurement.value);
+      HivePref.set('pref_pressure', selectedPressure.value);
 
       Get.snackbar(
         'Success',
         'User Preference Updated Successfully.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.green.shade600,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 2),
       );
 
-      // Navigate to Home (same as old app: navigateForward('/offline-sync') → home)
-      await Future.delayed(const Duration(milliseconds: 800));
       Get.offAllNamed(AppPages.HOME);
+
     } catch (e) {
-      Get.snackbar(
-        'Error',
-        e.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade600,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Error', e.toString());
     } finally {
       isLoading.value = false;
     }
   }
-
   void cancelPreferences() {
     Get.back();
   }

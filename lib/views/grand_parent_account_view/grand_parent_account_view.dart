@@ -123,7 +123,7 @@ class GrandparentAccountView extends StatelessWidget {
               cursorColor: Colors.red,
               autovalidateMode: AutovalidateMode.onUserInteraction,
               decoration: InputDecoration(
-                labelText: "Account Type",
+                labelText: "OWNED",
                 border: const OutlineInputBorder(),
                 focusedBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2.0),

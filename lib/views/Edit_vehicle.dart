@@ -496,32 +496,37 @@ class UpdateVehicleView extends StatelessWidget {
               // Editable TextField
               Expanded(
                 flex: 2,
-                child: TextField(
-                  controller: ctrl,
-                  textAlign: TextAlign.center,                    // ✅ left karo
-                  keyboardType: TextInputType.number,
-                  cursorColor: Colors.red,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12), // ✅ thoda padding
-                    hintText: '0',
-                    prefix: const Text(
-                      'PSI: ',
-                      style: TextStyle(
+                child: Center(
+                  child: IntrinsicWidth(
+                    child: TextField(
+                      controller: ctrl,
+                      textAlign: TextAlign.left,
+                      keyboardType: TextInputType.number,
+                      cursorColor: Colors.red,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        isDense: true,
+                        hintText: '0',
+                        prefix: Text(
+                          'PSI: ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      onChanged: (v) {
+                        final val = int.tryParse(v) ?? 0;
+                        vc.setPressure(index, val);
+                      },
                     ),
                   ),
-                  onChanged: (v) {
-                    final val = int.tryParse(v) ?? 0;
-                    vc.setPressure(index, val);
-                  },
                 ),
               ),              Expanded(
                 flex: 1,
@@ -572,6 +577,7 @@ class UpdateVehicleView extends StatelessWidget {
             height: 40,
             child: Row(children: [
               Expanded(
+
                   child: InkWell(
                       onTap: () => Get.back(),
                       child: const Center(

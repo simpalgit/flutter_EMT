@@ -87,7 +87,7 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
                 Obx(
-                  () => Padding(
+                      () => Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
@@ -116,13 +116,13 @@ class _Step1ViewState extends State<Step1View> {
                           final allTyres =
                               Get.find<AllTyreController>().allTyres;
                           final isDuplicate = allTyres.any(
-                            (t) =>
-                                t.tireSerialNo?.toLowerCase() ==
+                                (t) =>
+                            t.tireSerialNo?.toLowerCase() ==
                                 v.trim().toLowerCase(),
                           );
                           if (isDuplicate) {
                             c.tireSerialNoError.value =
-                                "This serial number already exists";
+                            "This serial number already exists";
                           }
                         }
                       },
@@ -232,22 +232,22 @@ class _Step1ViewState extends State<Step1View> {
                           decoration: _inputDecoration(
                             hintText: "Enter Current Hours",
                             suffixIcon:
-                                ValueListenableBuilder<TextEditingValue>(
-                                  valueListenable: c.currentHours,
-                                  builder: (context, value, _) {
-                                    if (value.text.isEmpty)
-                                      return const SizedBox.shrink();
-                                    return IconButton(
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () {
-                                        c.currentHours.clear();
-                                        FocusScope.of(
-                                          context,
-                                        ).requestFocus(_hoursFocusNode);
-                                      },
-                                    );
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: c.currentHours,
+                              builder: (context, value, _) {
+                                if (value.text.isEmpty)
+                                  return const SizedBox.shrink();
+                                return IconButton(
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    c.currentHours.clear();
+                                    FocusScope.of(
+                                      context,
+                                    ).requestFocus(_hoursFocusNode);
                                   },
-                                ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -297,22 +297,22 @@ class _Step1ViewState extends State<Step1View> {
                           decoration: _inputDecoration(
                             hintText: "Enter Current KM",
                             suffixIcon:
-                                ValueListenableBuilder<TextEditingValue>(
-                                  valueListenable: c.currentKm,
-                                  builder: (context, value, _) {
-                                    if (value.text.isEmpty)
-                                      return const SizedBox.shrink();
-                                    return IconButton(
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () {
-                                        c.currentKm.clear();
-                                        FocusScope.of(
-                                          context,
-                                        ).requestFocus(_kmFocusNode);
-                                      },
-                                    );
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: c.currentKm,
+                              builder: (context, value, _) {
+                                if (value.text.isEmpty)
+                                  return const SizedBox.shrink();
+                                return IconButton(
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    c.currentKm.clear();
+                                    FocusScope.of(
+                                      context,
+                                    ).requestFocus(_kmFocusNode);
                                   },
-                                ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -768,7 +768,6 @@ class _Step1ViewState extends State<Step1View> {
   );
 
   Future<void> pickDate(BuildContext context) async {
-    // ✅ Pehle se selected date parse karo
     DateTime initialDate = DateTime.now();
     if (c.registeredDate.text.isNotEmpty) {
       try {
@@ -801,9 +800,9 @@ class _Step1ViewState extends State<Step1View> {
     }
   }
   Future<DateTime?> showCustomDarkDatePicker(
-    BuildContext context,
-    DateTime initialDate,
-  ) async {
+      BuildContext context,
+      DateTime initialDate,
+      ) async {
     DateTime selectedDate = initialDate;
     return await showDialog<DateTime>(
       context: context,

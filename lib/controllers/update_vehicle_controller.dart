@@ -472,7 +472,7 @@ class UpdateVehicleController extends GetxController {
         Get.find<AllVehicleController>().refreshVehicles();
       }
 
-      AppSnackbar.success('Vehicle Updated Successfully',
+      AppSnackbar.success('Vehicle with ID: Vehicle $vehicleNumber update successfully.\nRedirecting to vehicle Inspection Now.',
           title: 'Vehicle Updated Successfully');
       resetForm();
       Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);

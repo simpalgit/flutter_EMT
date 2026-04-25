@@ -1,17 +1,21 @@
 {
   "@@locale": "en",
 
-  "homeTitle": "Home",
-  "greeting": "Welcome",
-  "settings": "Settings",
-
-  "language": "Language",
-  "measurementSystem": "Measurement System",
-  "pressureUnit": "Pressure Unit",
-
-  "update": "Update",
+  "vehicleId": "Vehicle ID",
+  "createVehicle": "Create New Vehicle",
+  "loadingMasterData": "Loading master data...",
+  "trackingMethod": "Tracking Method",
+  "currentHours": "Current Hours",
+  "manufacturer": "Manufacturer",
+  "model": "Model",
+  "tyreSize": "Tyre Size",
+  "removalTread": "Removal Tread",
+  "vehicleComments": "Vehicle Comments",
+  "vehicleDiagram": "Vehicle Diagram",
+  "submit": "Submit",
   "cancel": "Cancel",
-
-  "addTyre": "Add Tyre",
-  "save": "Save"
+  "ok": "OK",
+  "search": "Search...",
+  "noDataAvailable": "No data available",
+  "noTyreInstalled": "No Tire Installed"
 }

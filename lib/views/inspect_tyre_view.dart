@@ -246,6 +246,7 @@ class InspectTyreView extends StatelessWidget {
                               style: const TextStyle(
                                   fontSize: 15, fontWeight: FontWeight.w500),
                               decoration: const InputDecoration(
+
                                 border: InputBorder.none,
                                 contentPadding:
                                 EdgeInsets.symmetric(vertical: 12),

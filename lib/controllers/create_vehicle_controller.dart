@@ -24,30 +24,6 @@ class VehicleController extends GetxController {
   final tyreSizeCtrl     = TextEditingController();
   TextEditingController currentHoursCtrl = TextEditingController(text: "0");
   TextEditingController currentKmCtrl    = TextEditingController(text: "0");
-  /* ---------------- PRESSURE CONTROLLERS ---------------- */
-// TextField controllers for each axle pressure input
-  final List<TextEditingController> _pressureControllers = [];
-
-  TextEditingController getPressureController(int index) {
-    while (_pressureControllers.length <= index) {
-      _pressureControllers.add(TextEditingController(text: '0'));
-    }
-    return _pressureControllers[index];
-  }
-
-  void setPressure(int index, int value) {
-    if (index < axlePressures.length) {
-      axlePressures[index] = value < 0 ? 0 : value;
-      axlePressures.refresh();
-      // Sync controller text only if different (avoid cursor jump)
-      final ctrl = getPressureController(index);
-      final newText = axlePressures[index].toString();
-      if (ctrl.text != newText) {
-        ctrl.text = newText;
-        ctrl.selection = TextSelection.collapsed(offset: newText.length);
-      }
-    }
-  }
 
   /* ---------------- LOADING STATE ---------------- */
   RxBool isLoadingMasterData = true.obs;
@@ -57,6 +33,15 @@ class VehicleController extends GetxController {
   final RxString pressureUnit = 'PSI'.obs;
   final RxString measurementUnit = '/32nds'.obs;
   final RxString kmMilesLabel = 'KM'.obs;
+
+  final List<TextEditingController> _pressureControllers = [];
+
+  TextEditingController getPressureController(int index) {
+    while (_pressureControllers.length <= index) {
+      _pressureControllers.add(TextEditingController(text: '0'));
+    }
+    return _pressureControllers[index];
+  }
 
   /* ---------------- BASIC ---------------- */
   RxString vehicleNumber      = ''.obs;
@@ -71,8 +56,6 @@ class VehicleController extends GetxController {
   RxString selectedModel        = "".obs;
   RxString selectedTyreSize     = "".obs;
 
-  /* ---------------- PRESSURE ---------------- */
-  // ✅ FIX: pressure per axle — stored as list matching axle count from config
   RxList<int> axlePressures = <int>[0, 0].obs;
 
   /* ---------------- IDS ---------------- */
@@ -175,6 +158,35 @@ class VehicleController extends GetxController {
           backgroundColor: Colors.red, colorText: Colors.white);
     } finally {
       isLoadingMasterData.value = false;
+    }
+  }
+
+
+  void incrementPressure(int axleIndex) {
+    if (axleIndex < axlePressures.length) {
+      axlePressures[axleIndex]++;
+      axlePressures.refresh();
+      // ✅ TextEditingController bhi update karo
+      getPressureController(axleIndex).text =
+          axlePressures[axleIndex].toString();
+    }
+  }
+
+  void decrementPressure(int axleIndex) {
+    if (axleIndex < axlePressures.length && axlePressures[axleIndex] > 0) {
+      axlePressures[axleIndex]--;
+      axlePressures.refresh();
+      // ✅ TextEditingController bhi update karo
+      getPressureController(axleIndex).text =
+          axlePressures[axleIndex].toString();
+    }
+  }
+
+// ✅ YE METHOD ADD KARO - view mein setPressure call ho raha hai
+  void setPressure(int axleIndex, int value) {
+    if (axleIndex < axlePressures.length) {
+      axlePressures[axleIndex] = value;
+      axlePressures.refresh();
     }
   }
 
@@ -306,30 +318,9 @@ class VehicleController extends GetxController {
     final config = axleConfigValue;
     final int axleCount = config.replaceAll(RegExp(r'[^0-9]'), '').length;
     axlePressures.value = List.filled(axleCount > 0 ? axleCount : 2, 0);
-    // Reset all pressure controllers
-    for (int i = 0; i < _pressureControllers.length; i++) {
-      _pressureControllers[i].text = '0';
-    }
-  }
-  void incrementPressure(int axleIndex) {
-    if (axleIndex < axlePressures.length) {
-      axlePressures[axleIndex]++;
-      axlePressures.refresh();
-      final ctrl = getPressureController(axleIndex);
-      ctrl.text = axlePressures[axleIndex].toString();
-      ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
-    }
   }
 
-  void decrementPressure(int axleIndex) {
-    if (axleIndex < axlePressures.length && axlePressures[axleIndex] > 0) {
-      axlePressures[axleIndex]--;
-      axlePressures.refresh();
-      final ctrl = getPressureController(axleIndex);
-      ctrl.text = axlePressures[axleIndex].toString();
-      ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
-    }
-  }
+
 
   /* ---------------- SUBMIT ---------------- */
   Future<void> submitForm() async {
@@ -565,14 +556,5 @@ class VehicleController extends GetxController {
       textConfirm: 'OK',
       onConfirm: Get.back,
     );
-  }
-
-
-  @override
-  void onClose() {
-    for (final ctrl in _pressureControllers) {
-      ctrl.dispose();
-    }
-    super.onClose();
   }
 }

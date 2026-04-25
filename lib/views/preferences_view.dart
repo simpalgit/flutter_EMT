@@ -60,16 +60,23 @@ class PreferencesView extends GetView<PreferencesController> {
                 onSelect: controller.updatePressure,
               ),
               const SizedBox(height: 32),
-              _primaryButton(
-                text: "Update",
-                onTap: controller.updatePre,
-              ),
-              const SizedBox(height: 12),
-              _secondaryButton(
-                text: "Cancel",
-                onTap: controller.cancelPreferences,
-              ),
-              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: _secondaryButton(
+                      text: "Cancel",
+                      onTap: controller.cancelPreferences,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _primaryButton(
+                      text: "Update",
+                      onTap: controller.updatePre,
+                    ),
+                  ),
+                ],
+              ),              const SizedBox(height: 24),
             ],
           ),
         );
@@ -150,36 +157,21 @@ class PreferencesView extends GetView<PreferencesController> {
 
     Get.dialog(
       AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        titlePadding: EdgeInsets.zero,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
-        actionsPadding: EdgeInsets.zero,
-        title: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const Divider(height: 1, thickness: 1),
-          ],
-        ),
+        // ... same code ...
         content: SizedBox(
           height: 260,
           width: Get.width * 0.8,
-          child: ListView.builder(
+          child: Obx(
+                () => ListView.builder(
               itemCount: items.length,
               itemBuilder: (_, i) {
                 final e = items[i];
                 final isSelected = tempValue.value == e;
                 return ListTile(
                   dense: true,
+                  tileColor: isSelected
+                      ? Colors.red.withOpacity(0.08)
+                      : null,
                   title: Text(
                     e,
                     style: TextStyle(
@@ -194,12 +186,15 @@ class PreferencesView extends GetView<PreferencesController> {
                       ? const Icon(Icons.check_circle,
                       color: Colors.red, size: 20)
                       : null,
-                  onTap: () => tempValue.value = e,
+                  onTap: () {
+                    tempValue.value = e;       // ✅ pehle highlight update
+                    onSelect(e);               // ✅ phir controller update
+                  },
                 );
               },
             ),
           ),
-
+        ),
         actions: [
           const Divider(height: 1, thickness: 1),
           Row(
@@ -210,28 +205,24 @@ class PreferencesView extends GetView<PreferencesController> {
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.grey.shade700,
                     shape: const RoundedRectangleBorder(
-                      borderRadius:
-                      BorderRadius.only(bottomLeft: Radius.circular(12)),
+                      borderRadius: BorderRadius.only(
+                          bottomLeft: Radius.circular(12)),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: const Text("Cancel", style: TextStyle(fontSize: 15)),
+                  child: const Text("Cancel",
+                      style: TextStyle(fontSize: 15)),
                 ),
               ),
               Container(width: 1, height: 48, color: Colors.grey.shade300),
               Expanded(
                 child: TextButton(
-                  onPressed: () {
-                    if (tempValue.value.isNotEmpty) {
-                      onSelect(tempValue.value);
-                    }
-                    Get.back();
-                  },
+                  onPressed: () => Get.back(),  // ✅ OK pe sirf close
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.red,
                     shape: const RoundedRectangleBorder(
-                      borderRadius:
-                      BorderRadius.only(bottomRight: Radius.circular(12)),
+                      borderRadius: BorderRadius.only(
+                          bottomRight: Radius.circular(12)),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -249,7 +240,6 @@ class PreferencesView extends GetView<PreferencesController> {
       barrierDismissible: false,
     );
   }
-
   Widget _primaryButton({
     required String text,
     required VoidCallback onTap,
@@ -260,7 +250,7 @@ class PreferencesView extends GetView<PreferencesController> {
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.secondary,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(

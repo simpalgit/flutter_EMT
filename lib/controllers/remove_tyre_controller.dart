@@ -120,7 +120,7 @@ class RemoveTyreController extends GetxController {
     }
 
     Get.dialog(
-      const Center(child: CircularProgressIndicator()),
+      const Center(child: CircularProgressIndicator(color: Colors.red,)),
       barrierDismissible: false,
     );
 

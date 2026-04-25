@@ -456,12 +456,8 @@ class CreateVehicleView extends StatelessWidget {
                 Obx(() => Column(
                   children: List.generate(vc.axlePressures.length, (i) =>
                       _pressureRowDynamic(context, "Axle ${i + 1}", i, vc),
-
                   ),
-                )
-
-
-                ),
+                )),
               ],
             );
           }),
@@ -577,8 +573,7 @@ class CreateVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, VehicleController vc) {
-    // Controller ko yahan fetch karein bina Obx ke
+  Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, vc) {
     final ctrl = vc.getPressureController(index);
 
     return Column(
@@ -603,34 +598,46 @@ class CreateVehicleView extends StatelessWidget {
                 child: InkWell(
                   onTap: () => vc.decrementPressure(index),
                   child: Container(
-                    color: AppColors.buttonDanger,
+                    color: AppColors.buttonDanger, // Red color
                     alignment: Alignment.center,
                     child: const Icon(Icons.remove, color: Colors.white, size: 30),
                   ),
                 ),
               ),
-              // ── Editable Value (Obx hataya gaya) ──
+              // Value Display
+// Expand ki jagah fixed width do
               Expanded(
                 flex: 2,
-                child: TextField(
-                  controller: ctrl,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  cursorColor: Colors.red,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                    hintText: '0',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: TextField(
+                    controller: ctrl,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    cursorColor: Colors.red,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      isDense: true,
+                      hintText: '0',
+                      prefixText: 'PSI: ',
+                      prefixStyle: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    onChanged: (v) {
+                      final val = int.tryParse(v) ?? 0;
+                      vc.setPressure(index, val);
+                    },
                   ),
-                  onChanged: (v) {
-                    final val = int.tryParse(v) ?? 0;
-                    vc.setPressure(index, val);
-                  },
                 ),
-              ),
-              // Plus Button
+              ),              // Plus Button
               Expanded(
                 flex: 1,
                 child: InkWell(
@@ -648,7 +655,6 @@ class CreateVehicleView extends StatelessWidget {
       ],
     );
   }
-
   Widget _pressureBtn(
       BuildContext context, IconData icon, VoidCallback onTap) {
     return Container(
