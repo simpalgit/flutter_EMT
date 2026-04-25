@@ -456,8 +456,12 @@ class CreateVehicleView extends StatelessWidget {
                 Obx(() => Column(
                   children: List.generate(vc.axlePressures.length, (i) =>
                       _pressureRowDynamic(context, "Axle ${i + 1}", i, vc),
+
                   ),
-                )),
+                )
+
+
+                ),
               ],
             );
           }),
@@ -574,6 +578,9 @@ class CreateVehicleView extends StatelessWidget {
   }
 
   Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, VehicleController vc) {
+    // Controller ko yahan fetch karein bina Obx ke
+    final ctrl = vc.getPressureController(index);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -602,29 +609,26 @@ class CreateVehicleView extends StatelessWidget {
                   ),
                 ),
               ),
-              // ── Editable Value ──
+              // ── Editable Value (Obx hataya gaya) ──
               Expanded(
                 flex: 2,
-                child: Obx(() {
-                  final ctrl = vc.getPressureController(index);
-                  return TextField(
-                    controller: ctrl,
-                    textAlign: TextAlign.center,
-                    keyboardType: TextInputType.number,
-                    cursorColor: Colors.red,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      hintText: '0',
-                    ),
-                    onChanged: (v) {
-                      final val = int.tryParse(v) ?? 0;
-                      vc.setPressure(index, val);
-                    },
-                  );
-                }),
+                child: TextField(
+                  controller: ctrl,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  cursorColor: Colors.red,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: '0',
+                  ),
+                  onChanged: (v) {
+                    final val = int.tryParse(v) ?? 0;
+                    vc.setPressure(index, val);
+                  },
+                ),
               ),
               // Plus Button
               Expanded(
@@ -643,7 +647,9 @@ class CreateVehicleView extends StatelessWidget {
         ),
       ],
     );
-  }  Widget _pressureBtn(
+  }
+
+  Widget _pressureBtn(
       BuildContext context, IconData icon, VoidCallback onTap) {
     return Container(
       width: MediaQuery.of(context).size.width * 0.3,
