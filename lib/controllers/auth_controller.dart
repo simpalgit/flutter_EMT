@@ -3,6 +3,7 @@ import 'package:emtrack/models/role/profile_model.dart';
 import 'package:emtrack/models/user_models.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/routes/app_pages.dart';
+import '../controllers/preferences_controller.dart';
 import '../services/auth_service.dart';
 import '../utils/diolog_helper.dart';
 import '../utils/secure_storage.dart';
@@ -27,7 +28,7 @@ class AuthController extends GetxController {
     userName.value = await SecureStorage.getUserProfileName() ?? '';
   }
 
-// ******** UPDATED LOGIN ********
+  // ─── LOGIN ────────────────────────────────────────────────
   Future<UserModel?> login(String username, String password) async {
     try {
       LoadingHelper.showLoading();
@@ -37,8 +38,12 @@ class AuthController extends GetxController {
 
       if (loggedUser == null) {
         LoadingHelper.hideLoading();
-        Get.snackbar('Login Failed', 'Invalid username or password',
-            backgroundColor: Colors.redAccent, colorText: Colors.white);
+        Get.snackbar(
+          'Login Failed',
+          'Invalid username or password',
+          backgroundColor: Colors.redAccent,
+          colorText: Colors.white,
+        );
         return null;
       }
 
@@ -46,7 +51,10 @@ class AuthController extends GetxController {
       await SecureStorage.savePassword(password);
       await SecureStorage.saveToken(loggedUser.token ?? 'session_active');
 
+      // Profile fetch
       await getUserProfile();
+
+      await _syncUserPreferences();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
 
@@ -56,12 +64,35 @@ class AuthController extends GetxController {
       return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
+      Get.snackbar(
+        'Error',
+        'Connection problem.',
+        backgroundColor: Colors.orange,
+      );
       return null;
     }
   }
 
+  // ─── Sync preferences from API after login ───────────────
+  /// API se saved preferences fetch karo aur Hive mein store karo.
+  /// Fail ho toh silent — Hive mein jo pehle se pada hai woh use hoga.
+  Future<void> _syncUserPreferences() async {
+    try {
+      // PreferencesController already registered hai (GetX binding ya lazy),
+      // agar nahi hai toh abhi create karo
+      final PreferencesController prefCtrl =
+      Get.isRegistered<PreferencesController>()
+          ? Get.find<PreferencesController>()
+          : Get.put(PreferencesController());
 
+      await prefCtrl.syncFromApi();
+    } catch (e) {
+      // Preferences sync fail — app chalta rahega Hive defaults ke saath
+      print('⚠️ _syncUserPreferences error (non-fatal): $e');
+    }
+  }
+
+  // ─── GET USER PROFILE ────────────────────────────────────
   Future<UserProfile?> getUserProfile() async {
     try {
       final UserProfile? userData = await AuthService.getUserprofile();
@@ -73,7 +104,8 @@ class AuthController extends GetxController {
       );
 
       userRole.value = userData.userRole ?? '';
-      userName.value = '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
+      userName.value =
+          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
 
       return userData;
     } catch (e) {
@@ -82,15 +114,18 @@ class AuthController extends GetxController {
     }
   }
 
+  // ─── LOGOUT ───────────────────────────────────────────────
   Future<void> logout() async {
     try {
       await SecureStorage.clearToken();
       await SecureStorage.clearCookie();
       await SecureStorage.clearXsrfToken();
       await SecureStorage.clearUserName();
-      await SecureStorage.clearPassword(); // Important
+      await SecureStorage.clearPassword();
       await SecureStorage.saveUserProfileRole('');
       await SecureStorage.saveUserProfileName('');
+      // Logout pe Hive preferences bhi clear karo
+      await SecureStorage.clearPreferences();
       user.value = null;
 
       Get.snackbar(

@@ -443,13 +443,13 @@ class InstallTyreView extends StatelessWidget {
       String label,
       VoidCallback minus,
       VoidCallback plus,
-      TextEditingController textCtrl, // Naya parameter
-      Function(String) onChanged,    // Naya parameter
+      TextEditingController textCtrl,
+      Function(String) onChanged,
       ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label), // Title label
+        Text(label),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -458,17 +458,37 @@ class InstallTyreView extends StatelessWidget {
               child: Container(
                 height: 44,
                 decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
-                child: TextField(
-                  controller: textCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  textAlign: TextAlign.center,
-                  onChanged: onChanged,
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                child: Obx(() => Row(
+                  mainAxisAlignment: MainAxisAlignment.center, // ✅ center
+                  children: [
+                    // ✅ Unit text (BAR / PSI)
+                    Text(
+                      "${controller.pressureUnit.value} ",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    // ✅ Editable value (0, 45, etc)
+                    IntrinsicWidth(
+                      child: TextField(
+                        controller: textCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textAlign: TextAlign.center,
+                        onChanged: onChanged,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                        ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                )),
               ),
             ),
             _redBtn("+", plus),

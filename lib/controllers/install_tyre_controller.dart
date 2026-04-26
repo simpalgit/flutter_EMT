@@ -10,6 +10,7 @@ import '../models/tyre_model.dart';
 import '../services/tyre_service.dart';
 import '../services/install_tyre_service.dart';
 import '../utils/app_snackbar.dart';
+import '../utils/hive_prefe.dart';
 import '../utils/secure_storage.dart';
 
 class InstallTyreController extends GetxController {
@@ -85,7 +86,7 @@ class InstallTyreController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-
+    _loadPreferences();
     final args = Get.arguments ?? {};
     print('📦 InstallTyre args => $args');
 
@@ -105,7 +106,10 @@ class InstallTyreController extends GetxController {
       m.tireSerialNo      = serialNo;
       m.currentTreadDepth = 0.0;
       m.currentPressure   = 0.0; // ✅ default 0
-    });
+    }
+
+    );
+
 
     // ✅ Controller bhi 0 se start karo
     airPressureController.text = '0';
@@ -132,6 +136,20 @@ class InstallTyreController extends GetxController {
     }
   }
 
+  void _loadPreferences() {
+    // Pressure unit: PSI / KPA / BAR
+    final savedPressure = HivePref.get<String>('pref_pressure');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit.value = savedPressure.toUpperCase();
+    }
+
+    // Measurement: Metric → KM, Imperial → Miles
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
+  }
 
 
   void onAirPressureChanged(String value) {

@@ -1,6 +1,7 @@
 import 'package:emtrack/controllers/preferences_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/hive_prefe.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/controllers/home_controller.dart';
 import 'package:flutter/material.dart';
@@ -105,11 +106,25 @@ class VehicleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _loadPreferences();
     loadMasterData();
     ever(manufacturer, (v) => manufacturerCtrl.text = v);
     ever(type,         (v) => typeCtrl.text = v);
     ever(model,        (v) => modelCtrl.text = v);
     ever(tyreSize,     (v) => tyreSizeCtrl.text = v);
+  }
+
+
+  void _loadPreferences() {
+    final savedPressure    = HivePref.get<String>('pref_pressure');
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit.value = savedPressure.toUpperCase();
+    }
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
   }
 
   /* ---------------- LOAD DATA ---------------- */
@@ -464,13 +479,13 @@ class VehicleController extends GetxController {
 
     if (trackingMethodValue == 2 || trackingMethodValue == 3) {
       if (currentKm.value.trim().isEmpty) {
-        currentKmError.value = "Current KM is required.";
+        currentKmError.value = "Current ${kmMilesLabel.value} is required.";
         isValid = false;
       } else if (double.tryParse(currentKm.value) == null) {
         currentKmError.value = "Only numeric value is allowed.";
         isValid = false;
       } else if (double.parse(currentKm.value) < 0) {
-        currentKmError.value = "Current KM cannot be negative.";
+        currentKmError.value = "Current ${kmMilesLabel.value} cannot be negative.";
         isValid = false;
       }
     }

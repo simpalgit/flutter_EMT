@@ -59,6 +59,33 @@ abstract class AppLocalizations {
   String get cancel;
   String get addTyre;
   String get save;
+
+  // Screen labels
+  String get vehicleId;
+  String get currentHours;
+  String get currentKm;
+  String get trackingMethod;
+  String get manufacturer;
+  String get vehicleType;
+  String get model;
+  String get tyreSize;
+  String get removalTread;
+  String get vehicleComments;
+  String get vehicleDiagram;
+  String get recommendedPressure;
+  String get submit;
+  String get createVehicle;
+  String get outsideTread;
+  String get insideTread;
+  String get averageTread;
+  String get airPressure;
+  String get lastRecordedDate;
+  String get lastRecordedHours;
+  String get updateHours;
+  String get lastRecordedKm;
+  String get updateKm;
+  String get vehicleNumber;
+  String get editVehicle;
 }
 
 class _AppLocalizationsDelegate

@@ -234,33 +234,48 @@ class InspectTyreView extends StatelessWidget {
                             decoration: BoxDecoration(
                               border: Border.all(color: Colors.grey.shade300),
                             ),
-                            child: TextField(
-                              controller: controller.airPressureController,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                  decimal: true),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d*\.?\d*')),
+                            child: Obx(() => Row(
+                              mainAxisAlignment: MainAxisAlignment.center, // ✅ center
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                // ✅ Unit text (BAR / PSI)
+                                Text(
+                                  "${controller.pressureUnit.value} ",
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                // ✅ Editable number
+                                IntrinsicWidth(
+                                  child: TextField(
+                                    controller: controller.airPressureController, // ✅ fixed
+                                    keyboardType: const TextInputType.numberWithOptions(
+                                        decimal: true),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'^\d*\.?\d*')),
+                                    ],
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                        fontSize: 15, fontWeight: FontWeight.w500),
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      contentPadding: EdgeInsets.zero,
+                                      isDense: true,
+                                    ),
+                                    onChanged: controller.onAirPressureChanged,
+                                  ),
+                                ),
                               ],
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w500),
-                              decoration: const InputDecoration(
-
-                                border: InputBorder.none,
-                                contentPadding:
-                                EdgeInsets.symmetric(vertical: 12),
-                              ),
-                              onChanged: controller.onAirPressureChanged,
-                            ),
+                            )),
                           ),
                         ),
                         _redBtn("+", controller.incAir),
                       ],
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
+                ),                const SizedBox(height: 16),
 
                 searchDropdownDialog(
                   hintText: "Wear Condition",

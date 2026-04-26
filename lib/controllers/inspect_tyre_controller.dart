@@ -14,6 +14,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/hive_prefe.dart';
+
 class InspectTyreController extends GetxController {
   final InspectTyreService service = InspectTyreService();
   final MasterDataService _masterService = MasterDataService();
@@ -64,6 +66,22 @@ class InspectTyreController extends GetxController {
     await loadMasterData();
     await loadTireData();
     await _loadSavedImages();
+    _loadPreferences();
+  }
+
+  void _loadPreferences() {
+    // Pressure unit: PSI / KPA / BAR
+    final savedPressure = HivePref.get<String>('pref_pressure');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit.value = savedPressure.toUpperCase();
+    }
+
+    // Measurement: Metric → KM, Imperial → Miles
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
   }
 
   Future<void> _loadSavedImages() async {

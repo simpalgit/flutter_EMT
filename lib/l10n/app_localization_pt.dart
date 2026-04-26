@@ -13,4 +13,31 @@ class AppLocalizationsPt extends AppLocalizations {
   @override String get cancel => 'Cancelar';
   @override String get addTyre => 'Adicionar pneu';
   @override String get save => 'Salvar';
+
+  // Screen labels
+  @override String get vehicleId => 'ID do Veículo';
+  @override String get currentHours => 'Horas Atuais';
+  @override String get currentKm => '{unit} Atual';
+  @override String get trackingMethod => 'Método de Rastreamento';
+  @override String get manufacturer => 'Fabricante';
+  @override String get vehicleType => 'Tipo';
+  @override String get model => 'Modelo';
+  @override String get tyreSize => 'Tamanho do Pneu';
+  @override String get removalTread => 'Banda de Rodagem de Remoção';
+  @override String get vehicleComments => 'Comentários do Veículo';
+  @override String get vehicleDiagram => 'Diagrama do Veículo';
+  @override String get recommendedPressure => 'Pressão Recomendada';
+  @override String get submit => 'Enviar';
+  @override String get createVehicle => 'Criar Novo Veículo';
+  @override String get outsideTread => 'Profundidade Banda Externa';
+  @override String get insideTread => 'Profundidade Banda Interna';
+  @override String get averageTread => 'Banda Média';
+  @override String get airPressure => 'Pressão do Ar';
+  @override String get lastRecordedDate => 'Última Data Registrada';
+  @override String get lastRecordedHours => 'Últimas Horas Registradas';
+  @override String get updateHours => 'Atualizar Horas';
+  @override String get lastRecordedKm => 'Último {unit} Registrado';
+  @override String get updateKm => 'Atualizar {unit}';
+  @override String get vehicleNumber => 'Número do Veículo';
+  @override String get editVehicle => 'Editar Veículo';
 }

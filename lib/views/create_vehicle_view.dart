@@ -5,12 +5,20 @@ import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/app_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../controllers/preferences_controller.dart';
 
-class CreateVehicleView extends StatelessWidget {
+class CreateVehicleView extends StatefulWidget {
+  const CreateVehicleView({super.key});
+
+  @override
+  State<CreateVehicleView> createState() => _CreateVehicleViewState();
+}
+
+class _CreateVehicleViewState extends State<CreateVehicleView> {
   final vc = Get.put(VehicleController());
 
   final allVehicleController = Get.isRegistered<AllVehicleController>()
@@ -18,10 +26,15 @@ class CreateVehicleView extends StatelessWidget {
       : Get.put(AllVehicleController());
   final selectedCtrl = Get.put(SelectedAccountController());
 
-  CreateVehicleView({super.key});
-
   final FocusNode _hoursFocusNode = FocusNode();
   final FocusNode _kmFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _hoursFocusNode.dispose();
+    _kmFocusNode.dispose();
+    super.dispose();
+  }
 
   InputDecoration _redDecoration({
     required String hint,
@@ -54,6 +67,7 @@ class CreateVehicleView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Theme(
       data: Theme.of(context).copyWith(
         primaryColor: Colors.red,
@@ -64,7 +78,7 @@ class CreateVehicleView extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            'Create New Vehicle',
+            l10n.createVehicle,
             style: TextStyle(color: AppColors.textWhite, fontSize: 18),
           ),
           centerTitle: true,
@@ -130,6 +144,7 @@ class CreateVehicleView extends StatelessWidget {
   }
 
   Widget _buildForm(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -149,11 +164,11 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Vehicle ID ──────────────────────────────────────────────────
-          _label("Vehicle ID"),
+          _label(l10n.vehicleId),
           Obx(() => TextField(
             cursorColor: Colors.red,
             decoration: _redDecoration(
-              hint: 'Enter Vehicle ID',
+              hint: '${l10n.vehicleId}',
               errorText: vc.vehicleNumberError.value,
             ),
             onChanged: (v) {
@@ -165,7 +180,7 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Tracking Method ─────────────────────────────────────────────
-          _label("Tracking Method"),
+          _label(l10n.trackingMethod),
           Obx(() => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -206,7 +221,7 @@ class CreateVehicleView extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _label("Current Hours"),
+                _label(l10n.currentHours),
                 TextField(
                   controller: vc.currentHoursCtrl,
                   cursorColor: Colors.red,
@@ -217,7 +232,7 @@ class CreateVehicleView extends StatelessWidget {
                         RegExp(r'^\d*\.?\d{0,1}')),
                   ],
                   decoration: _redDecoration(
-                    hint: 'Enter current hours',
+                    hint: l10n.currentHours,
                     errorText: vc.currentHoursError.value,
                     suffixIcon: vc.currentHours.value.isNotEmpty
                         ? IconButton(
@@ -252,7 +267,7 @@ class CreateVehicleView extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _label("Current KM"),
+                Obx(() => _label("Current ${vc.kmMilesLabel.value}")),
                 TextField(
                   controller: vc.currentKmCtrl,
                   cursorColor: Colors.red,
@@ -263,7 +278,7 @@ class CreateVehicleView extends StatelessWidget {
                         RegExp(r'^\d*\.?\d{0,1}')),
                   ],
                   decoration: _redDecoration(
-                    hint: 'Enter current KM',
+                    hint: 'Enter current ${vc.kmMilesLabel.value}',
                     errorText: vc.currentKmError.value,
                     suffixIcon: vc.currentKm.value.isNotEmpty
                         ? IconButton(
@@ -290,19 +305,19 @@ class CreateVehicleView extends StatelessWidget {
           }),
 
           // ── Manufacturer ────────────────────────────────────────────────
-          _label("Manufacturer"),
+          _label(l10n.manufacturer),
           Obx(() => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _searchableField(
                 context: context,
-                hint: 'Select Manufacturer',
+                hint: '${l10n.manufacturer}',
                 controller: vc.manufacturerCtrl,
                 enabled: true,
                 hasError: vc.manufacturerError.value.isNotEmpty,
                 onTap: () => _openFullScreenDialog(
                   context: context,
-                  title: 'Select Manufacturer',
+                  title: '${l10n.manufacturer}',
                   selectedValue: vc.selectedManufecturer,
                   items: vc.manufacturerList,
                   onSelect: (item) {
@@ -319,20 +334,20 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Type ────────────────────────────────────────────────────────
-          const Text("Type *"),
+          Text("${l10n.vehicleType} *"),
           Obx(() => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _searchableField(
                 context: context,
-                hint: 'Select Type',
+                hint: '${l10n.vehicleType}',
                 controller: vc.typeCtrl,
                 enabled: vc.manufacturerId.value != 0,
                 hasError: vc.typeError.value.isNotEmpty,
                 onTap: vc.manufacturerId.value != 0
                     ? () => _openFullScreenDialog(
                   context: context,
-                  title: 'Select Type',
+                  title: '${l10n.vehicleType}',
                   selectedValue: vc.selectedType,
                   items: vc.typeList,
                   onSelect: (item) {
@@ -350,20 +365,20 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Model ───────────────────────────────────────────────────────
-          _label("Model"),
+          _label(l10n.model),
           Obx(() => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _searchableField(
                 context: context,
-                hint: 'Select Model',
+                hint: '${l10n.model}',
                 controller: vc.modelCtrl,
                 enabled: vc.typeId.value != 0,
                 hasError: vc.modelError.value.isNotEmpty,
                 onTap: vc.typeId.value != 0
                     ? () => _openFullScreenDialog(
                   context: context,
-                  title: 'Select Model',
+                  title: '${l10n.model}',
                   selectedValue: vc.selectedModel,
                   items: vc.modelList,
                   onSelect: (item) {
@@ -381,19 +396,19 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Tyre Size ───────────────────────────────────────────────────
-          _label("Tyre Size"),
+          _label(l10n.tyreSize),
           Obx(() => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _searchableField(
                 context: context,
-                hint: 'Select Tyre Size',
+                hint: '${l10n.tyreSize}',
                 controller: vc.tyreSizeCtrl,
                 enabled: true,
                 hasError: vc.tyreSizeError.value.isNotEmpty,
                 onTap: () => _openFullScreenDialog(
                   context: context,
-                  title: 'Select Tyre Size',
+                  title: '${l10n.tyreSize}',
                   selectedValue: vc.selectedTyreSize,
                   items: vc.tyreSizeList,
                   onSelect: (item) {
@@ -410,11 +425,11 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Removal Tread ───────────────────────────────────────────────
-          _label("Removal Tread"),
+          _label(l10n.removalTread),
           Obx(() => TextField(
             cursorColor: Colors.red,
             decoration: _redDecoration(
-              hint: 'Removal Tread',
+              hint: l10n.removalTread,
               errorText: vc.removalTreadError.value,
             ),
             keyboardType:
@@ -432,7 +447,7 @@ class CreateVehicleView extends StatelessWidget {
           const SizedBox(height: 12),
 
           // ── Comments ────────────────────────────────────────────────────
-          const Text("Vehicle Comments"),
+          Text(l10n.vehicleComments),
           TextField(
             cursorColor: Colors.red,
             decoration: _redDecoration(
@@ -448,8 +463,7 @@ class CreateVehicleView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 20),
-                const Text("Vehicle Diagram",
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(l10n.vehicleDiagram, style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 20),
                 AxleTyreLayout(),
                 const SizedBox(height: 8),
@@ -484,10 +498,7 @@ class CreateVehicleView extends StatelessWidget {
                   child: CircularProgressIndicator(
                       color: Colors.white, strokeWidth: 2),
                 )
-                    : Text('Submit',
-                    style: TextStyle(
-                        color: AppColors.textWhite,
-                        fontWeight: FontWeight.bold)),
+                    : Text(l10n.submit, style: TextStyle(color: AppColors.textWhite, fontWeight: FontWeight.bold)),
               ),
             ),
           )),
@@ -509,8 +520,7 @@ class CreateVehicleView extends StatelessWidget {
                   },
                 );
               },
-              child: Text('Cancel',
-                  style: TextStyle(color: AppColors.buttonDanger)),
+              child: Text(l10n.cancel, style: TextStyle(color: AppColors.buttonDanger)),
             ),
           ),
         ],
@@ -574,6 +584,7 @@ class CreateVehicleView extends StatelessWidget {
   }
 
   Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, vc) {
+    final l10n = AppLocalizations.of(context)!;
     final ctrl = vc.getPressureController(index);
 
     return Column(
@@ -581,7 +592,7 @@ class CreateVehicleView extends StatelessWidget {
       children: [
         const SizedBox(height: 16),
         Text(
-          "Recommended Pressure for $axleLabel",
+          "${l10n.recommendedPressure} for $axleLabel",
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
         ),
         const SizedBox(height: 8),
@@ -610,7 +621,7 @@ class CreateVehicleView extends StatelessWidget {
                 flex: 2,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: TextField(
+                  child: Obx(() => TextField(
                     controller: ctrl,
                     textAlign: TextAlign.center,
                     keyboardType: TextInputType.number,
@@ -625,17 +636,19 @@ class CreateVehicleView extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       isDense: true,
                       hintText: '0',
-                      prefixText: 'PSI: ',
-                      prefixStyle: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                      prefix: Text(
+                        '${vc.pressureUnit.value}: ',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
                     onChanged: (v) {
                       final val = int.tryParse(v) ?? 0;
                       vc.setPressure(index, val);
                     },
-                  ),
+                  )),
                 ),
               ),              // Plus Button
               Expanded(

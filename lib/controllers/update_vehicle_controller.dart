@@ -12,6 +12,7 @@ import '../services/master_data_service.dart';
 import '../utils/app_snackbar.dart';
 import '../inspection/vehicle_inspe_service.dart';
 import '../inspection/vehicle_inspe_model.dart';
+import '../utils/hive_prefe.dart';
 
 class UpdateVehicleController extends GetxController {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
@@ -22,6 +23,12 @@ class UpdateVehicleController extends GetxController {
   RxBool tiresLoading = false.obs;
   RxBool isSubmitting  = false.obs;
   final MasterDataService _masterService = MasterDataService();
+
+
+  // Dynamic preferences
+  final RxString pressureUnit = 'PSI'.obs;
+  final RxString measurementUnit = '/32nds'.obs;
+  final RxString kmMilesLabel = 'KM'.obs;
 
   /* ── TEXT CONTROLLERS ── */
   final manufacturerCtrl  = TextEditingController();
@@ -142,6 +149,7 @@ class UpdateVehicleController extends GetxController {
     ever(type,         (v) => typeCtrl.text = v);
     ever(model,        (v) => modelCtrl.text = v);
     ever(tyreSize,     (v) => tyreSizeCtrl.text = v);
+    _loadPreferences();
   }
 
   Future<void> loadVehicleForEdit(int vId) async {
@@ -214,6 +222,24 @@ class UpdateVehicleController extends GetxController {
     await fetchInstalledTires(vehicleId.value);
     update();
   }
+
+
+  void _loadPreferences() {
+    // Pressure unit: PSI / KPA / BAR
+    final savedPressure = HivePref.get<String>('pref_pressure');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit.value = savedPressure.toUpperCase();
+    }
+
+    // Measurement: Metric → KM, Imperial → Miles
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
+  }
+
+
   Future<void> fetchInstalledTires(int vId) async {
     tiresLoading.value = true;
     try {

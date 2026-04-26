@@ -37,4 +37,31 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get save => 'सेव करें';
+
+  // Screen labels
+  @override String get vehicleId => 'वाहन ID';
+  @override String get currentHours => 'वर्तमान घंटे';
+  @override String get currentKm => 'वर्तमान {unit}';
+  @override String get trackingMethod => 'ट्रैकिंग विधि';
+  @override String get manufacturer => 'निर्माता';
+  @override String get vehicleType => 'प्रकार';
+  @override String get model => 'मॉडल';
+  @override String get tyreSize => 'टायर का आकार';
+  @override String get removalTread => 'निष्कासन ट्रेड';
+  @override String get vehicleComments => 'वाहन टिप्पणियाँ';
+  @override String get vehicleDiagram => 'वाहन आरेख';
+  @override String get recommendedPressure => 'अनुशंसित दबाव';
+  @override String get submit => 'जमा करें';
+  @override String get createVehicle => 'नया वाहन बनाएं';
+  @override String get outsideTread => 'बाहरी ट्रेड गहराई';
+  @override String get insideTread => 'आंतरिक ट्रेड गहराई';
+  @override String get averageTread => 'औसत ट्रेड';
+  @override String get airPressure => 'वायु दाब';
+  @override String get lastRecordedDate => 'अंतिम दर्ज तारीख';
+  @override String get lastRecordedHours => 'अंतिम दर्ज घंटे';
+  @override String get updateHours => 'घंटे अपडेट करें';
+  @override String get lastRecordedKm => 'अंतिम दर्ज {unit}';
+  @override String get updateKm => '{unit} अपडेट करें';
+  @override String get vehicleNumber => 'वाहन संख्या';
+  @override String get editVehicle => 'वाहन संपादित करें';
 }

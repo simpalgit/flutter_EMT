@@ -1,7 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
-import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
@@ -9,6 +8,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/vehicle_model.dart';
+import '../utils/hive_prefe.dart';
 
 class VehicleView extends StatefulWidget {
   const VehicleView({super.key});
@@ -23,8 +23,9 @@ class _VehicleViewState extends State<VehicleView> {
 
   VehicleModel? vehicle;
   bool isLoading = true;
-  String _pressureUnitLabel = 'PSI';   // from preferences
-  String _kmMilesLabel      = 'KM';    // from preferences (KM or Miles)
+  String pressureUnit = 'PSI';
+  String measurementUnit = '/32nds';
+  String kmMilesLabel = 'KM';
 
   // ✅ Controller reference — initState ke baad banayenge
   VehicleInspeController? _inspeController;
@@ -33,17 +34,31 @@ class _VehicleViewState extends State<VehicleView> {
   void initState() {
     super.initState();
     _loadVehicle();
+    _loadPreferences();
   }
+  void _loadPreferences() {
+    // Pressure unit: PSI / KPA / BAR
+    final savedPressure = HivePref.get<String>('pref_pressure');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit = savedPressure.toUpperCase();
+    }
 
+    // Measurement: Metric → KM, Imperial → Miles
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
+  }
   Future<void> _loadVehicle() async {
     // ─── Load preferences ───────────────────────────────────
     final pressure    = await SecureStorage.getPreference('pref_pressure');
     final measurement = await SecureStorage.getPreference('pref_measurement');
     if (pressure != null && pressure.isNotEmpty) {
-      _pressureUnitLabel = pressure;
+      pressureUnit = pressure;
     }
     if (measurement != null && measurement.isNotEmpty) {
-      _kmMilesLabel = (measurement.toLowerCase() == 'metric') ? 'KM' : 'Miles';
+      kmMilesLabel = (measurement.toLowerCase() == 'metric') ? 'KM' : 'Miles';
     }
 
     final int? vehicleId = Get.arguments;
@@ -153,7 +168,7 @@ class _VehicleViewState extends State<VehicleView> {
 
             if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
-                "Current ${_kmMilesLabel}",
+                "Current $kmMilesLabel",
                 _clean(vehicle!.currentMiles),
               ),
 
@@ -202,7 +217,7 @@ class _VehicleViewState extends State<VehicleView> {
                 _pressureValues.length,
                     (i) => _row(
                   "Recommended Pressure for Axle ${i + 1}",
-                  "${_pressureValues[i]} ${_pressureUnitLabel}",
+                  "${_pressureValues[i]} $pressureUnit",
                 ),
               )
             else

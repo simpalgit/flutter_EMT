@@ -37,4 +37,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  // Screen labels
+  @override String get vehicleId => 'Vehicle ID';
+  @override String get currentHours => 'Current Hours';
+  @override String get currentKm => 'Current {unit}';
+  @override String get trackingMethod => 'Tracking Method';
+  @override String get manufacturer => 'Manufacturer';
+  @override String get vehicleType => 'Type';
+  @override String get model => 'Model';
+  @override String get tyreSize => 'Tyre Size';
+  @override String get removalTread => 'Removal Tread';
+  @override String get vehicleComments => 'Vehicle Comments';
+  @override String get vehicleDiagram => 'Vehicle Diagram';
+  @override String get recommendedPressure => 'Recommended Pressure';
+  @override String get submit => 'Submit';
+  @override String get createVehicle => 'Create New Vehicle';
+  @override String get outsideTread => 'Outside Tread Depth';
+  @override String get insideTread => 'Inside Tread Depth';
+  @override String get averageTread => 'Average Tread';
+  @override String get airPressure => 'Air Pressure';
+  @override String get lastRecordedDate => 'Last Recorded Date';
+  @override String get lastRecordedHours => 'Last Recorded Hours';
+  @override String get updateHours => 'Update Hours';
+  @override String get lastRecordedKm => 'Last Recorded {unit}';
+  @override String get updateKm => 'Update {unit}';
+  @override String get vehicleNumber => 'Vehicle Number';
+  @override String get editVehicle => 'Edit Vehicle';
 }

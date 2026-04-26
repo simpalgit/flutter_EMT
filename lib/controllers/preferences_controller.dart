@@ -11,162 +11,176 @@ class PreferencesController extends GetxController {
   final PreferencesService service = PreferencesService();
   final MasterDataService masterDataService = MasterDataService();
 
-  // ─── Loading State ───
+  // ─── Loading States ──────────────────────────────────────
   final RxBool isLoading = false.obs;
   final RxBool isListsLoading = false.obs;
 
-  // ─── Dynamic lists from MasterDataService ───
+  // ─── Dynamic lists from MasterDataService ───────────────
   RxList<String> measurementSystems = <String>[].obs;
   RxList<String> pressureUnits = <String>[].obs;
   RxList<String> languages = <String>[].obs;
 
-  // ─── Selected reactive values ───
+  // ─── Selected reactive values ────────────────────────────
   RxString selectedLanguage = 'English (US/Canada)'.obs;
   RxString selectedMeasurement = 'Imperial'.obs;
   RxString selectedPressure = 'PSI'.obs;
 
-  String _mapLanguageDisplayToCode(String displayName) {
-    switch (displayName) {
-
-      case 'English (US/Canada)':
-        return 'en';
-      case 'Español':
-        return 'es';
-      case 'English(uk/Australia)':
-        return 'en-uk';
-      case 'Deutsche':
-        return 'de';
-      case 'Italiano':
-        return 'it';
-      case 'français':
-        return 'fr';
-      case '中文':
-        return 'zh';
-      case 'русский':
-        return 'ru';
-      case 'português':
-        return 'pt';
-      case 'polski':
-        return 'pl';
-      case 'serbian':
-        return 'ser';
-      default:
-        return 'en';
-    }
+  // ─── Language display ↔ code mappers ─────────────────────
+  String _mapDisplayToCode(String displayName) {
+    const map = {
+      'English (US/Canada)': 'en',
+      'Español': 'es',
+      'English(uk/Australia)': 'en-uk',
+      'Deutsche': 'de',
+      'Italiano': 'it',
+      'français': 'fr',
+      '中文': 'zh',
+      'русский': 'ru',
+      'português': 'pt',
+      'polski': 'pl',
+      'serbian': 'ser',
+    };
+    return map[displayName] ?? 'en';
   }
 
-  String _mapCodeToDisplayName(String code) {
-    switch (code) {
-      case 'en':
-      case 'en-us':
-      case 'enus':
-        return 'English (US/Canada)';
-      case 'es':
-        return 'Español';
-      case 'en-uk':
-        return 'English(uk/Australia)';
-      case 'de':
-        return 'Deutsche';
-      case 'it':
-        return 'Italiano';
-      case 'fr':
-        return 'français';
-      case 'zh':
-        return '中文';
-      case 'ru':
-        return 'русский';
-      case 'pt':
-        return 'português';
-      case 'pl':
-        return 'polski';
-      case 'ser':
-        return 'serbian';
-      default:
-        return 'English (US/Canada)';
-    }
+  String _mapCodeToDisplay(String code) {
+    const map = {
+      'en': 'English (US/Canada)',
+      'en-us': 'English (US/Canada)',
+      'enus': 'English (US/Canada)',
+      'es': 'Español',
+      'en-uk': 'English(uk/Australia)',
+      'de': 'Deutsche',
+      'it': 'Italiano',
+      'fr': 'français',
+      'zh': '中文',
+      'ru': 'русский',
+      'pt': 'português',
+      'pl': 'polski',
+      'ser': 'serbian',
+    };
+    return map[code.toLowerCase()] ?? 'English (US/Canada)';
   }
 
-  // ─── Language → Flutter Locale mapper ───
-  Locale _mapLanguageToLocale(String displayName) {
-    switch (displayName) {
-      case 'Español':
-        return const Locale('es');
-      case 'Deutsche':
-        return const Locale('de');
-      case 'Italiano':
-        return const Locale('it');
-      case 'français':
-        return const Locale('fr');
-      case '中文':
-        return const Locale('zh');
-      case 'русский':
-        return const Locale('ru');
-      case 'português':
-        return const Locale('pt');
-      case 'polski':
-        return const Locale('pl');
-      default:
-        return const Locale('en');
-    }
+  // Display name → Flutter Locale
+  // Sirf wahi languages jo l10n/ mein actual file hai unka Locale dete hain.
+  // serbian (ser) → en fallback (file nahi hai)
+  // English(uk/Australia) → en (Flutter mein 'en-uk' supported nahi)
+  Locale _mapDisplayToLocale(String displayName) {
+    const map = {
+      'English (US/Canada)'    : Locale('en'),
+      'English(uk/Australia)'  : Locale('en'),  // en-uk file nahi → en
+      'Español'                : Locale('es'),
+      'Deutsche'               : Locale('de'),
+      'Italiano'               : Locale('it'),
+      'français'               : Locale('fr'),
+      '中文'                   : Locale('zh'),
+      'русский'                : Locale('ru'),
+      'português'              : Locale('pt'),
+      'polski'                 : Locale('pl'),
+      'serbian'                : Locale('en'),  // ser file nahi → en
+    };
+    return map[displayName] ?? const Locale('en');
   }
 
-  // ─── Update Methods ───
+  // ─── Helpers: km/miles label from measurement ────────────
+  String get kmMilesLabel =>
+      selectedMeasurement.value.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+
+  // ─── Update methods (UI interaction) ─────────────────────
   void updateLanguage(String value) {
     selectedLanguage.value = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {  // ✅ build error fix
-      Get.updateLocale(_mapLanguageToLocale(value));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.updateLocale(_mapDisplayToLocale(value));
     });
+    // Hive mein turant save (offline support)
     HivePref.set('pref_language_display', value);
-    HivePref.set('pref_language_code', _mapLanguageDisplayToCode(value));
+    HivePref.set('pref_language_code', _mapDisplayToCode(value));
   }
+
   void updateMeasurement(String value) {
     selectedMeasurement.value = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {  // ✅ build error fix
-      Get.updateLocale(_mapLanguageToLocale(value));
-    });
     HivePref.set('pref_measurement', value);
   }
 
   void updatePressure(String value) {
     selectedPressure.value = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {  // ✅ build error fix
-      Get.updateLocale(_mapLanguageToLocale(value));
-    });
     HivePref.set('pref_pressure', value);
   }
 
-  // ─── Load saved preferences on open ───
-  Future<void> _loadSavedPreferences() async {
-    isLoading.value = true;
+  // ─── Load from Hive (fast, instant) ──────────────────────
+  void _applyFromHive() {
+    final langDisplay = HivePref.get<String>('pref_language_display');
+    final langCode = HivePref.get<String>('pref_language_code');
+    final measurement = HivePref.get<String>('pref_measurement');
+    final pressure = HivePref.get<String>('pref_pressure');
+
+    if (langDisplay != null && langDisplay.isNotEmpty) {
+      selectedLanguage.value = langDisplay;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Get.updateLocale(_mapDisplayToLocale(langDisplay));
+      });
+    } else if (langCode != null && langCode.isNotEmpty) {
+      final display = _mapCodeToDisplay(langCode);
+      selectedLanguage.value = display;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Get.updateLocale(_mapDisplayToLocale(display));
+      });
+    }
+
+    if (measurement != null && measurement.isNotEmpty) {
+      selectedMeasurement.value = measurement;
+    }
+    if (pressure != null && pressure.isNotEmpty) {
+      selectedPressure.value = pressure;
+    }
+
+    print('✅ Hive preferences loaded: lang=${selectedLanguage.value}, '
+        'measure=${selectedMeasurement.value}, pressure=${selectedPressure.value}');
+  }
+
+  // ─── Sync from API, then save to Hive ────────────────────
+  /// Login ke baad ek baar call hota hai (auth_controller se).
+  /// Hive update karta hai taaki next time instant load ho.
+  Future<void> syncFromApi() async {
     try {
-      final langDisplay = HivePref.get<String>('pref_language_display');
-      final langCode = HivePref.get<String>('pref_language_code');
+      final username = await SecureStorage.getUserName();
+      if (username == null || username.isEmpty) return;
 
-      if (langDisplay != null) {
-        selectedLanguage.value = langDisplay;
-        Get.updateLocale(_mapLanguageToLocale(langDisplay));
-      } else if (langCode != null) {
-        final display = _mapCodeToDisplayName(langCode);
-        selectedLanguage.value = display;
-        Get.updateLocale(_mapLanguageToLocale(display));
+      final prefs = await service.fetchPreferences(username);
+      if (prefs == null) {
+        print('ℹ️ No preferences on server — keeping defaults');
+        return;
       }
 
-      final measurement = HivePref.get<String>('pref_measurement');
-      if (measurement != null) {
-        selectedMeasurement.value = measurement;
-      }
+      // API se jo language code aaya usse display name mein convert karo
+      final langDisplay = _mapCodeToDisplay(prefs.language);
 
-      final pressure = HivePref.get<String>('pref_pressure');
-      if (pressure != null) {
-        selectedPressure.value = pressure;
-      }
+      // Hive update
+      HivePref.set('pref_language_display', langDisplay);
+      HivePref.set('pref_language_code', prefs.language);
+      HivePref.set('pref_measurement', prefs.measurementSystem);
+      HivePref.set('pref_pressure', prefs.pressureUnit);
+
+      // Runtime state update
+      selectedLanguage.value = langDisplay;
+      selectedMeasurement.value = prefs.measurementSystem;
+      selectedPressure.value = prefs.pressureUnit;
+
+      final locale = _mapDisplayToLocale(langDisplay);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Get.updateLocale(locale);
+      });
+
+      print('✅ Preferences synced from API: lang=${prefs.language}, '
+          'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}');
     } catch (e) {
-      print("Hive load error: $e");
-    } finally {
-      isLoading.value = false;
+      // API fail hone pe Hive ka data use karte hain — silent fail
+      print('⚠️ syncFromApi failed (using Hive cache): $e');
     }
   }
-  // ─── Load lists from MasterDataService ───
+
+  // ─── Load dropdown lists ──────────────────────────────────
   Future<void> _loadMasterLists() async {
     isListsLoading.value = true;
     try {
@@ -175,18 +189,12 @@ class PreferencesController extends GetxController {
         masterDataService.fetchMeasurementSystems(),
         masterDataService.fetchPressureUnits(),
       ]);
-
       languages.assignAll(results[0]);
       measurementSystems.assignAll(results[1]);
       pressureUnits.assignAll(results[2]);
-
-      print('✅ PreferencesController: lists loaded from MasterDataService');
-      print('   Languages: \${languages.length}');
-      print('   Measurements: \${measurementSystems.length}');
-      print('   PressureUnits: \${pressureUnits.length}');
     } catch (e) {
-      debugPrint('⚠️ _loadMasterLists error: \$e');
-      // Fallback defaults
+      debugPrint('⚠️ _loadMasterLists error: $e');
+      // Fallback hardcoded lists
       if (languages.isEmpty) {
         languages.assignAll([
           'English (US/Canada)', 'Español', 'English(uk/Australia)',
@@ -209,10 +217,11 @@ class PreferencesController extends GetxController {
   void onInit() {
     super.onInit();
     _loadMasterLists();
-    _loadSavedPreferences();
+    // Pehle Hive se instant load, phir background mein API sync
+    _applyFromHive();
   }
 
-  // ─── Save to API + local (same flow as old Ionic app) ───
+  // ─── Save: API call + Hive update ────────────────────────
   Future<void> updatePre() async {
     isLoading.value = true;
     try {
@@ -221,7 +230,7 @@ class PreferencesController extends GetxController {
       final model = PreferencesModel(
         userId: username ?? '',
         updatedBy: username ?? '',
-        language: _mapLanguageDisplayToCode(selectedLanguage.value),
+        language: _mapDisplayToCode(selectedLanguage.value),
         measurementSystem: selectedMeasurement.value,
         pressureUnit: selectedPressure.value,
         logoLocation: '',
@@ -232,10 +241,10 @@ class PreferencesController extends GetxController {
         lastAccessedLocationName: '',
       );
 
-      /// 🔥 1. API CALL (backend storage)
+      // 1️⃣ API call (online sync)
       await service.updatePreferences(model);
 
-      /// 🔥 2. LOCAL SAVE (Hive)
+      // 2️⃣ Hive save (offline cache)
       HivePref.set('pref_language_display', selectedLanguage.value);
       HivePref.set('pref_language_code', model.language);
       HivePref.set('pref_measurement', selectedMeasurement.value);
@@ -245,17 +254,22 @@ class PreferencesController extends GetxController {
         'Success',
         'User Preference Updated Successfully.',
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF4CAF50),
+        colorText: const Color(0xFFFFFFFF),
+        duration: const Duration(seconds: 2),
       );
 
       Get.offAllNamed(AppPages.HOME);
-
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      Get.snackbar(
+        'Error',
+        e.toString(),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       isLoading.value = false;
     }
   }
-  void cancelPreferences() {
-    Get.back();
-  }
+
+  void cancelPreferences() => Get.back();
 }

@@ -165,7 +165,7 @@ class UpdateVehicleView extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label("Current KM"),
+                  _label("Current ${vc.kmMilesLabel.value}"),
                   TextField(
                     controller: vc.currentKmCtrl,
                     cursorColor: Colors.red,
@@ -508,13 +508,13 @@ class UpdateVehicleView extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
-                      decoration: const InputDecoration(
+                      decoration:  InputDecoration(
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.zero,
                         isDense: true,
                         hintText: '0',
                         prefix: Text(
-                          'PSI: ',
+                          '${vc.pressureUnit.value} ',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
