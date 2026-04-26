@@ -5,8 +5,10 @@ import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/models/inspect_tyre_model.dart';
 import 'package:emtrack/models/tyre_model.dart';
 import 'package:emtrack/services/inspect_tyre_service.dart';
+import 'package:emtrack/services/inspection_service.dart'; // ✅ NEW
 import 'package:emtrack/services/master_data_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/sync_service.dart'; // ✅ NEW
 import 'package:emtrack/views/remove_tyre_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,6 +21,7 @@ import '../utils/hive_prefe.dart';
 class InspectTyreController extends GetxController {
   final InspectTyreService service = InspectTyreService();
   final MasterDataService _masterService = MasterDataService();
+  final InspectionService _inspectionService = InspectionService(); // ✅ NEW
 
   final RxList<InstalledTire> tires = <InstalledTire>[].obs;
   final picker = ImagePicker();
@@ -70,13 +73,11 @@ class InspectTyreController extends GetxController {
   }
 
   void _loadPreferences() {
-    // Pressure unit: PSI / KPA / BAR
     final savedPressure = HivePref.get<String>('pref_pressure');
     if (savedPressure != null && savedPressure.isNotEmpty) {
       pressureUnit.value = savedPressure.toUpperCase();
     }
 
-    // Measurement: Metric → KM, Imperial → Miles
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
       kmMilesLabel.value =
@@ -94,57 +95,8 @@ class InspectTyreController extends GetxController {
           .toList();
       localImages.assignAll(existing);
     } catch (e) {
-      print("⚠️ _loadSavedImages error: $e");
+      print('⚠️ _loadSavedImages error: $e');
     }
-  }
-
-  Future<void> _loadHotColdToggle() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      isHotPressure.value = prefs.getBool(_hotColdKey) ?? false;
-    } catch (e) {
-      print("⚠️ _loadHotColdToggle error: $e");
-    }
-  }
-
-  Future<void> _saveHotColdToggle(bool val) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_hotColdKey, val);
-    } catch (e) {
-      print("⚠️ _saveHotColdToggle error: $e");
-    }
-  }
-
-  void toggleHotCold() {
-    isHotPressure.value = !isHotPressure.value;
-  }
-
-  void onAirPressureChanged(String value) {
-    final parsed = double.tryParse(value);
-    if (parsed != null) {
-      model.value.airPressure     = parsed;
-      model.value.currentPressure = parsed;
-    }
-  }
-
-  void incAir() {
-    model.update((m) {
-      m!.airPressure    = double.parse(((m.airPressure ?? 0) + 0.5).toStringAsFixed(1));
-      m.currentPressure = m.airPressure!;
-    });
-    airPressureController.text = clean(model.value.airPressure);
-  }
-
-  void decAir() {
-    model.update((m) {
-      final current = m!.airPressure ?? 0;
-      if (current > 0) {
-        m.airPressure     = double.parse((current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1));
-        m.currentPressure = m.airPressure!;
-      }
-    });
-    airPressureController.text = clean(model.value.airPressure);
   }
 
   Future<void> _saveImagePaths() async {
@@ -153,7 +105,7 @@ class InspectTyreController extends GetxController {
       final paths = localImages.map((f) => f.path).toList();
       await prefs.setStringList(_prefsKey, paths);
     } catch (e) {
-      print("⚠️ _saveImagePaths error: $e");
+      print('⚠️ _saveImagePaths error: $e');
     }
   }
 
@@ -173,7 +125,7 @@ class InspectTyreController extends GetxController {
         (data['casingCondition'] as List).map((e) => e['casingConditionId'] as int).toList(),
       );
     } catch (e) {
-      Get.snackbar("Error", e.toString());
+      Get.snackbar('Error', e.toString());
     }
   }
 
@@ -186,7 +138,7 @@ class InspectTyreController extends GetxController {
         lastInspectionDateStr.value = tire.inspectionDate!;
       }
     } else {
-      lastInspectionDateStr.value = "No Previous Record";
+      lastInspectionDateStr.value = 'No Previous Record';
     }
 
     if (tire.tireId != null && tire.tireId! > 0) {
@@ -196,7 +148,7 @@ class InspectTyreController extends GetxController {
         selectedCasingConditionId.value = model.value.casingConditionId ?? 0;
         selectedWearConditionsId.value  = model.value.wearConditionId   ?? 0;
       } catch (e) {
-        print("❌ API data load failed (using local fallback): $e");
+        print('❌ API data load failed (using local fallback): $e');
       }
     }
 
@@ -226,6 +178,33 @@ class InspectTyreController extends GetxController {
     airPressureController.text = clean(model.value.airPressure);
   }
 
+  void onAirPressureChanged(String value) {
+    final parsed = double.tryParse(value);
+    if (parsed != null) {
+      model.value.airPressure     = parsed;
+      model.value.currentPressure = parsed;
+    }
+  }
+
+  void incAir() {
+    model.update((m) {
+      m!.airPressure    = double.parse(((m.airPressure ?? 0) + 0.5).toStringAsFixed(1));
+      m.currentPressure = m.airPressure!;
+    });
+    airPressureController.text = clean(model.value.airPressure);
+  }
+
+  void decAir() {
+    model.update((m) {
+      final current = m!.airPressure ?? 0;
+      if (current > 0) {
+        m.airPressure     = double.parse((current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1));
+        m.currentPressure = m.airPressure!;
+      }
+    });
+    airPressureController.text = clean(model.value.airPressure);
+  }
+
   void incOutside() => model.update((m) { m!.outsideTread++; _calcAverage(m); });
   void decOutside() => model.update((m) { if (m!.outsideTread > 0) m.outsideTread--; _calcAverage(m); });
   void incInside()  => model.update((m) { m!.insideTread++;  _calcAverage(m); });
@@ -244,7 +223,7 @@ class InspectTyreController extends GetxController {
         await _saveImagePaths();
       }
     } catch (e) {
-      print("⚠️ pickImage error: $e");
+      print('⚠️ pickImage error: $e');
     }
   }
 
@@ -261,12 +240,15 @@ class InspectTyreController extends GetxController {
   }
 
   // =========================================================
-  // SUBMIT
+  // SUBMIT — API success → home navigate | API fail → Hive save
   // =========================================================
   Future<void> submit() async {
     try {
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationIdStr      = await SecureStorage.getLocationId();
+      final accountName        = await SecureStorage.getParentAccountName() ?? '';
+      final locationName       = await SecureStorage.getLocationName() ?? '';
+      final requestorName      = await SecureStorage.getUserProfileName() ?? '';
 
       final parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
       final locationId      = int.tryParse(locationIdStr ?? '') ?? 0;
@@ -286,7 +268,7 @@ class InspectTyreController extends GetxController {
           : null);
 
       if (resolvedTireId == null || resolvedTireId <= 0) {
-        Get.snackbar("Error", "Tire ID missing. Cannot submit inspection.",
+        Get.snackbar('Error', 'Tire ID missing. Cannot submit inspection.',
             backgroundColor: Colors.red, colorText: Colors.white);
         return;
       }
@@ -307,68 +289,116 @@ class InspectTyreController extends GetxController {
       final avgTread = (outside + inside) / 2;
 
       final payload = {
-        "action":            "Inspect",
-        "inspectionDate":    DateTime.now().toIso8601String(),
-        "locationId":        locationId,
-        "parentAccountId":   parentAccountId,
-        "vehicleId":         resolvedVehicleId,
-        "inspectionId":      0,
-        "tireId":            resolvedTireId,
-        "currentHours":      (tire.currentHours ?? 0).toDouble(),
-        "currentMiles":      (tire.currentMiles ?? 0).toDouble(),
-        "imagesLocation":    imagesLocation,
-        "tireSerialNo":      tire.tireSerialNo ?? "",
-        "brandNumber":       tire.brandNo      ?? "",
-        "originalTread":     (tire.originalTread ?? 0).toDouble(),
-        "removeAt":          (tire.removeAt    ?? 0).toDouble(),
-        "outsideTread":      outside.toDouble(),
-        "middleTread":       0.0,
-        "insideTread":       inside.toDouble(),
-        "currentTreadDepth": avgTread.toDouble(),
-        "currentPressure":   pressure,
-        "pressureUnitId":    1,
-        "casingConditionId": selectedCasingConditionId.value,
-        "wearConditionId":   selectedWearConditionsId.value,
-        "comments":          model.value.comments ?? "",
-        "removalReasonId":   0,
-        "dispositionId":     0,
-        "rimDispositionId":  0,
-        "wheelPosition":     tire.wheelPosition ?? "",
-        "mountedRimId":      tire.mountedRimId  ?? 0,
-        "createdBy":         "mobile",
-        "pressureType":      isHotPressure.value ? "Hot" : "Cold",
-        "hoursAdjustToTire": 0.0,
-        "milesAdjustToTire": 0.0,
-        "isMobInstall":      false,
+        'action':            'Inspect',
+        'inspectionDate':    DateTime.now().toIso8601String(),
+        'locationId':        locationId,
+        'parentAccountId':   parentAccountId,
+        'vehicleId':         resolvedVehicleId,
+        'inspectionId':      0,
+        'tireId':            resolvedTireId,
+        'currentHours':      (tire.currentHours ?? 0).toDouble(),
+        'currentMiles':      (tire.currentMiles ?? 0).toDouble(),
+        'imagesLocation':    imagesLocation,
+        'tireSerialNo':      tire.tireSerialNo ?? '',
+        'brandNumber':       tire.brandNo      ?? '',
+        'originalTread':     (tire.originalTread ?? 0).toDouble(),
+        'removeAt':          (tire.removeAt    ?? 0).toDouble(),
+        'outsideTread':      outside.toDouble(),
+        'middleTread':       0.0,
+        'insideTread':       inside.toDouble(),
+        'currentTreadDepth': avgTread.toDouble(),
+        'currentPressure':   pressure,
+        'pressureUnitId':    1,
+        'casingConditionId': selectedCasingConditionId.value,
+        'wearConditionId':   selectedWearConditionsId.value,
+        'comments':          model.value.comments ?? '',
+        'removalReasonId':   0,
+        'dispositionId':     0,
+        'rimDispositionId':  0,
+        'wheelPosition':     tire.wheelPosition ?? '',
+        'mountedRimId':      tire.mountedRimId  ?? 0,
+        'createdBy':         'mobile',
+        'pressureType':      isHotPressure.value ? 'Hot' : 'Cold',
+        'hoursAdjustToTire': 0.0,
+        'milesAdjustToTire': 0.0,
+        'isMobInstall':      false,
       };
 
-      print("📤 PAYLOAD => $payload");
-      await service.submitInspection(payload);
+      print('📤 PAYLOAD => $payload');
 
-
-      _updateParentTireLocally(
-        wheelPosition:     tire.wheelPosition ?? "",
-        outsideTread:      outside.toDouble(),
-        insideTread:       inside.toDouble(),
-        currentTreadDepth: avgTread.toDouble(),
-        currentPressure:   pressure,
-      );
-
-      // AllVehicleController bhi refresh karo (non-critical)
+      // ─── API call try karo ────────────────────────────────────────────────
+      bool apiSuccess = false;
       try {
-        if (Get.isRegistered<AllVehicleController>()) {
-          await Get.find<AllVehicleController>().refreshVehicles();
-        }
-      } catch (_) {}
+        await service.submitInspection(payload);
+        apiSuccess = true;
+      } catch (e) {
+        print('⚠️ InspectTyre API failed: $e — saving to Hive offline');
+      }
 
-      // result: true — VehicleDiagram ke _navigateToInspect() mein pakda jayega
-      // lekin ab woh sirf fallback ke liye hai (server fetch nahi karega)
-      Get.back(result: true);
-      Get.snackbar("Success", "Inspection Submitted!",
-          backgroundColor: Colors.green, colorText: Colors.white);
+      if (apiSuccess) {
+        // ✅ API success — local update karo aur home navigate karo
+        _updateParentTireLocally(
+          wheelPosition:     tire.wheelPosition ?? '',
+          outsideTread:      outside.toDouble(),
+          insideTread:       inside.toDouble(),
+          currentTreadDepth: avgTread.toDouble(),
+          currentPressure:   pressure,
+        );
+
+        try {
+          if (Get.isRegistered<AllVehicleController>()) {
+            await Get.find<AllVehicleController>().refreshVehicles();
+          }
+        } catch (_) {}
+
+        Get.back(result: true);
+        Get.snackbar('Success', 'Inspection Submitted!',
+            backgroundColor: Colors.green, colorText: Colors.white);
+
+      } else {
+        final hivePayload = {
+          'vehicleId':          resolvedVehicleId?.toString() ?? '',
+          'vehicleNumber': tire.vehicleNumber ?? '',
+          'accountName':        accountName,
+          'locationName':       locationName,
+          'parentAccountId':    parentAccountId,
+          'locationId':         locationId,
+          'inspectionDate':     DateTime.now().toIso8601String(),
+          'approverName':       '',
+          'requestorName':      requestorName,
+          'comments':           model.value.comments ?? '',
+          'status':             'A',
+          'action':             'Inspect',
+          'approverEmail':      '',
+          'inspectedTyreCount': 1,
+          'totalTyreCount':     1,
+          'isSynced':           false,
+        };
+
+        await _inspectionService.saveInspectionOffline(hivePayload);
+
+        // Local UI update (bina server ke)
+        _updateParentTireLocally(
+          wheelPosition:     tire.wheelPosition ?? '',
+          outsideTread:      outside.toDouble(),
+          insideTread:       inside.toDouble(),
+          currentTreadDepth: avgTread.toDouble(),
+          currentPressure:   pressure,
+        );
+
+        Get.back(result: true);
+        Get.snackbar(
+          'Saved Offline',
+          'Inspection saved locally. Will sync when internet available.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+        );
+      }
 
     } catch (e) {
-      Get.snackbar("Error", e.toString());
+      Get.snackbar('Error', e.toString());
     } finally {
       isUploadingImages.value = false;
     }
@@ -376,10 +406,6 @@ class InspectTyreController extends GetxController {
 
   // =========================================================
   // LOCAL UPDATE — server fetch ke bina instant UI refresh
-  //
-  // Sirf woh fields update karo jo InspectTyre screen pe change hote hain:
-  // outsideTread, insideTread, currentTreadDepth, currentPressure
-  // Baaki sab (hours, miles, percentageWorn, etc.) as-is rehte hain.
   // =========================================================
   void _updateParentTireLocally({
     required String wheelPosition,
@@ -390,30 +416,24 @@ class InspectTyreController extends GetxController {
   }) {
     try {
       final vehicleCtrl = Get.find<VehicleInspeController>();
-
-      // wheelPosition se matching tire dhundo
       final idx = vehicleCtrl.tires.indexWhere(
             (t) => t.wheelPosition == wheelPosition,
       );
 
       if (idx == -1) {
-        print("⚠️ _updateParentTireLocally: tire not found for position $wheelPosition");
+        print('⚠️ _updateParentTireLocally: tire not found for position $wheelPosition');
         return;
       }
 
       final existing = vehicleCtrl.tires[idx];
-
-      // Sirf updated fields replace karo, baaki sab preserve karo
       final updated = InstalledTire(
         tireId:            existing.tireId,
         tireSerialNo:      existing.tireSerialNo,
         wheelPosition:     existing.wheelPosition,
-        // ✅ Yeh 4 fields user ne change kiye — naye values
         outsideTread:      outsideTread,
         insideTread:       insideTread,
         currentTreadDepth: currentTreadDepth,
         currentPressure:   currentPressure,
-        // ✅ Baaki sab as-is (hours/miles/delta preserve rahega)
         currentHours:      existing.currentHours,
         currentMiles:      existing.currentMiles,
         middleTread:       existing.middleTread,
@@ -444,14 +464,10 @@ class InspectTyreController extends GetxController {
         wearNonSkid:       existing.wearNonSkid,
         createdBy:         existing.createdBy,
       );
-
-      // RxList ko directly replace karo — Obx instantly re-render karega
       vehicleCtrl.tires[idx] = updated;
-
-      print("✅ Tire locally updated at position $wheelPosition — "
-          "P:$currentPressure To:$outsideTread Ti:$insideTread");
+      print('✅ Tire locally updated at position $wheelPosition');
     } catch (e) {
-      print("⚠️ _updateParentTireLocally error: $e");
+      print('⚠️ _updateParentTireLocally error: $e');
     }
   }
 

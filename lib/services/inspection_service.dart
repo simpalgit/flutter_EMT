@@ -4,27 +4,28 @@ import '../models/inspection_hive_models.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
 
+/// Old app ke offline-sync logic ka Flutter equivalent.
+/// SyncHiveService ke saath kaam karta hai.
 class InspectionService {
-  static const String _baseUrl = 'https://emtrackotrapi-staging.azurewebsites.net';
+  static const String _baseUrl =
+      'https://emtrackotrapi-staging.azurewebsites.net';
 
-  // ─── Hive se unsynced + synced list lao ──────────────────────────────────
-  Future<List<InspectionHiveModel>> getUnsyncedInspections() async {
-    return SyncHiveService.getUnsyncedList();
-  }
+  // ─── Hive se lists ────────────────────────────────────────────────────────
+  Future<List<InspectionHiveModel>> getUnsyncedInspections() async =>
+      SyncHiveService.getUnsyncedList();
 
-  Future<List<InspectionHiveModel>> getSyncedInspections() async {
-    return SyncHiveService.getSyncedList();
-  }
+  Future<List<InspectionHiveModel>> getSyncedInspections() async =>
+      SyncHiveService.getSyncedList();
 
-  // ─── Naya inspection Hive me save karo ───────────────────────────────────
-  /// Inspect/Install/Remove complete hone ke baad call karo
-  /// [data] mein vehicleId, vehicleNumber, accountName, locationName etc. hona chahiye
-  Future<String> saveInspectionOffline(Map<String, dynamic> data) async {
-    return SyncHiveService.saveUnsyncedInspection(data);
-  }
+  // ─── Offline save ─────────────────────────────────────────────────────────
+  /// Inspect / Install / Remove fail ya offline → Hive mein save karo
+  Future<String> saveInspectionOffline(Map<String, dynamic> data) async =>
+      SyncHiveService.saveUnsyncedInspection(data);
 
-  // ─── Single inspection ko API pe sync karo ───────────────────────────────
-  /// Returns true if sync successful
+  // ─── Single sync ──────────────────────────────────────────────────────────
+  /// Returns true if API success aur Hive update hua.
+  /// Old app ke callInspectTireAPI / callInstallTireAPI / callRemoveTireAPI
+  /// se match karta hai.
   Future<bool> syncInspection(InspectionHiveModel inspection) async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -32,53 +33,52 @@ class InspectionService {
         throw Exception('Authentication missing — please login again');
       }
 
-      // Payload banao (old app ke callInspectTireAPI se match karo)
-      final payload = {
-        'vehicleId':         inspection.vehicleId,
-        'vehicleNumber':     inspection.vehicleNumber,
-        'parentAccountId':   inspection.parentAccountId,
-        'locationId':        inspection.locationId,
-        'inspectionDate':    inspection.inspectionDate,
-        'approverName':      inspection.approverName,
-        'requestorName':     inspection.requestorName,
-        'comments':          inspection.comments,
-        'status':            inspection.status,
-        'action':            inspection.action,
-        'approverEmail':     inspection.approverEmail ?? '',
-      };
-
-      // Action ke hisab se endpoint choose karo
+      // Action ke hisab se endpoint + HTTP method choose karo
+      // Old app: postInspectTire (POST), postInstallTireRequest (POST),
+      //           postRemoveTireRequest (POST)
       final endpoint = _getEndpointForAction(inspection.action);
       final url = Uri.parse('$_baseUrl$endpoint');
 
-      final response = await http.put(
+      final payload = _buildPayload(inspection);
+
+      print('📡 Syncing [${inspection.action}] → ${inspection.vehicleNumber}');
+      print('📤 Payload: $payload');
+
+      final response = await http
+          .post(
         url,
         headers: {
           'Content-Type': 'application/json',
-          'Accept':       'application/json',
-          'Cookie':       cookie,
+          'Accept': 'application/json',
+          'Cookie': cookie,
         },
         body: jsonEncode(payload),
-      ).timeout(const Duration(seconds: 15));
+      )
+          .timeout(const Duration(seconds: 20));
 
-      print('📡 Sync [${inspection.vehicleNumber}] → ${response.statusCode}');
+      print(
+          '📡 Sync response [${inspection.vehicleNumber}] → ${response.statusCode}');
 
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map && decoded['didError'] == true) {
-          print('❌ API error: ${decoded['errorMessage']}');
-          return false;
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map && decoded['didError'] == true) {
+            print('❌ API error: ${decoded['errorMessage']}');
+            return false;
+          }
+        } catch (_) {
+          // Body JSON nahi — still success agar 200 mila
         }
-        // Hive me mark as synced
         await SyncHiveService.markAsSynced(inspection.id);
         return true;
       }
 
       if (response.statusCode == 401 || response.statusCode == 403) {
+        await SecureStorage.clearCookie();
         throw Exception('Session expired — please login again');
       }
 
-      print('⚠️ Sync failed: ${response.statusCode}');
+      print('⚠️ Sync failed: ${response.statusCode} — ${response.body}');
       return false;
     } catch (e) {
       print('❌ syncInspection error: $e');
@@ -86,35 +86,63 @@ class InspectionService {
     }
   }
 
-  // ─── Saare unsynced inspections ek saath sync karo (Sync All) ────────────
-  /// Returns: (successCount, failCount)
+  // ─── Sync All ─────────────────────────────────────────────────────────────
+  /// Old app ke syncAll() jaisa — sabko ek ek karke sync karo
   Future<Map<String, int>> syncAll() async {
     final list = SyncHiveService.getUnsyncedList();
     int success = 0, failed = 0;
 
     for (final inspection in list) {
       final ok = await syncInspection(inspection);
-      if (ok) success++; else failed++;
-      // Ek ke baad ek — server pe load na de
-      await Future.delayed(const Duration(milliseconds: 300));
+      if (ok) {
+        success++;
+      } else {
+        failed++;
+      }
+      // Server pe load na de
+      await Future.delayed(const Duration(milliseconds: 500));
     }
 
     print('✅ SyncAll done — success: $success, failed: $failed');
     return {'success': success, 'failed': failed};
   }
 
-  // ─── Inspection delete karo (unsynced tab se) ────────────────────────────
-  Future<void> deleteInspection(String id) async {
-    await SyncHiveService.deleteInspection(id);
-  }
+  // ─── Delete ───────────────────────────────────────────────────────────────
+  Future<void> deleteInspection(String id) async =>
+      SyncHiveService.deleteInspection(id);
 
-  // ─── Action ke hisab se API endpoint ─────────────────────────────────────
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+
+  /// Old app ke action-to-endpoint mapping se match karo
   String _getEndpointForAction(String action) {
     switch (action) {
-      case 'Install': return '/api/Inspection/InstallTire';
-      case 'Remove':  return '/api/Inspection/RemoveTire';
+      case 'Install':
+        return '/api/Inspection/InstallTire';
+      case 'Remove':
+        return '/api/Inspection/RemoveTire';
       case 'Inspect':
-      default:        return '/api/Inspection/InspectTire';
+      default:
+        return '/api/Inspection/InspectTire';
     }
+  }
+
+  /// Hive model se API payload banao
+  /// Old app ke payload structure se match karo
+  Map<String, dynamic> _buildPayload(InspectionHiveModel i) {
+    return {
+      'action': i.action,
+      'vehicleId': i.vehicleId,
+      'vehicleNumber': i.vehicleNumber,
+      'parentAccountId': i.parentAccountId,
+      'locationId': i.locationId,
+      'inspectionDate': i.inspectionDate,
+      'approverName': i.approverName,
+      'requestorName': i.requestorName,
+      'comments': i.comments,
+      'status': i.status,
+      'approverEmail': i.approverEmail ?? '',
+      'inspectedTyreCount': i.inspectedTyreCount,
+      'totalTyreCount': i.totalTyreCount,
+    };
   }
 }

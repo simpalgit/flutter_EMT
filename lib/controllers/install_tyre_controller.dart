@@ -1,6 +1,7 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/controllers/search_install_tire_controller.dart';
 import 'package:emtrack/models/install_tyre_model.dart';
+import 'package:emtrack/services/inspection_service.dart'; // ✅ NEW
 import 'package:emtrack/services/master_data_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -14,21 +15,18 @@ import '../utils/hive_prefe.dart';
 import '../utils/secure_storage.dart';
 
 class InstallTyreController extends GetxController {
-
   final tyreService     = TyreService();
   final picker          = ImagePicker();
   final _masterService  = MasterDataService();
   final _installService = InstallTyreService();
+  final _inspectionService = InspectionService(); // ✅ NEW
   final RxString lastInspectionDateStr = 'N/A'.obs;
-  final RxString pressureUnit = 'PSI'.obs;
+  final RxString pressureUnit    = 'PSI'.obs;
   final RxString measurementUnit = '/32nds'.obs;
-  final RxString kmMilesLabel = 'KM'.obs;
+  final RxString kmMilesLabel    = 'KM'.obs;
 
   final RxBool isSubmitting     = false.obs;
   final RxBool isInitialLoading = false.obs;
-
-
-
 
   Rx<InstallTireModel> model = InstallTireModel().obs;
 
@@ -66,15 +64,6 @@ class InstallTyreController extends GetxController {
     if (v == null || v < 0 || v > 500) return 0.0;
     return v;
   }
-  double sanitizeOriginal(double? v) {
-    if (v == null || v <= 0 || v > 1000) return 140.0;
-    return v;
-  }
-
-  double sanitizeRemoveAt(double? v) {
-    if (v == null || v < 0 || v > 100) return 0.0;
-    return v;
-  }
 
   String clean(dynamic val) {
     if (val == null) return '';
@@ -105,13 +94,9 @@ class InstallTyreController extends GetxController {
       m.tireId            = tId;
       m.tireSerialNo      = serialNo;
       m.currentTreadDepth = 0.0;
-      m.currentPressure   = 0.0; // ✅ default 0
-    }
+      m.currentPressure   = 0.0;
+    });
 
-    );
-
-
-    // ✅ Controller bhi 0 se start karo
     airPressureController.text = '0';
     commentsController.text = model.value.comments ?? '';
 
@@ -137,20 +122,17 @@ class InstallTyreController extends GetxController {
   }
 
   void _loadPreferences() {
-    // Pressure unit: PSI / KPA / BAR
     final savedPressure = HivePref.get<String>('pref_pressure');
     if (savedPressure != null && savedPressure.isNotEmpty) {
       pressureUnit.value = savedPressure.toUpperCase();
     }
 
-    // Measurement: Metric → KM, Imperial → Miles
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
       kmMilesLabel.value =
       savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
   }
-
 
   void onAirPressureChanged(String value) {
     double? parsed = double.tryParse(value);
@@ -175,10 +157,6 @@ class InstallTyreController extends GetxController {
     });
   }
 
-  // void incAir()     => model.update((m) => m!.currentPressure++);
-  // void decAir()     => model.update((m) {
-  //   if (m!.currentPressure > 0) m.currentPressure--;
-  // });
   void incOutside() => model.update((m) { m!.outsideTread++; _avg(m); });
   void decOutside() => model.update((m) {
     if (m!.outsideTread > 0) m.outsideTread--;
@@ -204,7 +182,6 @@ class InstallTyreController extends GetxController {
 
       if (tyreList.isNotEmpty) {
         final t = tyreList.first;
-
         model.update((m) {
           m!.outsideTread     = _sanitizeTread(t.outsideTread, 1.0);
           m.insideTread       = _sanitizeTread(t.insideTread,  1.0);
@@ -213,8 +190,6 @@ class InstallTyreController extends GetxController {
             ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2),
           );
         });
-
-        // ✅ Controller bhi update karo
         airPressureController.text = clean(model.value.currentPressure);
       }
     } catch (e) {
@@ -223,6 +198,7 @@ class InstallTyreController extends GetxController {
       isInitialLoading.value = false;
     }
   }
+
   Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
@@ -277,6 +253,9 @@ class InstallTyreController extends GetxController {
     }
   }
 
+  // =========================================================
+  // SUBMIT — API success → navigate | API fail → Hive save
+  // =========================================================
   Future<void> submit() async {
     if (isSubmitting.value) return;
 
@@ -289,7 +268,6 @@ class InstallTyreController extends GetxController {
         snackPosition: SnackPosition.TOP,
         duration: const Duration(seconds: 3),
       );
-      isSubmitting.value = false;
       return;
     }
 
@@ -324,6 +302,9 @@ class InstallTyreController extends GetxController {
 
       final locationIdStr      = await SecureStorage.getLocationId();
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
+      final accountName        = await SecureStorage.getParentAccountName() ?? '';
+      final locationName       = await SecureStorage.getLocationName() ?? '';
+      final requestorName      = await SecureStorage.getUserProfileName() ?? '';
 
       final int locationId      = int.tryParse(locationIdStr ?? '0') ?? 0;
       final int parentAccountId = int.tryParse(parentAccountIdStr ?? '0') ?? 0;
@@ -339,7 +320,6 @@ class InstallTyreController extends GetxController {
             mileageType == 'Distance' || mileageType == 'Both';
         vehicleHours = trackHours ? (double.tryParse(vehicleCtrl.hoursCtrl.text) ?? 0.0) : 0.0;
         vehicleMiles = trackMiles ? (double.tryParse(vehicleCtrl.kmCtrl.text) ?? 0.0) : 0.0;
-        print('✅ mileageType: $mileageType | hours: $vehicleHours | miles: $vehicleMiles');
       } catch (e) {
         print('⚠️ VehicleInspeController not found, using 0: $e');
       }
@@ -379,25 +359,69 @@ class InstallTyreController extends GetxController {
         'mountedRimId':      0,
       };
 
-      await _installService.submitInspection(payload);
+      // ─── API call try karo ────────────────────────────────────────────────
+      bool apiSuccess = false;
+      try {
+        await _installService.submitInspection(payload);
+        apiSuccess = true;
+      } catch (e) {
+        print('⚠️ Install API failed: $e — saving to Hive offline');
+      }
 
-      _updateDiagram(
-        m:            m,
-        tyreData:     tyreData,
-        tireSerialNo: tireSerialNo,
-        outside:      outside,
-        inside:       inside,
-        middle:       middle,
-        wheelPos:     wheelPos,
-      );
+      if (apiSuccess) {
+        // ✅ API success
+        _updateDiagram(
+          m:            m,
+          tyreData:     tyreData,
+          tireSerialNo: tireSerialNo,
+          outside:      outside,
+          inside:       inside,
+          middle:       middle,
+          wheelPos:     wheelPos,
+        );
 
-      Get.back();
-      Get.back();
+        Get.back();
+        Get.back();
 
-      AppSnackbar.success(
-        'Tire with Serial No: $tireSerialNo Installed successfully on Vehicle $vehicleNumber',
-        title: 'Tire Installed Successfully',
-      );
+        AppSnackbar.success(
+          'Tire with Serial No: $tireSerialNo Installed successfully on Vehicle $vehicleNumber',
+          title: 'Tire Installed Successfully',
+        );
+      } else {
+        // ❌ API fail → Hive mein save karo
+        final hivePayload = {
+          'vehicleId':          (m.vehicleId ?? 0).toString(),
+          'vehicleNumber':      vehicleNumber.value,
+          'accountName':        accountName,
+          'locationName':       locationName,
+          'parentAccountId':    parentAccountId,
+          'locationId':         locationId,
+          'inspectionDate':     DateTime.now().toIso8601String(),
+          'approverName':       '',
+          'requestorName':      requestorName,
+          'comments':           commentsController.text.trim(),
+          'status':             'A',
+          'action':             'Install',
+          'approverEmail':      '',
+          'inspectedTyreCount': 1,
+          'totalTyreCount':     1,
+          'isSynced':           false,
+        };
+
+        await _inspectionService.saveInspectionOffline(hivePayload);
+
+        Get.back();
+        Get.back();
+
+        Get.snackbar(
+          'Saved Offline',
+          'Install saved locally. Will sync when internet available.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+        );
+      }
     } catch (e) {
       print('❌ Install error: $e');
       Get.back();
@@ -436,7 +460,7 @@ class InstallTyreController extends GetxController {
         insideTread:       inside,
         currentPressure:   _sanitizePressure(m.currentPressure),
         currentHours:      tyreData?.currentHours ?? 0.0,
-        currentMiles:      tyreData?.currentMiles ?? 0.0,   // ✅ YEH ADD KAR
+        currentMiles:      tyreData?.currentMiles ?? 0.0,
         percentageWorn:    tyreData?.percentageWorn ?? 0.0,
         originalTread:     tyreData?.originalTread ?? safeOriginalTread,
         sizeName:          tyreData?.sizeName ?? '',

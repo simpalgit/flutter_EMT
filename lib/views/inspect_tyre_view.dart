@@ -175,7 +175,7 @@ class InspectTyreView extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: controller.toggleHotCold,
+                      onTap: controller.isHotPressure.call,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         width: 52,
