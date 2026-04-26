@@ -476,7 +476,7 @@ class _HomeViewState extends State<HomeView> {
                               () => ElevatedButton.icon(
                                 onPressed: ctrl.isLoading.value
                                     ? null
-                                    : () => ctrl.syncInspections(),
+                                    : () => ctrl.syncAllData(),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.red),

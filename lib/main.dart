@@ -33,6 +33,7 @@ void main() async {
   await Hive.initFlutter();
 
   // 1. Preferences box (pehle se tha)
+
   await Hive.openBox('preferencesBox');
 
   // 2. Inspection sync box (pehle se tha — typeId 1)

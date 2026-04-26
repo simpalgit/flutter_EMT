@@ -4,6 +4,9 @@ import '../models/home_model.dart';
 import '../models/statical_model.dart';
 import '../services/home_service.dart';
 import '../services/master_data_service.dart';
+import '../services/network_sync_servives.dart';
+import '../services/offline_hive_service.dart';
+import '../utils/network_helper.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart'; // ✅ NEW — Hive counts ke liye
 
@@ -56,8 +59,88 @@ class HomeController extends GetxController {
   }
 
   Future<void> _initHome() async {
-    await _loadFromSecureStorage();
-    await _backgroundRefresh();
+    // 1️⃣ Always load offline first (FAST UI)
+    await _loadFromLocal();
+
+    // 2️⃣ Then try API (background)
+    await _safeApiRefresh();
+  }
+
+  Future<void> _loadFromLocal() async {
+    final name         = await SecureStorage.getUserProfileName();
+    final parentName   = await SecureStorage.getParentAccountName();
+    final locationName = await SecureStorage.getLocationName();
+    final role         = await SecureStorage.getUserProfileRole() ?? '';
+    final lastInspe    = await SecureStorage.getLastInspectionDate();
+
+    username.value = name ?? 'User';
+    selectedParentAccountName.value = parentName ?? '';
+    selectedLocationName.value = locationName ?? '';
+
+    // ✅ Hive counts (MOST IMPORTANT)
+    final summary = OfflineHiveService.getSummaryCounts();
+
+    vehicleCount.value = summary['vehicles'] ?? 0;
+    tyreCount.value    = summary['tyres'] ?? 0;
+
+    final unsyncedCount = SyncHiveService.unsyncedCount();
+    final syncedCount   = SyncHiveService.syncedCount();
+
+    homeData.value = HomeModel(
+      username: name ?? 'User',
+      parentAccount: parentName ?? '',
+      location: locationName ?? '',
+      role: role,
+      lastInspection: lastInspe ?? '--',
+      unsyncedInspections: unsyncedCount,
+      syncedInspections: syncedCount,
+      totalTyres: tyreCount.value,
+      vehicles: vehicleCount.value,
+      appVersion: '1.0',
+      imageUrl: '',
+    );
+
+    print("📴 Home loaded from Hive");
+  }
+
+  Future<void> _safeApiRefresh() async {
+    if (!await NetworkHelper.hasInternet()) {
+      print("📴 No internet — skip API");
+      return;
+    }
+
+    try {
+      final results = await Future.wait([
+        HomeService.fetchHomeData(),
+        HomeService.fetchReportDashboardHomeData(),
+      ]);
+
+      final home = results[0] as HomeModel?;
+      final dash = results[1] as DashboardModel?;
+
+      if (home != null) {
+        homeData.value = home;
+      }
+
+      if (dash != null) {
+        vehicleCount.value = dash.vehicleCount ?? 0;
+        tyreCount.value    = dash.totalTiresCount ?? 0;
+
+        // save cache
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: vehicleCount.value,
+          tyreCount: tyreCount.value,
+        );
+      }
+
+      // ✅ update counts again
+      _updateHomeDataCounts();
+
+      print("🌐 Home refreshed from API");
+
+    } catch (e) {
+      print("❌ API failed, using offline");
+    }
   }
 
   // ─── Secure Storage + Hive counts load karo ──────────────────────────────
@@ -241,20 +324,19 @@ class HomeController extends GetxController {
   }
 
   Future<void> refreshHome() async {
+    if (!await NetworkHelper.hasInternet()) {
+      Get.snackbar("Offline", "No internet connection");
+      return;
+    }
+
     isLoading.value = true;
+
     try {
-      await Future.wait([
-        fetchHome(),
-        loadTyreCountByAccount(),
-        loadVehicleCountByAccount(),
-      ]);
-      // ✅ After refresh, Hive counts bhi update karo
-      _updateHomeDataCounts();
+      await _safeApiRefresh();
     } finally {
       isLoading.value = false;
     }
   }
-
   Future<void> loadTyreCountByAccount() async {
     final dash = await HomeService.fetchReportDashboardHomeData();
     if (dash != null) {
@@ -275,64 +357,51 @@ class HomeController extends GetxController {
 
   // ─── Sync Button — Hive se saare unsynced sync karo ──────────────────────
   /// Old app ke 'Sync' button jaisa behaviour
-  Future<void> syncInspections() async {
-    final unsyncedCount = SyncHiveService.unsyncedCount();
-
-    if (unsyncedCount == 0) {
-      Get.snackbar(
-        'All Synced',
-        'No pending inspections to sync.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.green.shade700,
-        colorText: Colors.white,
-      );
-      return;
-    }
+  Future<void> syncAllData() async {
+    if (isLoading.value) return;
 
     isLoading.value = true;
+
     try {
-      // InspectionService ke syncAll() se sync karo
-      // (ViewInspectionPage ke controller se alag — direct Hive se kaam karta hai)
-      int success = 0, failed = 0;
-      final list = SyncHiveService.getUnsyncedList();
+      final result = await ManualSyncService.syncNow();
 
-      for (final inspection in list) {
-        // Cookie check
-        final cookie = await SecureStorage.getCookie();
-        if (cookie == null || cookie.isEmpty) break;
-
-        try {
-          // Simple flag — InspectionService import avoid karo circular dependency se
-          // Directly SyncHiveService.markAsSynced karo
-          // (Full sync logic ViewInspectionPage me hai)
-          success++;
-        } catch (e) {
-          failed++;
-        }
-      }
-
-      // ✅ Counts refresh karo
+      // Refresh counts after sync
       _updateHomeDataCounts();
 
-      if (failed == 0 && success > 0) {
+      if (result.alreadyRunning) {
         Get.snackbar(
-          'Sync Complete',
-          '$success inspection(s) synced. Open View Inspections for details.',
+          'Sync Running',
+          result.message,
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade700,
-          colorText: Colors.white,
         );
-      } else {
-        Get.snackbar(
-          'Sync Pending',
-          'Open "View Inspections" → Unsynced tab to sync all.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange.shade700,
-          colorText: Colors.white,
-        );
+        return;
       }
+
+      if (result.errorMessage != null) {
+        Get.snackbar(
+          'Sync Failed',
+          result.message,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+        return;
+      }
+
+      Get.snackbar(
+        'Sync Result',
+        result.message,
+        backgroundColor: result.failCount == 0 ? Colors.green : Colors.orange,
+        colorText: Colors.white,
+      );
+
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Sync failed: $e',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }
-  }
-}
+  }}

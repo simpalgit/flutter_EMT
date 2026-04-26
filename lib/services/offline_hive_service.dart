@@ -27,26 +27,32 @@ class OfflineHiveService {
   static const _pendingBox  = 'pendingOpsBox';
 
   // ─── INIT: main.dart se call karo ─────────────────────────
-  /// Saare adapters register karo aur boxes open karo.
-  /// `SyncHiveService.init()` ke BAAD call karo (typeId 1 conflict avoid)
   static Future<void> init() async {
-    // Adapters register (agar pehle nahi hua)
-    _registerIfNeeded(2, MasterDataHiveModelAdapter());
-    _registerIfNeeded(3, VehicleHiveModelAdapter());
-    _registerIfNeeded(4, TyreHiveModelAdapter());
-    _registerIfNeeded(5, AccountHiveModelAdapter());
-    _registerIfNeeded(6, LocationHiveModelAdapter());
-    _registerIfNeeded(7, PendingOperationHiveModelAdapter());
+    if (!Hive.isAdapterRegistered(2)) {
+      Hive.registerAdapter<MasterDataHiveModel>(MasterDataHiveModelAdapter());
+    }
+    if (!Hive.isAdapterRegistered(3)) {
+      Hive.registerAdapter<VehicleHiveModel>(VehicleHiveModelAdapter());
+    }
+    if (!Hive.isAdapterRegistered(4)) {
+      Hive.registerAdapter<TyreHiveModel>(TyreHiveModelAdapter());
+    }
+    if (!Hive.isAdapterRegistered(5)) {
+      Hive.registerAdapter<AccountHiveModel>(AccountHiveModelAdapter());
+    }
+    if (!Hive.isAdapterRegistered(6)) {
+      Hive.registerAdapter<LocationHiveModel>(LocationHiveModelAdapter());
+    }
+    if (!Hive.isAdapterRegistered(7)) {
+      Hive.registerAdapter<PendingOperationHiveModel>(PendingOperationHiveModelAdapter());
+    }
 
-    // Boxes open karo
     await _openIfClosed<MasterDataHiveModel>(_masterBox);
     await _openIfClosed<VehicleHiveModel>(_vehicleBox);
     await _openIfClosed<TyreHiveModel>(_tyreBox);
     await _openIfClosed<AccountHiveModel>(_accountBox);
     await _openIfClosed<LocationHiveModel>(_locationBox);
     await _openIfClosed<PendingOperationHiveModel>(_pendingBox);
-
-    print('✅ OfflineHiveService: All boxes ready');
   }
 
   static void _registerIfNeeded(int id, TypeAdapter adapter) {
@@ -74,13 +80,13 @@ class OfflineHiveService {
   // ════════════════════════════════════════════════════════════
 
   /// API response save karo (ek hi entry — 'master' key)
-  static Future<void> saveMasterData(Map<String, dynamic> apiModel) async {
-    final model = MasterDataHiveModel.fromApiMap(apiModel);
-    await _master.put('master', model);
-    print('💾 MasterData saved — ${model.axleConfigs.length} axleConfigs, '
-        '${model.tireManufacturers.length} manufacturers');
-  }
+  static Future<void> saveMasterData(Map<String, dynamic> data) async {
+    final box = Hive.box<MasterDataHiveModel>(_masterBox);
 
+    final model = MasterDataHiveModel.fromApiMap(data);
+
+    await box.put('master', model);   // ✅ key based save
+  }
   static MasterDataHiveModel? getMasterData() => _master.get('master');
 
   static bool hasMasterData() => _master.containsKey('master');
@@ -129,15 +135,14 @@ class OfflineHiveService {
 
   /// API list save karo (bulk)
   static Future<void> saveVehicles(List<Map<String, dynamic>> list) async {
-    final Map<String, VehicleHiveModel> entries = {};
-    for (final m in list) {
-      final v = VehicleHiveModel.fromMap(m);
-      entries[v.vehicleId.toString()] = v;
-    }
-    await _vehicles.putAll(entries);
-    print('💾 Vehicles saved: ${entries.length}');
-  }
+    final box = Hive.box<VehicleHiveModel>(_vehicleBox);
 
+    await box.clear();
+
+    final items = list.map((e) => VehicleHiveModel.fromMap(e)).toList();
+
+    await box.addAll(items);
+  }
   /// Saari vehicles (by account/location filter)
   static List<VehicleHiveModel> getVehicles({
     int? parentAccountId,
@@ -180,15 +185,14 @@ class OfflineHiveService {
   // ════════════════════════════════════════════════════════════
 
   static Future<void> saveTyres(List<Map<String, dynamic>> list) async {
-    final Map<String, TyreHiveModel> entries = {};
-    for (final m in list) {
-      final t = TyreHiveModel.fromMap(m);
-      entries[t.tireId.toString()] = t;
-    }
-    await _tyres.putAll(entries);
-    print('💾 Tyres saved: ${entries.length}');
-  }
+    final box = Hive.box<TyreHiveModel>(_tyreBox);
 
+    await box.clear();
+
+    final items = list.map((e) => TyreHiveModel.fromMap(e)).toList();
+
+    await box.addAll(items);
+  }
   /// Inventory tyres (vehicleId == null)
   static List<TyreHiveModel> getInventoryTyres({
     int? parentAccountId,
@@ -254,15 +258,14 @@ class OfflineHiveService {
   // ════════════════════════════════════════════════════════════
 
   static Future<void> saveAccounts(List<Map<String, dynamic>> list) async {
-    final Map<String, AccountHiveModel> entries = {};
-    for (final m in list) {
-      final a = AccountHiveModel.fromMap(m);
-      entries[a.parentAccountId.toString()] = a;
-    }
-    await _accounts.putAll(entries);
-    print('💾 Accounts saved: ${entries.length}');
-  }
+    final box = Hive.box<AccountHiveModel>(_accountBox);
 
+    await box.clear();
+
+    final items = list.map((e) => AccountHiveModel.fromMap(e)).toList();
+
+    await box.addAll(items);
+  }
   static List<AccountHiveModel> getAccounts() => _accounts.values.toList();
 
   static AccountHiveModel? getAccountById(int id) =>
@@ -275,13 +278,13 @@ class OfflineHiveService {
   // ════════════════════════════════════════════════════════════
 
   static Future<void> saveLocations(List<Map<String, dynamic>> list) async {
-    final Map<String, LocationHiveModel> entries = {};
-    for (final m in list) {
-      final l = LocationHiveModel.fromMap(m);
-      entries[l.locationId.toString()] = l;
-    }
-    await _locs.putAll(entries);
-    print('💾 Locations saved: ${entries.length}');
+    final box = Hive.box<LocationHiveModel>(_locationBox);
+
+    await box.clear();
+
+    final items = list.map((e) => LocationHiveModel.fromMap(e)).toList();
+
+    await box.addAll(items);
   }
 
   static List<LocationHiveModel> getLocations({int? parentAccountId}) {
