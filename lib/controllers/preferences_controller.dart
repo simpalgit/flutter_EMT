@@ -106,11 +106,17 @@ class PreferencesController extends GetxController {
 
   void updateMeasurement(String value) {
     selectedMeasurement.value = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.updateLocale(_mapDisplayToLocale(value));
+    });
     HivePref.set('pref_measurement', value);
   }
 
   void updatePressure(String value) {
     selectedPressure.value = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.updateLocale(_mapDisplayToLocale(value));
+    });
     HivePref.set('pref_pressure', value);
   }
 
@@ -159,7 +165,6 @@ class PreferencesController extends GetxController {
         return;
       }
 
-      // API se jo language code aaya usse display name mein convert karo
       final langDisplay = _mapCodeToDisplay(prefs.language);
 
       // Hive update
