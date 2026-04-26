@@ -1,37 +1,202 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../models/inspection_model.dart';
+import '../models/inspection_hive_models.dart';
 import '../services/inspection_service.dart';
 
 class InspectionController extends GetxController
     with GetSingleTickerProviderStateMixin {
-  final InspectionService service = InspectionService();
+  final InspectionService _service = InspectionService();
 
   late TabController tabController;
-  var unsyncedList = <InspectionModel>[].obs;
-  var syncedList = <InspectionModel>[].obs;
-  RxInt currentIndex = 0.obs;
+
+  // ─── Observable lists ─────────────────────────────────────────────────────
+  final unsyncedList = <InspectionHiveModel>[].obs;
+  final syncedList   = <InspectionHiveModel>[].obs;
+
+  // ─── Loading states ────────────────────────────────────────────────────────
+  final isLoading     = false.obs;
+  final isSyncingAll  = false.obs;
+
+  // ─── Syncing state per card (vehicleId → bool) ────────────────────────────
+  final syncingIds = <String>{}.obs;
+
+  // ─── Counts (home dashboard ko bhi update karna ho to yahan se lo) ────────
+  int get unsyncedCount  => unsyncedList.length;
+  int get syncedCount    => syncedList.length;
+
+  // ─── Network status ────────────────────────────────────────────────────────
+  final isOnline = true.obs;
+
   @override
   void onInit() {
     super.onInit();
-
-    int initialIndex = Get.arguments ?? 0;
-
-    tabController = TabController(
-      length: 2,
-      vsync: this,
-      initialIndex: initialIndex,
-    );
-
-    fetchData();
+    // Argument se initial tab decide karo (0 = Unsynced, 1 = Synced)
+    final initialIndex = (Get.arguments is int) ? Get.arguments as int : 0;
+    tabController = TabController(length: 2, vsync: this, initialIndex: initialIndex);
+    _checkConnectivity();
+    _listenConnectivity();
+    loadData();
   }
 
-  void fetchData() async {
-    final data = await service.getInspections();
+  // ─── Connectivity ──────────────────────────────────────────────────────────
+  Future<void> _checkConnectivity() async {
+    final result = await Connectivity().checkConnectivity();
+    isOnline.value = result != ConnectivityResult.none;
+  }
 
-    unsyncedList.value = data.where((e) => !e.isSynced).toList();
+  void _listenConnectivity() {
+    Connectivity().onConnectivityChanged.listen((result) {
+      final wasOffline = !isOnline.value;
+      isOnline.value = result != ConnectivityResult.none;
 
-    syncedList.value = data.where((e) => e.isSynced).toList();
+      // Internet wapas aaya to auto-sync karo
+      if (wasOffline && isOnline.value && unsyncedList.isNotEmpty) {
+        _showAutoSyncSnack();
+      }
+    });
+  }
+
+  void _showAutoSyncSnack() {
+    Get.snackbar(
+      'Internet Connected',
+      'You have ${unsyncedList.length} unsynced inspection(s). Tap "Sync All" to upload.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.green.shade700,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 4),
+    );
+  }
+
+  // ─── Data load karo Hive se ───────────────────────────────────────────────
+  Future<void> loadData() async {
+    isLoading.value = true;
+    try {
+      unsyncedList.value = await _service.getUnsyncedInspections();
+      syncedList.value   = await _service.getSyncedInspections();
+      print('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+    } catch (e) {
+      print('❌ loadData error: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  // ─── Single inspection sync karo ──────────────────────────────────────────
+  Future<void> syncSingle(InspectionHiveModel inspection) async {
+    if (!isOnline.value) {
+      _showOfflineSnack();
+      return;
+    }
+
+    syncingIds.add(inspection.id);
+
+    try {
+      final ok = await _service.syncInspection(inspection);
+      if (ok) {
+        Get.snackbar(
+          'Synced ✓',
+          '${inspection.vehicleNumber} synced successfully.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+        await loadData(); // list refresh karo
+      } else {
+        _showSyncFailSnack(inspection.vehicleNumber);
+      }
+    } catch (e) {
+      _showSyncFailSnack(inspection.vehicleNumber);
+    } finally {
+      syncingIds.remove(inspection.id);
+    }
+  }
+
+  // ─── Saare unsynced sync karo ──────────────────────────────────────────────
+  Future<void> syncAll() async {
+    if (!isOnline.value) {
+      _showOfflineSnack();
+      return;
+    }
+
+    if (unsyncedList.isEmpty) return;
+
+    isSyncingAll.value = true;
+    try {
+      final result = await _service.syncAll();
+      final success = result['success'] ?? 0;
+      final failed  = result['failed']  ?? 0;
+
+      await loadData();
+
+      if (failed == 0) {
+        Get.snackbar(
+          'All Synced ✓',
+          '$success inspection(s) synced successfully.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Partial Sync',
+          '$success synced, $failed failed. Retry for failed ones.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange,
+          colorText: Colors.white,
+        );
+      }
+    } finally {
+      isSyncingAll.value = false;
+    }
+  }
+
+  // ─── Inspection delete karo ────────────────────────────────────────────────
+  Future<void> deleteInspection(InspectionHiveModel inspection) async {
+    await _service.deleteInspection(inspection.id);
+    await loadData();
+    Get.snackbar(
+      'Deleted',
+      'Inspection for ${inspection.vehicleNumber} deleted.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.red.shade700,
+      colorText: Colors.white,
+    );
+  }
+
+  // ─── Helpers ───────────────────────────────────────────────────────────────
+  void _showOfflineSnack() {
+    Get.snackbar(
+      'No Internet',
+      'Please connect to internet to sync inspections.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.red.shade700,
+      colorText: Colors.white,
+    );
+  }
+
+  void _showSyncFailSnack(String vehicleNo) {
+    Get.snackbar(
+      'Sync Failed',
+      'Could not sync $vehicleNo. Please retry.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.orange,
+      colorText: Colors.white,
+    );
+  }
+
+  /// Formatted date string for display
+  String formatDate(String isoDate) {
+    try {
+      final dt = DateTime.parse(isoDate).toLocal();
+      final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      final h  = dt.hour   > 12 ? dt.hour   - 12 : (dt.hour   == 0 ? 12 : dt.hour);
+      final m  = dt.minute.toString().padLeft(2, '0');
+      final am = dt.hour >= 12 ? 'PM' : 'AM';
+      return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $h:$m $am';
+    } catch (_) {
+      return isoDate;
+    }
   }
 
   @override

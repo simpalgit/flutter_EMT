@@ -3,11 +3,11 @@ import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:emtrack/services/global_logout_handler.dart';
 import 'package:emtrack/utils/hive_prefe.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'routes/app_pages.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
 
 Locale _localeFromCode(String? code) {
   if (code == null || code.isEmpty) return const Locale('en');
@@ -33,14 +33,21 @@ Locale _localeFromCode(String? code) {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // ── Hive initialize ──────────────────────────────────────────────────────
   await Hive.initFlutter();
+
+  // 1. Preferences box (pehle se tha)
   await Hive.openBox('preferencesBox');
 
+  // 2. Inspection sync box + adapter register  ← NAYA
+  await SyncHiveService.init();
+
+  // ── Secure Storage ────────────────────────────────────────────────────────
   await SecureStorage.loadAll();
 
   Get.put(GlobalLogoutHandler(), permanent: true);
 
-  final savedCode = HivePref.get<String>('pref_language_code');
+  final savedCode    = HivePref.get<String>('pref_language_code');
   final initialLocale = _localeFromCode(savedCode);
 
   runApp(YokohamaApp(initialLocale: initialLocale));

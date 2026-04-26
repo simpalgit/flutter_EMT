@@ -345,11 +345,7 @@ class InspectTyreController extends GetxController {
       print("📤 PAYLOAD => $payload");
       await service.submitInspection(payload);
 
-      // ─────────────────────────────────────────────────────────────────────
-      // FIX: Server se dobara fetch karne ki zaroorat NAHI.
-      // Jo values user ne abhi inspect kiya woh directly VehicleInspeController
-      // ke tires RxList mein update karo — instantly diagram refresh hoga.
-      // ─────────────────────────────────────────────────────────────────────
+
       _updateParentTireLocally(
         wheelPosition:     tire.wheelPosition ?? "",
         outsideTread:      outside.toDouble(),
