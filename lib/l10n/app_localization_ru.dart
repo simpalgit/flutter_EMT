@@ -40,4 +40,22 @@ class AppLocalizationsRu extends AppLocalizations {
   @override String get updateKm => 'Обновить {unit}';
   @override String get vehicleNumber => 'Номер ТС';
   @override String get editVehicle => 'Редактировать ТС';
+
+  @override String get selectedParentAccountLocation => 'Выбранный основной аккаунт и Расположение';
+  @override String get loadingMasterData => 'Загрузка основных данных...';
+  @override String get creatingVehicle => 'Создание транспортного средства...';
+  @override String get trackingMethodTitle => 'Метод Отслеживания';
+  @override String get trackingMethodHours => 'Часы';
+  @override String get trackingMethodDistance => 'Расстояние';
+  @override String get trackingMethodBoth => 'Оба';
+  @override String get searchHint => 'Поиск...';
+  @override String get noDataAvailable => 'Нет доступных данных';
+  @override String get noTireInstalled => 'Нет\nШины';
+  @override String get axleLabel => 'Ось';
+  @override String get cancelRequestTitle => 'Отменить Запрос';
+  @override String get cancelRequestMessage => 'Вы уверены, что хотите отменить? Несохранённые данные будут потеряны.';
+  @override String get cancelRequestYes => 'Да';
+  @override String get currentDistance => 'Текущий';
+  @override String get enterCurrentDistance => 'Введите текущее значение';
+  @override String get commentsHint => 'Комментарии здесь. (Макс. 200 символов)';
 }

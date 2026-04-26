@@ -64,4 +64,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override String get updateKm => 'Update {unit}';
   @override String get vehicleNumber => 'Vehicle Number';
   @override String get editVehicle => 'Edit Vehicle';
+
+  @override String get selectedParentAccountLocation => 'Selected parent account & Location';
+  @override String get loadingMasterData => 'Loading master data...';
+  @override String get creatingVehicle => 'Creating vehicle...';
+  @override String get trackingMethodTitle => 'Tracking Method';
+  @override String get trackingMethodHours => 'Hours';
+  @override String get trackingMethodDistance => 'Distance';
+  @override String get trackingMethodBoth => 'Both';
+  @override String get searchHint => 'Search...';
+  @override String get noDataAvailable => 'No data available';
+  @override String get noTireInstalled => 'No\nTire\nInstalled';
+  @override String get axleLabel => 'Axle';
+  @override String get cancelRequestTitle => 'Cancel Request';
+  @override String get cancelRequestMessage => 'Are you sure you want to cancel? You will\n lose unsaved data.';
+  @override String get cancelRequestYes => 'Yes';
+  @override String get currentDistance => 'Current';
+  @override String get enterCurrentDistance => 'Enter current';
+  @override String get commentsHint => 'Comments go here. (Max 200 characters)';
 }

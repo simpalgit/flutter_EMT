@@ -86,6 +86,25 @@ abstract class AppLocalizations {
   String get updateKm;
   String get vehicleNumber;
   String get editVehicle;
+
+  // CreateVehicle screen - previously hardcoded strings
+  String get selectedParentAccountLocation;
+  String get loadingMasterData;
+  String get creatingVehicle;
+  String get trackingMethodTitle;
+  String get trackingMethodHours;
+  String get trackingMethodDistance;
+  String get trackingMethodBoth;
+  String get searchHint;
+  String get noDataAvailable;
+  String get noTireInstalled;
+  String get axleLabel;
+  String get cancelRequestTitle;
+  String get cancelRequestMessage;
+  String get cancelRequestYes;
+  String get currentDistance;
+  String get enterCurrentDistance;
+  String get commentsHint;
 }
 
 class _AppLocalizationsDelegate

@@ -103,8 +103,8 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                 children: [
                   CircularProgressIndicator(color: Colors.red),
                   const SizedBox(height: 16),
-                  const Text("Loading master data...",
-                      style: TextStyle(fontSize: 14, color: Colors.grey)),
+                  Text(AppLocalizations.of(context)!.loadingMasterData,
+                      style: const TextStyle(fontSize: 14, color: Colors.grey)),
                 ],
               ),
             );
@@ -129,8 +129,8 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                         children: [
                           CircularProgressIndicator(color: Colors.red),
                           const SizedBox(height: 16),
-                          const Text("Creating vehicle...",
-                              style: TextStyle(fontSize: 14)),
+                          Text(AppLocalizations.of(context)!.creatingVehicle,
+                              style: const TextStyle(fontSize: 14)),
                         ],
                       ),
                     ),
@@ -151,7 +151,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ── Parent Account ──────────────────────────────────────────────
-          const Text("Selected parent account & Location"),
+          Text(l10n.selectedParentAccountLocation),
           Obx(() => Text(
             "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
             style: TextStyle(
@@ -197,7 +197,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                   title: Text(vc.trackingMethodText.value),
                   trailing:
                   const Icon(Icons.arrow_drop_down, color: Colors.red),
-                  onTap: () => _showTrackingMethodDialog(vc),
+                  onTap: () => _showTrackingMethodDialog(context, vc),
                 ),
               ),
               if (vc.trackingMethodError.value.isNotEmpty)
@@ -267,7 +267,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Obx(() => _label("Current ${vc.kmMilesLabel.value}")),
+                Obx(() => _label("${AppLocalizations.of(context)!.currentDistance} ${vc.kmMilesLabel.value}")),
                 TextField(
                   controller: vc.currentKmCtrl,
                   cursorColor: Colors.red,
@@ -278,7 +278,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                         RegExp(r'^\d*\.?\d{0,1}')),
                   ],
                   decoration: _redDecoration(
-                    hint: 'Enter current ${vc.kmMilesLabel.value}',
+                    hint: '${AppLocalizations.of(context)!.enterCurrentDistance} ${vc.kmMilesLabel.value}',
                     errorText: vc.currentKmError.value,
                     suffixIcon: vc.currentKm.value.isNotEmpty
                         ? IconButton(
@@ -451,7 +451,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
           TextField(
             cursorColor: Colors.red,
             decoration: _redDecoration(
-                hint: 'Comments go here. (Max 200 characters)'),
+                hint: l10n.commentsHint),
             maxLines: null,
             onChanged: (v) => vc.comments.value = v,
           ),
@@ -469,7 +469,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                 const SizedBox(height: 8),
                 Obx(() => Column(
                   children: List.generate(vc.axlePressures.length, (i) =>
-                      _pressureRowDynamic(context, "Axle ${i + 1}", i, vc),
+                      _pressureRowDynamic(context, "${l10n.axleLabel} ${i + 1}", i, vc),
                   ),
                 )),
               ],
@@ -508,10 +508,9 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
             child: TextButton(
               onPressed: () {
                 AppDialog.showConfirmDialog(
-                  title: "Cancel Request",
-                  message:
-                  "Are you sure you want to cancel? You will\n lose unsaved data.",
-                  okText: "Yes",
+                  title: l10n.cancelRequestTitle,
+                  message: l10n.cancelRequestMessage,
+                  okText: l10n.cancelRequestYes,
                   onOk: () {
                     Get.back(closeOverlays: true);
                     Future.delayed(const Duration(milliseconds: 200), () {
@@ -680,9 +679,15 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
     );
   }
 
-  void _showTrackingMethodDialog(VehicleController vc) {
+  void _showTrackingMethodDialog(BuildContext context, VehicleController vc) {
+    final l10n = AppLocalizations.of(context)!;
+    final options = [
+      (l10n.trackingMethodHours, 'Hours'),
+      (l10n.trackingMethodDistance, 'Distance'),
+      (l10n.trackingMethodBoth, 'Both'),
+    ];
     Get.defaultDialog(
-      title: "Tracking Method",
+      title: l10n.trackingMethodTitle,
       titleStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       titlePadding: const EdgeInsets.only(top: 16, bottom: 8),
       contentPadding: EdgeInsets.zero,
@@ -692,11 +697,11 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Divider(height: 1),
-          for (final option in ["Hours", "Distance", "Both"])
+          for (final opt in options)
             Obx(() => _iosOptionTile(
-              text: option,
-              selected: vc.trackingMethodText.value == option,
-              onTap: () => vc.trackingMethodText.value = option,
+              text: opt.$1,
+              selected: vc.trackingMethodText.value == opt.$2,
+              onTap: () => vc.trackingMethodText.value = opt.$2,
             )),
           const Divider(height: 1),
           SizedBox(
@@ -706,9 +711,9 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                 Expanded(
                     child: InkWell(
                         onTap: () => Get.back(),
-                        child: const Center(
-                            child: Text("Cancel",
-                                style: TextStyle(
+                        child: Center(
+                            child: Text(l10n.cancel,
+                                style: const TextStyle(
                                     color: Colors.red, fontSize: 16))))),
                 Container(width: 1, color: Colors.grey.shade300),
                 Expanded(
@@ -762,6 +767,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
     required RxList<String> items,
     required Function(String) onSelect,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     final RxList<String> filteredList = <String>[].obs;
     final TextEditingController searchCtrl = TextEditingController();
     final RxString tempSelected = selectedValue.value.obs;
@@ -782,14 +788,14 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
               child: TextField(
                 controller: searchCtrl,
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  hintText: 'Search...',
-                  prefixIcon: Icon(Icons.search, color: Colors.red),
-                  enabledBorder: OutlineInputBorder(
+                decoration: InputDecoration(
+                  hintText: l10n.searchHint,
+                  prefixIcon: const Icon(Icons.search, color: Colors.red),
+                  enabledBorder: const OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.grey)),
-                  focusedBorder: OutlineInputBorder(
+                  focusedBorder: const OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.red, width: 2)),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) {
                   filteredList.value = items
@@ -802,7 +808,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
             Expanded(
               child: Obx(() {
                 if (filteredList.isEmpty) {
-                  return const Center(child: Text("No data available"));
+                  return Center(child: Text(l10n.noDataAvailable));
                 }
                 return ListView.builder(
                   itemCount: filteredList.length,
@@ -840,8 +846,8 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                           style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                   vertical: 16)),
-                          child: const Text('Cancel',
-                              style: TextStyle(
+                          child: Text(l10n.cancel,
+                              style: const TextStyle(
                                   color: Colors.red, fontSize: 16)))),
                   Container(
                       width: 1, height: 50, color: Colors.grey.shade300),
@@ -953,7 +959,7 @@ class _AxleRow extends StatelessWidget {
   const _AxleRow();
   @override
   Widget build(BuildContext context) =>
-      const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         _TyreBox(),
         _TyreBox(),
       ]);
@@ -971,8 +977,8 @@ class _TyreBox extends StatelessWidget {
       border: Border.all(color: Colors.grey),
     ),
     alignment: Alignment.center,
-    child: const Text("No\nTire\nInstalled",
+    child: Text(AppLocalizations.of(context)!.noTireInstalled,
         textAlign: TextAlign.center,
-        style: TextStyle(fontWeight: FontWeight.w500)),
+        style: const TextStyle(fontWeight: FontWeight.w500)),
   );
 }

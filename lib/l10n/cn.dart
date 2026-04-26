@@ -40,4 +40,22 @@ class AppLocalizationsZh extends AppLocalizations {
   @override String get updateKm => '更新{unit}';
   @override String get vehicleNumber => '车辆号码';
   @override String get editVehicle => '编辑车辆';
+
+  @override String get selectedParentAccountLocation => '已选父账户和位置';
+  @override String get loadingMasterData => '正在加载主数据...';
+  @override String get creatingVehicle => '正在创建车辆...';
+  @override String get trackingMethodTitle => '追踪方式';
+  @override String get trackingMethodHours => '小时';
+  @override String get trackingMethodDistance => '距离';
+  @override String get trackingMethodBoth => '两者';
+  @override String get searchHint => '搜索...';
+  @override String get noDataAvailable => '无可用数据';
+  @override String get noTireInstalled => '未\n安装\n轮胎';
+  @override String get axleLabel => '车轴';
+  @override String get cancelRequestTitle => '取消请求';
+  @override String get cancelRequestMessage => '您确定要取消吗？未保存的数据将会丢失。';
+  @override String get cancelRequestYes => '是';
+  @override String get currentDistance => '当前';
+  @override String get enterCurrentDistance => '输入当前值';
+  @override String get commentsHint => '请在此输入备注。（最多200个字符）';
 }

@@ -64,4 +64,22 @@ class AppLocalizationsHi extends AppLocalizations {
   @override String get updateKm => '{unit} अपडेट करें';
   @override String get vehicleNumber => 'वाहन संख्या';
   @override String get editVehicle => 'वाहन संपादित करें';
+
+  @override String get selectedParentAccountLocation => 'चुना हुआ पेरेंट अकाउंट और स्थान';
+  @override String get loadingMasterData => 'मास्टर डेटा लोड हो रहा है...';
+  @override String get creatingVehicle => 'वाहन बन रहा है...';
+  @override String get trackingMethodTitle => 'ट्रैकिंग विधि';
+  @override String get trackingMethodHours => 'घंटे';
+  @override String get trackingMethodDistance => 'दूरी';
+  @override String get trackingMethodBoth => 'दोनों';
+  @override String get searchHint => 'खोजें...';
+  @override String get noDataAvailable => 'कोई डेटा उपलब्ध नहीं';
+  @override String get noTireInstalled => 'कोई\nटायर\nनहीं';
+  @override String get axleLabel => 'एक्सल';
+  @override String get cancelRequestTitle => 'रद्द करें';
+  @override String get cancelRequestMessage => 'क्या आप वाकई रद्द करना चाहते हैं? असहेजा डेटा खो जाएगा।';
+  @override String get cancelRequestYes => 'हाँ';
+  @override String get currentDistance => 'वर्तमान';
+  @override String get enterCurrentDistance => 'वर्तमान दर्ज करें';
+  @override String get commentsHint => 'यहाँ टिप्पणी लिखें। (अधिकतम 200 अक्षर)';
 }

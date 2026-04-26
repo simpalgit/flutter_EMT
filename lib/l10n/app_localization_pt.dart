@@ -40,4 +40,22 @@ class AppLocalizationsPt extends AppLocalizations {
   @override String get updateKm => 'Atualizar {unit}';
   @override String get vehicleNumber => 'Número do Veículo';
   @override String get editVehicle => 'Editar Veículo';
+
+  @override String get selectedParentAccountLocation => 'Conta principal selecionada & Localização';
+  @override String get loadingMasterData => 'Carregando dados principais...';
+  @override String get creatingVehicle => 'Criando veículo...';
+  @override String get trackingMethodTitle => 'Método de Rastreamento';
+  @override String get trackingMethodHours => 'Horas';
+  @override String get trackingMethodDistance => 'Distância';
+  @override String get trackingMethodBoth => 'Ambos';
+  @override String get searchHint => 'Pesquisar...';
+  @override String get noDataAvailable => 'Nenhum dado disponível';
+  @override String get noTireInstalled => 'Sem\nPneu\nInstalado';
+  @override String get axleLabel => 'Eixo';
+  @override String get cancelRequestTitle => 'Cancelar Solicitação';
+  @override String get cancelRequestMessage => 'Tem certeza que deseja cancelar? Os dados não salvos serão perdidos.';
+  @override String get cancelRequestYes => 'Sim';
+  @override String get currentDistance => 'Atual';
+  @override String get enterCurrentDistance => 'Inserir valor atual';
+  @override String get commentsHint => 'Os comentários vão aqui. (Máx. 200 caracteres)';
 }

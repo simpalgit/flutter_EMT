@@ -40,4 +40,22 @@ class AppLocalizationsAr extends AppLocalizations {
   @override String get updateKm => 'تحديث {unit}';
   @override String get vehicleNumber => 'رقم المركبة';
   @override String get editVehicle => 'تعديل المركبة';
+
+  @override String get selectedParentAccountLocation => 'الحساب الرئيسي المحدد والموقع';
+  @override String get loadingMasterData => 'جارٍ تحميل البيانات الرئيسية...';
+  @override String get creatingVehicle => 'جارٍ إنشاء المركبة...';
+  @override String get trackingMethodTitle => 'طريقة التتبع';
+  @override String get trackingMethodHours => 'ساعات';
+  @override String get trackingMethodDistance => 'مسافة';
+  @override String get trackingMethodBoth => 'كلاهما';
+  @override String get searchHint => 'بحث...';
+  @override String get noDataAvailable => 'لا توجد بيانات متاحة';
+  @override String get noTireInstalled => 'لا\nإطار\nمثبت';
+  @override String get axleLabel => 'محور';
+  @override String get cancelRequestTitle => 'إلغاء الطلب';
+  @override String get cancelRequestMessage => 'هل أنت متأكد من الإلغاء؟ ستُفقد البيانات غير المحفوظة.';
+  @override String get cancelRequestYes => 'نعم';
+  @override String get currentDistance => 'الحالي';
+  @override String get enterCurrentDistance => 'أدخل القيمة الحالية';
+  @override String get commentsHint => 'اكتب التعليقات هنا. (حد أقصى 200 حرف)';
 }

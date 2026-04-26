@@ -39,6 +39,8 @@ class PreferencesController extends GetxController {
       'português': 'pt',
       'polski': 'pl',
       'serbian': 'ser',
+      'Arabic': 'ar',
+      'Hindi': 'hi',
     };
     return map[displayName] ?? 'en';
   }
@@ -58,6 +60,8 @@ class PreferencesController extends GetxController {
       'pt': 'português',
       'pl': 'polski',
       'ser': 'serbian',
+      'ar': 'Arabic',
+      'hi': 'Hindi',
     };
     return map[code.toLowerCase()] ?? 'English (US/Canada)';
   }
@@ -79,6 +83,8 @@ class PreferencesController extends GetxController {
       'português'              : Locale('pt'),
       'polski'                 : Locale('pl'),
       'serbian'                : Locale('en'),  // ser file nahi → en
+      'Arabic'                 : Locale('ar'),
+      'Hindi'                  : Locale('hi'),
     };
     return map[displayName] ?? const Locale('en');
   }
