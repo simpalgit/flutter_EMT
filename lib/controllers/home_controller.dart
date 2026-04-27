@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/home_model.dart';
@@ -5,8 +6,6 @@ import '../models/statical_model.dart';
 import '../services/home_service.dart';
 import '../services/master_data_service.dart';
 import '../services/network_sync_servives.dart';
-import '../services/offline_hive_service.dart';
-import '../utils/network_helper.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart'; // ✅ NEW — Hive counts ke liye
 
@@ -59,88 +58,8 @@ class HomeController extends GetxController {
   }
 
   Future<void> _initHome() async {
-    // 1️⃣ Always load offline first (FAST UI)
-    await _loadFromLocal();
-
-    // 2️⃣ Then try API (background)
-    await _safeApiRefresh();
-  }
-
-  Future<void> _loadFromLocal() async {
-    final name         = await SecureStorage.getUserProfileName();
-    final parentName   = await SecureStorage.getParentAccountName();
-    final locationName = await SecureStorage.getLocationName();
-    final role         = await SecureStorage.getUserProfileRole() ?? '';
-    final lastInspe    = await SecureStorage.getLastInspectionDate();
-
-    username.value = name ?? 'User';
-    selectedParentAccountName.value = parentName ?? '';
-    selectedLocationName.value = locationName ?? '';
-
-    // ✅ Hive counts (MOST IMPORTANT)
-    final summary = OfflineHiveService.getSummaryCounts();
-
-    vehicleCount.value = summary['vehicles'] ?? 0;
-    tyreCount.value    = summary['tyres'] ?? 0;
-
-    final unsyncedCount = SyncHiveService.unsyncedCount();
-    final syncedCount   = SyncHiveService.syncedCount();
-
-    homeData.value = HomeModel(
-      username: name ?? 'User',
-      parentAccount: parentName ?? '',
-      location: locationName ?? '',
-      role: role,
-      lastInspection: lastInspe ?? '--',
-      unsyncedInspections: unsyncedCount,
-      syncedInspections: syncedCount,
-      totalTyres: tyreCount.value,
-      vehicles: vehicleCount.value,
-      appVersion: '1.0',
-      imageUrl: '',
-    );
-
-    print("📴 Home loaded from Hive");
-  }
-
-  Future<void> _safeApiRefresh() async {
-    if (!await NetworkHelper.hasInternet()) {
-      print("📴 No internet — skip API");
-      return;
-    }
-
-    try {
-      final results = await Future.wait([
-        HomeService.fetchHomeData(),
-        HomeService.fetchReportDashboardHomeData(),
-      ]);
-
-      final home = results[0] as HomeModel?;
-      final dash = results[1] as DashboardModel?;
-
-      if (home != null) {
-        homeData.value = home;
-      }
-
-      if (dash != null) {
-        vehicleCount.value = dash.vehicleCount ?? 0;
-        tyreCount.value    = dash.totalTiresCount ?? 0;
-
-        // save cache
-        await SecureStorage.saveDashboardCounts(
-          vehicleCount: vehicleCount.value,
-          tyreCount: tyreCount.value,
-        );
-      }
-
-      // ✅ update counts again
-      _updateHomeDataCounts();
-
-      print("🌐 Home refreshed from API");
-
-    } catch (e) {
-      print("❌ API failed, using offline");
-    }
+    await _loadFromSecureStorage();
+    await _backgroundRefresh();
   }
 
   // ─── Secure Storage + Hive counts load karo ──────────────────────────────
@@ -324,19 +243,20 @@ class HomeController extends GetxController {
   }
 
   Future<void> refreshHome() async {
-    if (!await NetworkHelper.hasInternet()) {
-      Get.snackbar("Offline", "No internet connection");
-      return;
-    }
-
     isLoading.value = true;
-
     try {
-      await _safeApiRefresh();
+      await Future.wait([
+        fetchHome(),
+        loadTyreCountByAccount(),
+        loadVehicleCountByAccount(),
+      ]);
+      // ✅ After refresh, Hive counts bhi update karo
+      _updateHomeDataCounts();
     } finally {
       isLoading.value = false;
     }
   }
+
   Future<void> loadTyreCountByAccount() async {
     final dash = await HomeService.fetchReportDashboardHomeData();
     if (dash != null) {
