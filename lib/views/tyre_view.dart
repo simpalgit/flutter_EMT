@@ -352,22 +352,21 @@ class _TyreViewState extends State<TyreView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _row(label, _fmt(tread), subvalue: pct),
-          // if (warn)
-          // Padding(
-          //   padding: const EdgeInsets.only(bottom: 10, top: 2),
-          //   child: Text(
-          //     "$pct% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
-          //     style: const TextStyle(
-          //       color: Colors.red,
-          //       fontSize: 12,
-          //       fontWeight: FontWeight.w500,
-          //     ),
-          //   ),
-          // ),
+          if (warn)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, top: 2),
+              child: Text(
+                "$pct% worn",
+                style: const TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
         ],
       );
     }
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [

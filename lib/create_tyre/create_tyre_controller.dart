@@ -12,7 +12,6 @@ import '../controllers/preferences_controller.dart';
 import '../routes/app_pages.dart';
 import '../services/tyre_service.dart';
 import '../utils/app_dialog.dart';
-import '../controllers/all_tyre_controller.dart';
 
 class CreateTyreController extends GetxController {
   // ================= STEPPER =================
@@ -601,11 +600,6 @@ class CreateTyreController extends GetxController {
         borderRadius: 8,
         duration: const Duration(seconds: 3),
       );
-
-      // ✅ FIX: Clone ke baad AllTyreController refresh karo taaki list update ho
-      if (Get.isRegistered<AllTyreController>()) {
-        await Get.find<AllTyreController>().refresh();
-      }
 
       tireSerialNo.clear();
       brandNo.clear();

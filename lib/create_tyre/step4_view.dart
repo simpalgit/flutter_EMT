@@ -194,15 +194,16 @@ class Step4View extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(right: 25, left: 10),
                         child: const Text(
-                          "INR",
+                          "0",
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: controller,
                         builder: (context, val, _) {
-                          if (val.text.trim().isEmpty)
+                          if (val.text.trim().isEmpty) {
                             return const SizedBox.shrink();
+                          }
                           return IconButton(
                             icon: const Icon(Icons.close),
                             onPressed: () {
@@ -219,7 +220,7 @@ class Step4View extends StatelessWidget {
               : Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
-                    "INR",
+                    "0",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: enabled && !clearIcon ? Colors.black : Colors.grey,
