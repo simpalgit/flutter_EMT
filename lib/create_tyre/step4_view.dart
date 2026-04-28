@@ -1,5 +1,6 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class Step4View extends StatelessWidget {
@@ -163,6 +164,7 @@ class Step4View extends StatelessWidget {
     );
   }
 
+
   Widget _tf({
     String? hintText,
     TextEditingController? controller,
@@ -179,7 +181,9 @@ class Step4View extends StatelessWidget {
         controller: controller,
         initialValue: controller == null ? value?.toString() : null,
         enabled: enabled,
+        // 1. Numeric keyboard dikhane ke liye
         keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         focusNode: focusNode,
         validator: validator,
         onChanged: onChanged,
@@ -188,50 +192,47 @@ class Step4View extends StatelessWidget {
           enabled: enabled,
           suffixIcon: clearIcon && controller != null
               ? IntrinsicWidth(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 25, left: 10),
-                        child: const Text(
-                          "0",
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, val, _) {
-                          if (val.text.trim().isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          return IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              controller.clear();
-                              onChanged?.call('');
-                              focusNode?.requestFocus();
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    "0",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: enabled && !clearIcon ? Colors.black : Colors.grey,
-                    ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 25, left: 10),
+                  child: const Text(
+                    "0", // Aapne INR ki jagah 0 manga tha
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, val, _) {
+                    if (val.text.trim().isEmpty) return const SizedBox.shrink();
+                    return IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        controller.clear();
+                        onChanged?.call('');
+                        focusNode?.requestFocus();
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          )
+              : Padding(
+            padding: const EdgeInsets.only(top: 13), // Alignment thoda adjust kiya
+            child: Text(
+              "0",
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: enabled && !clearIcon ? Colors.black : Colors.grey,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
-
   Widget _dropdownTF({
     required String hintText,
     required TextEditingController controller,

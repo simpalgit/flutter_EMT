@@ -150,7 +150,7 @@ class _SearchInstallViewState extends State<SearchInstallView>
             child: Obx(() {
               if (controller.isLoading.value &&
                   controller.allTyres.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: CircularProgressIndicator(color: Colors.red,));
               }
 
               if (controller.visibleTyres.isEmpty) {

@@ -46,8 +46,8 @@ class _Step3ViewState extends State<Step3View> {
   void _calculate() {
     final original = double.tryParse(c.originalTread.text);
     final removeAt = double.tryParse(c.removeAt.text);
-    final outside = double.tryParse(c.outsideTread.text);
-    final inside = double.tryParse(c.insideTread.text);
+    final outside  = double.tryParse(c.outsideTread.text);
+    final inside   = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
     final denominator = original - removeAt;
@@ -55,8 +55,7 @@ class _Step3ViewState extends State<Step3View> {
 
     setState(() {
       if (outside != null) {
-        outsidePercen = ((1 - (outside - removeAt) / denominator) * 100)
-            .roundToDouble();
+        outsidePercen = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
         outsideWarn = outsidePercen! > 100 || outsidePercen! < 0;
       } else {
         outsidePercen = 0;
@@ -64,8 +63,7 @@ class _Step3ViewState extends State<Step3View> {
       }
 
       if (inside != null) {
-        insidePercent = ((1 - (inside - removeAt) / denominator) * 100)
-            .roundToDouble();
+        insidePercent = ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
         insideWarn = insidePercent! > 100 || insidePercent! < 0;
       } else {
         insidePercent = 0;
@@ -94,11 +92,9 @@ class _Step3ViewState extends State<Step3View> {
       suffixText: suffixText,
       suffixStyle: suffixStyle,
       border: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
-      enabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: borderColor),
-      ),
+      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
       focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+        borderSide: BorderSide(color: Colors.red, width: 2),
       ),
       errorBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.orange),
@@ -111,105 +107,114 @@ class _Step3ViewState extends State<Step3View> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Builder(
-          builder: (_) {
-            final outside = double.tryParse(c.outsideTread.text);
-            final inside  = double.tryParse(c.insideTread.text);
-            String depthText = "Tread Depth(/32)";
-            if (outside != null && inside != null) {
-              final avg = (outside + inside) / 2;
-              final avgStr = avg == avg.truncateToDouble()
-                  ? avg.toInt().toString()
-                  : avg.toStringAsFixed(1);
-              depthText = "Tread Depth: $avgStr/32";
-            }
-            return Text(
-              depthText,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            );
-          },
-        ),
-        const SizedBox(height: 11),
+    return Obx(() {
+      // ✅ Dynamic unit — Imperial = /32, Metric = mm
+      final unit = c. measurementUnit.value;
 
-        // ── Original Tread
-        _label("Original Tread", required: true),
-        _tf(
-          hint: "Enter Original Tread",
-          controller: c.originalTread,
-          validator: _required,
-          onChanged: (_) => _calculate(),
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
 
-        // ── Remove At
-        _label("Remove At", required: true),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: TextFormField(
-            controller: c.removeAt,
-            focusNode: _removeAtFocusNode,
-            keyboardType: TextInputType.number,
+          // ✅ Heading with dynamic unit + average
+          Builder(
+            builder: (_) {
+              final outside = double.tryParse(c.outsideTread.text);
+              final inside  = double.tryParse(c.insideTread.text);
+              String depthText = "Tread Depth($unit)";
+              if (outside != null && inside != null) {
+                final avg = (outside + inside) / 2;
+                final avgStr = avg == avg.truncateToDouble()
+
+                    ? avg.toInt().toString()
+                    : avg.toStringAsFixed(1);
+                depthText = "Tread Depth: $avgStr $unit";
+              }
+              return Text(
+                depthText,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              );
+            },
+          ),
+          const SizedBox(height: 11),
+
+          // ✅ Original Tread
+          _label("Original Tread ($unit)", required: true),
+          _tf(
+            hint: "Enter Original Tread",
+            controller: c.originalTread,
             validator: _required,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            inputFormatters: [_decimalOnlyFormatter()],
             onChanged: (_) => _calculate(),
-            decoration: _inputDecoration(
-              hint: "Remove At",
-              suffixIcon: _removeAtText.isNotEmpty
-                  ? IconButton(
-                icon: const Icon(Icons.close, color: Colors.black),
-                onPressed: () {
-                  c.removeAt.clear();
-                  _removeAtFocusNode.requestFocus();
-                  _calculate();
-                },
-              )
-                  : null,
+          ),
+
+          // ✅ Remove At
+          _label("Remove At ($unit)", required: true),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: TextFormField(
+              controller: c.removeAt,
+              focusNode: _removeAtFocusNode,
+              keyboardType: TextInputType.number,
+              validator: _required,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              inputFormatters: [_decimalOnlyFormatter()],
+              onChanged: (_) => _calculate(),
+              decoration: _inputDecoration(
+                hint: "Remove At",
+                suffixIcon: _removeAtText.isNotEmpty
+                    ? IconButton(
+                  icon: const Icon(Icons.close, color: Colors.black),
+                  onPressed: () {
+                    c.removeAt.clear();
+                    _removeAtFocusNode.requestFocus();
+                    _calculate();
+                  },
+                )
+                    : null,
+              ),
             ),
           ),
-        ),
 
-        // ── Purchase Tread
-        _label("Purchase Tread"),
-        _tf(
-          hint: "Enter Purchase Tread",
-          controller: c.purchasedTread,
-          onChanged: (_) => _calculate(),
-        ),
+          // ✅ Purchase Tread
+          _label("Purchase Tread ($unit)"),
+          _tf(
+            hint: "Enter Purchase Tread",
+            controller: c.purchasedTread,
+            onChanged: (_) => _calculate(),
+          ),
 
-        // ── Outside (a)
-        _label("Outside(a)", required: true),
-        _suffixTF(
-          controller: c.outsideTread,
-          percent: outsidePercen ?? 0,
-          warn: outsideWarn,
-          validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0),
-          onChanged: (_) => _calculate(),
-        ),
-        // ── Inside (c)
-        _label("Inside(c)", required: true),
-        _suffixTF(
-          controller: c.insideTread,
-          percent: insidePercent ?? 0,
-          warn: insideWarn,
-          validator: (v) => _requiredWithWorn(v, insidePercent ?? 0),
-          onChanged: (_) => _calculate(),
-        ),
+          // ✅ Outside (a)
+          _label("Outside ($unit) (a)", required: true),
+          _suffixTF(
+            controller: c.outsideTread,
+            percent: outsidePercen ?? 0,
+            warn: outsideWarn,
+            validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0),
+            onChanged: (_) => _calculate(),
+          ),
 
-        const SizedBox(height: 24),
+          // ✅ Inside (c)
+          _label("Inside ($unit) (c)", required: true),
+          _suffixTF(
+            controller: c.insideTread,
+            percent: insidePercent ?? 0,
+            warn: insideWarn,
+            validator: (v) => _requiredWithWorn(v, insidePercent ?? 0),
+            onChanged: (_) => _calculate(),
+          ),
 
-        _primaryBtn("Next", () {
-          final valid = c.formKey.currentState?.validate() ?? false;
-          if (valid) c.nextStep();
-        }),
-        const SizedBox(height: 12),
-        _outlineBtn("Previous", c.previousStep),
-        const SizedBox(height: 12),
-        _outlineBtn("Cancel", c.cancelDialog),
-      ],
-    );
+          const SizedBox(height: 24),
+
+          _primaryBtn("Next", () {
+            final valid = c.formKey.currentState?.validate() ?? false;
+            if (valid) c.nextStep();
+          }),
+          const SizedBox(height: 12),
+          _outlineBtn("Previous", c.previousStep),
+          const SizedBox(height: 12),
+          _outlineBtn("Cancel", c.cancelDialog),
+        ],
+      );
+    });
   }
 
   Widget _tf({
@@ -231,8 +236,6 @@ class _Step3ViewState extends State<Step3View> {
       ),
     );
   }
-
-
 
   Widget _suffixTF({
     required TextEditingController controller,
@@ -265,7 +268,6 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ),
 
-          // 1️⃣ % worn warning — empty ho ya out of range
           if (warn || isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -286,7 +288,6 @@ class _Step3ViewState extends State<Step3View> {
               padding: EdgeInsets.only(top: 4),
               child: Text(
                 "⚠️ Enter valid details.",
-
                 style: TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -297,7 +298,9 @@ class _Step3ViewState extends State<Step3View> {
         ],
       ),
     );
-  }  TextInputFormatter _decimalOnlyFormatter() {
+  }
+
+  TextInputFormatter _decimalOnlyFormatter() {
     return TextInputFormatter.withFunction((oldValue, newValue) {
       final text = newValue.text;
       if (text.contains(',')) return oldValue;
@@ -340,10 +343,7 @@ class _Step3ViewState extends State<Step3View> {
           child: Center(
             child: Text(
               text,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -365,10 +365,7 @@ class _Step3ViewState extends State<Step3View> {
           child: Center(
             child: Text(
               text,
-              style: const TextStyle(
-                color: Colors.red,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
             ),
           ),
         ),

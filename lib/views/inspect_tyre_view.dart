@@ -215,21 +215,19 @@ class InspectTyreView extends StatelessWidget {
                     ),
                   ],
                 )),
-                const SizedBox(height: 16),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 12),
                 // ─── AIR PRESSURE ──────────────────────────────────────────
                 Obx(() => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+
                   children: [
                     Text(
-                      "Air Pressure (${controller.isHotPressure.value ? 'Hot 🔥' : 'Cold ❄️'}) ${controller.pressureUnit.value}:",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: controller.isHotPressure.value ? Colors.red : Colors.black,
+                      "Air Pressure:",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w400,
+                        color: Colors.black,
                       ),
-                    ),
-                    const SizedBox(height: 6),
+                    ),                    const SizedBox(height: 6),
                     Row(
                       children: [
                         _redBtn("-", controller.decAir),
@@ -243,7 +241,6 @@ class InspectTyreView extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                // ✅ Pehle value (TextField)
                                 IntrinsicWidth(
                                   child: TextField(
                                     controller: controller.airPressureController,
