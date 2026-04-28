@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../controllers/all_tyre_controller.dart';
 import '../color/app_color.dart';
 import '../controllers/preferences_controller.dart';
+import '../utils/app_utils.dart';
 import 'create_vehicle_view.dart';
 
 class AllTyresView extends StatelessWidget {
@@ -192,7 +193,7 @@ class AllTyresView extends StatelessWidget {
                                   //   size: 34,
                                   // ),
                                   Text(
-                                    "${formatNum(tyre.currentTreadDepth)}${_preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm"}",
+                                    "${formatNum(tyre.currentTreadDepth)}/${_preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm"}",
 
                                     //${formatNum(tyre.percentageWorn)}",
                                     style: TextStyle(
@@ -299,8 +300,4 @@ class AllTyresView extends StatelessWidget {
     );
   }
 
-  String formatNum(num? value) {
-    if (value == null) return "0";
-    return value % 1 == 0 ? value.toInt().toString() : value.toString();
-  }
 }

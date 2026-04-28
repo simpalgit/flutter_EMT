@@ -119,15 +119,14 @@ class InspectTyreView extends StatelessWidget {
 
                 _counter32(
                   title: "Outside Tread Depth:",
-                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value}",
-                  onMinus: controller.decOutside,
+                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",                  onMinus: controller.decOutside,
                   onPlus:  controller.incOutside,
                 ),
                 const SizedBox(height: 16),
 
                 _counter32(
                   title: "Inside Tread Depth:",
-                  value: "${_clean(m.insideTread)} ${controller.measurementUnit.value}",
+                  value: "${_clean(m.insideTread)}  ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
                   onMinus: controller.decInside,
                   onPlus:  controller.incInside,
                 ),
@@ -244,13 +243,7 @@ class InspectTyreView extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Text(
-                                  "${controller.pressureUnit.value} ",
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
+                                // ✅ Pehle value (TextField)
                                 IntrinsicWidth(
                                   child: TextField(
                                     controller: controller.airPressureController,
@@ -268,14 +261,21 @@ class InspectTyreView extends StatelessWidget {
                                     onChanged: controller.onAirPressureChanged,
                                   ),
                                 ),
+                                // ✅ Baad mein unit
+                                Text(
+                                  " ${controller.pressureUnit.value}",
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ),
                         _redBtn("+", controller.incAir),
                       ],
-                    ),
-                  ],
+                    ),                  ],
                 )),                const SizedBox(height: 16),
 
                 searchDropdownDialog(

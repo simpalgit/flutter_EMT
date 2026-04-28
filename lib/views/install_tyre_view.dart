@@ -99,21 +99,20 @@ class InstallTyreView extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // 🔹 Outside Tread Depth — ✅ _clean() use kiya
+                // Outside Tread Depth
                 _counter32(
                   title: "Outside Tread Depth",
-                  value: "${_clean(m.outsideTread)} /32nds",
+                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
                   onMinus: controller.decOutside,
                   onPlus: controller.incOutside,
                 ),
 
                 const SizedBox(height: 16),
 
-
-
-                // 🔹 Inside Tread Depth — ✅ _clean() use kiya
+// Inside Tread Depth
                 _counter32(
                   title: "Inside Tread Depth",
-                  value: "${_clean(m.insideTread)} /32nds",
+                  value: "${_clean(m.insideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
                   onMinus: controller.decInside,
                   onPlus: controller.incInside,
                 ),
@@ -524,7 +523,6 @@ class InstallTyreView extends StatelessWidget {
       ],
     );
   }
-
   Widget _redBtn(String t, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,

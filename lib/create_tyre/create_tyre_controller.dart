@@ -8,9 +8,11 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../controllers/preferences_controller.dart';
 import '../routes/app_pages.dart';
 import '../services/tyre_service.dart';
 import '../utils/app_dialog.dart';
+import '../controllers/all_tyre_controller.dart';
 
 class CreateTyreController extends GetxController {
   // ================= STEPPER =================
@@ -21,6 +23,10 @@ class CreateTyreController extends GetxController {
   RxString tireSerialNoError = ''.obs;
 
   final Map<String, int> manufacturerMap = {};
+  RxString get measurementUnit {
+    final pref = Get.find<PreferencesController>();
+    return (pref.selectedMeasurement.value == "Imperial" ? "/32" : "mm").obs;
+  }
 
   final statusIdList = <int>[].obs;
   final manufacturerIdList = <int>[].obs;
@@ -141,8 +147,8 @@ class CreateTyreController extends GetxController {
   void checkStarEnable() {
     isStarEnabled.value =
         manufacturerId.text.trim().isNotEmpty &&
-        sizeId.text.trim().isNotEmpty &&
-        selectedSizeId.value > 0;
+            sizeId.text.trim().isNotEmpty &&
+            selectedSizeId.value > 0;
     update();
   }
 
@@ -179,7 +185,7 @@ class CreateTyreController extends GetxController {
 
     final now = DateTime.now();
     registeredDate.text =
-        "${now.day.toString().padLeft(2, '0')}/"
+    "${now.day.toString().padLeft(2, '0')}/"
         "${now.month.toString().padLeft(2, '0')}/"
         "${now.year}";
     registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
@@ -217,7 +223,7 @@ class CreateTyreController extends GetxController {
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
       registeredDate.text =
-          "${now.day.toString().padLeft(2, '0')}/"
+      "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
       registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
@@ -379,7 +385,7 @@ class CreateTyreController extends GetxController {
       }
 
       Get.offAll(
-        () => HomeView(),
+            () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
@@ -398,7 +404,7 @@ class CreateTyreController extends GetxController {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
       message:
-          'Are you sure you want to cancel? You will \n lose unsaved data.',
+      'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -595,6 +601,11 @@ class CreateTyreController extends GetxController {
         borderRadius: 8,
         duration: const Duration(seconds: 3),
       );
+
+      // ✅ FIX: Clone ke baad AllTyreController refresh karo taaki list update ho
+      if (Get.isRegistered<AllTyreController>()) {
+        await Get.find<AllTyreController>().refresh();
+      }
 
       tireSerialNo.clear();
       brandNo.clear();

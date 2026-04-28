@@ -82,8 +82,11 @@ class AllTyreController extends GetxController
   /// Ek tyre installed hai ya nahi — yeh check karta hai
   bool _isInstalled(TyreModel t) {
     final hasVehicle = (t.vehicleId != null && t.vehicleId! > 0);
-    final hasPosition =
-    (t.wheelPosition != null && t.wheelPosition!.trim().isNotEmpty);
+
+    // "N/A", "n/a", empty string — yeh sab "not installed" maano
+    final pos = t.wheelPosition?.trim() ?? '';
+    final hasPosition = pos.isNotEmpty && pos.toLowerCase() != 'n/a';
+
     return hasVehicle || hasPosition;
   }
 

@@ -7,6 +7,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../controllers/preferences_controller.dart';
 import '../utils/app_dialog.dart';
 
 class EditTyreController extends GetxController {
@@ -17,6 +18,10 @@ class EditTyreController extends GetxController {
 
   var tireStatusName = "".obs;
   RxString selectedTrackingMethod = "Hours".obs;
+  RxString get measurementUnit {
+    final pref = Get.find<PreferencesController>();
+    return (pref.selectedMeasurement.value == "Imperial" ? "/32" : "mm").obs;
+  }
 
   RxList<String> statusList = <String>[].obs;
   RxList<int> statusIdList = <int>[].obs;
@@ -159,12 +164,18 @@ class EditTyreController extends GetxController {
       "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
     }
 
-    model.dispositionId = 8;
-    dispositionText.value = "Inventory";
-    model.mountStatus = "Not Mounted";
-    model.isMountToRim = false;
-    model.numberOfRetreads = 0;
-    numberOfRetreadsVal.value = 0;
+    // ✅ FIX: dispositionId aur mountStatus API se aana chahiye
+    // Sirf tab default set karo jab loadTyreDetails ne set nahi kiya
+    if (model.dispositionId == null || model.dispositionId == 0) {
+      model.dispositionId = 8;
+      dispositionText.value = "Inventory";
+    }
+    if (model.mountStatus == null || model.mountStatus!.isEmpty) {
+      model.mountStatus = "Not Mounted";
+    }
+    model.isMountToRim = model.isMountToRim ?? false;
+    model.numberOfRetreads = model.numberOfRetreads ?? 0;
+    numberOfRetreadsVal.value = model.numberOfRetreads ?? 0;
     update();
   }
 
@@ -414,6 +425,15 @@ class EditTyreController extends GetxController {
 
       model.vehicleId = tyre.vehicleId;
       model.vehicleNumber = tyre.vehicleNumber;
+
+      // ✅ FIX: API se aane wale fields preserve karo
+      model.dispositionId = tyre.dispositionId ?? 8;
+      model.mountStatus = tyre.mountStatus ?? 'Not Mounted';
+      model.wheelPosition = tyre.wheelPosition;
+      model.isMountToRim = tyre.isMountToRim ?? false;
+      model.numberOfRetreads = tyre.numberOfRetreads ?? 0;
+      model.mountedRimId = tyre.mountedRimId ?? 0;
+      model.mountedRimSerialNo = tyre.mountedRimSerialNo;
 
       selectedManufacturerId.value = tyre.manufacturerId ?? 0;
       selectedSizeId.value = tyre.sizeId ?? 0;

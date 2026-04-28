@@ -187,7 +187,7 @@ class _SearchInstallViewState extends State<SearchInstallView>
                       ),
                       child: ListTile(
                         title: Text(
-                          tyre.tireSerialNo ?? "-",
+                          "${tyre.tireSerialNo ?? "-"}/${tyre.brandNo}",
                           style: const TextStyle(
                             color: AppColors.buttonDanger,
                             fontWeight: FontWeight.bold,
@@ -197,13 +197,14 @@ class _SearchInstallViewState extends State<SearchInstallView>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Size: ${tyre.sizeName ?? '-'}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            Text(
                               'Status: ${tyre.tireStatusName ?? '-'}',
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
+                            Text(
+                              'Size: ${tyre.sizeName ?? '-'}',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+
                             Text(
                               // ✅ 0 bhi show karo agar tread set hai
                               'Tread Depth: ${clean(tyre.currentTreadDepth)}',
