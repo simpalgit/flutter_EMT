@@ -160,6 +160,7 @@ class InspectTyreView extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // ─── AIR PRESSURE TYPE TOGGLE ──────────────────────────────
+                // ─── AIR PRESSURE TYPE TOGGLE ──────────────────────────────
                 const Text("Air Pressure Type:"),
                 const SizedBox(height: 8),
                 Obx(() => Row(
@@ -175,7 +176,7 @@ class InspectTyreView extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: controller.isHotPressure.call,
+                      onTap: () => controller.toggleHotCold(), // ✅ FIXED
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         width: 52,
@@ -216,14 +217,19 @@ class InspectTyreView extends StatelessWidget {
                   ],
                 )),
                 const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
                 // ─── AIR PRESSURE ──────────────────────────────────────────
-                Column(
+                Obx(() => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Obx(() => Text(
-                      "Air Pressure (${controller.isHotPressure.value ? 'Hot' : 'Cold'}) ${controller.pressureUnit.value}:",
-                    )),
+                    Text(
+                      "Air Pressure (${controller.isHotPressure.value ? 'Hot 🔥' : 'Cold ❄️'}) ${controller.pressureUnit.value}:",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: controller.isHotPressure.value ? Colors.red : Colors.black,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -234,11 +240,10 @@ class InspectTyreView extends StatelessWidget {
                             decoration: BoxDecoration(
                               border: Border.all(color: Colors.grey.shade300),
                             ),
-                            child: Obx(() => Row(
-                              mainAxisAlignment: MainAxisAlignment.center, // ✅ center
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                // ✅ Unit text (BAR / PSI)
                                 Text(
                                   "${controller.pressureUnit.value} ",
                                   style: const TextStyle(
@@ -246,19 +251,15 @@ class InspectTyreView extends StatelessWidget {
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                // ✅ Editable number
                                 IntrinsicWidth(
                                   child: TextField(
-                                    controller: controller.airPressureController, // ✅ fixed
-                                    keyboardType: const TextInputType.numberWithOptions(
-                                        decimal: true),
+                                    controller: controller.airPressureController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                     inputFormatters: [
-                                      FilteringTextInputFormatter.allow(
-                                          RegExp(r'^\d*\.?\d*')),
+                                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                                     ],
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        fontSize: 15, fontWeight: FontWeight.w500),
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
                                       contentPadding: EdgeInsets.zero,
@@ -268,14 +269,14 @@ class InspectTyreView extends StatelessWidget {
                                   ),
                                 ),
                               ],
-                            )),
+                            ),
                           ),
                         ),
                         _redBtn("+", controller.incAir),
                       ],
                     ),
                   ],
-                ),                const SizedBox(height: 16),
+                )),                const SizedBox(height: 16),
 
                 searchDropdownDialog(
                   hintText: "Wear Condition",

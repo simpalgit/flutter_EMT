@@ -66,15 +66,22 @@ class VehicleInspeController extends GetxController {
           mileageType.value == 'Both';
 
   @override
+  @override
   void onInit() {
     super.onInit();
     final argVehicleId = Get.arguments;
+
+    // ✅ YEH ADD KARO — null/0 check
+    if (argVehicleId == null || argVehicleId.toString() == '0') {
+      print("❌ vehicleId missing in arguments");
+      return;
+    }
+
     vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
     _loadSavedImages();
   }
-
   // =========================================================
   // SharedPreferences — images
   // =========================================================

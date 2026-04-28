@@ -202,6 +202,37 @@ class TyreViewController extends GetxController
       return dateStr;
     }
   }
+  // TyreViewController ke andar ye method update ya add karein:
+
+  String getMultiTireSizeNames(dynamic idOrIds, {String? fallbackName}) {
+    if (masterData.value == null) return fallbackName ?? "-";
+
+    List<int> ids = [];
+
+    // Check agar data multiple IDs (List) hai ya single int
+    if (idOrIds is List<int>) {
+      ids = idOrIds;
+    } else if (idOrIds is int && idOrIds != 0) {
+      ids = [idOrIds];
+    } else if (idOrIds is String && idOrIds.isNotEmpty) {
+      // Agar API se "1,2,3" string format mein aa raha ho
+      ids = idOrIds.split(',').map((e) => int.tryParse(e.trim()) ?? 0).where((id) => id != 0).toList();
+    }
+
+    if (ids.isEmpty) return fallbackName ?? "-";
+
+    List<String> names = [];
+    for (var id in ids) {
+      try {
+        final t = masterData.value!.tireSizes.firstWhere((e) => e.tireSizeId == id);
+        names.add(t.tireSizeName);
+      } catch (_) {
+        // Agar master data me na mile toh fallback use karein
+      }
+    }
+
+    return names.isNotEmpty ? names.join(", ") : (fallbackName ?? "-");
+  }
 
   @override
   void onClose() {

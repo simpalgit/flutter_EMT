@@ -813,6 +813,7 @@ class _Step1ViewState extends State<Step1View> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Header Section
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -845,12 +846,28 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
               ),
+
+              // Calendar Section
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F),
+                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    onPrimary: Colors.white,
+                  ),
+                  // ✅ Modern logic to remove current date highlight
+                  datePickerTheme: DatePickerThemeData(
+                    todayBorder: BorderSide.none, // Today ka border hatane ke liye
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return const Color(0xFFD32F2F); // Agar today select ho tabhi color aaye
+                      }
+                      return Colors.transparent; // Default me transparent
+                    }),
+                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                      return Colors.white; // Text hamesha white rahega
+                    }),
                   ),
                   dividerColor: Colors.transparent,
                 ),
@@ -864,6 +881,8 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
               ),
+
+              // Action Buttons
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -914,7 +933,6 @@ class _Step1ViewState extends State<Step1View> {
       ),
     );
   }
-
   String _getDayName(int day) =>
       ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
   String _getMonthName(int month) => [

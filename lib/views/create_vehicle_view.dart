@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../controllers/preferences_controller.dart';
+import '../utils/app_loader.dart';
 
 class CreateVehicleView extends StatefulWidget {
   const CreateVehicleView({super.key});
@@ -66,6 +67,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Theme(
@@ -96,53 +98,20 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
           ),
         ),
         body: Obx(() {
-          if (vc.isLoadingMasterData.value) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text(AppLocalizations.of(context)!.loadingMasterData,
-                      style: const TextStyle(fontSize: 14, color: Colors.grey)),
-                ],
-              ),
-            );
-          }
-
           return Stack(
             children: [
+              // ✅ Form hamesha render hoga peeche
               _buildForm(context),
-              if (vc.isSubmitting.value)
-                Container(
-                  color: Colors.black.withOpacity(0.4),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 32, vertical: 24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(color: Colors.red),
-                          const SizedBox(height: 16),
-                          Text(AppLocalizations.of(context)!.creatingVehicle,
-                              style: const TextStyle(fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+
+              // ✅ Loader overlay — masterData ya submit dono pe
+              if (vc.isLoadingMasterData.value || vc.isSubmitting.value)
+                AppLoader1(isLoading: true),
             ],
           );
         }),
       ),
     );
   }
-
   Widget _buildForm(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return SingleChildScrollView(
@@ -602,54 +571,61 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
           ),
           child: Row(
             children: [
-              // Minus Button
+              // ── Minus Button ──
               Expanded(
                 flex: 1,
                 child: InkWell(
                   onTap: () => vc.decrementPressure(index),
                   child: Container(
-                    color: AppColors.buttonDanger, // Red color
+                    color: AppColors.buttonDanger,
                     alignment: Alignment.center,
                     child: const Icon(Icons.remove, color: Colors.white, size: 30),
                   ),
                 ),
               ),
-              // Value Display
-// Expand ki jagah fixed width do
+
+              // ── Value + Unit ──
               Expanded(
                 flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Obx(() => TextField(
-                    controller: ctrl,
-                    textAlign: TextAlign.center,
-                    keyboardType: TextInputType.number,
-                    cursorColor: Colors.red,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      isDense: true,
-                      hintText: '0',
-                      prefix: Text(
-                        '${vc.pressureUnit.value}: ',
+                child: Obx(() => Row(
+                  mainAxisAlignment: MainAxisAlignment.center, // ✅ Center
+                  children: [
+                    IntrinsicWidth(
+                      child: TextField(
+                        controller: ctrl,
+                        textAlign: TextAlign.center,
+                        keyboardType: TextInputType.number,
+                        cursorColor: Colors.red,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                          hintText: '0',
+                        ),
+                        onChanged: (v) {
+                          final val = int.tryParse(v) ?? 0;
+                          vc.setPressure(index, val);
+                        },
                       ),
                     ),
-                    onChanged: (v) {
-                      final val = int.tryParse(v) ?? 0;
-                      vc.setPressure(index, val);
-                    },
-                  )),
-                ),
-              ),              // Plus Button
+                    // ✅ Unit value ke baad
+                    Text(
+                      ' ${vc.pressureUnit.value}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                )),
+              ),
+
+              // ── Plus Button ──
               Expanded(
                 flex: 1,
                 child: InkWell(
@@ -666,8 +642,7 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
         ),
       ],
     );
-  }
-  Widget _pressureBtn(
+  }  Widget _pressureBtn(
       BuildContext context, IconData icon, VoidCallback onTap) {
     return Container(
       width: MediaQuery.of(context).size.width * 0.3,

@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/preferences_controller.dart';
+import 'package:emtrack/utils/app_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,66 +23,70 @@ class PreferencesView extends GetView<PreferencesController> {
         ),
       ),
       body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(
-            child: CircularProgressIndicator(color: Colors.red),
-          );
-        }
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 8),
-              _buildSectionLabel("Language"),
-              const SizedBox(height: 6),
-              _selector(
-                title: "Language",
-                value: controller.selectedLanguage,
-                items: controller.languages,
-                onSelect: controller.updateLanguage,
-              ),
-              const SizedBox(height: 16),
-              _buildSectionLabel("Measurement System"),
-              const SizedBox(height: 6),
-              _selector(
-                title: "Measurement System",
-                value: controller.selectedMeasurement,
-                items: controller.measurementSystems,
-                onSelect: controller.updateMeasurement,
-              ),
-              const SizedBox(height: 16),
-              _buildSectionLabel("Pressure Unit"),
-              const SizedBox(height: 6),
-              _selector(
-                title: "Pressure Unit",
-                value: controller.selectedPressure,
-                items: controller.pressureUnits,
-                onSelect: controller.updatePressure,
-              ),
-              const SizedBox(height: 32),
-              Row(
+        return Stack(
+          children: [
+            // ✅ Content hamesha peeche
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _secondaryButton(
-                      text: "Cancel",
-                      onTap: controller.cancelPreferences,
-                    ),
+                  const SizedBox(height: 8),
+                  _buildSectionLabel("Language"),
+                  const SizedBox(height: 6),
+                  _selector(
+                    title: "Language",
+                    value: controller.selectedLanguage,
+                    items: controller.languages,
+                    onSelect: controller.updateLanguage,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _primaryButton(
-                      text: "Update",
-                      onTap: controller.updatePre,
-                    ),
+                  const SizedBox(height: 16),
+                  _buildSectionLabel("Measurement System"),
+                  const SizedBox(height: 6),
+                  _selector(
+                    title: "Measurement System",
+                    value: controller.selectedMeasurement,
+                    items: controller.measurementSystems,
+                    onSelect: controller.updateMeasurement,
                   ),
+                  const SizedBox(height: 16),
+                  _buildSectionLabel("Pressure Unit"),
+                  const SizedBox(height: 6),
+                  _selector(
+                    title: "Pressure Unit",
+                    value: controller.selectedPressure,
+                    items: controller.pressureUnits,
+                    onSelect: controller.updatePressure,
+                  ),
+                  const SizedBox(height: 32),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _secondaryButton(
+                          text: "Cancel",
+                          onTap: controller.cancelPreferences,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _primaryButton(
+                          text: "Update",
+                          onTap: controller.updatePre,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                 ],
-              ),              const SizedBox(height: 24),
-            ],
-          ),
+              ),
+            ),
+
+            // ✅ Loader upar overlay
+            if (controller.isLoading.value)
+              AppLoader1(isLoading: true)
+          ],
         );
-      }),
-    );
+      }),    );
   }
 
   Widget _buildSectionLabel(String label) {
@@ -157,7 +162,12 @@ class PreferencesView extends GetView<PreferencesController> {
 
     Get.dialog(
       AlertDialog(
-        // ... same code ...
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        contentPadding: const EdgeInsets.only(top: 12),
         content: SizedBox(
           height: 260,
           width: Get.width * 0.8,
@@ -167,34 +177,50 @@ class PreferencesView extends GetView<PreferencesController> {
               itemBuilder: (_, i) {
                 final e = items[i];
                 final isSelected = tempValue.value == e;
-                return ListTile(
-                  dense: true,
-                  tileColor: isSelected
-                      ? Colors.red.withOpacity(0.08)
-                      : null,
-                  title: Text(
-                    e,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: isSelected ? Colors.red : Colors.black87,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
+                return InkWell(
+                  onTap: () {
+                    tempValue.value = e;
+                    onSelect(e);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Colors.red.withOpacity(0.08)
+                          : Colors.transparent,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          e,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: isSelected ? Colors.red : Colors.black87,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                        ),
+                        // ✅ Right side tick — only selected pe
+                        if (isSelected)
+                          const Icon(
+                            Icons.check,
+                            color: Colors.red,
+                            size: 20,
+                          ),
+                      ],
                     ),
                   ),
-                  trailing: isSelected
-                      ? const Icon(Icons.check_circle,
-                      color: Colors.red, size: 20)
-                      : null,
-                  onTap: () {
-                    tempValue.value = e;       // ✅ pehle highlight update
-                    onSelect(e);               // ✅ phir controller update
-                  },
                 );
               },
             ),
           ),
         ),
+        actionsPadding: EdgeInsets.zero,
         actions: [
           const Divider(height: 1, thickness: 1),
           Row(
@@ -203,33 +229,39 @@ class PreferencesView extends GetView<PreferencesController> {
                 child: TextButton(
                   onPressed: () => Get.back(),
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.grey.shade700,
+                    foregroundColor: Colors.red,
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.only(
-                          bottomLeft: Radius.circular(12)),
+                        bottomLeft: Radius.circular(12),
+                      ),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: const Text("Cancel",
-                      style: TextStyle(fontSize: 15)),
+                  child: const Text(
+                    "Cancel",
+                    style: TextStyle(fontSize: 15),
+                  ),
                 ),
               ),
               Container(width: 1, height: 48, color: Colors.grey.shade300),
               Expanded(
                 child: TextButton(
-                  onPressed: () => Get.back(),  // ✅ OK pe sirf close
+                  onPressed: () => Get.back(),
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.red,
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.only(
-                          bottomRight: Radius.circular(12)),
+                        bottomRight: Radius.circular(12),
+                      ),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text(
                     "OK",
                     style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.bold),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -275,7 +307,7 @@ class PreferencesView extends GetView<PreferencesController> {
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          side: BorderSide(color: AppColors.primary, width: 1.5),
+          side: BorderSide(color: AppColors.primary, width: 0.8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           ),
@@ -283,7 +315,7 @@ class PreferencesView extends GetView<PreferencesController> {
         child: Text(
           text,
           style: TextStyle(
-            color: AppColors.primary,
+            color: AppColors.secondary,
             fontSize: 16,
             fontWeight: FontWeight.w500,
           ),

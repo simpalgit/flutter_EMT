@@ -166,10 +166,23 @@ class UpdateHoursController extends GetxController {
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F),
-                    secondary: Color(0xFFD32F2F),
+                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    onPrimary: Colors.white,
                   ),
-                  dialogBackgroundColor: const Color(0xFF1E1E1E),
+                  // ✅ Modern logic to remove current date highlight
+                  datePickerTheme: DatePickerThemeData(
+                    todayBorder: BorderSide.none, // Today ka border hatane ke liye
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return const Color(0xFFD32F2F); // Agar today select ho tabhi color aaye
+                      }
+                      return Colors.transparent; // Default me transparent
+                    }),
+                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                      return Colors.white; // Text hamesha white rahega
+                    }),
+                  ),
+                  dividerColor: Colors.transparent,
                 ),
                 child: SizedBox(
                   height: 320,

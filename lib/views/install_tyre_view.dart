@@ -459,17 +459,9 @@ class InstallTyreView extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
                 child: Obx(() => Row(
-                  mainAxisAlignment: MainAxisAlignment.center, // ✅ center
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // ✅ Unit text (BAR / PSI)
-                    Text(
-                      "${controller.pressureUnit.value} ",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    // ✅ Editable value (0, 45, etc)
+                    // ✅ Pehle value, phir unit
                     IntrinsicWidth(
                       child: TextField(
                         controller: textCtrl,
@@ -487,9 +479,16 @@ class InstallTyreView extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // ✅ Unit baad mein
+                    Text(
+                      ' ${controller.pressureUnit.value}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                   ],
-                )),
-              ),
+                )),              ),
             ),
             _redBtn("+", plus),
           ],

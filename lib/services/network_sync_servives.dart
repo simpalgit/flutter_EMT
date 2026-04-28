@@ -201,9 +201,9 @@ class SyncResult {
   int  get totalProcessed => successCount + failCount;
 
   String get message {
-    if (alreadyRunning)  return 'Sync pehle se chal raha hai...';
+    if (alreadyRunning)  return 'Synced';
     if (errorMessage != null) return errorMessage!;
-    if (totalProcessed == 0)  return 'Koi pending data nahi hai.';
+    if (totalProcessed == 0)  return 'Haven not pending data';
     if (isSuccess)            return '$successCount items successfully synced ✅';
     if (hasPartialSuccess)    return '$successCount synced, $failCount failed ⚠️';
     return '$failCount items sync nahi hue ❌';

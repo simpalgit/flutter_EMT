@@ -389,7 +389,7 @@ class UpdateVehicleView extends StatelessWidget {
                   const SizedBox(height: 20),
                   Obx(() {
                     if (vc.tiresLoading.value) {
-                      return const Center(child: CircularProgressIndicator());
+                      return const Center(child: CircularProgressIndicator(color: Colors.red,));
                     }
                     return VehicleDiagram(
                       tires: vc.installedTires,
@@ -513,9 +513,9 @@ class UpdateVehicleView extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         isDense: true,
                         hintText: '0',
-                        prefix: Text(
-                          '${vc.pressureUnit.value} ',
-                          style: TextStyle(
+                        suffix: Text(
+                          ' ${vc.pressureUnit.value}',
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),

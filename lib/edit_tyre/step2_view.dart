@@ -25,7 +25,7 @@ class _Step2ViewState extends State<Step2View> {
         borderSide: BorderSide(color: Colors.grey),
       ),
       focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+        borderSide: BorderSide(color: Colors.red, width: 2),
       ),
       errorBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.orange),
@@ -53,19 +53,23 @@ class _Step2ViewState extends State<Step2View> {
             Text("*", style: TextStyle(color: Colors.red)),
           ],
         ),
+        // ✅ FIX: listGetter use karo taaki fresh list mile
         _searchDropdownDialog(
           hintText: "Manufacturer",
           controller: c.manufacturerId,
-          list: c.manufacturerList,
+          listGetter: () => c.manufacturerList.toList(),
           context: context,
           selectedId: c.selectedManufacturerId,
-          idList: c.manufacturerIdList.toList(),
+          idListGetter: () => c.manufacturerIdList.toList(),
           onChanged: (id, name) {
+            // ✅ FIX: manufacturer change hone par type list bhi clear karo
             c.filterTireSizesByManufacturer(id);
             c.sizeId.clear();
             c.selectedSizeId.value = 0;
             c.typeId.clear();
             c.selectedTypeId.value = 0;
+            c.typeList.clear();   // ✅ type list clear
+            c.typeIdList.clear(); // ✅ type id list clear
           },
         ),
 
@@ -78,12 +82,13 @@ class _Step2ViewState extends State<Step2View> {
         _searchDropdownDialog(
           hintText: "Tyre Size",
           controller: c.sizeId,
-          list: c.tireSizeList,
+          listGetter: () => c.tireSizeList.toList(),
           context: context,
           selectedId: c.selectedSizeId,
-          idList: c.tireSizeIdList.toList(),
-          onChanged: (id, name) {
-            c.getTireTypes(id);
+          idListGetter: () => c.tireSizeIdList.toList(),
+          onChanged: (id, name) async {
+            // ✅ FIX: await lagao — async complete hone ke baad hi type show hoga
+            await c.getTireTypes(id);
             c.typeId.clear();
             c.selectedTypeId.value = 0;
           },
@@ -102,50 +107,50 @@ class _Step2ViewState extends State<Step2View> {
         _searchDropdownDialog(
           hintText: "Type",
           controller: c.typeId,
-          list: c.typeList,
+          listGetter: () => c.typeList.toList(), // ✅ fresh list
           context: context,
           selectedId: c.selectedTypeId,
-          idList: c.typeIdList.toList(),
+          idListGetter: () => c.typeIdList.toList(),
         ),
 
         Row(children: [Text("Ind. Code")]),
         _searchDropdownDialog(
           hintText: "Ind. Code",
           controller: c.indCodeId,
-          list: c.indCodeList,
+          listGetter: () => c.indCodeList.toList(),
           context: context,
           selectedId: c.selectedIndCodeId,
-          idList: c.indCodeIdList.toList(),
+          idListGetter: () => c.indCodeIdList.toList(),
         ),
 
         Row(children: [Text("Compound")]),
         _searchDropdownDialog(
           hintText: "Compound",
           controller: c.compoundId,
-          list: c.compoundList,
+          listGetter: () => c.compoundList.toList(),
           context: context,
           selectedId: c.selectedCompoundId,
-          idList: c.compoundIdList.toList(),
+          idListGetter: () => c.compoundIdList.toList(),
         ),
 
         Row(children: [Text("Load Rating")]),
         _searchDropdownDialog(
           hintText: "Load Rating",
           controller: c.loadRatingId,
-          list: c.loadRatingList,
+          listGetter: () => c.loadRatingList.toList(),
           context: context,
           selectedId: c.selectedLoadRatingId,
-          idList: c.loadRatingIdList.toList(),
+          idListGetter: () => c.loadRatingIdList.toList(),
         ),
 
         Row(children: [Text("Speed Rating")]),
         _searchDropdownDialog(
           hintText: "Speed Rating",
           controller: c.speedRatingId,
-          list: c.speedRatingList,
+          listGetter: () => c.speedRatingList.toList(),
           context: context,
           selectedId: c.selectedSpeedRatingId,
-          idList: c.speedRatingIdList.toList(),
+          idListGetter: () => c.speedRatingIdList.toList(),
         ),
 
         const SizedBox(height: 24),
@@ -160,13 +165,14 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
+  // ✅ FIX: list ke bajaye listGetter aur idListGetter use karo
   Widget _searchDropdownDialog({
     required String hintText,
     required TextEditingController controller,
-    required List<String> list,
+    required List<String> Function() listGetter, // ✅ Function — fresh list
     required BuildContext context,
     RxInt? selectedId,
-    List<int>? idList,
+    List<int> Function()? idListGetter,           // ✅ Function — fresh idList
     void Function(int id, String name)? onChanged,
   }) {
     return Padding(
@@ -179,18 +185,22 @@ class _Step2ViewState extends State<Step2View> {
             decoration: _dec(
               hint: hintText,
               prefix: const Icon(Icons.search),
-            ), // ✅
-            onTap: () {
+            ),
+            onTap: () async {
               c.checkStarEnable();
-              showDialog(
+
+              // ✅ FIX: dialog open hone se pehle fresh list lo
+              final list = listGetter();
+              final idList = idListGetter?.call() ?? [];
+
+              await showDialog(
                 context: context,
                 barrierDismissible: false,
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   final searchController = TextEditingController();
-                  String? selectedValue = controller.text.isEmpty
-                      ? null
-                      : controller.text;
+                  String? selectedValue =
+                  controller.text.isEmpty ? null : controller.text;
 
                   return StatefulBuilder(
                     builder: (context, setState) {
@@ -210,7 +220,6 @@ class _Step2ViewState extends State<Step2View> {
                               child: TextField(
                                 controller: searchController,
                                 decoration: _dec(
-                                  // ✅ search field bhi red
                                   hint: "Search...",
                                   prefix: const Icon(Icons.search),
                                 ),
@@ -219,13 +228,13 @@ class _Step2ViewState extends State<Step2View> {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                              .where(
-                                                (item) =>
-                                                    item.toLowerCase().contains(
-                                                      value.toLowerCase(),
-                                                    ),
-                                              )
-                                              .toList();
+                                        .where(
+                                          (item) => item
+                                          .toLowerCase()
+                                          .contains(
+                                          value.toLowerCase()),
+                                    )
+                                        .toList();
                                   });
                                 },
                               ),
@@ -234,34 +243,34 @@ class _Step2ViewState extends State<Step2View> {
                               child: filteredList.isEmpty
                                   ? const Center(child: Text("No data found"))
                                   : ListView.separated(
-                                      itemCount: filteredList.length,
-                                      separatorBuilder: (_, __) =>
-                                          const Divider(height: 1),
-                                      itemBuilder: (context, index) {
-                                        final item = filteredList[index];
-                                        final isSelected =
-                                            selectedValue == item;
-                                        return ListTile(
-                                          title: Text(
-                                            item,
-                                            style: TextStyle(
-                                              color: isSelected
-                                                  ? Colors.red
-                                                  : Colors.black,
-                                            ),
-                                          ),
-                                          trailing: isSelected
-                                              ? const Icon(
-                                                  Icons.check,
-                                                  color: Colors.red,
-                                                )
-                                              : null,
-                                          onTap: () => setState(
-                                            () => selectedValue = item,
-                                          ),
-                                        );
-                                      },
+                                itemCount: filteredList.length,
+                                separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = filteredList[index];
+                                  final isSelected =
+                                      selectedValue == item;
+                                  return ListTile(
+                                    title: Text(
+                                      item,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? Colors.red
+                                            : Colors.black,
+                                      ),
                                     ),
+                                    trailing: isSelected
+                                        ? const Icon(
+                                      Icons.check,
+                                      color: Colors.red,
+                                    )
+                                        : null,
+                                    onTap: () => setState(
+                                          () => selectedValue = item,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                             Container(
                               height: 56,
@@ -291,12 +300,11 @@ class _Step2ViewState extends State<Step2View> {
                                     child: InkWell(
                                       onTap: () {
                                         if (selectedValue != null) {
-                                          final index = list.indexOf(
-                                            selectedValue!,
-                                          );
+                                          // ✅ FIX: fresh list se index dhundo
+                                          final index =
+                                          list.indexOf(selectedValue!);
                                           controller.text = selectedValue!;
                                           if (selectedId != null &&
-                                              idList != null &&
                                               index >= 0 &&
                                               index < idList.length) {
                                             selectedId.value = idList[index];
@@ -365,7 +373,7 @@ class _Step2ViewState extends State<Step2View> {
               borderSide: BorderSide(color: Colors.grey),
             ),
             focusedBorder: const OutlineInputBorder(
-              borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+              borderSide: BorderSide(color: Colors.red, width: 2),
             ),
           ),
           child: Text(
@@ -414,7 +422,8 @@ class _Step2ViewState extends State<Step2View> {
                       final item = starOptions[index];
                       final isSelected = tempIndex == index;
                       return InkWell(
-                        onTap: () => setDialogState(() => tempIndex = index),
+                        onTap: () =>
+                            setDialogState(() => tempIndex = index),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -488,7 +497,8 @@ class _Step2ViewState extends State<Step2View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -506,12 +516,14 @@ class _Step2ViewState extends State<Step2View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style:
+        const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );

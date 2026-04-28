@@ -57,7 +57,7 @@ class _TyreViewState extends State<TyreView> {
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator(color: Colors.red,));
         }
 
         final tyre = controller.tyre.value;
@@ -281,13 +281,16 @@ class _TyreViewState extends State<TyreView> {
             fallbackName: tyre.manufacturerName,
           ),
         ),
+
+        // ✅ UPDATED: Multiple sizes dikhane ke liye
         _row(
           "Tire Size",
-          controller.getTireSizeName(
-            tyre.sizeId ?? 0,
+          controller.getMultiTireSizeNames(
+            tyre.sizeId, // Ye ab list ya comma string handle karega
             fallbackName: tyre.sizeName,
           ),
         ),
+
         _row(
           "Type",
           controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName),

@@ -116,62 +116,65 @@ class SearchVehicleTyreView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                // ─── RECENT TYRES SECTION ───
-                controller.recentTyres.isEmpty
-                    ? const Text(
-                  'No recent tire found',
-                  style: TextStyle(color: Colors.grey),
-                )
-                    : Column(
-                  children: controller.recentTyres
-                      .map<Widget>(
-                        (TireItem e) => _recentTile(
-                      title: e.tireSerialNo ?? e.tireId.toString(),
-                      onTap: () {
-                        // ✅ IMPORTANT: Mapping all fields correctly for the inspection view
-                        final installedTire = InstalledTire(
-                          tireId: e.tireId,
-                          tireSerialNo: e.tireSerialNo,
-                          wheelPosition: e.wheelPosition,
-                          currentHours: e.currentHours,
-                          currentMiles: e.currentMiles,
-                          currentTreadDepth: e.currentTreadDepth,
-                          percentageWorn: e.percentageWorn,
+                    // ─── RECENT TYRES SECTION ───
+                    controller.recentTyres.isEmpty
+                        ? const Text(
+                            'No recent tire found',
+                            style: TextStyle(color: Colors.grey),
+                          )
+                        : Column(
+                            children: controller.recentTyres
+                                .map<Widget>(
+                                  (TireItem e) => _recentTile(
+                                    title:
+                                        e.tireSerialNo ?? e.tireId.toString(),
+                                    onTap: () {
+                                      // ✅ IMPORTANT: Mapping all fields correctly for the inspection view
+                                      final installedTire = InstalledTire(
+                                        tireId: e.tireId,
+                                        tireSerialNo: e.tireSerialNo,
+                                        wheelPosition: e.wheelPosition,
+                                        currentHours: e.currentHours,
+                                        currentMiles: e.currentMiles,
+                                        currentTreadDepth: e.currentTreadDepth,
+                                        percentageWorn: e.percentageWorn,
 
-                          // ✅ Yahan check kijiye ki 'e.vehicleId' history item mein available hai
-                          vehicleId: (e.vehicleId != null && e.vehicleId! > 0)
-                              ? e.vehicleId
-                              : 0,
+                                        // ✅ Yahan check kijiye ki 'e.vehicleId' history item mein available hai
+                                        vehicleId:
+                                            (e.vehicleId != null &&
+                                                e.vehicleId! > 0)
+                                            ? e.vehicleId
+                                            : 0,
 
-                          // ✅ Brand number ya Vehicle Number context ke liye use karein
-                          brandNo: e.vehicleNumber,
+                                        // ✅ Brand number ya Vehicle Number context ke liye use karein
+                                        brandNo: e.vehicleNumber,
 
-                          inspectionDate: e.inspectionDate,
-                          outsideTread: e.outsideTread ?? 0.0,
-                          insideTread: e.insideTread ?? 0.0,
-                          currentPressure: e.currentPressure ?? 0.0,
-                          originalTread: e.originalTread ?? 0.0,
-                          removeAt: e.removeAt ?? 0.0,
-                        );
+                                        inspectionDate: e.inspectionDate,
+                                        outsideTread: e.outsideTread ?? 0.0,
+                                        insideTread: e.insideTread ?? 0.0,
+                                        currentPressure:
+                                            e.currentPressure ?? 0.0,
+                                        originalTread: e.originalTread ?? 0.0,
+                                        removeAt: e.removeAt ?? 0.0,
+                                      );
 
-                        // Navigate to Inspection with the correct context
-                        Get.to(
-                              () => InspectTyreView(),
-                          arguments: installedTire,
-                        );
-                      },
-                          onRemove: () async {
-                            final confirm =
-                            await _confirmRemoveDialog(context);
-                            if (confirm == true) {
-                              controller.removeRecentTyre(e);
-                            }
-                          },
-
-                        ),
-                  )
-                      .toList(),
-                ),
+                                      // Navigate to Inspection with the correct context
+                                      Get.to(
+                                        () => InspectTyreView(),
+                                        arguments: installedTire,
+                                      );
+                                    },
+                                    onRemove: () async {
+                                      final confirm =
+                                          await _confirmRemoveDialog(context);
+                                      if (confirm == true) {
+                                        controller.removeRecentTyre(e);
+                                      }
+                                    },
+                                  ),
+                                )
+                                .toList(),
+                          ),
                   ],
                 ),
               ),
@@ -214,9 +217,9 @@ class SearchVehicleTyreView extends StatelessWidget {
                     hintText: 'Type to search...',
                     prefixIcon: Icon(Icons.search),
                     border: OutlineInputBorder(),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: Colors.red, width: 2),
-                      ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red, width: 2),
+                    ),
                   ),
                 ),
               ),
@@ -231,116 +234,151 @@ class SearchVehicleTyreView extends StatelessWidget {
                   child: CircularProgressIndicator(color: Colors.red),
                 )
               else
-// ─── RESULTS LIST + CREATE BUTTON ───
-          Expanded(
-          child: SingleChildScrollView(
-          child: Column(
-          children: [
-          // ─── NO RESULTS MESSAGE ───
-          if (!hasResults && isSearching)
-          Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
-          children: [
-          Icon(Icons.search_off, size: 48, color: Colors.grey.shade400),
-          const SizedBox(height: 8),
-          Text(
-          isVehicleTab
-          ? "No vehicles found for '${c.searchText.value}'"
-              : "No tires found for '${c.searchText.value}'",
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: Colors.grey),
-          ),
-          ],
-          ),
-          ),
+                // ─── RESULTS LIST + CREATE BUTTON ───
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        // ─── NO RESULTS MESSAGE ───
+                        if (!hasResults && isSearching)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.search_off,
+                                  size: 48,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  isVehicleTab
+                                      ? "No vehicles found for '${c.searchText.value}'"
+                                      : "No tires found for '${c.searchText.value}'",
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
 
-          // ─── EMPTY STATE ───
-          if (!hasResults && !isSearching)
-          const Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Text(
-          'Type to search...',
-          style: TextStyle(color: Colors.grey),
-          ),
-          ),
+                        // ─── EMPTY STATE ───
+                        if (!hasResults && !isSearching)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Text(
+                              'Type to search...',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          ),
 
-          // ─── RESULTS LIST ───
-          if (hasResults)
-          ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: c.visibleList.length,
-          itemBuilder: (_, i) {
-          final item = c.visibleList[i];
-          final isVehicle = c.selectedTab.value == 0;
+                        // ─── RESULTS LIST ───
+                        if (hasResults)
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: c.visibleList.length,
+                            itemBuilder: (_, i) {
+                              final item = c.visibleList[i];
+                              final isVehicle = c.selectedTab.value == 0;
 
-          String title = '';
-          String subtitle = '';
+                              String title = '';
+                              String subtitle = '';
 
-          if (isVehicle) {
-          final v = item as VehicleItem;
-          title = v.vehicleNumber ?? 'ID: ${v.vehicleId}';
-          subtitle =
-          '${v.manufacturer ?? ''} | ${v.typeName ?? ''} | ${v.modelName ?? ''}';
-          } else {
-          final t = item as TireItem;
-          title = t.tireSerialNo ?? 'ID: ${t.tireId}';
-          subtitle = t.wheelPosition ?? '';
-          }
+                              if (isVehicle) {
+                                final v = item as VehicleItem;
+                                title = v.vehicleNumber ?? 'ID: ${v.vehicleId}';
+                                subtitle =
+                                    '${v.manufacturer ?? ''} | ${v.typeName ?? ''} | ${v.modelName ?? ''}';
+                              } else {
+                                final t = item as TireItem;
+                                title = t.tireSerialNo ?? 'ID: ${t.tireId}';
+                                subtitle = t.wheelPosition ?? '';
+                              }
 
-          return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-          color: Colors.transparent,
-          border: Border.all(color: Colors.red, width: 1),
-          borderRadius: BorderRadius.circular(12),
-          ),
-          child: ListTile(
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: subtitle.isNotEmpty
-          ? Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey))
-              : null,
-          trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.red),
-          onTap: () => c.selectItem(item),
-          ),
+                              return Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.transparent,
+                                  border: Border.all(
+                                    color: Colors.red,
+                                    width: 1,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: ListTile(
+                                  title: Text(
+                                    title,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  subtitle: subtitle.isNotEmpty
+                                      ? Text(
+                                          subtitle,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        )
+                                      : null,
+                                  trailing: const Icon(
+                                    Icons.arrow_forward_ios,
+                                    size: 14,
+                                    color: Colors.red,
+                                  ),
+                                  onTap: () => c.selectItem(item),
+                                ),
+                              );
+                            },
+                          ),
+
+                        // ✅ CREATE BUTTON — list ke seedha neeche
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              icon: const Icon(Icons.add, color: Colors.white),
+                              label: Text(
+                                isVehicleTab
+                                    ? 'Create New Vehicle'
+                                    : 'Create New Tire',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              onPressed: () {
+                                Get.back();
+                                if (isVehicleTab) {
+                                  Get.to(() => CreateVehicleView());
+                                } else {
+                                  Get.toNamed(AppPages.CREATE_TYRE);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           );
-          },
-          ),
-
-          // ✅ CREATE BUTTON — list ke seedha neeche
-          Padding(
-          padding: const EdgeInsets.all(16),
-          child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.red,
-          shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          ),
-          ),
-          icon: const Icon(Icons.add, color: Colors.white),
-          label: Text(
-          isVehicleTab ? 'Create New Vehicle' : 'Create New Tire',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          onPressed: () {
-          Get.back();
-          if (isVehicleTab) {
-          Get.to(() => CreateVehicleView());
-          } else {
-          Get.toNamed(AppPages.CREATE_TYRE);
-          }
-          },
-          ),
-          ),
-          ),
-          ],
-          ),
-          ),
-          ),          ]);
         }),
       ),
     );

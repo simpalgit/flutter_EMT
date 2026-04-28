@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
+import 'package:emtrack/utils/app_loader.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/widgets/vehicle_daigram_Rotate_tyres.dart';
 import 'package:flutter/material.dart';
@@ -187,11 +188,10 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   bool submitSuccess = false;
 
                   showDialog(
+
                     context: context,
                     barrierDismissible: false,
-                    builder: (_) => const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    ),
+                    builder: (_) => const AppLoader1(isLoading: true)
                   );
 
                   try {
@@ -200,7 +200,6 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
                     submitSuccess = await inspeController.submitRotationOnly();
 
-                    // Step 3: Reload fresh data from server
                     await inspeController.fetchInspectionData();
                   } catch (e) {
                     print("⚠️ Rotation submit error: $e");

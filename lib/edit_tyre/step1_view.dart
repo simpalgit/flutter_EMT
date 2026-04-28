@@ -508,6 +508,7 @@ class _Step1ViewState extends State<Step1View> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Header Section
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -527,12 +528,28 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
               ),
+
+              // Calendar Section
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F),
+                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    onPrimary: Colors.white,
+                  ),
+                  // ✅ Modern logic to remove Today's highlight
+                  datePickerTheme: DatePickerThemeData(
+                    todayBorder: BorderSide.none, // Current date ka border/circle hatane ke liye
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return const Color(0xFFD32F2F); // Sirf select hone par highlight ho
+                      }
+                      return Colors.transparent; // Default me transparent (no circle)
+                    }),
+                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                      return Colors.white; // Text hamesha white rahe
+                    }),
                   ),
                   dividerColor: Colors.transparent,
                 ),
@@ -546,6 +563,8 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
               ),
+
+              // Action Buttons
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 child: Row(

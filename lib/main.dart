@@ -69,6 +69,13 @@ class YokohamaApp extends StatelessWidget {
     return GetMaterialApp(
       title: 'EMTrack Mobile',
       debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        textSelectionTheme: const TextSelectionThemeData(
+          cursorColor: Colors.red,       // 👈 Sirf cursor red ho jayega
+          selectionHandleColor: Colors.red, // 👈 Cursor ke niche ka bubble bhi red ho jayega
+          selectionColor: Colors.red,
+        ),
+      ),
       locale: initialLocale,
       fallbackLocale: const Locale('en'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,

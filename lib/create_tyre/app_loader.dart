@@ -6,8 +6,24 @@ class AppLoader {
     if (Get.isDialogOpen == true) return;
 
     Get.dialog(
-      const Center(child: CircularProgressIndicator()),
+      PopScope(
+        canPop: false,
+        child: Scaffold(
+          backgroundColor: Colors.black.withOpacity(0.4),
+          body: Center(
+            child: SizedBox(
+              width: 60,
+              height: 60,
+              child: CircularProgressIndicator(
+                color: Colors.red,
+                strokeWidth: 6,
+              ),
+            ),
+          ),
+        ),
+      ),
       barrierDismissible: false,
+      barrierColor: Colors.black.withOpacity(0.4),
     );
   }
 

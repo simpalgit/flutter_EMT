@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/grand_parent_account_controller/grand_parent_account_controller.dart';
+import 'package:emtrack/routes/app_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -46,7 +47,7 @@ class GrandparentAccountView extends StatelessWidget {
               Container(
                 color: Colors.black.withOpacity(0.5),
                 child: const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+                  child: CircularProgressIndicator(color: Colors.red),
                 ),
               ),
           ],
@@ -56,13 +57,19 @@ class GrandparentAccountView extends StatelessWidget {
   }
 
   /// STEP HEADER
+  /// STEP HEADER (Ab clickable hai)
   Widget _stepHeader() {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _stepCircle(0, "create account"),
+          // Step 0: Create Account
+          GestureDetector(
+            onTap: () => c.currentStep.value = 0,
+            child: _stepCircle(0, "create account"),
+          ),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Icon(
@@ -71,7 +78,12 @@ class GrandparentAccountView extends StatelessWidget {
               size: 32,
             ),
           ),
-          _stepCircle(1, "assign account"),
+
+          // Step 1: Assign Account
+          GestureDetector(
+            onTap: () => c.currentStep.value = 1,
+            child: _stepCircle(1, "assign account"),
+          ),
         ],
       ),
     );
@@ -95,7 +107,14 @@ class GrandparentAccountView extends StatelessWidget {
               : Text("${step + 1}", style: const TextStyle(color: Colors.white)),
         ),
         const SizedBox(height: 6),
-        Text(title, style: TextStyle(fontSize: 12, color: isCurrent ? Colors.black : Colors.grey)),
+        Text(
+            title,
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                color: isCurrent ? Colors.black : Colors.grey
+            )
+        ),
       ],
     );
   }
@@ -145,11 +164,9 @@ class GrandparentAccountView extends StatelessWidget {
                 labelText: "Grandparent Account Name",
                 // Normal border
                 border: const OutlineInputBorder(),
-                // ✅ Click karne par (Focus) border red karne ke liye
                 focusedBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2.0),
                 ),
-                // ✅ Focus hone par upar wala text (Label) bhi red ho jayega
                 floatingLabelStyle: const TextStyle(color: Colors.red),
                 // Error aane par border ka color (by default red hi hota hai)
                 errorBorder: const OutlineInputBorder(
@@ -168,13 +185,13 @@ class GrandparentAccountView extends StatelessWidget {
                 // CANCEL BUTTON
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Get.back(),
+                    onPressed: () => Get.toNamed(AppPages.HOME),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       side: const BorderSide(color: Colors.grey),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    child: const Text("CANCEL", style: TextStyle(color: Colors.black)),
+                    child: const Text("CANCEL", style: TextStyle(color: Colors.red)),
                   ),
                 ),
                 const SizedBox(width: 15),
@@ -247,8 +264,8 @@ class GrandparentAccountView extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: const Text("PREVIOUS",
-                      style: TextStyle(color: Colors.black)),
+                  child: const Text("Cancel",
+                      style: TextStyle(color: Colors.red)),
                 ),
               ),
               const SizedBox(width: 15),

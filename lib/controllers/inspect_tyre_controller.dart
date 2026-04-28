@@ -16,6 +16,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
 
 class InspectTyreController extends GetxController {
@@ -63,15 +64,16 @@ class InspectTyreController extends GetxController {
   }
 
   @override
+  @override
   void onInit() async {
     super.onInit();
     tire = Get.arguments as InstalledTire;
     await loadMasterData();
     await loadTireData();
     await _loadSavedImages();
+    await _loadHotColdPref();
     _loadPreferences();
   }
-
   void _loadPreferences() {
     final savedPressure = HivePref.get<String>('pref_pressure');
     if (savedPressure != null && savedPressure.isNotEmpty) {
@@ -145,6 +147,10 @@ class InspectTyreController extends GetxController {
       try {
         final data = await service.getTireById(tire.tireId!);
         model.value = InspectTyreModel.fromJson(data);
+
+        // ✅ pressureType se sync NAHI karte — API field nahi bhejta
+        // isHotPressure _loadHotColdPref se load hoga onInit mein
+
         selectedCasingConditionId.value = model.value.casingConditionId ?? 0;
         selectedWearConditionsId.value  = model.value.wearConditionId   ?? 0;
       } catch (e) {
@@ -153,32 +159,40 @@ class InspectTyreController extends GetxController {
     }
 
     model.update((m) {
-      m!.outsideTread = (m.outsideTread == 0.0 && tire.outsideTread != null) ? tire.outsideTread! : m.outsideTread;
-      m.insideTread   = (m.insideTread == 0.0 && tire.insideTread != null)   ? tire.insideTread!  : m.insideTread;
-      m.airPressure   = (m.airPressure == null || m.airPressure == 0)        ? (tire.currentPressure ?? 0.0) : m.airPressure;
+      m!.outsideTread = (m.outsideTread == 0.0 && tire.outsideTread != null)
+          ? tire.outsideTread!
+          : m.outsideTread;
+      m.insideTread = (m.insideTread == 0.0 && tire.insideTread != null)
+          ? tire.insideTread!
+          : m.insideTread;
+      m.airPressure = (m.airPressure == null || m.airPressure == 0)
+          ? (tire.currentPressure ?? 0.0)
+          : m.airPressure;
       m.vehicleId     = m.vehicleId ?? tire.vehicleId;
       m.wheelPosition = (m.wheelPosition == null || m.wheelPosition!.isEmpty)
           ? (tire.wheelPosition?.isNotEmpty == true ? tire.wheelPosition : 'N/A')
           : m.wheelPosition;
-      m.tireSerialNo  = m.tireSerialNo ?? tire.tireSerialNo;
-      m.currentHours  = m.currentHours ?? tire.currentHours;
-      m.currentMiles  = m.currentMiles ?? tire.currentMiles;
+      m.tireSerialNo  = m.tireSerialNo  ?? tire.tireSerialNo;
+      m.currentHours  = m.currentHours  ?? tire.currentHours;
+      m.currentMiles  = m.currentMiles  ?? tire.currentMiles;
       m.originalTread = m.originalTread ?? tire.originalTread;
-      m.removeAt      = m.removeAt ?? tire.removeAt;
+      m.removeAt      = m.removeAt      ?? tire.removeAt;
       m.comments      = m.comments.isNotEmpty ? m.comments : (tire.comments ?? '');
 
       final avg = (m.outsideTread + m.insideTread) / 2;
-      m.averageTread = avg == avg.truncateToDouble() ? avg.toInt().toString() : avg.toStringAsFixed(2);
+      m.averageTread  = avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(2);
 
       if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
-        try { m.inspectionDate = DateTime.parse(tire.inspectionDate!); } catch (_) {}
+        try {
+          m.inspectionDate = DateTime.parse(tire.inspectionDate!);
+        } catch (_) {}
       }
     });
 
     airPressureController.text = clean(model.value.airPressure);
-  }
-
-  void onAirPressureChanged(String value) {
+  }  void onAirPressureChanged(String value) {
     final parsed = double.tryParse(value);
     if (parsed != null) {
       model.value.airPressure     = parsed;
@@ -186,19 +200,22 @@ class InspectTyreController extends GetxController {
     }
   }
 
+// ✅ Controller mein replace karo
   void incAir() {
+    final step = isHotPressure.value ? 1.0 : 0.5; // Hot = 1 PSI step, Cold = 0.5
     model.update((m) {
-      m!.airPressure    = double.parse(((m.airPressure ?? 0) + 0.5).toStringAsFixed(1));
+      m!.airPressure    = double.parse(((m.airPressure ?? 0) + step).toStringAsFixed(1));
       m.currentPressure = m.airPressure!;
     });
     airPressureController.text = clean(model.value.airPressure);
   }
 
   void decAir() {
+    final step = isHotPressure.value ? 1.0 : 0.5;
     model.update((m) {
       final current = m!.airPressure ?? 0;
       if (current > 0) {
-        m.airPressure     = double.parse((current - 0.5).clamp(0.0, double.infinity).toStringAsFixed(1));
+        m.airPressure     = double.parse((current - step).clamp(0.0, double.infinity).toStringAsFixed(1));
         m.currentPressure = m.airPressure!;
       }
     });
@@ -268,8 +285,12 @@ class InspectTyreController extends GetxController {
           : null);
 
       if (resolvedTireId == null || resolvedTireId <= 0) {
-        Get.snackbar('Error', 'Tire ID missing. Cannot submit inspection.',
-            backgroundColor: Colors.red, colorText: Colors.white);
+        Get.snackbar(
+          'Error',
+          'Tire ID missing. Cannot submit inspection.',
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
         return;
       }
 
@@ -283,10 +304,16 @@ class InspectTyreController extends GetxController {
         isUploadingImages.value = false;
       }
 
-      final outside = model.value.outsideTread ?? 0;
-      final inside  = model.value.insideTread  ?? 0;
-      final pressure = model.value.airPressure ?? 0.0;
+      final outside  = model.value.outsideTread ?? 0;
+      final inside   = model.value.insideTread  ?? 0;
+      final pressure = model.value.airPressure  ?? 0.0;
       final avgTread = (outside + inside) / 2;
+
+      // ✅ Submit se pehle HotCold save karo
+      await _saveHotColdPref();
+
+      // ✅ Model mein pressureType sync karo
+      model.update((m) => m!.pressureType = isHotPressure.value ? 'Hot' : 'Cold');
 
       final payload = {
         'action':            'Inspect',
@@ -302,7 +329,7 @@ class InspectTyreController extends GetxController {
         'tireSerialNo':      tire.tireSerialNo ?? '',
         'brandNumber':       tire.brandNo      ?? '',
         'originalTread':     (tire.originalTread ?? 0).toDouble(),
-        'removeAt':          (tire.removeAt    ?? 0).toDouble(),
+        'removeAt':          (tire.removeAt     ?? 0).toDouble(),
         'outsideTread':      outside.toDouble(),
         'middleTread':       0.0,
         'insideTread':       inside.toDouble(),
@@ -318,6 +345,7 @@ class InspectTyreController extends GetxController {
         'wheelPosition':     tire.wheelPosition ?? '',
         'mountedRimId':      tire.mountedRimId  ?? 0,
         'createdBy':         'mobile',
+        // ✅ isHotPressure se directly — model pe depend nahi
         'pressureType':      isHotPressure.value ? 'Hot' : 'Cold',
         'hoursAdjustToTire': 0.0,
         'milesAdjustToTire': 0.0,
@@ -326,7 +354,6 @@ class InspectTyreController extends GetxController {
 
       print('📤 PAYLOAD => $payload');
 
-      // ─── API call try karo ────────────────────────────────────────────────
       bool apiSuccess = false;
       try {
         await service.submitInspection(payload);
@@ -336,7 +363,6 @@ class InspectTyreController extends GetxController {
       }
 
       if (apiSuccess) {
-        // ✅ API success — local update karo aur home navigate karo
         _updateParentTireLocally(
           wheelPosition:     tire.wheelPosition ?? '',
           outsideTread:      outside.toDouble(),
@@ -352,13 +378,14 @@ class InspectTyreController extends GetxController {
         } catch (_) {}
 
         Get.back(result: true);
-        Get.snackbar('Success', 'Inspection Submitted!',
-            backgroundColor: Colors.green, colorText: Colors.white);
-
+        AppSnackbar.success(
+          'Tire with Serial Number: ${tire.tireSerialNo ?? ''} inspected successfully on Vehicle ${tire.vehicleNumber ?? ''}',
+          title: 'Tire Inspection Successfully',
+        );
       } else {
         final hivePayload = {
           'vehicleId':          resolvedVehicleId?.toString() ?? '',
-          'vehicleNumber': tire.vehicleNumber ?? '',
+          'vehicleNumber':      tire.vehicleNumber ?? '',
           'accountName':        accountName,
           'locationName':       locationName,
           'parentAccountId':    parentAccountId,
@@ -377,7 +404,6 @@ class InspectTyreController extends GetxController {
 
         await _inspectionService.saveInspectionOffline(hivePayload);
 
-        // Local UI update (bina server ke)
         _updateParentTireLocally(
           wheelPosition:     tire.wheelPosition ?? '',
           outsideTread:      outside.toDouble(),
@@ -396,15 +422,12 @@ class InspectTyreController extends GetxController {
           duration: const Duration(seconds: 4),
         );
       }
-
     } catch (e) {
       Get.snackbar('Error', e.toString());
     } finally {
       isUploadingImages.value = false;
     }
-  }
-
-  // =========================================================
+  }  // =========================================================
   // LOCAL UPDATE — server fetch ke bina instant UI refresh
   // =========================================================
   void _updateParentTireLocally({
@@ -468,6 +491,33 @@ class InspectTyreController extends GetxController {
       print('✅ Tire locally updated at position $wheelPosition');
     } catch (e) {
       print('⚠️ _updateParentTireLocally error: $e');
+    }
+  }
+
+  Future<void> toggleHotCold() async {
+    isHotPressure.value = !isHotPressure.value;
+    await _saveHotColdPref();
+  }
+
+  Future<void> _saveHotColdPref() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_hotColdKey, isHotPressure.value);
+      print('💾 HotCold saved: ${isHotPressure.value}');
+    } catch (e) {
+      print('⚠️ _saveHotColdPref error: $e');
+    }
+  }
+
+  Future<void> _loadHotColdPref() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.containsKey(_hotColdKey)) {
+        isHotPressure.value = prefs.getBool(_hotColdKey) ?? false;
+        print('✅ HotCold loaded: ${isHotPressure.value}');
+      }
+    } catch (e) {
+      print('⚠️ _loadHotColdPref error: $e');
     }
   }
 

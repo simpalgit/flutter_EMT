@@ -81,6 +81,7 @@ class   GrandparentAccountController extends GetxController {
 
   /// Submit Step-1
   Future<void> createGrandparent() async {
+    isloading.value = true; // Loader start
     final userName = await SecureStorage.getUserName();
 
     final model = GrandparentAccountModel(
@@ -93,14 +94,34 @@ class   GrandparentAccountController extends GetxController {
       updatedDate: DateTime.now().toIso8601String(),
     );
 
-    final isCreated = await service.createGrandparent(model);
-    if (isCreated) {
-      next();
+    try {
+      final isCreated = await service.createGrandparent(model);
+      if (isCreated) {
+        Get.snackbar(
+          "Success",
+          "Grandparent Account Created Successfully!",
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+        );
+        // Step-2 par jaane ke bajaye direct HOME par redirect
+        await Future.delayed(const Duration(seconds: 1));
+        Get.offAllNamed(AppPages.HOME);
+      }
+    } catch (e) {
+      print("Create Error: $e");
+    } finally {
+      isloading.value = false; // Loader stop
     }
   }
-
   /// Submit Step-2
   Future<void> assignGrandparent() async {
+    // Basic validation
+    if (selectedParentId.value == 0 || selectedGrandparentId.value == 0) {
+      Get.snackbar("Required", "Please select both Parent and Grandparent accounts",
+          backgroundColor: Colors.orange, colorText: Colors.white);
+      return;
+    }
+
     isloading.value = true;
 
     final model = AssignGrandparentModel(
@@ -109,19 +130,29 @@ class   GrandparentAccountController extends GetxController {
       grandparentAccountId: selectedGrandparentId.value,
     );
 
-    final data = await service.assignGrandparent(model);
-    isloading.value = false;
+    try {
+      final success = await service.assignGrandparent(model);
 
-    if (data) {
-      Get.snackbar(
-        "Success ",
-        "Grandparent assigned successfully!\nUser ID: ${selectedParentId.value}",
-        backgroundColor: Colors.green,
-        colorText: Colors.white,
-        duration: Duration(seconds: 3),
-      );
-      await Future.delayed(Duration(seconds: 1));
-      Get.to(() => GrandparentAccountListView());
+      if (success) {
+        Get.snackbar(
+          "Success",
+          "Grandparent assigned successfully!",
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 2),
+        );
+
+        // ✅ Sabse zaruri: Niche wali line stack clear karke Home par le jayegi
+        await Future.delayed(const Duration(seconds: 1));
+        Get.offAllNamed(AppPages.HOME);
+      } else {
+        Get.snackbar("Failed", "Could not assign account. Try again.");
+      }
+    } catch (e) {
+      print("Assign Error: $e");
+      Get.snackbar("Error", "Something went wrong while assigning.");
+    } finally {
+      isloading.value = false;
     }
   }
   Future<void> fetchParentAccounts() async {
