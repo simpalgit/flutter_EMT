@@ -122,6 +122,36 @@ class OfflineHiveService {
   static List<Map<String, dynamic>> getWearConditions() =>
       _castList(_master.get('master')?.wearConditions);
 
+  static List<Map<String, dynamic>> getTireStatus() =>
+      _castList(_master.get('master')?.tireStatus);
+
+  static List<Map<String, dynamic>> getTireIndCodes() =>
+      _castList(_master.get('master')?.tireIndCodes);
+
+  static List<Map<String, dynamic>> getTireCompounds() =>
+      _castList(_master.get('master')?.tireCompounds);
+
+  static List<Map<String, dynamic>> getTireLoadRatings() =>
+      _castList(_master.get('master')?.tireLoadRatings);
+
+  static List<Map<String, dynamic>> getTireSpeedRatings() =>
+      _castList(_master.get('master')?.tireSpeedRatings);
+
+  static List<Map<String, dynamic>> getTireFillTypes() =>
+      _castList(_master.get('master')?.tireFillTypes);
+
+  static List<Map<String, dynamic>> getVehicleManufacturers() =>
+      _castList(_master.get('master')?.vehicleManufacturers);
+
+  static List<Map<String, dynamic>> getVehicleTypes() =>
+      _castList(_master.get('master')?.vehicleTypes);
+
+  static List<Map<String, dynamic>> getVehicleModels() =>
+      _castList(_master.get('master')?.vehicleModels);
+
+  static List<Map<String, dynamic>> getVehicleIcons() =>
+      _castList(_master.get('master')?.vehicleIcons);
+
   // manufacturerId se filtered tireSizes
   static List<Map<String, dynamic>> getTireSizesByManufacturer(int manufacturerId) {
     return getTireSizes()

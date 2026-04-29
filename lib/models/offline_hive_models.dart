@@ -55,6 +55,38 @@ class MasterDataHiveModel extends HiveObject {
   @HiveField(10)
   List<Map<dynamic, dynamic>> wearConditions;
 
+  // ─── Extra fields — create/edit tire ke liye ─────────────
+  @HiveField(11)
+  List<Map<dynamic, dynamic>> tireStatus;
+
+  @HiveField(12)
+  List<Map<dynamic, dynamic>> tireIndCodes;
+
+  @HiveField(13)
+  List<Map<dynamic, dynamic>> tireCompounds;
+
+  @HiveField(14)
+  List<Map<dynamic, dynamic>> tireLoadRatings;
+
+  @HiveField(15)
+  List<Map<dynamic, dynamic>> tireSpeedRatings;
+
+  @HiveField(16)
+  List<Map<dynamic, dynamic>> tireFillTypes;
+
+  // ─── Vehicle fields — create/edit vehicle ke liye ──────────
+  @HiveField(17)
+  List<Map<dynamic, dynamic>> vehicleManufacturers;
+
+  @HiveField(18)
+  List<Map<dynamic, dynamic>> vehicleTypes;
+
+  @HiveField(19)
+  List<Map<dynamic, dynamic>> vehicleModels;
+
+  @HiveField(20)
+  List<Map<dynamic, dynamic>> vehicleIcons;
+
   MasterDataHiveModel({
     required this.savedAt,
     required this.axleConfigs,
@@ -67,6 +99,16 @@ class MasterDataHiveModel extends HiveObject {
     required this.tireSizes,
     required this.tireTypes,
     required this.wearConditions,
+    this.tireStatus = const [],
+    this.tireIndCodes = const [],
+    this.tireCompounds = const [],
+    this.tireLoadRatings = const [],
+    this.tireSpeedRatings = const [],
+    this.tireFillTypes = const [],
+    this.vehicleManufacturers = const [],
+    this.vehicleTypes = const [],
+    this.vehicleModels = const [],
+    this.vehicleIcons = const [],
   });
 
   /// API response (model Map) se banao
@@ -80,7 +122,7 @@ class MasterDataHiveModel extends HiveObject {
     }
 
     return MasterDataHiveModel(
-      savedAt: DateTime.now().toIso8601String(),
+      savedAt: 'v3|' + DateTime.now().toIso8601String(),
       axleConfigs: _list('axleConfigs'),
       starRatings: _list('starRating'),
       plyRatings: _list('plyRating'),
@@ -91,6 +133,16 @@ class MasterDataHiveModel extends HiveObject {
       tireSizes: _list('tireSizes'),
       tireTypes: _list('tireTypes'),
       wearConditions: _list('wearConditions'),
+      tireStatus: _list('tireStatus'),
+      tireIndCodes: _list('tireIndCodes'),
+      tireCompounds: _list('tireCompounds'),
+      tireLoadRatings: _list('tireLoadRatings'),
+      tireSpeedRatings: _list('tireSpeedRatings'),
+      tireFillTypes: _list('tireFillTypes'),
+      vehicleManufacturers: _list('vehicleManufacturers'),
+      vehicleTypes: _list('vehicleTypes'),
+      vehicleModels: _list('vehicleModels'),
+      vehicleIcons: _list('vehicleIcons'),
     );
   }
 }

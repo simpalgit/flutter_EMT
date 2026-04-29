@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import '../utils/sync_service.dart';
+import 'master_data_service.dart';
 import 'offline_hive_service.dart';
 
 // ============================================================
@@ -58,6 +59,15 @@ class ManualSyncService {
 
       // 2. Unsynced inspections (SyncHiveService)
       await _pushPendingInspections(result);
+
+      // 3. Master data refresh (cache invalidate karo taaki fresh data mile)
+      try {
+        await MasterDataService().refreshMasterData();
+        print('✅ ManualSyncService: MasterData refreshed');
+      } catch (e) {
+        print('⚠️ ManualSyncService: MasterData refresh failed — $e');
+        // Non-fatal: purana cache chalega
+      }
 
       print('✅ ManualSyncService: Sync complete — '
           '${result.successCount} synced, ${result.failCount} failed');

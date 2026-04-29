@@ -34,13 +34,23 @@ class MasterDataHiveModelAdapter extends TypeAdapter<MasterDataHiveModel> {
       tireSizes: (f[8] as List).cast<Map<dynamic, dynamic>>(),
       tireTypes: (f[9] as List).cast<Map<dynamic, dynamic>>(),
       wearConditions: (f[10] as List).cast<Map<dynamic, dynamic>>(),
+      tireStatus: f[11] != null ? (f[11] as List).cast<Map<dynamic, dynamic>>() : [],
+      tireIndCodes: f[12] != null ? (f[12] as List).cast<Map<dynamic, dynamic>>() : [],
+      tireCompounds: f[13] != null ? (f[13] as List).cast<Map<dynamic, dynamic>>() : [],
+      tireLoadRatings: f[14] != null ? (f[14] as List).cast<Map<dynamic, dynamic>>() : [],
+      tireSpeedRatings: f[15] != null ? (f[15] as List).cast<Map<dynamic, dynamic>>() : [],
+      tireFillTypes: f[16] != null ? (f[16] as List).cast<Map<dynamic, dynamic>>() : [],
+      vehicleManufacturers: f[17] != null ? (f[17] as List).cast<Map<dynamic, dynamic>>() : [],
+      vehicleTypes: f[18] != null ? (f[18] as List).cast<Map<dynamic, dynamic>>() : [],
+      vehicleModels: f[19] != null ? (f[19] as List).cast<Map<dynamic, dynamic>>() : [],
+      vehicleIcons: f[20] != null ? (f[20] as List).cast<Map<dynamic, dynamic>>() : [],
     );
   }
 
   @override
   void write(BinaryWriter writer, MasterDataHiveModel obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(21)
       ..writeByte(0)..write(obj.savedAt)
       ..writeByte(1)..write(obj.axleConfigs)
       ..writeByte(2)..write(obj.starRatings)
@@ -51,7 +61,17 @@ class MasterDataHiveModelAdapter extends TypeAdapter<MasterDataHiveModel> {
       ..writeByte(7)..write(obj.tireRemovalReasons)
       ..writeByte(8)..write(obj.tireSizes)
       ..writeByte(9)..write(obj.tireTypes)
-      ..writeByte(10)..write(obj.wearConditions);
+      ..writeByte(10)..write(obj.wearConditions)
+      ..writeByte(11)..write(obj.tireStatus)
+      ..writeByte(12)..write(obj.tireIndCodes)
+      ..writeByte(13)..write(obj.tireCompounds)
+      ..writeByte(14)..write(obj.tireLoadRatings)
+      ..writeByte(15)..write(obj.tireSpeedRatings)
+      ..writeByte(16)..write(obj.tireFillTypes)
+      ..writeByte(17)..write(obj.vehicleManufacturers)
+      ..writeByte(18)..write(obj.vehicleTypes)
+      ..writeByte(19)..write(obj.vehicleModels)
+      ..writeByte(20)..write(obj.vehicleIcons);
   }
 }
 
