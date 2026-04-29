@@ -52,12 +52,13 @@ class _TyreViewState extends State<TyreView> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
+        centerTitle: true,
         title: const Text("View Tire", style: TextStyle(color: Colors.white)),
         leading: const BackButton(color: Colors.white),
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
-          return const Center(child: CircularProgressIndicator(color: Colors.red,));
+          return const Center(child: CircularProgressIndicator(color: Colors.red));
         }
 
         final tyre = controller.tyre.value;
@@ -67,7 +68,7 @@ class _TyreViewState extends State<TyreView> {
 
         return Column(
           children: [
-            _header(tyre),
+            _infoCard(tyre),
             _tabBar(),
             Expanded(
               child: TabBarView(
@@ -86,34 +87,34 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
-  Widget _header(TyreViewModel tyre) {
+  Widget _infoCard(TyreViewModel tyre) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
-      color: Colors.white,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFEEEEEE))),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Selected Parent Account & Location",
+            "Selected Parent Account and Location:",
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 4),
-          Obx(
-                () => Text(
-              "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          const Divider(),
-          const Text(
-            "Vehicle Number:",
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          Obx(() => Text(
+            "${selectController.parentAccountName.value} - ${selectController.locationName.value}",
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red),
+          )),
+          const Divider(height: 20),
+          const Text("Vehicle Number:", style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 2),
           Text(
             tyre.vehicleNumber != null && tyre.vehicleNumber!.isNotEmpty
                 ? tyre.vehicleNumber!
                 : 'N/A',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
         ],
       ),

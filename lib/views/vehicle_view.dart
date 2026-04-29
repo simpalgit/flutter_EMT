@@ -4,7 +4,6 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
-import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/vehicle_model.dart';
@@ -33,8 +32,8 @@ class _VehicleViewState extends State<VehicleView> {
   @override
   void initState() {
     super.initState();
+    _loadPreferences(); // ✅ HivePref sync se turant milta hai
     _loadVehicle();
-    _loadPreferences();
   }
   void _loadPreferences() {
     // Pressure unit: PSI / KPA / BAR
@@ -51,16 +50,6 @@ class _VehicleViewState extends State<VehicleView> {
     }
   }
   Future<void> _loadVehicle() async {
-    // ─── Load preferences ───────────────────────────────────
-    final pressure    = await SecureStorage.getPreference('pref_pressure');
-    final measurement = await SecureStorage.getPreference('pref_measurement');
-    if (pressure != null && pressure.isNotEmpty) {
-      pressureUnit = pressure;
-    }
-    if (measurement != null && measurement.isNotEmpty) {
-      kmMilesLabel = (measurement.toLowerCase() == 'metric') ? 'KM' : 'Miles';
-    }
-
     final int? vehicleId = Get.arguments;
     if (vehicleId == null) {
       Get.snackbar("Error", "No Vehicle ID provided");
@@ -68,35 +57,29 @@ class _VehicleViewState extends State<VehicleView> {
       return;
     }
 
-    final fetchedVehicle = await _vehicleService.getVehicleById(vehicleId);
+    // ✅ Controller pehle banao aur dono fetches parallel chalao
+    if (Get.isRegistered<VehicleInspeController>()) {
+      Get.delete<VehicleInspeController>(force: true);
+    }
+    _inspeController = Get.put(VehicleInspeController());
+    _inspeController!.vehicleId.value = vehicleId.toString();
+
+    // ✅ Vehicle details + inspection data parallel fetch — ek doosre ka wait nahi
+    final results = await Future.wait([
+      _vehicleService.getVehicleById(vehicleId),
+      _inspeController!.fetchInspectionData(),
+    ]);
+
+    final fetchedVehicle = results[0] as VehicleModel?;
     if (fetchedVehicle == null) {
       Get.snackbar("Error", "Vehicle not found");
     }
 
-    setState(() {
-      vehicle = fetchedVehicle;
-      isLoading = false;
-    });
-
-    // ✅ Vehicle load hone ke baad controller banao aur data fetch karo
-    if (fetchedVehicle != null) {
-      // Pehle se registered ho to remove karo
-      if (Get.isRegistered<VehicleInspeController>()) {
-        Get.delete<VehicleInspeController>(force: true);
-      }
-
-      // ✅ Arguments set karke controller banao — vehicleId pass karo
-      _inspeController = Get.put(
-        VehicleInspeController(),
-        // tag: 'view_$vehicleId', // optional agar clash ho
-      );
-
-      // ✅ Manually vehicleId set karo aur data fetch karo
-      _inspeController!.vehicleId.value = vehicleId.toString();
-      await _inspeController!.fetchInspectionData();
-
-      // Refresh UI
-      if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        vehicle   = fetchedVehicle;
+        isLoading = false;
+      });
     }
   }
 
