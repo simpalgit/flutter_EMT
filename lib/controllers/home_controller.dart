@@ -125,8 +125,8 @@ class HomeController extends GetxController {
         );
       }
 
-      // Background master data refresh — cache update karo (24hr se purana ho to)
-      MasterDataService().fetchMasterData(forceRefresh: false).catchError((_) {});
+      // Prefetch master data in background (no caching)
+      MasterDataService().fetchMasterDataFromApi().catchError((_) {});
     } catch (e) {
       print('❌ Background refresh ERROR: $e');
     }
