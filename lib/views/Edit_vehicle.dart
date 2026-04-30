@@ -388,9 +388,7 @@ class UpdateVehicleView extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 20),
                   Obx(() {
-                    if (vc.tiresLoading.value) {
-                      return const Center(child: CircularProgressIndicator(color: Colors.red,));
-                    }
+
                     return VehicleDiagram(
                       tires: vc.installedTires,
                       vehicleId: vc.vehicleId.value,

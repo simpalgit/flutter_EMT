@@ -300,15 +300,20 @@ class InspectTyreView extends StatelessWidget {
 
                 Row(
                   children: const [
+
                     Radio(value: true, groupValue: true, onChanged: null),
                     Text("Still Relevant"),
                   ],
                 ),
                 const SizedBox(height: 12),
 
-                _textBox("Comments", m.comments,
-                    onChanged: (v) =>
-                        controller.model.update((m) => m!.comments = v)),
+                _textBox(
+                  "Comments",
+                  controller.model.value.comments,
+                  onChanged: (v) => controller.model.update((m) => m!.comments = v),
+                ),
+
+
                 const SizedBox(height: 16),
 
                 // ─── UPLOAD BUTTON ─────────────────────────────────────────
@@ -485,16 +490,27 @@ class InspectTyreView extends StatelessWidget {
                       SizedBox(
                         width: MediaQuery.of(context).size.width - 32,
                         height: 54,
-                        child: ElevatedButton(
+                        // ✅ Sirf Obx aur Loader condition add ki hai
+                        child: Obx(() => ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
+                            disabledBackgroundColor: Colors.red,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
                           ),
-                          onPressed: controller.submit,
-                          child: const Text("Submit",
+                          onPressed: controller.isSubmitting.value ? null : controller.submit,
+                          child: controller.isSubmitting.value
+                              ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                              : const Text("Submit",
                               style: TextStyle(color: Colors.white)),
-                        ),
+                        )),
                       ),
                       const SizedBox(height: 10),
                       TextButton(
@@ -504,8 +520,7 @@ class InspectTyreView extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-              ],
+                ),              ],
             );
           }),
         ),

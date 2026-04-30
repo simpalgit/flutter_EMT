@@ -28,6 +28,7 @@ class InspectTyreController extends GetxController {
   final picker = ImagePicker();
 
   late InstalledTire tire;
+  final RxBool isSubmitting = false.obs;
 
   final airPressureController = TextEditingController();
   final RxBool isHotPressure = false.obs;
@@ -309,49 +310,54 @@ class InspectTyreController extends GetxController {
   // =========================================================
   // SUBMIT — API success → home navigate | API fail → Hive save
   // =========================================================
+// =========================================================
+  // SUBMIT — Loader + Correct Vehicle ID for Snackbar
+  // =========================================================
   Future<void> submit() async {
+    if (isSubmitting.value) return; // Guard clause
+
     try {
+      isSubmitting.value = true; // ✅ Loader Start
+
+      // ─── VEHICLE ID LOGIC FOR SNACKBAR ─────────────────────
+      String displayVehicleNo = 'N/A';
+      try {
+        // 1. Check if Vehicle Inspection Flow is active
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final text = Get.find<VehicleInspeController>().vehicleNumberCtrl.text;
+          if (text.isNotEmpty) displayVehicleNo = text;
+        }
+        // 2. Check brandNo from Search arguments
+        else if (tire.brandNo != null && tire.brandNo!.isNotEmpty) {
+          displayVehicleNo = tire.brandNo!;
+        }
+        // 3. Fallback to Vehicle ID
+        else if (tire.vehicleId != null && tire.vehicleId! > 0) {
+          displayVehicleNo = tire.vehicleId.toString();
+        }
+      } catch (_) {}
+
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationIdStr      = await SecureStorage.getLocationId();
-      final accountName        = await SecureStorage.getParentAccountName() ?? '';
-      final locationName       = await SecureStorage.getLocationName() ?? '';
-      final requestorName      = await SecureStorage.getUserProfileName() ?? '';
-
       final parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
       final locationId      = int.tryParse(locationIdStr ?? '') ?? 0;
 
-      final int? resolvedVehicleId =
-      (tire.vehicleId != null && tire.vehicleId! > 0)
+      final int? resolvedVehicleId = (tire.vehicleId != null && tire.vehicleId! > 0)
           ? tire.vehicleId
-          : (model.value.vehicleId != null && model.value.vehicleId! > 0
-          ? model.value.vehicleId
-          : null);
+          : (model.value.vehicleId != null && model.value.vehicleId! > 0 ? model.value.vehicleId : null);
 
-      final int? resolvedTireId =
-      (tire.tireId != null && tire.tireId! > 0)
+      final int? resolvedTireId = (tire.tireId != null && tire.tireId! > 0)
           ? tire.tireId
-          : (model.value.tireId != null && model.value.tireId! > 0
-          ? model.value.tireId
-          : null);
+          : (model.value.tireId != null && model.value.tireId! > 0 ? model.value.tireId : null);
 
       if (resolvedTireId == null || resolvedTireId <= 0) {
-        Get.snackbar(
-          'Error',
-          'Tire ID missing. Cannot submit inspection.',
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Error', 'Tire ID missing.', backgroundColor: Colors.red, colorText: Colors.white);
         return;
       }
 
       String imagesLocation = '';
       if (localImages.isNotEmpty) {
-        isUploadingImages.value = true;
-        imagesLocation = await service.uploadTireImages(
-          images: localImages,
-          tireId: resolvedTireId,
-        );
-        isUploadingImages.value = false;
+        imagesLocation = await service.uploadTireImages(images: localImages, tireId: resolvedTireId);
       }
 
       final outside  = model.value.outsideTread ?? 0;
@@ -359,10 +365,7 @@ class InspectTyreController extends GetxController {
       final pressure = model.value.airPressure  ?? 0.0;
       final avgTread = (outside + inside) / 2;
 
-      // ✅ Submit se pehle HotCold save karo
       await _saveHotColdPref();
-
-      // ✅ Model mein pressureType sync karo
       model.update((m) => m!.pressureType = isHotPressure.value ? 'Hot' : 'Cold');
 
       final payload = {
@@ -395,63 +398,49 @@ class InspectTyreController extends GetxController {
         'wheelPosition':     tire.wheelPosition ?? '',
         'mountedRimId':      tire.mountedRimId  ?? 0,
         'createdBy':         'mobile',
-        // ✅ isHotPressure se directly — model pe depend nahi
         'pressureType':      isHotPressure.value ? 'Hot' : 'Cold',
         'hoursAdjustToTire': 0.0,
         'milesAdjustToTire': 0.0,
         'isMobInstall':      false,
       };
 
-      print('📤 PAYLOAD => $payload');
-
-      // ─── API call — service handles offline automatically ──────────────────
       try {
         await service.submitInspection(payload);
 
-        // ✅ API success
         _updateParentTireLocally(
-          wheelPosition:     tire.wheelPosition ?? '',
-          outsideTread:      outside.toDouble(),
-          insideTread:       inside.toDouble(),
+          wheelPosition: tire.wheelPosition ?? '',
+          outsideTread: outside.toDouble(),
+          insideTread: inside.toDouble(),
           currentTreadDepth: avgTread.toDouble(),
-          currentPressure:   pressure,
+          currentPressure: pressure,
         );
 
-        try {
-          if (Get.isRegistered<AllVehicleController>()) {
-            await Get.find<AllVehicleController>().refreshVehicles();
-          }
-        } catch (_) {}
+        if (Get.isRegistered<AllVehicleController>()) {
+          await Get.find<AllVehicleController>().refreshVehicles();
+        }
 
         Get.back(result: true);
+
+        // ✅ Ab Snackbar sahi Vehicle ID dikhayega
         AppSnackbar.success(
-          'Tire with Serial Number: ${tire.tireSerialNo ?? ''} inspected successfully on Vehicle ${tire.vehicleNumber ?? ''}',
+          'Tire with Serial Number: ${tire.tireSerialNo ?? ''} inspected successfully on Vehicle $displayVehicleNo',
           title: 'Tire Inspection Successfully',
         );
-      } catch (e) {
-        final isOffline = e.toString().contains('Saved offline');
 
-        // UI update dono cases mein
+      } catch (e) {
         _updateParentTireLocally(
-          wheelPosition:     tire.wheelPosition ?? '',
-          outsideTread:      outside.toDouble(),
-          insideTread:       inside.toDouble(),
+          wheelPosition: tire.wheelPosition ?? '',
+          outsideTread: outside.toDouble(),
+          insideTread: inside.toDouble(),
           currentTreadDepth: avgTread.toDouble(),
-          currentPressure:   pressure,
+          currentPressure: pressure,
         );
 
         Get.back(result: true);
 
-        if (isOffline) {
-          // 📦 Offline queue mein save ho gaya
-          Get.snackbar(
-            'Saved Offline',
-            'Inspection saved locally. Will sync when internet available.',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.orange.shade700,
-            colorText: Colors.white,
-            duration: const Duration(seconds: 4),
-          );
+        if (e.toString().contains('Saved offline')) {
+          Get.snackbar('Saved Offline', 'Inspection saved locally.',
+              backgroundColor: Colors.orange, colorText: Colors.white);
         } else {
           Get.snackbar('Error', e.toString());
         }
@@ -459,9 +448,10 @@ class InspectTyreController extends GetxController {
     } catch (e) {
       Get.snackbar('Error', e.toString());
     } finally {
-      isUploadingImages.value = false;
+      isSubmitting.value = false; // ✅ Loader Stop
     }
-  }  // =========================================================
+  }
+  // =========================================================
   // LOCAL UPDATE — server fetch ke bina instant UI refresh
   // =========================================================
   void _updateParentTireLocally({
