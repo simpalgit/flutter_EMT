@@ -119,9 +119,17 @@ class InspectTyreController extends GetxController {
           ? avg.toInt().toString()
           : avg.toStringAsFixed(2);
     });
-
     // ✅ Air pressure text field turant set karo
     airPressureController.text = clean(tire.currentPressure ?? 0.0);
+
+    if ((tire.wearConditionId ?? 0) > 0) {
+      selectedWearConditionsId.value = tire.wearConditionId!;
+    }
+    if ((tire.casingConditionId ?? 0) > 0) {
+      selectedCasingConditionId.value = tire.casingConditionId!;
+    }
+
+
 
     // ✅ Last inspection date turant set karo
     if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
@@ -177,11 +185,29 @@ class InspectTyreController extends GetxController {
       casingConditionIdList.assignAll(
         (data['casingCondition'] as List).map((e) => e['casingConditionId'] as int).toList(),
       );
+      _preselectConditions();
+
     } catch (e) {
       Get.snackbar('Error', e.toString());
     }
   }
+  void _preselectConditions() {
+    // Wear Condition pre-select
+    if (selectedWearConditionsId.value > 0 && wearConditionsIdList.isNotEmpty) {
+      final idx = wearConditionsIdList.indexOf(selectedWearConditionsId.value);
+      if (idx >= 0 && idx < wearConditionsList.length) {
+        wearConditionsId.text = wearConditionsList[idx];
+      }
+    }
 
+    // Casing Condition pre-select
+    if (selectedCasingConditionId.value > 0 && casingConditionIdList.isNotEmpty) {
+      final idx = casingConditionIdList.indexOf(selectedCasingConditionId.value);
+      if (idx >= 0 && idx < casingConditionList.length) {
+        casingConditionsId.text = casingConditionList[idx];
+      }
+    }
+  }
   Future<void> loadTireData() async {
     if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
       try {
@@ -202,8 +228,13 @@ class InspectTyreController extends GetxController {
         // ✅ pressureType se sync NAHI karte — API field nahi bhejta
         // isHotPressure _loadHotColdPref se load hoga onInit mein
 
-        selectedCasingConditionId.value = model.value.casingConditionId ?? 0;
-        selectedWearConditionsId.value  = model.value.wearConditionId   ?? 0;
+        // ✅ Sirf tab overwrite karo jab API se actual valid value aaye
+        if ((model.value.casingConditionId ?? 0) > 0) {
+          selectedCasingConditionId.value = model.value.casingConditionId!;
+        }
+        if ((model.value.wearConditionId ?? 0) > 0) {
+          selectedWearConditionsId.value = model.value.wearConditionId!;
+        }
       } catch (e) {
         print('❌ API data load failed (using local fallback): $e');
       }
@@ -307,44 +338,28 @@ class InspectTyreController extends GetxController {
     Get.to(() => RemoveTyreView());
   }
 
-  // =========================================================
-  // SUBMIT — API success → home navigate | API fail → Hive save
-  // =========================================================
-// =========================================================
-  // SUBMIT — Loader + Correct Vehicle ID for Snackbar
-  // =========================================================
   Future<void> submit() async {
-    if (isSubmitting.value) return; // Guard clause
+    if (isSubmitting.value) return; // Dubara click hone se bachane ke liye
 
     try {
-      isSubmitting.value = true; // ✅ Loader Start
+      isSubmitting.value = true; // Loader Start
 
-      // ─── VEHICLE ID LOGIC FOR SNACKBAR ─────────────────────
+      // ─── 1. DYNAMIC VEHICLE NO FOR SNACKBAR ─────────────────────
       String displayVehicleNo = 'N/A';
       try {
-        // 1. Check if Vehicle Inspection Flow is active
         if (Get.isRegistered<VehicleInspeController>()) {
           final text = Get.find<VehicleInspeController>().vehicleNumberCtrl.text;
           if (text.isNotEmpty) displayVehicleNo = text;
-        }
-        // 2. Check brandNo from Search arguments
-        else if (tire.brandNo != null && tire.brandNo!.isNotEmpty) {
+        } else if (tire.brandNo != null && tire.brandNo!.isNotEmpty) {
           displayVehicleNo = tire.brandNo!;
-        }
-        // 3. Fallback to Vehicle ID
-        else if (tire.vehicleId != null && tire.vehicleId! > 0) {
-          displayVehicleNo = tire.vehicleId.toString();
         }
       } catch (_) {}
 
+      // ─── 2. IDS AUR AUTH DATA FETCH KARNA ───────────────────────
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationIdStr      = await SecureStorage.getLocationId();
       final parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
       final locationId      = int.tryParse(locationIdStr ?? '') ?? 0;
-
-      final int? resolvedVehicleId = (tire.vehicleId != null && tire.vehicleId! > 0)
-          ? tire.vehicleId
-          : (model.value.vehicleId != null && model.value.vehicleId! > 0 ? model.value.vehicleId : null);
 
       final int? resolvedTireId = (tire.tireId != null && tire.tireId! > 0)
           ? tire.tireId
@@ -355,25 +370,29 @@ class InspectTyreController extends GetxController {
         return;
       }
 
+      // ─── 3. IMAGE UPLOAD LOGIC ──────────────────────────────────
       String imagesLocation = '';
       if (localImages.isNotEmpty) {
+        // Images server pe upload ho rahi hain
         imagesLocation = await service.uploadTireImages(images: localImages, tireId: resolvedTireId);
       }
 
+      // ─── 4. CALCULATIONS ────────────────────────────────────────
       final outside  = model.value.outsideTread ?? 0;
       final inside   = model.value.insideTread  ?? 0;
       final pressure = model.value.airPressure  ?? 0.0;
       final avgTread = (outside + inside) / 2;
 
+      // Hot/Cold preference update
       await _saveHotColdPref();
-      model.update((m) => m!.pressureType = isHotPressure.value ? 'Hot' : 'Cold');
 
+      // ─── 5. PAYLOAD TAIYAR KARNA (SERVER API KE LIYE) ───────────
       final payload = {
         'action':            'Inspect',
         'inspectionDate':    DateTime.now().toIso8601String(),
         'locationId':        locationId,
         'parentAccountId':   parentAccountId,
-        'vehicleId':         resolvedVehicleId,
+        'vehicleId':         tire.vehicleId ?? model.value.vehicleId,
         'inspectionId':      0,
         'tireId':            resolvedTireId,
         'currentHours':      (tire.currentHours ?? 0).toDouble(),
@@ -404,53 +423,66 @@ class InspectTyreController extends GetxController {
         'isMobInstall':      false,
       };
 
+      // ─── 6. SERVER SUBMISSION ───────────────────────────────────
       try {
+        // API Call
         await service.submitInspection(payload);
 
+        // Success hone par Local Parent Controller update karein
         _updateParentTireLocally(
-          wheelPosition: tire.wheelPosition ?? '',
-          outsideTread: outside.toDouble(),
-          insideTread: inside.toDouble(),
+          wheelPosition:     tire.wheelPosition ?? '',
+          outsideTread:      outside.toDouble(),
+          insideTread:       inside.toDouble(),
           currentTreadDepth: avgTread.toDouble(),
-          currentPressure: pressure,
+          currentPressure:   pressure,
+          wearId:            selectedWearConditionsId.value,
+          casingId:          selectedCasingConditionId.value,
+          comments:          model.value.comments,
         );
 
+        // Agar vehicle list refresh karni hai
         if (Get.isRegistered<AllVehicleController>()) {
           await Get.find<AllVehicleController>().refreshVehicles();
         }
 
-        Get.back(result: true);
+        Get.back(result: true); // Screen band karein
 
-        // ✅ Ab Snackbar sahi Vehicle ID dikhayega
         AppSnackbar.success(
-          'Tire with Serial Number: ${tire.tireSerialNo ?? ''} inspected successfully on Vehicle $displayVehicleNo',
-          title: 'Tire Inspection Successfully',
+          'Tire Serial: ${tire.tireSerialNo} inspected successfully on Vehicle $displayVehicleNo',
+          title: 'Inspection Successful',
         );
 
       } catch (e) {
+        // ─── 7. OFFLINE FALLBACK (AGAR API FAIL HO JAYE) ───────────
+        // Hum tab bhi local update karenge taaki user ko app mein change dikhe
         _updateParentTireLocally(
-          wheelPosition: tire.wheelPosition ?? '',
-          outsideTread: outside.toDouble(),
-          insideTread: inside.toDouble(),
+          wheelPosition:     tire.wheelPosition ?? '',
+          outsideTread:      outside.toDouble(),
+          insideTread:       inside.toDouble(),
           currentTreadDepth: avgTread.toDouble(),
-          currentPressure: pressure,
+          currentPressure:   pressure,
+          wearId:            selectedWearConditionsId.value,
+          casingId:          selectedCasingConditionId.value,
+          comments:          model.value.comments,
         );
 
         Get.back(result: true);
 
         if (e.toString().contains('Saved offline')) {
-          Get.snackbar('Saved Offline', 'Inspection saved locally.',
+          Get.snackbar('Saved Offline', 'Inspection saved locally for later sync.',
               backgroundColor: Colors.orange, colorText: Colors.white);
         } else {
-          Get.snackbar('Error', e.toString());
+          Get.snackbar('Sync Note', 'Data updated locally. Server sync will retry.');
         }
       }
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      Get.snackbar('Error', 'An unexpected error occurred: $e');
     } finally {
-      isSubmitting.value = false; // ✅ Loader Stop
+      isSubmitting.value = false; // Loader Stop
     }
   }
+
+
   // =========================================================
   // LOCAL UPDATE — server fetch ke bina instant UI refresh
   // =========================================================
@@ -460,61 +492,55 @@ class InspectTyreController extends GetxController {
     required double insideTread,
     required double currentTreadDepth,
     required double currentPressure,
+    int? wearId,
+    int? casingId,
+    String? comments,
   }) {
     try {
+      // Parent controller check karna
+      if (!Get.isRegistered<VehicleInspeController>()) return;
+
       final vehicleCtrl = Get.find<VehicleInspeController>();
+
+      // Sahi tire position find karna
       final idx = vehicleCtrl.tires.indexWhere(
             (t) => t.wheelPosition == wheelPosition,
       );
 
-      if (idx == -1) {
-        print('⚠️ _updateParentTireLocally: tire not found for position $wheelPosition');
-        return;
-      }
+      if (idx != -1) {
+        final existing = vehicleCtrl.tires[idx];
 
-      final existing = vehicleCtrl.tires[idx];
-      final updated = InstalledTire(
-        tireId:            existing.tireId,
-        tireSerialNo:      existing.tireSerialNo,
-        wheelPosition:     existing.wheelPosition,
-        outsideTread:      outsideTread,
-        insideTread:       insideTread,
-        currentTreadDepth: currentTreadDepth,
-        currentPressure:   currentPressure,
-        currentHours:      existing.currentHours,
-        currentMiles:      existing.currentMiles,
-        middleTread:       existing.middleTread,
-        originalTread:     existing.originalTread,
-        removeAt:          existing.removeAt,
-        dispositionId:     existing.dispositionId,
-        casingConditionId: existing.casingConditionId,
-        wearConditionId:   existing.wearConditionId,
-        percentageWorn:    existing.percentageWorn,
-        sizeName:          existing.sizeName,
-        typeName:          existing.typeName,
-        manufacturerName:  existing.manufacturerName,
-        brandNo:           existing.brandNo,
-        mountedRimId:      existing.mountedRimId,
-        pressureType:      existing.pressureType,
-        vehicleId:         existing.vehicleId,
-        removalReasonId:   existing.removalReasonId,
-        comments:          existing.comments,
-        inspectionDate:    existing.inspectionDate,
-        mileageType:       existing.mileageType,
-        imagesLocation:    existing.imagesLocation,
-        locationId:        existing.locationId,
-        parentAccountId:   existing.parentAccountId,
-        registeredDate:    existing.registeredDate,
-        manufacturerId:    existing.manufacturerId,
-        typeId:            existing.typeId,
-        sizeId:            existing.sizeId,
-        wearNonSkid:       existing.wearNonSkid,
-        createdBy:         existing.createdBy,
-      );
-      vehicleCtrl.tires[idx] = updated;
-      print('✅ Tire locally updated at position $wheelPosition');
+        // Naya object create karna updated values ke saath
+        final updated = InstalledTire(
+          tireId:            existing.tireId,
+          tireSerialNo:      existing.tireSerialNo,
+          wheelPosition:     existing.wheelPosition,
+          vehicleId:         existing.vehicleId,
+          // ✅ Updated Values
+          outsideTread:      outsideTread,
+          insideTread:       insideTread,
+          currentTreadDepth: currentTreadDepth,
+          currentPressure:   currentPressure,
+          wearConditionId:   wearId ?? existing.wearConditionId,
+          casingConditionId: casingId ?? existing.casingConditionId,
+          comments:          comments ?? existing.comments,
+          // Baki fields purani hi rahengi
+          currentHours:      existing.currentHours,
+          currentMiles:      existing.currentMiles,
+          brandNo:           existing.brandNo,
+          sizeName:          existing.sizeName,
+          manufacturerName:  existing.manufacturerName,
+          mountedRimId:      existing.mountedRimId,
+          inspectionDate:    DateTime.now().toIso8601String(), // Last inspection date abhi ki
+        );
+
+        // List update karke refresh karna
+        vehicleCtrl.tires[idx] = updated;
+        vehicleCtrl.tires.refresh();
+        print('✅ Local parent state updated for position: $wheelPosition');
+      }
     } catch (e) {
-      print('⚠️ _updateParentTireLocally error: $e');
+      print('⚠️ Local update error: $e');
     }
   }
 

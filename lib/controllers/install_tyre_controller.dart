@@ -292,7 +292,6 @@ class InstallTyreController extends GetxController {
   // =========================================================
   Future<void> submit() async {
     if (isSubmitting.value) return;
-
     if (isInitialLoading.value) {
       Get.snackbar(
         'Please Wait',
@@ -479,8 +478,9 @@ class InstallTyreController extends GetxController {
         typeName:          tyreData?.typeName ?? '',
         manufacturerName:  tyreData?.manufacturerName ?? '',
         dispositionId:     installedDispositionId.value,
-        casingConditionId: selectedCasingConditionId.value,
-        wearConditionId:   selectedWearConditionsId.value,
+        casingConditionId: selectedCasingConditionId.value,  // ✅ already tha
+        wearConditionId:   selectedWearConditionsId.value,   // ✅ already tha
+        comments:          commentsController.text.trim(),   // ✅ YEH ADD KARO
       );
       vehicleCtrl.addInstalledTyreLocally(localTyre);
     } catch (e) {

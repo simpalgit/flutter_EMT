@@ -211,21 +211,32 @@ class InstallTyreView extends StatelessWidget {
                       SizedBox(
                         width: MediaQuery.of(context).size.width - 32,
                         height: 54,
-                        child: ElevatedButton(
+                        // ✅ Obx add kiya loader dikhane ke liye
+                        child: Obx(() => ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
+                            disabledBackgroundColor: Colors.red.withOpacity(0.6), // Loading ke waqt thoda light red
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          onPressed: controller.submit,
-                          child: const Text(
+                          // ✅ Loading ke waqt click disable
+                          onPressed: controller.isSubmitting.value ? null : controller.submit,
+                          child: controller.isSubmitting.value
+                              ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                              : const Text(
                             "Install",
                             style: TextStyle(color: Colors.white),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                        )),
+                      ),                      const SizedBox(height: 10),
                       TextButton(
                         onPressed: () {
                           AppDialog.showConfirmDialog(
