@@ -171,7 +171,7 @@ class _VehicleViewState extends State<VehicleView> {
             _inspeController == null
                 ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(color: Colors.red,)),
             )
                 : Obx(() {
               final response = _inspeController!.inspectionResponse.value;

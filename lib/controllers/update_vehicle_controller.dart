@@ -153,76 +153,99 @@ class UpdateVehicleController extends GetxController {
   }
 
   Future<void> loadVehicleForEdit(int vId) async {
-    final vehicle = await _vehicleService.getVehicleById(vId);
-    if (vehicle == null) return;
+    try {
+      final vehicle = await _vehicleService.getVehicleById(vId);
+      if (vehicle == null) {
+        Get.snackbar('Error', 'Vehicle details not found');
+        return;
+      }
 
-    vehicleId.value    = vehicle.vehicleId ?? 0;
-    vehicleIdCtrl.text = vehicleId.value.toString();
+      // 1. Basic IDs assign karein
+      vehicleId.value      = vehicle.vehicleId ?? 0;
+      vehicleIdCtrl.text   = vehicleId.value.toString();
+      manufacturerId.value = vehicle.manufacturerId ?? 0;
+      typeId.value         = vehicle.typeId ?? 0;
+      modelId.value        = vehicle.modelId ?? 0;
+      tireSizeId.value     = vehicle.tireSizeId ?? 0;
 
-    vehicleNumber.value    = vehicle.vehicleNumber ?? '';
-    vehicleNumberCtrl.text = vehicleNumber.value;
-    trackingMethodText.value = _trackingTextFromValue(vehicle.mileageType);
+      // 2. Reactive Strings & TextControllers sync
+      vehicleNumber.value    = vehicle.vehicleNumber ?? '';
+      vehicleNumberCtrl.text = vehicleNumber.value;
 
-    removalTread.value    = _cleanDecimal(vehicle.removalTread);
-    removalTreadCtrl.text = removalTread.value;
+      trackingMethodText.value = _trackingTextFromValue(vehicle.mileageType);
 
-    comments.value    = vehicle.severityComments ?? '';
-    commentsCtrl.text = comments.value;
+      removalTread.value    = _cleanDecimal(vehicle.removalTread);
+      removalTreadCtrl.text = removalTread.value;
 
-    currentHours.value    = _cleanDecimal(vehicle.currentHours);
-    currentHoursCtrl.text = currentHours.value;
+      comments.value    = vehicle.severityComments ?? '';
+      commentsCtrl.text = comments.value;
 
-    currentKm.value    = _cleanDecimal(vehicle.currentMiles);
-    currentKmCtrl.text = currentKm.value;
+      currentHours.value    = _cleanDecimal(vehicle.currentHours);
+      currentHoursCtrl.text = currentHours.value;
 
-    manufacturerId.value = vehicle.manufacturerId ?? 0;
-    typeId.value         = vehicle.typeId ?? 0;
-    modelId.value        = vehicle.modelId ?? 0;
-    tireSizeId.value     = vehicle.tireSizeId ?? 0;
+      currentKm.value    = _cleanDecimal(vehicle.currentMiles);
+      currentKmCtrl.text = currentKm.value;
 
-    manufacturer.value = (vehicle.manufacturer ?? '').toUpperCase();
-    type.value         = vehicle.typeName ?? '';
-    model.value        = vehicle.modelName ?? '';
-    tyreSize.value     = vehicle.tireSize ?? '';
+      // 3. Dropdown Display Names
+      manufacturer.value = (vehicle.manufacturer ?? '').toUpperCase();
+      type.value         = vehicle.typeName ?? '';
+      model.value        = vehicle.modelName ?? '';
+      tyreSize.value     = vehicle.tireSize ?? '';
 
-    selectedManufecturer.value = manufacturer.value;
-    selectedType.value         = type.value;
-    selectedModel.value        = model.value;
-    selectedTyreSize.value     = tyreSize.value;
+      // 4. ✅ FILTER DROPDOWN LISTS (Isse extra models nahi dikhenge)
 
-    typeList.value = types
-        .where((t) => t.manufacturerId == manufacturerId.value)
-        .map((e) => e.typeName)
-        .toList();
-
-    _loadedAxleConfig   = vehicle.axleConfig ?? "22";
-    _loadedAxleConfigId = vehicle.axleConfigId ?? 0;
-
-    final String recPressureStr = vehicle.recommendedPressure ?? "";
-    if (recPressureStr.isNotEmpty && recPressureStr.contains(',')) {
-      final parts = recPressureStr.split(',');
-      axlePressures.value = parts
-          .map((p) => int.tryParse(p.trim()) ?? 0)
+      // Filter types based on loaded manufacturer
+      typeList.value = types
+          .where((t) => t.manufacturerId == manufacturerId.value)
+          .map((e) => e.typeName)
+          .toSet()
           .toList();
-    } else {
-      final int axleCountFromConfig = _loadedAxleConfig
-          .replaceAll(RegExp(r'[^0-9]'), '')
-          .length;
-      final int singleVal = int.tryParse(recPressureStr.trim()) ?? 0;
-      axlePressures.value = List.filled(
-          axleCountFromConfig > 0 ? axleCountFromConfig : 2, singleVal);
-    }
 
-    // ✅ Pressure controllers sync
-    for (int i = 0; i < axlePressures.length; i++) {
-      final ctrl = getPressureController(i);
-      ctrl.text = axlePressures[i].toString();
-    }
+      // Filter models based on BOTH manufacturer and type
+      modelList.value = models
+          .where((m) =>
+      m.vehicleManufacturerId == manufacturerId.value &&
+          m.vehicleTypeId == typeId.value)
+          .map((e) => e.modelName)
+          .toSet()
+          .toList();
 
-    await fetchInstalledTires(vehicleId.value);
-    update();
+      // 5. Axle Configuration & Pressure Logic
+      _loadedAxleConfig   = vehicle.axleConfig ?? "22";
+      _loadedAxleConfigId = vehicle.axleConfigId ?? 0;
+
+      final String recPressureStr = vehicle.recommendedPressure ?? "";
+      if (recPressureStr.isNotEmpty && recPressureStr.contains(',')) {
+        final parts = recPressureStr.split(',');
+        axlePressures.value = parts
+            .map((p) => int.tryParse(p.trim()) ?? 0)
+            .toList();
+      } else {
+        // Agar comma string nahi hai toh default setup karein
+        final int axleCountFromConfig = _loadedAxleConfig
+            .replaceAll(RegExp(r'[^0-9]'), '')
+            .length;
+        final int singleVal = int.tryParse(recPressureStr.trim()) ?? 0;
+        axlePressures.value = List.filled(
+            axleCountFromConfig > 0 ? axleCountFromConfig : 2, singleVal);
+      }
+
+      // Pressure text controllers sync karein
+      for (int i = 0; i < axlePressures.length; i++) {
+        final ctrl = getPressureController(i);
+        ctrl.text = axlePressures[i].toString();
+      }
+
+      // 6. Installed Tires Diagram load karein
+      await fetchInstalledTires(vehicleId.value);
+
+      update(); // UI refresh for GetBuilder/GetX
+
+    } catch (e) {
+      print("❌ loadVehicleForEdit error: $e");
+      Get.snackbar('Error', 'Failed to load vehicle data');
+    }
   }
-
 
   void _loadPreferences() {
     // Pressure unit: PSI / KPA / BAR
@@ -267,86 +290,63 @@ class UpdateVehicleController extends GetxController {
   Future<void> loadMasterData() async {
     final data = await _masterService.fetchMasterData();
 
-    manufacturers = (data['vehicleManufacturers'] as List).map((e) {
-      final m = Manufacturer.fromJson(e);
-      return Manufacturer(
-        manufacturerId:   m.manufacturerId,
-        manufacturerName: m.manufacturerName.toUpperCase(),
-        activeFlag:       false,
-      );
-    }).toList();
-
+    manufacturers = (data['vehicleManufacturers'] as List)
+        .map((e) => Manufacturer.fromJson(e)).toList();
     types = (data['vehicleTypes'] as List)
-        .map((e) => VehicleType.fromJson(e))
-        .toList();
-
+        .map((e) => VehicleType.fromJson(e)).toList();
     models = (data['vehicleModels'] as List)
-        .map((e) => VehicleModelItem.fromJson(e))
-        .toList();
-
+        .map((e) => VehicleModelItem.fromJson(e)).toList();
     tireSizes = (data['tireSizes'] as List)
         .map((e) => TireSize.fromJson(e))
-        .where((t) => t.tireSizeName.trim().isNotEmpty)
-        .toList();
+        .where((t) => t.tireSizeName.trim().isNotEmpty).toList();
 
-    manufacturerList.value =
-        manufacturers.map((e) => e.manufacturerName.toUpperCase()).toList();
-    modelList.value   = models.map((e) => e.modelName).toSet().toList();
-    tyreSizeList.value = tireSizes.map((e) => e.tireSizeName).toSet().toList();
+    manufacturerList.value = manufacturers
+        .map((e) => e.manufacturerName.toUpperCase())
+        .toSet().toList();
+    tyreSizeList.value = tireSizes
+        .map((e) => e.tireSizeName)
+        .toSet().toList();
+
+    // Initially inko empty rakhein, loadVehicleForEdit inko fill karega
+    typeList.clear();
+    modelList.clear();
   }
-
   /* ── SELECTIONS ── */
   void selectManufacturer(String value) {
     manufacturer.value = value;
     final m = manufacturers.firstWhere(
-            (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
-        orElse: () => manufacturers.first);
+          (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
+      orElse: () => manufacturers.first,
+    );
     manufacturerId.value = m.manufacturerId;
 
-    // ✅ 1. Types filter karein (Jo aapne kiya tha)
+    // Filter Types
     typeList.value = types
         .where((t) => t.manufacturerId == manufacturerId.value)
-        .map((e) => e.typeName)
-        .toSet()
-        .toList();
+        .map((e) => e.typeName).toSet().toList();
 
-    // ✅ 2. Models filter karein (Manufacturer ke basis par)
-    modelList.value = models
-        .where((mod) => mod.vehicleManufacturerId == manufacturerId.value)
-        .map((e) => e.modelName)
-        .toSet()
-        .toList();
-
-    // ✅ 3. Purani selections clear karein taaki galat data na jaye
-    type.value = '';
-    typeId.value = 0;
-    model.value = '';
-    modelId.value = 0;
-    selectedType.value = '';
-    selectedModel.value = '';
+    // Reset Dependent fields
+    type.value = ''; typeId.value = 0;
+    model.value = ''; modelId.value = 0;
+    modelList.clear();
 
     if (typeList.isEmpty) _showDialog('Type');
   }
 
   void selectType(String value) {
     type.value = value;
-    final t = types.firstWhere((e) => e.typeName == value,
-        orElse: () => types.first);
+    final t = types.firstWhere((e) => e.typeName == value, orElse: () => types.first);
     typeId.value = t.typeId;
 
-    // ✅ Models filter karein (Manufacturer ID aur Type ID dono ke basis par)
+    // ✅ Model list ko filter karein based on Manufacturer AND Type
     modelList.value = models
         .where((m) =>
     m.vehicleManufacturerId == manufacturerId.value &&
         m.vehicleTypeId == typeId.value)
-        .map((e) => e.modelName)
-        .toSet()
-        .toList();
+        .map((e) => e.modelName).toSet().toList();
 
-    // Purana model clear karein kyunki Type badal gaya hai
     model.value = '';
     modelId.value = 0;
-    selectedModel.value = '';
 
     if (modelList.isEmpty) _showDialog('Model');
   }

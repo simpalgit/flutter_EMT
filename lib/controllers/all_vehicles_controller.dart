@@ -66,7 +66,26 @@ class AllVehicleController extends GetxController {
     }
   }
 
-  Future<void> refreshVehicles() async => await loadVehicles();
+  /// Pull-to-refresh: force API se fresh data lo
+  Future<void> refreshVehicles() async {
+    isLoading.value = true;
+    try {
+      final String? storedParentId = await SecureStorage.getParentAccountId();
+      if (storedParentId == null || storedParentId.isEmpty) return;
+      final int? parentId = int.tryParse(storedParentId);
+      if (parentId == null) return;
+      final data = await _service.getVehiclesByAccount(
+        parentAccountId: parentId,
+        forceRefresh: true,
+      );
+      vehicleList.assignAll(data);
+      filteredList.assignAll(data);
+    } catch (e) {
+      print("🔥 refreshVehicles error: \$e");
+    } finally {
+      isLoading.value = false;
+    }
+  }
 
   void onSearch(String value) {
     searchText.value = value.toLowerCase();
@@ -117,16 +136,16 @@ class AllVehicleController extends GetxController {
         content: SizedBox(
           height: 250,
           child: Obx(
-            () => ListView(
+                () => ListView(
               children: items
                   .map(
                     (e) => RadioListTile<String>(
-                      title: Text(e),
-                      value: e,
-                      groupValue: tempValue.value,
-                      onChanged: (val) => tempValue.value = val ?? '',
-                    ),
-                  )
+                  title: Text(e),
+                  value: e,
+                  groupValue: tempValue.value,
+                  onChanged: (val) => tempValue.value = val ?? '',
+                ),
+              )
                   .toList(),
             ),
           ),

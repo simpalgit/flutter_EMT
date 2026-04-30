@@ -223,6 +223,14 @@ class OfflineHiveService {
 
     await box.addAll(items);
   }
+  /// Saare tyres by account (All Tyres screen ke liye)
+  static List<TyreHiveModel> getAllTyres({int? parentAccountId}) {
+    return _tyres.values.where((t) {
+      if (parentAccountId != null && t.parentAccountId != parentAccountId) return false;
+      return true;
+    }).toList();
+  }
+
   /// Inventory tyres (vehicleId == null)
   static List<TyreHiveModel> getInventoryTyres({
     int? parentAccountId,

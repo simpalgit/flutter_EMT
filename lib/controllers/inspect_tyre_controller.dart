@@ -62,18 +62,26 @@ class InspectTyreController extends GetxController {
     if (d == null) return val.toString();
     return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
-
-  @override
   @override
   void onInit() async {
     super.onInit();
     tire = Get.arguments as InstalledTire;
+
+    // ✅ 1. Pehle preferences load karo (toggle + unit) — synchronous
+    _loadPreferences();
+
+    // ✅ 2. Hot/Cold toggle load karo
+    await _loadHotColdPref();
+
+    // ✅ 3. Tire ki values turant set karo
+    _setInitialValuesFromTire();
+
+    // ✅ 4. Baaki background mein
     await loadMasterData();
     await loadTireData();
     await _loadSavedImages();
-    await _loadHotColdPref();
-    _loadPreferences();
   }
+
   void _loadPreferences() {
     final savedPressure = HivePref.get<String>('pref_pressure');
     if (savedPressure != null && savedPressure.isNotEmpty) {
@@ -82,10 +90,52 @@ class InspectTyreController extends GetxController {
 
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      measurementUnit.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'mm' : '/32nds';
       kmMilesLabel.value =
       savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
   }
+
+  void _setInitialValuesFromTire() {
+    // ✅ Outside / Inside / Average / Pressure turant set karo
+    model.update((m) {
+      m!.outsideTread   = tire.outsideTread    ?? 0.0;
+      m.insideTread     = tire.insideTread     ?? 0.0;
+      m.airPressure     = tire.currentPressure ?? 0.0;
+      m.currentPressure = tire.currentPressure ?? 0.0;
+      m.wheelPosition   = tire.wheelPosition;
+      m.tireSerialNo    = tire.tireSerialNo;
+      m.vehicleId       = tire.vehicleId;
+      m.currentHours    = tire.currentHours;
+      m.currentMiles    = tire.currentMiles;
+      m.originalTread   = tire.originalTread;
+      m.removeAt        = tire.removeAt;
+      m.comments        = tire.comments ?? '';
+
+      final avg = (m.outsideTread + m.insideTread) / 2;
+      m.averageTread = avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(2);
+    });
+
+    // ✅ Air pressure text field turant set karo
+    airPressureController.text = clean(tire.currentPressure ?? 0.0);
+
+    // ✅ Last inspection date turant set karo
+    if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
+      try {
+        final parsedDate = DateTime.parse(tire.inspectionDate!);
+        lastInspectionDateStr.value = DateFormat('dd/MM/yyyy').format(parsedDate);
+      } catch (_) {
+        lastInspectionDateStr.value = tire.inspectionDate!;
+      }
+    } else {
+      lastInspectionDateStr.value = 'No Previous Record';
+    }
+  }
+
+// ✅ YEH NAYA METHOD ADD KARO
 
   Future<void> _loadSavedImages() async {
     try {
@@ -354,15 +404,11 @@ class InspectTyreController extends GetxController {
 
       print('📤 PAYLOAD => $payload');
 
-      bool apiSuccess = false;
+      // ─── API call — service handles offline automatically ──────────────────
       try {
         await service.submitInspection(payload);
-        apiSuccess = true;
-      } catch (e) {
-        print('⚠️ InspectTyre API failed: $e — saving to Hive offline');
-      }
 
-      if (apiSuccess) {
+        // ✅ API success
         _updateParentTireLocally(
           wheelPosition:     tire.wheelPosition ?? '',
           outsideTread:      outside.toDouble(),
@@ -382,28 +428,10 @@ class InspectTyreController extends GetxController {
           'Tire with Serial Number: ${tire.tireSerialNo ?? ''} inspected successfully on Vehicle ${tire.vehicleNumber ?? ''}',
           title: 'Tire Inspection Successfully',
         );
-      } else {
-        final hivePayload = {
-          'vehicleId':          resolvedVehicleId?.toString() ?? '',
-          'vehicleNumber':      tire.vehicleNumber ?? '',
-          'accountName':        accountName,
-          'locationName':       locationName,
-          'parentAccountId':    parentAccountId,
-          'locationId':         locationId,
-          'inspectionDate':     DateTime.now().toIso8601String(),
-          'approverName':       '',
-          'requestorName':      requestorName,
-          'comments':           model.value.comments ?? '',
-          'status':             'A',
-          'action':             'Inspect',
-          'approverEmail':      '',
-          'inspectedTyreCount': 1,
-          'totalTyreCount':     1,
-          'isSynced':           false,
-        };
+      } catch (e) {
+        final isOffline = e.toString().contains('Saved offline');
 
-        await _inspectionService.saveInspectionOffline(hivePayload);
-
+        // UI update dono cases mein
         _updateParentTireLocally(
           wheelPosition:     tire.wheelPosition ?? '',
           outsideTread:      outside.toDouble(),
@@ -413,14 +441,20 @@ class InspectTyreController extends GetxController {
         );
 
         Get.back(result: true);
-        Get.snackbar(
-          'Saved Offline',
-          'Inspection saved locally. Will sync when internet available.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange.shade700,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 4),
-        );
+
+        if (isOffline) {
+          // 📦 Offline queue mein save ho gaya
+          Get.snackbar(
+            'Saved Offline',
+            'Inspection saved locally. Will sync when internet available.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.orange.shade700,
+            colorText: Colors.white,
+            duration: const Duration(seconds: 4),
+          );
+        } else {
+          Get.snackbar('Error', e.toString());
+        }
       }
     } catch (e) {
       Get.snackbar('Error', e.toString());

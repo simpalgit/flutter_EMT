@@ -106,13 +106,14 @@ class VehicleHiveModelAdapter extends TypeAdapter<VehicleHiveModel> {
       tireCount: f[16] as int,
       savedAt: f[17] as String,
       isPendingSync: f[18] as bool,
+      typeName: f[19] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, VehicleHiveModel obj) {
     writer
-      ..writeByte(19)
+      ..writeByte(20)
       ..writeByte(0)..write(obj.vehicleId)
       ..writeByte(1)..write(obj.vehicleNumber)
       ..writeByte(2)..write(obj.parentAccountId)
@@ -131,7 +132,8 @@ class VehicleHiveModelAdapter extends TypeAdapter<VehicleHiveModel> {
       ..writeByte(15)..write(obj.mileageType)
       ..writeByte(16)..write(obj.tireCount)
       ..writeByte(17)..write(obj.savedAt)
-      ..writeByte(18)..write(obj.isPendingSync);
+      ..writeByte(18)..write(obj.isPendingSync)
+      ..writeByte(19)..write(obj.typeName);
   }
 }
 
@@ -163,13 +165,15 @@ class TyreHiveModelAdapter extends TypeAdapter<TyreHiveModel> {
       wheelPosition: f[13] as String?,
       savedAt: f[14] as String,
       isPendingSync: f[15] as bool,
+      dispositionGroupId: f[16] as int?,
+      typeName: f[17] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TyreHiveModel obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(18)
       ..writeByte(0)..write(obj.tireId)
       ..writeByte(1)..write(obj.parentAccountId)
       ..writeByte(2)..write(obj.locationId)
@@ -185,7 +189,9 @@ class TyreHiveModelAdapter extends TypeAdapter<TyreHiveModel> {
       ..writeByte(12)..write(obj.vehicleId)
       ..writeByte(13)..write(obj.wheelPosition)
       ..writeByte(14)..write(obj.savedAt)
-      ..writeByte(15)..write(obj.isPendingSync);
+      ..writeByte(15)..write(obj.isPendingSync)
+      ..writeByte(16)..write(obj.dispositionGroupId)
+      ..writeByte(17)..write(obj.typeName);
   }
 }
 

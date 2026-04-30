@@ -211,6 +211,9 @@ class VehicleHiveModel extends HiveObject {
   @HiveField(18)
   bool isPendingSync;
 
+  @HiveField(19)
+  String? typeName;
+
   VehicleHiveModel({
     required this.vehicleId,
     required this.vehicleNumber,
@@ -231,6 +234,7 @@ class VehicleHiveModel extends HiveObject {
     this.tireCount = 0,
     required this.savedAt,
     this.isPendingSync = false,
+    this.typeName,
   });
 
   factory VehicleHiveModel.fromMap(Map<String, dynamic> m) {
@@ -254,6 +258,7 @@ class VehicleHiveModel extends HiveObject {
       tireCount: _toInt(m['tireCount']),
       savedAt: DateTime.now().toIso8601String(),
       isPendingSync: m['isPendingSync'] == true,
+      typeName: m['typeName']?.toString(),
     );
   }
 
@@ -331,6 +336,12 @@ class TyreHiveModel extends HiveObject {
   @HiveField(15)
   bool isPendingSync;
 
+  @HiveField(16)
+  int? dispositionGroupId;
+
+  @HiveField(17)
+  String? typeName;
+
   TyreHiveModel({
     required this.tireId,
     required this.parentAccountId,
@@ -348,6 +359,8 @@ class TyreHiveModel extends HiveObject {
     this.wheelPosition,
     required this.savedAt,
     this.isPendingSync = false,
+    this.dispositionGroupId,
+    this.typeName,
   });
 
   factory TyreHiveModel.fromMap(Map<String, dynamic> m) {
@@ -368,6 +381,8 @@ class TyreHiveModel extends HiveObject {
       wheelPosition: m['wheelPosition']?.toString(),
       savedAt: DateTime.now().toIso8601String(),
       isPendingSync: m['isPendingSync'] == true,
+      dispositionGroupId: m['dispositionGroupId'] != null ? _toInt(m['dispositionGroupId']) : null,
+      typeName: m['typeName']?.toString(),
     );
   }
 

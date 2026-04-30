@@ -66,16 +66,19 @@ class _SearchInstallViewState extends State<SearchInstallView>
     Get.toNamed(
       AppPages.INSTALL_TYRE_VIEW,
       arguments: {
-        'vehicleId': vehicleId,
-        'vehicleNumber': vehicleNumber,
-        'wheelPosition': wheelPosition,
-        'tireId': tireId,
-        'serialNo': serialNo,
-        'inspectionDate': inspectionDate,
+        'vehicleId':       vehicleId,
+        'vehicleNumber':   vehicleNumber,
+        'wheelPosition':   wheelPosition,
+        'tireId':          tireId,
+        'serialNo':        serialNo,
+        'inspectionDate':  inspectionDate,
+        // ✅ YE TEEN ADD KARO:
+        'outsideTread':    tyre.outsideTread    ?? 0.0,
+        'insideTread':     tyre.insideTread     ?? 0.0,
+        'currentPressure': tyre.currentPressure ?? 0.0,
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

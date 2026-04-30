@@ -76,29 +76,51 @@ class InstallTyreController extends GetxController {
   void onInit() {
     super.onInit();
     _loadPreferences();
+
     final args = Get.arguments ?? {};
     print('📦 InstallTyre args => $args');
 
-    final int    vId            = args['vehicleId']      ?? 0;
-    final String vNumber        = args['vehicleNumber']  ?? '';
-    final String wheelPos       = args['wheelPosition']  ?? '';
-    final int    tId            = args['tireId']         ?? 0;
-    final String serialNo       = args['serialNo']       ?? '';
-    final String inspectionDate = args['inspectionDate'] ?? '';
+    final int    vId            = args['vehicleId']       ?? 0;
+    final String vNumber        = args['vehicleNumber']   ?? '';
+    final String wheelPos       = args['wheelPosition']   ?? '';
+    final int    tId            = args['tireId']          ?? 0;
+    final String serialNo       = args['serialNo']        ?? '';
+    final String inspectionDate = args['inspectionDate']  ?? '';
+
+    // ✅ Previous screen se turant values lo
+    final double outsideTread    = (args['outsideTread']    ?? 0.0).toDouble();
+    final double insideTread     = (args['insideTread']     ?? 0.0).toDouble();
+    final double currentPressure = (args['currentPressure'] ?? 0.0).toDouble();
+    final double avgTreadVal     = double.parse(
+      ((outsideTread + insideTread) / 2).toStringAsFixed(2),
+    );
 
     vehicleNumber.value = vNumber;
 
+    // ✅ Turant sahi values set ho jayengi — 0ms wait
     model.update((m) {
       m!.vehicleId        = vId;
       m.wheelPosition     = wheelPos;
       m.tireId            = tId;
       m.tireSerialNo      = serialNo;
-      m.currentTreadDepth = 0.0;
-      m.currentPressure   = 0.0;
+      m.outsideTread      = outsideTread;
+      m.insideTread       = insideTread;
+      m.currentPressure   = currentPressure;
+      m.currentTreadDepth = avgTreadVal;
     });
 
-    airPressureController.text = '0';
+    // ✅ AirPressure controller turant set
+    airPressureController.text = clean(currentPressure);
     commentsController.text = model.value.comments ?? '';
+
+    if (tId > 0 && serialNo.isNotEmpty) {
+      tyreList.assignAll([
+        TyreModel(
+          tireId:       tId,
+          tireSerialNo: serialNo,
+        ),
+      ]);
+    }
 
     if (inspectionDate.isNotEmpty) {
       try {
@@ -107,6 +129,7 @@ class InstallTyreController extends GetxController {
         final month  = parsed.month.toString().padLeft(2, '0');
         final year   = parsed.year.toString();
         lastInspectionDateStr.value = '$day/$month/$year';
+
       } catch (_) {
         lastInspectionDateStr.value = 'No Record';
       }
@@ -114,11 +137,14 @@ class InstallTyreController extends GetxController {
       lastInspectionDateStr.value = 'No Record';
     }
 
+    // onInit mein last mein:
     loadMasterData();
-
-    if (tId > 0) {
-      _loadTyreFromApi(tId);
-    }
+    if (tId > 0) _loadTyreFromApi(tId); // background update
+  }
+// ✅ YE NEW METHOD BANAO
+  Future<void> _initWithData(int tireId) async {
+    await _loadTyreFromApi(tireId); // data pehle aaye
+    // ab values already set hain, UI turant sahi dikhega
   }
 
   void _loadPreferences() {
@@ -129,6 +155,8 @@ class InstallTyreController extends GetxController {
 
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      measurementUnit.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'mm' : '/32nds';
       kmMilesLabel.value =
       savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
@@ -175,31 +203,37 @@ class InstallTyreController extends GetxController {
 
   Future<void> _loadTyreFromApi(int tireId) async {
     if (tireId <= 0) return;
-    isInitialLoading.value = true;
     try {
       final tyres = await tyreService.getTyresById(tireId);
       tyreList..clear()..addAll(tyres);
 
       if (tyreList.isNotEmpty) {
         final t = tyreList.first;
+
+        // ✅ Sirf tab update karo jab API se actual value aaye
+        final double outside  = _sanitizeTread(t.outsideTread, 0.0);
+        final double inside   = _sanitizeTread(t.insideTread,  0.0);
+        final double pressure = _sanitizePressure(t.currentPressure);
+
         model.update((m) {
-          m!.outsideTread     = _sanitizeTread(t.outsideTread, 1.0);
-          m.insideTread       = _sanitizeTread(t.insideTread,  1.0);
-          m.currentPressure   = _sanitizePressure(t.currentPressure);
-          m.currentTreadDepth = double.parse(
+          if (outside > 0)  m!.outsideTread   = outside;
+          if (inside  > 0)  m!.insideTread    = inside;
+          if (pressure > 0) m!.currentPressure = pressure;
+
+          // Average recalculate karo
+          m!.currentTreadDepth = double.parse(
             ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2),
           );
         });
-        airPressureController.text = clean(model.value.currentPressure);
+
+        if (pressure > 0) {
+          airPressureController.text = clean(model.value.currentPressure);
+        }
       }
     } catch (e) {
       print('⚠️ API load failed: $e');
-    } finally {
-      isInitialLoading.value = false;
     }
-  }
-
-  Future<void> loadMasterData() async {
+  }  Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
 
@@ -359,16 +393,10 @@ class InstallTyreController extends GetxController {
         'mountedRimId':      0,
       };
 
-      // ─── API call try karo ────────────────────────────────────────────────
-      bool apiSuccess = false;
+      // ─── API call — service handles offline automatically ──────────────────
       try {
         await _installService.submitInspection(payload);
-        apiSuccess = true;
-      } catch (e) {
-        print('⚠️ Install API failed: $e — saving to Hive offline');
-      }
 
-      if (apiSuccess) {
         // ✅ API success
         _updateDiagram(
           m:            m,
@@ -387,40 +415,24 @@ class InstallTyreController extends GetxController {
           'Tire with Serial No: $tireSerialNo Installed successfully on Vehicle $vehicleNumber',
           title: 'Tire Installed Successfully',
         );
-      } else {
-        // ❌ API fail → Hive mein save karo
-        final hivePayload = {
-          'vehicleId':          (m.vehicleId ?? 0).toString(),
-          'vehicleNumber':      vehicleNumber.value,
-          'accountName':        accountName,
-          'locationName':       locationName,
-          'parentAccountId':    parentAccountId,
-          'locationId':         locationId,
-          'inspectionDate':     DateTime.now().toIso8601String(),
-          'approverName':       '',
-          'requestorName':      requestorName,
-          'comments':           commentsController.text.trim(),
-          'status':             'A',
-          'action':             'Install',
-          'approverEmail':      '',
-          'inspectedTyreCount': 1,
-          'totalTyreCount':     1,
-          'isSynced':           false,
-        };
-
-        await _inspectionService.saveInspectionOffline(hivePayload);
-
+      } catch (e) {
+        final isOffline = e.toString().contains('Saved offline');
         Get.back();
         Get.back();
 
-        Get.snackbar(
-          'Saved Offline',
-          'Install saved locally. Will sync when internet available.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange.shade700,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 4),
-        );
+        if (isOffline) {
+          // 📦 Offline queue mein save ho gaya
+          Get.snackbar(
+            'Saved Offline',
+            'Install saved locally. Will sync when internet available.',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.orange.shade700,
+            colorText: Colors.white,
+            duration: const Duration(seconds: 4),
+          );
+        } else {
+          rethrow;
+        }
       }
     } catch (e) {
       print('❌ Install error: $e');

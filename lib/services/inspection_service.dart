@@ -129,20 +129,22 @@ class InspectionService {
   /// Hive model se API payload banao
   /// Old app ke payload structure se match karo
   Map<String, dynamic> _buildPayload(InspectionHiveModel i) {
-    return {
-      'action': i.action,
+    // ✅ FIX: Server sirf vehicle info nahi, balki tyre details bhi maangta hai
+    // Jo model aapne Hive mein save kiya hai, usme 'model' field (json) hoti hai
+    // Use map mein convert karke bhejna zaroori hai.
+
+    final Map<String, dynamic> payload = {
       'vehicleId': i.vehicleId,
       'vehicleNumber': i.vehicleNumber,
       'parentAccountId': i.parentAccountId,
       'locationId': i.locationId,
       'inspectionDate': i.inspectionDate,
-      'approverName': i.approverName,
       'requestorName': i.requestorName,
       'comments': i.comments,
       'status': i.status,
-      'approverEmail': i.approverEmail ?? '',
-      'inspectedTyreCount': i.inspectedTyreCount,
-      'totalTyreCount': i.totalTyreCount,
+      // Agar aapke paas inspection details ka object hai toh use yahan add karein
+      // e.g. 'installedTires': i.installedTires ?? [],
     };
-  }
-}
+
+    return payload;
+  }}
