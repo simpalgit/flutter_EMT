@@ -4,6 +4,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tyre_view_controller.dart';
+import '../utils/local_helper.dart';
 
 class TyreView extends StatefulWidget {
   const TyreView({super.key});
@@ -53,8 +54,10 @@ class _TyreViewState extends State<TyreView> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         centerTitle: true,
-        title: const Text("View Tire", style: TextStyle(color: Colors.white)),
-        leading: const BackButton(color: Colors.white),
+        title: Text(
+          "View ${LocaleHelper.tyreName}",   // ✅ — no Obx needed
+          style: const TextStyle(color: Colors.white),
+        ),        leading: const BackButton(color: Colors.white),
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
@@ -246,7 +249,7 @@ class _TyreViewState extends State<TyreView> {
       children: [
         _row("Tire Serial Number",  tyre.tireSerialNo ?? '-'),
         _row("Brand Number",        brandNoDisplay),
-        _row("Registered Date",     fmtDate(tyre.registeredDate)),
+        _row("Registered Date",    LocaleHelper.formatApiDate(tyre.registeredDate?.toString())),  // ✅
         _row("Evaluation Number",   tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
         _row("Lot Number",          tyre.lotNo ?? '-'),

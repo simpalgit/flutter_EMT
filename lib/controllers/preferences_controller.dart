@@ -25,6 +25,37 @@ class PreferencesController extends GetxController {
   RxString selectedMeasurement = 'Imperial'.obs;
   RxString selectedPressure = 'PSI'.obs;
 
+
+
+  // ─── Locale-aware helpers ─────────────────────────────────
+  String get tyreName =>
+      selectedLanguage.value == 'English(uk/Australia)' ? 'Tyre' : 'Tire';
+
+  bool get isDayFirst =>
+      selectedLanguage.value == 'English(uk/Australia)';
+
+  String formatDate(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final y = date.year.toString();
+    return isDayFirst ? '$d/$m/$y' : '$m/$d/$y';
+  }
+
+  String formatApiDate(String? apiDate) {
+    if (apiDate == null || apiDate.isEmpty) return '-';
+    try {
+      final raw      = apiDate.trim();
+      final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+      final parts    = datePart.split('-');
+      if (parts.length < 3) return raw;
+      return isDayFirst
+          ? '${parts[2]}/${parts[1]}/${parts[0]}'
+          : '${parts[1]}/${parts[2]}/${parts[0]}';
+    } catch (_) {
+      return '-';
+    }
+  }
+
   // ─── Language display ↔ code mappers ─────────────────────
   String _mapDisplayToCode(String displayName) {
     const map = {

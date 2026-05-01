@@ -97,18 +97,8 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
             },
           ),
         ),
-        body: Obx(() {
-          return Stack(
-            children: [
-              // ✅ Form hamesha render hoga peeche
-              _buildForm(context),
-
-              // ✅ Loader overlay — masterData ya submit dono pe
-              if (vc.isLoadingMasterData.value || vc.isSubmitting.value)
-                AppLoader1(isLoading: true),
-            ],
-          );
-        }),
+        body:
+        _buildForm(context),
       ),
     );
   }

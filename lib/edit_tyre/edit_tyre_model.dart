@@ -112,6 +112,8 @@ class EditTyreModel {
   double? warrantyAdjustment;
 
   String? wheelPosition;
+  // EditTyreModel mein add karo
+  String? dispositionName;
 
   // ---------------- CONSTRUCTOR ----------------
 
@@ -173,6 +175,7 @@ class EditTyreModel {
     this.locationId,
     this.warrantyAdjustment,
     this.wheelPosition,
+    this.dispositionName,
   });
 
   // ---------------- FROM JSON ----------------
@@ -199,6 +202,8 @@ class EditTyreModel {
       return int.tryParse(value.toString());
     }
     return EditTyreModel(
+      dispositionName: json['dispositionName']?.toString(),
+
       averageTreadDepth: safeDouble(json['averageTreadDepth']),
       brandNo: parseBrandNo(json['brandNo']),
       casingValue: safeDouble(json['casingValue']),

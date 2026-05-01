@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/preferences_controller.dart';
 import '../utils/app_dialog.dart';
+import '../utils/local_helper.dart';
 
 class EditTyreController extends GetxController {
   final RxInt currentStep = 0.obs;
@@ -49,6 +50,10 @@ class EditTyreController extends GetxController {
 
   List allTireSizes = [];
   List allTypeList = [];
+
+  // ✅ Disposition master list — API se load hogi
+  final dispositionList = <String>[].obs;
+  final dispositionIdList = <int>[].obs;
 
   String formatNum(num? v) {
     if (v == null) return "0";
@@ -131,6 +136,9 @@ class EditTyreController extends GetxController {
   final RxInt selectedCompoundId = 0.obs;
   final RxInt selectedFillTypeId = 0.obs;
 
+  // ✅ NEW: selected disposition ID track karne ke liye
+  final RxInt selectedDispositionId = 0.obs;
+
   final RxBool isStarEnabled = true.obs;
 
   void checkStarEnable() {
@@ -156,20 +164,19 @@ class EditTyreController extends GetxController {
 
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
-      registeredDate.text =
-      "${now.day.toString().padLeft(2, '0')}/"
-          "${now.month.toString().padLeft(2, '0')}/"
-          "${now.year}";
+      registeredDate.text = LocaleHelper.formatDate(now);
       registeredDateApi =
       "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
     }
 
-    // ✅ FIX: dispositionId aur mountStatus API se aana chahiye
-    // Sirf tab default set karo jab loadTyreDetails ne set nahi kiya
+    // ✅ FIX: Sirf tab default lagao jab API ne kuch nahi diya
+    // loadTyreDetails() dispositionId aur dispositionText dono set kar chuka hai
     if (model.dispositionId == null || model.dispositionId == 0) {
       model.dispositionId = 8;
-      dispositionText.value = "Inventory";
+      selectedDispositionId.value = 8;
+      dispositionText.value = _getDispositionName(8);
     }
+
     if (model.mountStatus == null || model.mountStatus!.isEmpty) {
       model.mountStatus = "Not Mounted";
     }
@@ -179,6 +186,26 @@ class EditTyreController extends GetxController {
     update();
   }
 
+  // ✅ NEW: dispositionId se name lookup karne ka helper
+  // IMPORTANT: Yeh IDs apne actual API response se match karni chahiye
+  // Agar aapki API alag IDs use karti hai to is map ko update karo
+  String _getDispositionName(int? dispositionId) {
+    if (dispositionIdList.isNotEmpty) {
+      final index = dispositionIdList.indexOf(dispositionId ?? 0);
+      if (index != -1) return dispositionList[index];
+    }
+    const Map<int, String> dispositionMap = {
+      1: "Scrap",      // ✅ Fixed
+      2: "Spare",
+      3: "Repair",
+      4: "Retread",
+      5: "Mounted",    // actual ID confirm karo
+      6: "Sold",
+      7: "Installed",  // log mein 7 = Installed dikh raha hai
+      8: "Inventory",
+    };
+    return dispositionMap[dispositionId] ?? "Inventory";
+  }
   void calculateNetCost() {
     double a = double.tryParse(purchaseCost.text) ?? 0;
     double b = double.tryParse(casingValue.text) ?? 0;
@@ -200,6 +227,11 @@ class EditTyreController extends GetxController {
     model.evaluationNo = evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim();
     model.poNo = poNo.text.trim();
+
+    // ✅ FIX: dispositionId model mein bind karo
+    model.dispositionId = selectedDispositionId.value != 0
+        ? selectedDispositionId.value
+        : model.dispositionId;
 
     final method = selectedTrackingMethod.value;
     if (method == "Hours") {
@@ -315,8 +347,7 @@ class EditTyreController extends GetxController {
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: "Cancel Request",
-      message:
-      "Are you sure you want to cancel? You will\n lose unsaved data.",
+      message: "Are you sure you want to cancel? You will\n lose unsaved data.",
       okText: "Yes",
       onOk: () {
         Get.back(closeOverlays: true);
@@ -341,6 +372,12 @@ class EditTyreController extends GetxController {
         ids.add(int.tryParse(e['statusId'].toString()) ?? 0);
       }
       setStatusList(names, ids);
+
+      // ✅ NEW: Disposition master list bhi load karo (agar API provide kare)
+      // Agar aapki masterData API mein dispositions hain to yeh uncomment karo:
+      // final dispRaw = (data['tireDispositions'] as List? ?? []);
+      // dispositionList.assignAll(dispRaw.map((e) => e['dispositionName'].toString()));
+      // dispositionIdList.assignAll(dispRaw.map((e) => (e['dispositionId'] as num).toInt()));
 
       final manufRaw = (data['tireManufacturers'] as List);
       manufacturerList.assignAll(
@@ -394,22 +431,19 @@ class EditTyreController extends GetxController {
     tireSizeIdList
         .assignAll(filtered.map((e) => e['tireSizeId'] as int).toList());
 
-    // ✅ FIX: manufacturer change hone par type list clear karo
     typeList.clear();
     typeIdList.clear();
     update();
   }
 
-  // ✅ FIX: Future<void> — async properly handle hoga
   Future<void> getTireTypes(int tireSizeId) async {
     final filtered =
     allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
 
-    // ✅ FIX: assignAll se reactive update hoga
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
 
-    update(); // ✅ GetBuilder ko bhi notify karo
+    update();
   }
 
   void setStarRating(int value) {
@@ -423,17 +457,25 @@ class EditTyreController extends GetxController {
       WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
       final tyre = await EditTyreService.getTyreById(tireId!);
 
+      print("=== DEBUG DISPOSITION ===");
+      print("dispositionId: ${tyre.dispositionId}");
+      print("mountStatus: ${tyre.mountStatus}");
+      print("Full tyre JSON: ${tyre.toJson()}");
+      print("=========================");
+
       model.vehicleId = tyre.vehicleId;
       model.vehicleNumber = tyre.vehicleNumber;
 
-      // ✅ FIX: API se aane wale fields preserve karo
+      // ✅ FIX: dispositionId set karo
       model.dispositionId = tyre.dispositionId ?? 8;
-      model.mountStatus = tyre.mountStatus ?? 'Not Mounted';
+      selectedDispositionId.value = tyre.dispositionId ?? 8;
+      dispositionText.value = _getDispositionName(tyre.dispositionId ?? 8); // ✅      model.mountStatus = tyre.mountStatus ?? 'Not Mounted';
       model.wheelPosition = tyre.wheelPosition;
       model.isMountToRim = tyre.isMountToRim ?? false;
       model.numberOfRetreads = tyre.numberOfRetreads ?? 0;
       model.mountedRimId = tyre.mountedRimId ?? 0;
       model.mountedRimSerialNo = tyre.mountedRimSerialNo;
+
 
       selectedManufacturerId.value = tyre.manufacturerId ?? 0;
       selectedSizeId.value = tyre.sizeId ?? 0;
@@ -488,19 +530,14 @@ class EditTyreController extends GetxController {
         final year = int.parse(parts[0]);
         final month = int.parse(parts[1]);
         final day = int.parse(parts[2]);
+        final date = DateTime(year, month, day);
 
-        registeredDate.text =
-        "${day.toString().padLeft(2, '0')}/"
-            "${month.toString().padLeft(2, '0')}/"
-            "$year";
+        registeredDate.text = LocaleHelper.formatDate(date);
         registeredDateApi =
         "$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}T00:00:00";
       } catch (_) {
         final now = DateTime.now();
-        registeredDate.text =
-        "${now.day.toString().padLeft(2, '0')}/"
-            "${now.month.toString().padLeft(2, '0')}/"
-            "${now.year}";
+        registeredDate.text = LocaleHelper.formatDate(now);
         registeredDateApi =
         "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
       }

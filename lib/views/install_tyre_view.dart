@@ -5,6 +5,8 @@ import 'package:emtrack/utils/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../utils/local_helper.dart';
+
 class InstallTyreView extends StatelessWidget {
   InstallTyreView({super.key});
 
@@ -24,11 +26,10 @@ class InstallTyreView extends StatelessWidget {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.black,
-        title: const Text(
-          "Install Tyre",
-          style: TextStyle(color: Colors.white),
-        ),
-        leading: const BackButton(color: Colors.white),
+        title: Text(
+          "Install ${LocaleHelper.tyreName}",  // ✅
+          style: const TextStyle(color: Colors.white),
+        ),        leading: const BackButton(color: Colors.white),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

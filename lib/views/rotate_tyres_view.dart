@@ -205,27 +205,31 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                       print("⚠️ Rotation submit error: $e");
                     }
 
-                    if (mounted) Navigator.of(context).pop(); // close loader
+                    if (mounted) Navigator.of(context).pop();
 
-                    _showSnackbar(
-                      title: submitSuccess
-                          ? "Tire Rotation Successful."
-                          : "Rotation Save Failed",
-                      message: _vehicleId.isNotEmpty
-                          ? submitSuccess
-                          ? "Tire rotation update and saved successfully on Vehicle $_vehicleId."
-                          : "Could not save rotation to server. Please try again."
-                          : submitSuccess
-                          ? "Tire rotation saved successfully."
-                          : "Could not save rotation to server.",
-                      backgroundColor: submitSuccess ? Colors.green : Colors.red,
-                      duration: const Duration(seconds: 3),
-                    );
-
-                    await Future.delayed(const Duration(seconds: 2));
-
-                    if (mounted) {
+                    if (submitSuccess) {
                       Get.back(result: true);
+                      await Future.delayed(const Duration(milliseconds: 300));
+                      Get.snackbar(
+                        "Tire Rotation Successful.",
+                        _vehicleId.isNotEmpty
+                            ? "Tire rotation updated and saved successfully on Vehicle $_vehicleId."
+                            : "Tire rotation saved successfully.",
+                        backgroundColor: Colors.green,
+                        colorText: Colors.white,
+                        snackPosition: SnackPosition.TOP,
+                        duration: const Duration(seconds: 3),
+                        margin: const EdgeInsets.all(12),
+                        borderRadius: 10,
+                        icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+                      );
+                    } else {
+                      _showSnackbar(
+                        title: "Rotation Save Failed",
+                        message: "Could not save rotation to server. Please try again.",
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 3),
+                      );
                     }
                   },
                 child: Container(

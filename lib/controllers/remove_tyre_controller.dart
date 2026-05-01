@@ -196,6 +196,7 @@ class RemoveTyreController extends GetxController {
         }
 
         Get.back();
+        Get.back();
         AppSnackbar.success(
           'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleId\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
           title: 'Tire Removed Successfully',

@@ -417,18 +417,22 @@ class UpdateVehicleView extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: vc.isSubmitting.value
-                      ? Colors.red
-                      : Colors.red,
+                  color: Colors.red,
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Center(
                   child: vc.isSubmitting.value
-                      ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2),
+                      ? const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2),
+                      ),
+                      SizedBox(width: 10),
+                    ],
                   )
                       : Text('Submit',
                       style: TextStyle(
@@ -437,7 +441,6 @@ class UpdateVehicleView extends StatelessWidget {
                 ),
               ),
             )),
-
             // ── Cancel ──────────────────────────────────────────────────────
             Center(
               child: TextButton(

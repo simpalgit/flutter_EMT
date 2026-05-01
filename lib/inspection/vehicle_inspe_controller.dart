@@ -82,6 +82,10 @@ class VehicleInspeController extends GetxController {
     fetchInspectionData();
     _loadSavedImages();
   }
+
+
+
+
   // =========================================================
   // SharedPreferences — images
   // =========================================================

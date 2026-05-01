@@ -11,6 +11,7 @@ import '../controllers/search_install_tire_controller.dart';
 import '../create_tyre/create_tyre_screen.dart';
 import '../models/tyre_model.dart';
 import '../routes/app_pages.dart';
+import '../utils/local_helper.dart';
 
 class SearchInstallView extends StatefulWidget {
   const SearchInstallView({super.key});
@@ -84,9 +85,9 @@ class _SearchInstallViewState extends State<SearchInstallView>
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text(
-          "Search, Install & Inspect Tire",
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          "Search, Install & Inspect ${LocaleHelper.tyreName}",  // ✅
+          style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
         leading: const BackButton(color: Colors.white),

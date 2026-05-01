@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../utils/local_helper.dart';
 import 'edit_tyre_controller.dart';
 
 class Step1View extends StatefulWidget {
@@ -465,20 +466,7 @@ class _Step1ViewState extends State<Step1View> {
   Future<void> pickDate(BuildContext context) async {
     DateTime initialDate = DateTime.now();
     if (c.registeredDate.text.isNotEmpty) {
-      try {
-        final text  = c.registeredDate.text.trim();
-        final sep   = text.contains('/') ? '/' : '-';
-        final parts = text.split(sep);
-        if (parts.length == 3) {
-          initialDate = DateTime(
-            int.parse(parts[2]),
-            int.parse(parts[1]),
-            int.parse(parts[0]),
-          );
-        }
-      } catch (_) {
-        initialDate = DateTime.now();
-      }
+      initialDate = LocaleHelper.parseDisplayDate(c.registeredDate.text) ?? DateTime.now();
     }
 
     final result = await showCustomDarkDatePicker(context, initialDate);
@@ -487,16 +475,13 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDate.clear();
         c.registeredDateApi = null;
       } else {
-        c.registeredDate.text =
-        "${result.day.toString().padLeft(2, '0')}/"
-            "${result.month.toString().padLeft(2, '0')}/"
-            "${result.year}";
-
+        c.registeredDate.text = LocaleHelper.formatDate(result);
         c.registeredDateApi =
         "${result.year}-${result.month.toString().padLeft(2, '0')}-${result.day.toString().padLeft(2, '0')}T00:00:00";
       }
     }
   }
+
   Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
     DateTime selectedDate = initialDate;
     return await showDialog<DateTime>(

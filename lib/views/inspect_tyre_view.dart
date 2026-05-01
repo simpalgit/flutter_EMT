@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../inspection/vehicle_inspe_controller.dart';
+import '../utils/local_helper.dart';
 
 class InspectTyreView extends StatelessWidget {
   InspectTyreView({super.key});
@@ -60,8 +61,10 @@ class InspectTyreView extends StatelessWidget {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.black,
-        title: const Text("Inspect Tire", style: TextStyle(color: Colors.white)),
-        leading: const BackButton(color: Colors.white),
+        title: Text(
+          "Inspect ${LocaleHelper.tyreName}",  // ✅
+          style: const TextStyle(color: Colors.white),
+        ),        leading: const BackButton(color: Colors.white),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

@@ -13,6 +13,7 @@ import '../routes/app_pages.dart';
 import '../services/tyre_service.dart';
 import '../utils/app_dialog.dart';
 import '../controllers/all_tyre_controller.dart';
+import '../utils/local_helper.dart';
 
 class CreateTyreController extends GetxController {
   // ================= STEPPER =================
@@ -185,11 +186,11 @@ class CreateTyreController extends GetxController {
     sizeId.addListener(checkStarEnable);
 
     final now = DateTime.now();
-    registeredDate.text =
-    "${now.day.toString().padLeft(2, '0')}/"
-        "${now.month.toString().padLeft(2, '0')}/"
-        "${now.year}";
-    registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
+    registeredDate.text = LocaleHelper.formatDate(now);  // ✅
+    registeredDateApi   =
+    "${now.year}-${now.month.toString().padLeft(2,'0')}"
+        "-${now.day.toString().padLeft(2,'0')}T00:00:00";
+
 
     model.dispositionId = 8;
     dispositionText.value = "Inventory";
