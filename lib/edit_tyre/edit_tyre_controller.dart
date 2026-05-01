@@ -1,0 +1,610 @@
+import 'package:emtrack/create_tyre/app_loader.dart';
+import 'package:emtrack/edit_tyre/edit_tyre_model.dart';
+import 'package:emtrack/edit_tyre/edit_tyre_service.dart';
+import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/services/master_data_service.dart';
+import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/views/home/home_view.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../utils/app_dialog.dart';
+
+class EditTyreController extends GetxController {
+  final RxInt currentStep = 0.obs;
+  int? tireId;
+  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+  final MasterDataService _masterService = MasterDataService();
+
+  var tireStatusName = "".obs;
+  RxString selectedTrackingMethod = "Hours".obs;
+
+  RxList<String> statusList = <String>[].obs;
+  RxList<int> statusIdList = <int>[].obs;
+  RxInt selectedstatus = 0.obs;
+  String? registeredDateApi;
+  final RxBool isPageLoading = false.obs;
+
+  final manufacturerList = <String>[].obs;
+  final manufacturerIdList = <int>[].obs;
+  final tireSizeList = <String>[].obs;
+  final tireSizeIdList = <int>[].obs;
+  final typeList = <String>[].obs;
+  final typeIdList = <int>[].obs;
+  final indCodeList = <String>[].obs;
+  final indCodeIdList = <int>[].obs;
+  final compoundList = <String>[].obs;
+  final compoundIdList = <int>[].obs;
+  final loadRatingList = <String>[].obs;
+  final loadRatingIdList = <int>[].obs;
+  final speedRatingList = <String>[].obs;
+  final speedRatingIdList = <int>[].obs;
+
+  final fillTypeList = <String>[].obs;
+  final fillTypeIdList = <int>[].obs;
+
+  List allTireSizes = [];
+  List allTypeList = [];
+
+  String formatNum(num? v) {
+    if (v == null) return "0";
+    return v % 1 == 0 ? v.toInt().toString() : v.toString();
+  }
+
+  void setStatusList(List<String> list, List<int> idList) {
+    statusList.assignAll(list);
+    statusIdList.assignAll(idList);
+    if (statusList.isNotEmpty) {
+      selectedstatus.value = statusIdList.last;
+    }
+  }
+
+  void nextStep() {
+    if (!formKey.currentState!.validate()) {
+      Get.snackbar("Invalid Step", "Please fill required fields",
+          snackPosition: SnackPosition.BOTTOM);
+      return;
+    }
+    if (currentStep.value < 3) currentStep.value++;
+  }
+
+  void previousStep() {
+    if (currentStep.value > 0) currentStep.value--;
+  }
+
+  final EditTyreModel model = EditTyreModel();
+
+  // STEP 1
+  final tireSerialNo = TextEditingController();
+  final brandNo = TextEditingController();
+  final registeredDate = TextEditingController();
+  final evaluationNo = TextEditingController();
+  final lotNo = TextEditingController();
+  final poNo = TextEditingController();
+  final dispositionText = "Inventory".obs;
+  final tireStatusId = TextEditingController();
+  final trackingMethodText = "Hours".obs;
+  final currentHours = TextEditingController(text: "0");
+  final currentKm = TextEditingController(text: "0");
+
+  // STEP 2
+  final RxInt starRating = 0.obs;
+  final manufacturerId = TextEditingController(text: '');
+  final sizeId = TextEditingController(text: '');
+  final starRatingId = TextEditingController(text: '');
+  final typeId = TextEditingController(text: '');
+  final indCodeId = TextEditingController(text: '');
+  final compoundId = TextEditingController(text: '');
+  final loadRatingId = TextEditingController(text: '');
+  final speedRatingId = TextEditingController(text: '');
+
+  // STEP 3
+  final originalTread = TextEditingController();
+  final removeAt = TextEditingController(text: "0");
+  final purchasedTread = TextEditingController();
+  final outsideTread = TextEditingController(text: "0");
+  final insideTread = TextEditingController(text: "0");
+
+  // STEP 4
+  final purchaseCost = TextEditingController(text: "0");
+  final casingValue = TextEditingController(text: "0");
+  final fillTypeId = TextEditingController();
+  final fillCost = TextEditingController(text: "0");
+  final repairCost = TextEditingController(text: "0");
+  final retreadCost = TextEditingController(text: "0");
+  final numberOfRetreadsVal = 0.obs;
+  final warrantyAdjustment = TextEditingController(text: "0");
+  final costAdjustment = TextEditingController(text: "0");
+  final soldAmount = TextEditingController(text: "0");
+  final netCost = TextEditingController(text: "0");
+
+  final RxInt selectedManufacturerId = 0.obs;
+  final RxInt selectedSizeId = 0.obs;
+  final RxInt selectedTypeId = 0.obs;
+  final RxInt selectedLoadRatingId = 0.obs;
+  final RxInt selectedSpeedRatingId = 0.obs;
+  final RxInt selectedIndCodeId = 0.obs;
+  final RxInt selectedCompoundId = 0.obs;
+  final RxInt selectedFillTypeId = 0.obs;
+
+  final RxBool isStarEnabled = true.obs;
+
+  void checkStarEnable() {
+    isStarEnabled.value = true;
+    update();
+  }
+
+  @override
+  void onInit() {
+    super.onInit();
+    _initController();
+  }
+
+  Future<void> _initController() async {
+    final arg = Get.arguments as int?;
+    tireId = arg;
+
+    await loadMasterData();
+    await loadTyreDetails();
+
+    manufacturerId.addListener(checkStarEnable);
+    sizeId.addListener(checkStarEnable);
+
+    // Agar kisi wajah se date load nahi hui toh aaj ki date set karo
+    if (registeredDate.text.isEmpty) {
+      final now = DateTime.now();
+      // ✅ FIX: slash format — Create se match karega
+      registeredDate.text =
+      "${now.day.toString().padLeft(2, '0')}/"
+          "${now.month.toString().padLeft(2, '0')}/"
+          "${now.year}";
+      registeredDateApi =
+      "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";    }
+
+    model.dispositionId = 8;
+    dispositionText.value = "Inventory";
+    model.mountStatus = "Not Mounted";
+    model.isMountToRim = false;
+    model.numberOfRetreads = 0;
+    numberOfRetreadsVal.value = 0;
+    update();
+  }
+
+  void calculateNetCost() {
+    double a = double.tryParse(purchaseCost.text) ?? 0;
+    double b = double.tryParse(casingValue.text) ?? 0;
+    double c = double.tryParse(fillCost.text) ?? 0;
+    double d = double.tryParse(repairCost.text) ?? 0;
+    double e = double.tryParse(retreadCost.text) ?? 0;
+    double f = double.tryParse(warrantyAdjustment.text) ?? 0;
+    double g = double.tryParse(costAdjustment.text) ?? 0;
+    double h = double.tryParse(soldAmount.text) ?? 0;
+    netCost.text = formatNum(a - b + c + d + e + f - g - h);
+  }
+
+  void bindToModel() {
+    model.tireStatusId = selectedstatus.value;
+    model.tireSerialNo = tireSerialNo.text.trim();
+    model.brandNo =
+    brandNo.text.trim().isEmpty ? null : int.tryParse(brandNo.text.trim());
+    model.registeredDate = registeredDateApi.toString();
+    model.evaluationNo = evaluationNo.text.trim();
+    model.lotNo = lotNo.text.trim();
+    model.poNo = poNo.text.trim();
+
+    final method = selectedTrackingMethod.value;
+    if (method == "Hours") {
+      model.currentHours = double.tryParse(currentHours.text) ?? 0;
+      model.currentMiles = 0;
+    } else if (method == "Distance") {
+      model.currentHours = 0;
+      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+    } else {
+      model.currentHours = double.tryParse(currentHours.text) ?? 0;
+      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+    }
+
+    switch (selectedTrackingMethod.value.toLowerCase()) {
+      case "hours":
+        model.trackingMethod = 1;
+        model.mileageType = "1";
+        break;
+      case "distance":
+        model.trackingMethod = 2;
+        model.mileageType = "2";
+        break;
+      case "both":
+        model.trackingMethod = 3;
+        model.mileageType = "3";
+        break;
+      default:
+        model.trackingMethod = 1;
+        model.mileageType = "1";
+    }
+
+    model.manufacturerId = selectedManufacturerId.value;
+    model.sizeId = selectedSizeId.value;
+    model.starRatingId = starRating.value;
+    model.typeId = selectedTypeId.value;
+    model.indCodeId = selectedIndCodeId.value;
+    model.compoundId = selectedCompoundId.value;
+    model.loadRatingId = selectedLoadRatingId.value;
+    model.speedRatingId = selectedSpeedRatingId.value;
+    model.fillTypeId = selectedFillTypeId.value;
+
+    model.originalTread = double.tryParse(originalTread.text) ?? 0;
+    model.removeAt = double.tryParse(removeAt.text) ?? 0;
+    model.purchasedTread = double.tryParse(purchasedTread.text) ?? 0;
+    model.outsideTread = double.tryParse(outsideTread.text) ?? 0;
+    model.insideTread = double.tryParse(insideTread.text) ?? 0;
+
+    model.purchaseCost = double.tryParse(purchaseCost.text) ?? 0;
+    model.casingValue = double.tryParse(casingValue.text) ?? 0;
+    model.fillCost = double.tryParse(fillCost.text) ?? 0;
+    model.repairCost = double.tryParse(repairCost.text) ?? 0;
+    model.retreadCost = double.tryParse(retreadCost.text) ?? 0;
+    model.warrantyAdjustment = double.tryParse(warrantyAdjustment.text) ?? 0;
+    model.costAdjustment = double.tryParse(costAdjustment.text) ?? 0;
+    model.soldAmount = double.tryParse(soldAmount.text) ?? 0;
+    model.netCost = double.tryParse(netCost.text) ?? 0;
+  }
+
+  Future<void> updateTyre() async {
+    if (!formKey.currentState!.validate()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Get.snackbar("Invalid Form", "Please fix errors",
+            snackPosition: SnackPosition.BOTTOM);
+      });
+      return;
+    }
+
+    try {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => AppLoader.show());
+      final String? parentAccountId =
+      await SecureStorage.getParentAccountId();
+      final String? locationId = await SecureStorage.getLocationId();
+
+      if (parentAccountId == null || parentAccountId.isEmpty) {
+        AppLoader.hide();
+        Get.snackbar("Error", "Parent Account not selected",
+            snackPosition: SnackPosition.BOTTOM);
+        return;
+      }
+      if (locationId == null || locationId.isEmpty) {
+        AppLoader.hide();
+        Get.snackbar("Error", "Location not selected",
+            snackPosition: SnackPosition.BOTTOM);
+        return;
+      }
+
+      bindToModel();
+      model.parentAccountId = int.parse(parentAccountId);
+      model.locationId = int.parse(locationId);
+      model.isEditable = true;
+      model.tireId = tireId;
+
+      await EditTyreService.updateTyre(model);
+      AppLoader.hide();
+
+      Get.offAll(
+            () => HomeView(),
+        arguments: {
+          "showSuccess": true,
+          "serialNo": tireSerialNo.text,
+          "module": "tyre",
+          "type": "update",
+        },
+      );
+    } catch (e) {
+      AppLoader.hide();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Get.snackbar("Update Error", e.toString(),
+            snackPosition: SnackPosition.BOTTOM);
+      });
+    }
+  }
+
+  void cancelDialog() {
+    AppDialog.showConfirmDialog(
+      title: "Cancel Request",
+      message:
+      "Are you sure you want to cancel? You will\n lose unsaved data.",
+      okText: "Yes",
+      onOk: () {
+        Get.back(closeOverlays: true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Get.offAllNamed(AppPages.HOME);
+        });
+      },
+    );
+  }
+
+  Future<void> loadMasterData() async {
+    try {
+      final data = await _masterService.fetchMasterData();
+      allTireSizes = data['tireSizes'] as List;
+      allTypeList = data['tireTypes'] as List;
+
+      final statusRaw = (data['tireStatus'] as List);
+      List<String> names = [];
+      List<int> ids = [];
+      for (var e in statusRaw) {
+        names.add(e['statusName']?.toString() ?? '');
+        ids.add(int.tryParse(e['statusId'].toString()) ?? 0);
+      }
+      setStatusList(names, ids);
+
+      final manufRaw = (data['tireManufacturers'] as List);
+      manufacturerList.assignAll(
+          manufRaw.map((e) => e['manufacturerName'].toString().toUpperCase()));
+      manufacturerIdList.assignAll(
+          manufRaw.map((e) => (e['manufacturerId'] as num).toInt()));
+
+      final sizeRaw = (data['tireSizes'] as List);
+      tireSizeList
+          .assignAll(sizeRaw.map((e) => e['tireSizeName'].toString()));
+      tireSizeIdList
+          .assignAll(sizeRaw.map((e) => (e['tireSizeId'] as num).toInt()));
+
+      final typeRaw = (data['tireTypes'] as List);
+      typeList.assignAll(typeRaw.map((e) => e['typeName'].toString()));
+      typeIdList.assignAll(typeRaw.map((e) => (e['typeId'] as num).toInt()));
+
+      final indRaw = (data['tireIndCodes'] as List);
+      indCodeList.assignAll(indRaw.map((e) => e['codeName'].toString()));
+      indCodeIdList
+          .assignAll(indRaw.map((e) => (e['codeId'] as num).toInt()));
+
+      final compRaw = (data['tireCompounds'] as List);
+      compoundList
+          .assignAll(compRaw.map((e) => e['compoundName'].toString()));
+      compoundIdList
+          .assignAll(compRaw.map((e) => (e['compoundId'] as num).toInt()));
+
+      final loadRaw = (data['tireLoadRatings'] as List);
+      loadRatingList
+          .assignAll(loadRaw.map((e) => e['ratingName'].toString()));
+      loadRatingIdList
+          .assignAll(loadRaw.map((e) => (e['ratingId'] as num).toInt()));
+
+      final speedRaw = (data['tireSpeedRatings'] as List);
+      speedRatingList
+          .assignAll(speedRaw.map((e) => e['speedRatingName'].toString()));
+      speedRatingIdList
+          .assignAll(speedRaw.map((e) => (e['speedRatingId'] as num).toInt()));
+
+      final fillRaw = (data['tireFillTypes'] as List);
+      fillTypeList
+          .assignAll(fillRaw.map((e) => e['fillTypeName'].toString()));
+      fillTypeIdList
+          .assignAll(fillRaw.map((e) => (e['fillTypeId'] as num).toInt()));
+    } catch (e) {
+      Get.snackbar("Error", e.toString());
+    }
+  }
+
+  void filterTireSizesByManufacturer(int mfgId) {
+    final filtered =
+    allTireSizes.where((e) => e['tireManufacturerId'] == mfgId).toList();
+    tireSizeList.assignAll(
+        filtered.map((e) => e['tireSizeName'].toString()).toList());
+    tireSizeIdList
+        .assignAll(filtered.map((e) => e['tireSizeId'] as int).toList());
+  }
+
+  Future<void> getTireTypes(int tireSizeId) async {
+    final filtered =
+    allTypeList.where((e) => e["tireSizeId"] == tireSizeId).toList();
+    typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
+    typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
+  }
+
+  void setStarRating(int value) {
+    starRating.value = value;
+    starRatingId.text = value.toString();
+    update();
+  }
+
+  Future<void> loadTyreDetails() async {
+    try {
+      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
+      final tyre = await EditTyreService.getTyreById(tireId!);
+
+      model.vehicleId    = tyre.vehicleId;
+      model.vehicleNumber= tyre.vehicleNumber;
+
+      selectedManufacturerId.value = tyre.manufacturerId ?? 0;
+      selectedSizeId.value         = tyre.sizeId         ?? 0;
+      selectedTypeId.value         = tyre.typeId         ?? 0;
+      selectedCompoundId.value     = tyre.compoundId     ?? 0;
+      selectedFillTypeId.value     = tyre.fillTypeId     ?? 0;
+
+      if (tyre.manufacturerId != null && tyre.manufacturerId! > 0) {
+        filterTireSizesByManufacturer(tyre.manufacturerId!);
+      }
+      if (tyre.sizeId != null && tyre.sizeId! > 0) {
+        await getTireTypes(tyre.sizeId!);
+      }
+
+      tireSerialNo.text  = tyre.tireSerialNo?.toString() ?? '';
+      brandNo.text       = tyre.brandNo?.toString()      ?? '';
+      evaluationNo.text  = tyre.evaluationNo?.toString() ?? '';
+      lotNo.text         = tyre.lotNo?.toString()        ?? '';
+      poNo.text          = tyre.poNo?.toString()         ?? '';
+
+      currentHours.text  = formatNum(tyre.currentHours);
+      currentKm.text     = formatNum(tyre.currentMiles);
+
+      final mileage = tyre.mileageType?.toString() ?? "1";
+      switch (mileage) {
+        case "1":
+        case "hours":
+          selectedTrackingMethod.value = "Hours";
+          trackingMethodText.value     = "Hours";
+          break;
+        case "2":
+        case "distance":
+        case "miles":
+          selectedTrackingMethod.value = "Distance";
+          trackingMethodText.value     = "Distance";
+          break;
+        case "3":
+        case "both":
+          selectedTrackingMethod.value = "Both";
+          trackingMethodText.value     = "Both";
+          break;
+        default:
+          selectedTrackingMethod.value = "Hours";
+          trackingMethodText.value     = "Hours";
+      }
+
+      // ✅ FIX: string split — DateTime/toUtc nahi
+      try {
+        final raw      = tyre.registeredDate.toString();
+        final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
+        final parts    = datePart.split('-');
+        final year     = int.parse(parts[0]);
+        final month    = int.parse(parts[1]);
+        final day      = int.parse(parts[2]);
+
+        registeredDate.text =
+        "${day.toString().padLeft(2, '0')}/"
+            "${month.toString().padLeft(2, '0')}/"
+            "$year";
+        registeredDateApi =
+        "$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}T00:00:00";
+      } catch (_) {
+        final now = DateTime.now();
+        registeredDate.text =
+        "${now.day.toString().padLeft(2, '0')}/"
+            "${now.month.toString().padLeft(2, '0')}/"
+            "${now.year}";
+        registeredDateApi =
+        "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
+      }
+
+      if (statusIdList.isNotEmpty) {
+        selectedstatus.value = tyre.tireStatusId ?? 0;
+        setDropdownById(
+          id: tyre.tireStatusId,
+          idList: statusIdList,
+          nameList: statusList,
+          controller: tireStatusId,
+        );
+      }
+
+      setDropdownById(
+        id: tyre.manufacturerId,
+        idList: manufacturerIdList.toList(),
+        nameList: manufacturerList.toList(),
+        controller: manufacturerId,
+        selectedId: selectedManufacturerId,
+      );
+      setDropdownById(
+        id: tyre.sizeId,
+        idList: tireSizeIdList.toList(),
+        nameList: tireSizeList.toList(),
+        controller: sizeId,
+        selectedId: selectedSizeId,
+      );
+
+      starRatingId.text = tyre.starRatingId?.toString() ?? '0';
+      starRating.value  = tyre.starRatingId ?? 0;
+
+      setDropdownById(
+        id: tyre.indCodeId,
+        idList: indCodeIdList.toList(),
+        nameList: indCodeList.toList(),
+        controller: indCodeId,
+        selectedId: selectedIndCodeId,
+      );
+      setDropdownById(
+        id: tyre.compoundId,
+        idList: compoundIdList.toList(),
+        nameList: compoundList.toList(),
+        controller: compoundId,
+        selectedId: selectedCompoundId,
+      );
+      setDropdownById(
+        id: tyre.loadRatingId,
+        idList: loadRatingIdList.toList(),
+        nameList: loadRatingList.toList(),
+        controller: loadRatingId,
+        selectedId: selectedLoadRatingId,
+      );
+      setDropdownById(
+        id: tyre.speedRatingId,
+        idList: speedRatingIdList.toList(),
+        nameList: speedRatingList.toList(),
+        controller: speedRatingId,
+        selectedId: selectedSpeedRatingId,
+      );
+      setDropdownById(
+        id: tyre.typeId,
+        idList: typeIdList.toList(),
+        nameList: typeList.toList(),
+        controller: typeId,
+        selectedId: selectedTypeId,
+      );
+
+      originalTread.text   = formatNum(tyre.originalTread);
+      purchasedTread.text  = formatNum(tyre.purchasedTread);
+      removeAt.text        = formatNum(tyre.removeAt);
+      outsideTread.text    = formatNum(tyre.outsideTread);
+      insideTread.text     = formatNum(tyre.insideTread);
+
+      purchaseCost.text    = formatNum(tyre.purchaseCost);
+      casingValue.text     = formatNum(tyre.casingValue);
+      setDropdownById(
+        id: tyre.fillTypeId,
+        idList: fillTypeIdList.toList(),
+        nameList: fillTypeList.toList(),
+        controller: fillTypeId,
+        selectedId: selectedFillTypeId,
+      );
+      fillCost.text           = formatNum(tyre.fillCost);
+      repairCost.text         = formatNum(tyre.repairCost);
+      retreadCost.text        = formatNum(tyre.retreadCost);
+      warrantyAdjustment.text = formatNum(tyre.warrantyAdjustment);
+      costAdjustment.text     = formatNum(tyre.costAdjustment);
+      soldAmount.text         = formatNum(tyre.soldAmount);
+      netCost.text            = formatNum(tyre.netCost);
+
+      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
+      update();
+    } catch (e) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
+      Get.snackbar("Error", e.toString());
+    }
+  }
+  void setDropdownById({
+    required int? id,
+    required List<int> idList,
+    required List<String> nameList,
+    required TextEditingController controller,
+    RxInt? selectedId,
+  }) {
+    if (id == null || id == 0) {
+      controller.clear();
+      if (selectedId != null) selectedId.value = 0;
+      return;
+    }
+    final index = idList.indexOf(id);
+    if (index == -1 || index >= nameList.length) {
+      controller.clear();
+      return;
+    }
+    controller.text = nameList[index];
+    if (selectedId != null) selectedId.value = idList[index];
+  }
+
+  @override
+  void onClose() {
+    manufacturerId.dispose();
+    sizeId.dispose();
+    starRatingId.dispose();
+    currentHours.dispose();
+    currentKm.dispose();
+    super.onClose();
+  }
+}

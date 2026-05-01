@@ -1,0 +1,630 @@
+import 'package:emtrack/color/app_color.dart';
+import 'package:emtrack/controllers/auth_controller.dart';
+import 'package:emtrack/inspection/vehicle_inspe_view.dart';
+import 'package:emtrack/inspection_tyre_vehicle/inspection_vehicle_tyre_view.dart';
+import 'package:emtrack/l10n/app_localizations.dart';
+import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/search_tyre_vehicle/search_vehicle_tyre_view.dart';
+import 'package:emtrack/views/all_vehicles_list_view.dart';
+import 'package:emtrack/views/change_account_view.dart';
+import 'package:emtrack/views/view_inspection_page.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../controllers/home_controller.dart';
+import '../../utils/app_snackbar.dart';
+import 'home_drawer.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+class HomeView extends StatefulWidget {
+  const HomeView({super.key});
+
+  @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final HomeController ctrl = Get.put(HomeController());
+  final auth = Get.put(AuthController());
+
+  @override
+  void initState() {
+    super.initState();
+
+    Future.delayed(Duration.zero, () async {
+      final args = Get.arguments;
+      print("DEBUG: Home Arguments: $args");
+
+      if (args == null || args["showSuccess"] != true) return;
+
+      final bool isTyre = args["module"] == "tyre";
+      final bool isUpdate = args["type"] == "update";
+      final bool savedOffline = args["savedOffline"] == true;
+
+      String title = "";
+      if (isTyre) {
+        title = isUpdate ? "Tire Updated Successfully." : "New Tire Created Successfully.";
+      } else {
+        title = isUpdate ? "Vehicle Updated Successfully." : "New Vehicle Created Successfully.";
+      }
+
+      String message = "";
+      final String serialNo = (args["serialNo"] ?? '-').toString();
+      final String vehicleNo = (args["vehicleNo"] ?? '-').toString();
+
+      if (savedOffline) {
+        message = isTyre
+            ? "Tire saved offline — will sync when online"
+            : "Vehicle saved offline — will sync when online";
+      } else {
+        if (isTyre) {
+          message = "Tire with Serial No: Tire $serialNo ${isUpdate ? 'updated' : 'created'} successfully.";
+        } else {
+          message = "Vehicle with ID: Vehicle $vehicleNo ${isUpdate ? 'updated' : 'created'} successfully.";
+          if (!isUpdate) {
+            message += "\nRedirecting to Vehicle Inspection Now.";
+          }
+        }
+      }
+
+      final int? vehicleId = isTyre
+          ? null
+          : (args["vehicleId"] is int
+                ? args["vehicleId"] as int
+                : int.tryParse(args["vehicleId"].toString()));
+
+      // Refresh Data
+      if (!savedOffline) {
+        try {
+          await ctrl.fetchHome();
+          // await ctrl.fetchReportDashboardDataHome();
+        } catch (_) {}
+      }
+
+      AppSnackbar.success(message, title: title);
+
+      // Redirection logic for new vehicles
+      if (!savedOffline && !isTyre && !isUpdate && vehicleId != null && vehicleId > 0) {
+        Future.delayed(const Duration(seconds: 3), () {
+          Get.offAll(() => VehicleInspeView(), arguments: vehicleId);
+        });
+      }
+    });
+  }
+  String _getLocationText() {
+    final account = (ctrl.homeData.value?.parentAccount.isNotEmpty == true)
+        ? ctrl.homeData.value!.parentAccount
+        : ctrl.selectedParentAccountName.value;
+    final location = (ctrl.homeData.value?.location.isNotEmpty == true)
+        ? ctrl.homeData.value!.location
+        : ctrl.selectedLocationName.value;
+    final accountText = account.isNotEmpty ? account : '--';
+    final locationText = location.isNotEmpty ? location : '--';
+    return "$accountText - $locationText";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        elevation: 0,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu, color: Colors.white),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Image.asset('assets/images/apk_logo.png', width: 80),
+            const SizedBox(width: 8),
+            Image.asset('assets/images/logo.png', width: 120),
+          ],
+        ),
+      ),
+      drawer: Drawer(
+        backgroundColor: Colors.black,
+        child: SafeArea(child: HomeDrawer()),
+      ),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Obx(() {
+              // ignore: unused_local_variable
+              final data = ctrl.homeData.value;
+              return RefreshIndicator(
+                onRefresh: ctrl.refreshHome,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    children: [
+                      // ─── Welcome Block ───
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 18,
+                        ),
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[850],
+                          image: DecorationImage(
+                            image: AssetImage('assets/images/map.png'),
+                            fit: BoxFit.fitWidth,
+                            opacity: 0.30,
+                            alignment: Alignment.centerRight,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Obx(
+                              () => Text(
+                                "${AppLocalizations.of(context)!.greeting} ${ctrl.username.value},",
+                                style: const TextStyle(
+                                  color: AppColors.textWhite,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Selected Parent Account & Location',
+                              style: TextStyle(color: AppColors.textGrey),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.location_on,
+                                      color: AppColors.textWhite,
+                                    ),
+                                    SizedBox(
+                                      width:
+                                          MediaQuery.of(context).size.width *
+                                          0.5,
+                                      child: Obx(
+                                        () => Text(
+                                          _getLocationText(),
+                                          style: const TextStyle(
+                                            color: AppColors.textWhite,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                InkWell(
+                                  onTap: () async {
+                                    final updated = await Get.to(
+                                      () => ChangeAccountView(),
+                                    );
+                                    if (updated == true) {
+                                      await ctrl.refreshHome();
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Text(
+                                      "Change",
+                                      style: TextStyle(
+                                        color: AppColors.textWhite,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+
+                            // ─── Search Box ───
+                            GestureDetector(
+                              onTap: () =>
+                                  Get.to(() => SearchVehicleTyreView()),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: Colors.white24),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.search, color: Colors.white54),
+                                    SizedBox(width: 10),
+                                    Text(
+                                      'Search Vehicle / Tire for inspection',
+                                      style: TextStyle(
+                                        color: AppColors.textGrey,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+
+                            // ─── Total Tires + Vehicles Cards ───
+                            Row(
+                              children: [
+                                // ── Total Tires ──
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () =>
+                                        Get.toNamed(AppPages.ALL_TYRE_WIEW),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(right: 8),
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: Colors.white24,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              SvgPicture.asset(
+                                                'assets/svgImage/total-tires-icon.svg',
+                                                width: 40,
+                                                height: 40,
+                                                colorFilter:
+                                                    const ColorFilter.mode(
+                                                      Colors.red,
+                                                      BlendMode.srcIn,
+                                                    ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const Text(
+                                                    'Total Tires',
+                                                    style: TextStyle(
+                                                      color:
+                                                          AppColors.textWhite,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Obx(
+                                                    () => Text(
+                                                      ctrl.tyreCount.value
+                                                          .toString(),
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 26,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                          const Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.end,
+                                              children: [
+                                                Text(
+                                                  'View',
+                                                  style: TextStyle(
+                                                    color: AppColors.textWhite,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  ' >',
+                                                  style: TextStyle(
+                                                    color: Colors.red,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                // ── Vehicles ──
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () =>
+                                        Get.to(() => AllVehicleListView()),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(left: 8),
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: Colors.white24,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              SvgPicture.asset(
+                                                'assets/svgImage/vehicle-icon.svg',
+                                                width: 40,
+                                                height: 40,
+                                                colorFilter:
+                                                    const ColorFilter.mode(
+                                                      Colors.red,
+                                                      BlendMode.srcIn,
+                                                    ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const Text(
+                                                    'Vehicles',
+                                                    style: TextStyle(
+                                                      color:
+                                                          AppColors.textWhite,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  // ✅ FIX: ctrl.vehicleCount directly
+                                                  // — always reflects local + offline count
+                                                  Obx(
+                                                    () => Text(
+                                                      ctrl.vehicleCount.value
+                                                          .toString(),
+                                                      style: const TextStyle(
+                                                        color:
+                                                            AppColors.textWhite,
+                                                        fontSize: 26,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                          const Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.end,
+                                              children: [
+                                                Text(
+                                                  'View',
+                                                  style: TextStyle(
+                                                    color: AppColors.textWhite,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  ' >',
+                                                  style: TextStyle(
+                                                    color: Colors.red,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // ─── Last Inspection + Sync ───
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Last Inspection',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 6),
+                                Obx(() {
+                                  final date = ctrl.homeData.value?.lastInspection ?? ctrl.lastInspection;
+                                  return Text(
+                                    (date.isEmpty || date == '--') ? "No Record" : date,
+                                    style: const TextStyle(color: AppColors.textGrey),
+                                  );
+                                }),
+                              ],
+                            ),                            Obx(
+                              () => ElevatedButton.icon(
+                                onPressed: ctrl.isLoading.value
+                                    ? null
+                                    : () => ctrl.syncInspections(),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(color: Colors.red),
+                                  foregroundColor: Colors.red,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.sync, color: Colors.red),
+                                label: const Text(
+                                  'Sync',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ─── View Inspections ───
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'View Inspections',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+// --- View Inspections Row ---
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                // 🟠 UNSYNCED CARD
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => Get.to(() => const ViewInspectionPage(), arguments: 0),
+                                    child: Obx(() => inspectionCard(
+                                      title: 'Unsynced',
+                                      count: (ctrl.homeData.value?.unsyncedInspections ?? 0).toString(),
+                                      color: Colors.orange,
+                                    )),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                // 🟢 SYNCED CARD
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => Get.to(() => const ViewInspectionPage(), arguments: 1),
+                                    child: Obx(() => inspectionCard(
+                                      title: 'Synced',
+                                      count: (ctrl.homeData.value?.syncedInspections ?? 0).toString(),
+                                      color: Colors.green,
+                                    )),
+                                  ),
+                                ),
+                              ],
+                            ),                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 120),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+
+          // ─── Loader Overlay ───
+          Obx(() {
+            if (!ctrl.isLoading.value) return const SizedBox.shrink();
+            return Positioned.fill(
+              child: IgnorePointer(
+                ignoring: true,
+                child: Container(
+                  color: Colors.white.withOpacity(0.6),
+                  child: Center(
+                    child: Image.asset(
+                      'assets/images/emtrack_loader.gif',
+                      width: 120,
+                      height: 120,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+
+      bottomNavigationBar: InkWell(
+        onTap: () async {
+          await Get.to(() => SearchVehicleTyreView());
+          ctrl.fetchHome();
+          ctrl.loadTyreCountByAccount();
+          ctrl.loadVehicleCountByAccount();
+        },
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end, 
+          children: [
+            Image.asset('assets/images/Start-Insp.png', height: 47),
+
+            const SizedBox(width: 10),
+          ]
+        )
+      ),
+    );
+  }
+
+  Widget inspectionCard({required String title, required String count, required MaterialColor color}) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.red),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 16)),
+              Text(count, style: const TextStyle(fontSize: 18)),
+            ],
+          ),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                "View >",
+                style: TextStyle(
+                  color: AppColors.buttonDanger,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,959 @@
+import 'package:emtrack/color/app_color.dart';
+import 'package:emtrack/controllers/all_vehicles_controller.dart';
+import 'package:emtrack/controllers/create_vehicle_controller.dart';
+import 'package:emtrack/controllers/selected_account_controller.dart';
+import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/utils/app_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+
+import '../controllers/preferences_controller.dart';
+
+class CreateVehicleView extends StatelessWidget {
+  final vc = Get.put(VehicleController());
+
+  final allVehicleController = Get.isRegistered<AllVehicleController>()
+      ? Get.find<AllVehicleController>()
+      : Get.put(AllVehicleController());
+  final selectedCtrl = Get.put(SelectedAccountController());
+
+  CreateVehicleView({super.key});
+
+  final FocusNode _hoursFocusNode = FocusNode();
+  final FocusNode _kmFocusNode = FocusNode();
+
+  InputDecoration _redDecoration({
+    required String hint,
+    String? errorText,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      suffixIcon: suffixIcon,
+      errorText: errorText?.isNotEmpty == true ? errorText : null,
+      errorStyle: const TextStyle(color: Colors.red, fontSize: 12),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.grey),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2),
+      ),
+      disabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.grey),
+      ),
+      border: const OutlineInputBorder(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: Theme.of(context).copyWith(
+        primaryColor: Colors.red,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
+        textSelectionTheme:
+        const TextSelectionThemeData(cursorColor: Colors.red),
+      ),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            'Create New Vehicle',
+            style: TextStyle(color: AppColors.textWhite, fontSize: 18),
+          ),
+          centerTitle: true,
+          backgroundColor: AppColors.primary,
+          iconTheme: IconThemeData(color: AppColors.textWhite),
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back, color: AppColors.textWhite),
+            onPressed: () {
+              if (Get.key.currentState?.canPop() == true) {
+                Get.back();
+              } else {
+                Get.offAllNamed(AppPages.HOME);
+              }
+            },
+          ),
+        ),
+        body: Obx(() {
+          if (vc.isLoadingMasterData.value) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(color: Colors.red),
+                  const SizedBox(height: 16),
+                  const Text("Loading master data...",
+                      style: TextStyle(fontSize: 14, color: Colors.grey)),
+                ],
+              ),
+            );
+          }
+
+          return Stack(
+            children: [
+              _buildForm(context),
+              if (vc.isSubmitting.value)
+                Container(
+                  color: Colors.black.withOpacity(0.4),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 32, vertical: 24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: Colors.red),
+                          const SizedBox(height: 16),
+                          const Text("Creating vehicle...",
+                              style: TextStyle(fontSize: 14)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Parent Account ──────────────────────────────────────────────
+          const Text("Selected parent account & Location"),
+          Obx(() => Text(
+            "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
+            style: TextStyle(
+              color: AppColors.buttonDanger,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Vehicle ID ──────────────────────────────────────────────────
+          _label("Vehicle ID"),
+          Obx(() => TextField(
+            cursorColor: Colors.red,
+            decoration: _redDecoration(
+              hint: 'Enter Vehicle ID',
+              errorText: vc.vehicleNumberError.value,
+            ),
+            onChanged: (v) {
+              vc.vehicleNumber.value = v;
+              vc.clearVehicleNumberError();
+            },
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Tracking Method ─────────────────────────────────────────────
+          _label("Tracking Method"),
+          Obx(() => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: vc.trackingMethodError.value.isNotEmpty
+                        ? Colors.red
+                        : Colors.grey,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: ListTile(
+                  title: Text(vc.trackingMethodText.value),
+                  trailing:
+                  const Icon(Icons.arrow_drop_down, color: Colors.red),
+                  onTap: () => _showTrackingMethodDialog(vc),
+                ),
+              ),
+              if (vc.trackingMethodError.value.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(vc.trackingMethodError.value,
+                      style: const TextStyle(
+                          color: Colors.red, fontSize: 12)),
+                ),
+            ],
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Current Hours (shown when Hours or Both) ────────────────────
+          Obx(() {
+            final method = vc.trackingMethodText.value;
+            if (method != 'Hours' && method != 'Both') {
+              return const SizedBox.shrink();
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label("Current Hours"),
+                TextField(
+                  controller: vc.currentHoursCtrl,
+                  cursorColor: Colors.red,
+                  keyboardType: TextInputType.number,
+                  focusNode: _hoursFocusNode,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d*\.?\d{0,1}')),
+                  ],
+                  decoration: _redDecoration(
+                    hint: 'Enter current hours',
+                    errorText: vc.currentHoursError.value,
+                    suffixIcon: vc.currentHours.value.isNotEmpty
+                        ? IconButton(
+                      icon: const Icon(Icons.close, color: Colors.black),
+                      onPressed: () {
+                        vc.currentHoursCtrl.clear();
+                        vc.currentHours.value = "";
+                        vc.currentHoursError.value =
+                        "This field is required";
+                        _hoursFocusNode.requestFocus();
+                      },
+                    )
+                        : null,
+                  ),
+                  onChanged: (v) {
+                    vc.currentHours.value = v;
+                    vc.currentHoursError.value =
+                    v.trim().isEmpty ? "This field is required" : "";
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+            );
+          }),
+
+          // ── Current KM (shown when Distance or Both) ────────────────────
+          Obx(() {
+            final method = vc.trackingMethodText.value;
+            if (method != 'Distance' && method != 'Both') {
+              return const SizedBox.shrink();
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label("Current KM"),
+                TextField(
+                  controller: vc.currentKmCtrl,
+                  cursorColor: Colors.red,
+                  keyboardType: TextInputType.number,
+                  focusNode: _kmFocusNode,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d*\.?\d{0,1}')),
+                  ],
+                  decoration: _redDecoration(
+                    hint: 'Enter current KM',
+                    errorText: vc.currentKmError.value,
+                    suffixIcon: vc.currentKm.value.isNotEmpty
+                        ? IconButton(
+                      icon: const Icon(Icons.close, color: Colors.black),
+                      onPressed: () {
+                        vc.currentKmCtrl.clear();
+                        vc.currentKm.value = "";
+                        vc.currentKmError.value =
+                        "This field is required";
+                        _kmFocusNode.requestFocus();
+                      },
+                    )
+                        : null,
+                  ),
+                  onChanged: (v) {
+                    vc.currentKm.value = v;
+                    vc.currentKmError.value =
+                    v.trim().isEmpty ? "This field is required" : "";
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+            );
+          }),
+
+          // ── Manufacturer ────────────────────────────────────────────────
+          _label("Manufacturer"),
+          Obx(() => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _searchableField(
+                context: context,
+                hint: 'Select Manufacturer',
+                controller: vc.manufacturerCtrl,
+                enabled: true,
+                hasError: vc.manufacturerError.value.isNotEmpty,
+                onTap: () => _openFullScreenDialog(
+                  context: context,
+                  title: 'Select Manufacturer',
+                  selectedValue: vc.selectedManufecturer,
+                  items: vc.manufacturerList,
+                  onSelect: (item) {
+                    vc.selectManufacturer(item);
+                    vc.clearManufacturerError();
+                  },
+                ),
+              ),
+              if (vc.manufacturerError.value.isNotEmpty)
+                _errorText(vc.manufacturerError.value),
+            ],
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Type ────────────────────────────────────────────────────────
+          const Text("Type *"),
+          Obx(() => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _searchableField(
+                context: context,
+                hint: 'Select Type',
+                controller: vc.typeCtrl,
+                enabled: vc.manufacturerId.value != 0,
+                hasError: vc.typeError.value.isNotEmpty,
+                onTap: vc.manufacturerId.value != 0
+                    ? () => _openFullScreenDialog(
+                  context: context,
+                  title: 'Select Type',
+                  selectedValue: vc.selectedType,
+                  items: vc.typeList,
+                  onSelect: (item) {
+                    vc.selectType(item);
+                    vc.clearTypeError();
+                  },
+                )
+                    : null,
+              ),
+              if (vc.typeError.value.isNotEmpty)
+                _errorText(vc.typeError.value),
+            ],
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Model ───────────────────────────────────────────────────────
+          _label("Model"),
+          Obx(() => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _searchableField(
+                context: context,
+                hint: 'Select Model',
+                controller: vc.modelCtrl,
+                enabled: vc.typeId.value != 0,
+                hasError: vc.modelError.value.isNotEmpty,
+                onTap: vc.typeId.value != 0
+                    ? () => _openFullScreenDialog(
+                  context: context,
+                  title: 'Select Model',
+                  selectedValue: vc.selectedModel,
+                  items: vc.modelList,
+                  onSelect: (item) {
+                    vc.selectModel(item);
+                    vc.clearModelError();
+                  },
+                )
+                    : null,
+              ),
+              if (vc.modelError.value.isNotEmpty)
+                _errorText(vc.modelError.value),
+            ],
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Tyre Size ───────────────────────────────────────────────────
+          _label("Tyre Size"),
+          Obx(() => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _searchableField(
+                context: context,
+                hint: 'Select Tyre Size',
+                controller: vc.tyreSizeCtrl,
+                enabled: true,
+                hasError: vc.tyreSizeError.value.isNotEmpty,
+                onTap: () => _openFullScreenDialog(
+                  context: context,
+                  title: 'Select Tyre Size',
+                  selectedValue: vc.selectedTyreSize,
+                  items: vc.tyreSizeList,
+                  onSelect: (item) {
+                    vc.selectTyreSize(item);
+                    vc.clearTyreSizeError();
+                  },
+                ),
+              ),
+              if (vc.tyreSizeError.value.isNotEmpty)
+                _errorText(vc.tyreSizeError.value),
+            ],
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Removal Tread ───────────────────────────────────────────────
+          _label("Removal Tread"),
+          Obx(() => TextField(
+            cursorColor: Colors.red,
+            decoration: _redDecoration(
+              hint: 'Removal Tread',
+              errorText: vc.removalTreadError.value,
+            ),
+            keyboardType:
+            const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(
+                  RegExp(r'^\d+\.?\d{0,1}')),
+            ],
+            onChanged: (v) {
+              vc.removalTread.value = v;
+              vc.clearRemovalTreadError();
+            },
+          )),
+
+          const SizedBox(height: 12),
+
+          // ── Comments ────────────────────────────────────────────────────
+          const Text("Vehicle Comments"),
+          TextField(
+            cursorColor: Colors.red,
+            decoration: _redDecoration(
+                hint: 'Comments go here. (Max 200 characters)'),
+            maxLines: null,
+            onChanged: (v) => vc.comments.value = v,
+          ),
+
+          // ── Pressure Section ────────────────────────────────────────────
+          Obx(() {
+            if (!vc.showPressureSection) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const Text("Vehicle Diagram",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 20),
+                AxleTyreLayout(),
+                const SizedBox(height: 8),
+                Obx(() => Column(
+                  children: List.generate(vc.axlePressures.length, (i) =>
+                      _pressureRowDynamic(context, "Axle ${i + 1}", i, vc),
+
+                  ),
+                )
+
+
+                ),
+              ],
+            );
+          }),
+
+          const SizedBox(height: 24),
+
+          // ── Submit Button ───────────────────────────────────────────────
+          Obx(() => InkWell(
+            onTap: vc.isSubmitting.value ? null : vc.submitForm,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: vc.isSubmitting.value
+                    ? Colors.red
+                    : AppColors.buttonDanger,
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Center(
+                child: vc.isSubmitting.value
+                    ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2),
+                )
+                    : Text('Submit',
+                    style: TextStyle(
+                        color: AppColors.textWhite,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ),
+          )),
+
+          // ── Cancel ──────────────────────────────────────────────────────
+          Center(
+            child: TextButton(
+              onPressed: () {
+                AppDialog.showConfirmDialog(
+                  title: "Cancel Request",
+                  message:
+                  "Are you sure you want to cancel? You will\n lose unsaved data.",
+                  okText: "Yes",
+                  onOk: () {
+                    Get.back(closeOverlays: true);
+                    Future.delayed(const Duration(milliseconds: 200), () {
+                      Get.back();
+                    });
+                  },
+                );
+              },
+              child: Text('Cancel',
+                  style: TextStyle(color: AppColors.buttonDanger)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────────────────────
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(top: 12, bottom: 4),
+    child: Row(children: [
+      Text(text),
+      const Text(" *", style: TextStyle(color: Colors.red)),
+    ]),
+  );
+
+  Widget _errorText(String msg) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child:
+    Text(msg, style: const TextStyle(color: Colors.red, fontSize: 12)),
+  );
+
+  Widget _searchableField({
+    required BuildContext context,
+    required String hint,
+    required TextEditingController controller,
+    required bool enabled,
+    required bool hasError,
+    required VoidCallback? onTap,
+  }) {
+    return TextFormField(
+      readOnly: true,
+      enabled: enabled,
+      controller: controller,
+      decoration: InputDecoration(
+        hintText: hint,
+        enabledBorder: OutlineInputBorder(
+          borderSide:
+          BorderSide(color: hasError ? Colors.red : Colors.grey),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderSide: BorderSide(color: Colors.red, width: 2),
+        ),
+        errorBorder: const OutlineInputBorder(
+          borderSide: BorderSide(color: Colors.red),
+        ),
+        disabledBorder: const OutlineInputBorder(
+          borderSide: BorderSide(color: Colors.grey),
+        ),
+        border: const OutlineInputBorder(),
+        suffixIcon: enabled
+            ? IconButton(
+          icon: const Icon(Icons.arrow_drop_down, color: Colors.red),
+          onPressed: onTap,
+        )
+            : null,
+      ),
+      onTap: onTap,
+    );
+  }
+
+  Widget _pressureRowDynamic(BuildContext context, String axleLabel, int index, VehicleController vc) {
+    // Controller ko yahan fetch karein bina Obx ke
+    final ctrl = vc.getPressureController(index);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Text(
+          "Recommended Pressure for $axleLabel",
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 55,
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Row(
+            children: [
+              // Minus Button
+              Expanded(
+                flex: 1,
+                child: InkWell(
+                  onTap: () => vc.decrementPressure(index),
+                  child: Container(
+                    color: AppColors.buttonDanger,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.remove, color: Colors.white, size: 30),
+                  ),
+                ),
+              ),
+              // ── Editable Value (Obx hataya gaya) ──
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: ctrl,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  cursorColor: Colors.red,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: '0',
+                  ),
+                  onChanged: (v) {
+                    final val = int.tryParse(v) ?? 0;
+                    vc.setPressure(index, val);
+                  },
+                ),
+              ),
+              // Plus Button
+              Expanded(
+                flex: 1,
+                child: InkWell(
+                  onTap: () => vc.incrementPressure(index),
+                  child: Container(
+                    color: AppColors.buttonDanger,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.add, color: Colors.white, size: 30),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pressureBtn(
+      BuildContext context, IconData icon, VoidCallback onTap) {
+    return Container(
+      width: MediaQuery.of(context).size.width * 0.3,
+      decoration: const BoxDecoration(color: Colors.red),
+      child: IconButton(
+        icon: Icon(icon, color: Colors.white),
+        onPressed: onTap,
+      ),
+    );
+  }
+
+  void _showTrackingMethodDialog(VehicleController vc) {
+    Get.defaultDialog(
+      title: "Tracking Method",
+      titleStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      titlePadding: const EdgeInsets.only(top: 16, bottom: 8),
+      contentPadding: EdgeInsets.zero,
+      radius: 12,
+      backgroundColor: Colors.white,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Divider(height: 1),
+          for (final option in ["Hours", "Distance", "Both"])
+            Obx(() => _iosOptionTile(
+              text: option,
+              selected: vc.trackingMethodText.value == option,
+              onTap: () => vc.trackingMethodText.value = option,
+            )),
+          const Divider(height: 1),
+          SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                Expanded(
+                    child: InkWell(
+                        onTap: () => Get.back(),
+                        child: const Center(
+                            child: Text("Cancel",
+                                style: TextStyle(
+                                    color: Colors.red, fontSize: 16))))),
+                Container(width: 1, color: Colors.grey.shade300),
+                Expanded(
+                    child: InkWell(
+                        onTap: () {
+                          vc.clearTrackingMethodError();
+                          Get.back();
+                        },
+                        child: const Center(
+                            child: Text("OK",
+                                style: TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600))))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _iosOptionTile(
+      {required String text,
+        required bool selected,
+        required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Text(text,
+                style: TextStyle(
+                    fontSize: 16,
+                    color: selected ? Colors.red : Colors.black)),
+            const Spacer(),
+            if (selected)
+              const Icon(Icons.check, color: Colors.red, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openFullScreenDialog({
+    required BuildContext context,
+    required String title,
+    required RxString selectedValue,
+    required RxList<String> items,
+    required Function(String) onSelect,
+  }) {
+    final RxList<String> filteredList = <String>[].obs;
+    final TextEditingController searchCtrl = TextEditingController();
+    final RxString tempSelected = selectedValue.value.obs;
+
+    filteredList.assignAll(items);
+
+    Get.dialog(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(title, style: const TextStyle(color: Colors.white)),
+          backgroundColor: Colors.black,
+          automaticallyImplyLeading: false,
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                controller: searchCtrl,
+                cursorColor: Colors.red,
+                decoration: const InputDecoration(
+                  hintText: 'Search...',
+                  prefixIcon: Icon(Icons.search, color: Colors.red),
+                  enabledBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.grey)),
+                  focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(color: Colors.red, width: 2)),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) {
+                  filteredList.value = items
+                      .where(
+                          (e) => e.toLowerCase().contains(v.toLowerCase()))
+                      .toList();
+                },
+              ),
+            ),
+            Expanded(
+              child: Obx(() {
+                if (filteredList.isEmpty) {
+                  return const Center(child: Text("No data available"));
+                }
+                return ListView.builder(
+                  itemCount: filteredList.length,
+                  itemBuilder: (_, index) {
+                    final item = filteredList[index];
+                    return Obx(() {
+                      final isSelected = item == tempSelected.value;
+                      return ListTile(
+                        title: Text(item,
+                            style: TextStyle(
+                              color: isSelected ? Colors.red : Colors.black,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            )),
+                        trailing: isSelected
+                            ? const Icon(Icons.check, color: Colors.red)
+                            : null,
+                        onTap: () => tempSelected.value = item,
+                      );
+                    });
+                  },
+                );
+              }),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                  border: Border(
+                      top: BorderSide(color: Colors.grey.shade300))),
+              child: Row(
+                children: [
+                  Expanded(
+                      child: TextButton(
+                          onPressed: () => Get.back(),
+                          style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 16)),
+                          child: const Text('Cancel',
+                              style: TextStyle(
+                                  color: Colors.red, fontSize: 16)))),
+                  Container(
+                      width: 1, height: 50, color: Colors.grey.shade300),
+                  Expanded(
+                      child: TextButton(
+                          onPressed: () {
+                            if (tempSelected.value.isNotEmpty) {
+                              selectedValue.value = tempSelected.value;
+                              onSelect(tempSelected.value);
+                              Get.back();
+                            }
+                          },
+                          style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 16)),
+                          child: const Text('OK',
+                              style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16)))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      barrierDismissible: false,
+    );
+  }
+}
+
+// ── Axle Diagram ─────────────────────────────────────────────────────────────
+class AxleTyreLayout extends StatelessWidget {
+  const AxleTyreLayout({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width;
+    return Center(
+      child: SizedBox(
+        width: w * 0.6,
+        height: 420,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                Text("L",
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue)),
+                Text("R",
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Column(children: [
+                    _circle("1"),
+                    _line(),
+                    _circle("2"),
+                  ]),
+                  const Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [_AxleRow(), _AxleRow()],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _circle(String text) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 6),
+    width: 36,
+    height: 36,
+    decoration: const BoxDecoration(
+        color: Colors.black87, shape: BoxShape.circle),
+    alignment: Alignment.center,
+    child: Text(text,
+        style: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.bold)),
+  );
+
+  static Widget _line() => Expanded(
+    child: Container(
+      width: 6,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade700,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    ),
+  );
+}
+
+class _AxleRow extends StatelessWidget {
+  const _AxleRow();
+  @override
+  Widget build(BuildContext context) =>
+      const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        _TyreBox(),
+        _TyreBox(),
+      ]);
+}
+
+class _TyreBox extends StatelessWidget {
+  const _TyreBox();
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 90,
+    height: 150,
+    decoration: BoxDecoration(
+      color: Colors.grey.shade300,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: Colors.grey),
+    ),
+    alignment: Alignment.center,
+    child: const Text("No\nTire\nInstalled",
+        textAlign: TextAlign.center,
+        style: TextStyle(fontWeight: FontWeight.w500)),
+  );
+}
