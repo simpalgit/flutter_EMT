@@ -1,15 +1,88 @@
 import 'dart:convert';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/global_logout_handler.dart';
+import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 
 class MasterDataService {
-  Future<Map<String, dynamic>> fetchMasterData() async {
-    return await fetchMasterDataFromApi();
+  // ─── Cache validity: 24 ghante ─────────────────────────────
+  static const _cacheDurationHours = 24;
+
+  /// Main entry point:
+  /// 1. Pehle Hive cache check karo (24 ghante se fresh hai?)
+  /// 2. Cache valid hai → seedha return karo (instant, no network)
+  /// 3. Cache stale/empty → API se fetch karo aur save karo
+  Future<Map<String, dynamic>> fetchMasterData({bool forceRefresh = false}) async {
+    if (!forceRefresh && _isCacheValid()) {
+      print('✅ MasterData: Hive cache se load (instant)');
+      return _buildMapFromHive();
+    }
+
+    print('📡 MasterData: API se fetch kar rahe hain...');
+    final data = await fetchMasterDataFromApi();
+
+    // Hive mein save karo future ke liye
+    await OfflineHiveService.saveMasterData(data);
+    print('💾 MasterData: Hive mein save ho gaya');
+
+    return data;
   }
 
+  // Cache version — jab bhi model fields badhao, ye increment karo
+  // Purana cache automatically invalidate ho jayega
+  static const _cacheVersion = 'v3'; // v1=11fields, v2=17fields, v3=21fields
+
+  /// Check karo ki Hive data hai, version match karta hai, aur 24 ghante se fresh hai
+  bool _isCacheValid() {
+    if (!OfflineHiveService.hasMasterData()) return false;
+
+    final cached = OfflineHiveService.getMasterData();
+    if (cached == null) return false;
+
+    // Version check: purana cache (vehicle fields ke bina) invalidate karo
+    if (!cached.savedAt.startsWith(_cacheVersion + '|')) return false;
+
+    try {
+      final savedAt = DateTime.parse(cached.savedAt.split('|').last);
+      final age = DateTime.now().difference(savedAt);
+      return age.inHours < _cacheDurationHours;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Hive cache se Map<String, dynamic> banao
+  /// (API response jaisa format — controllers ko koi change nahi chahiye)
+  Map<String, dynamic> _buildMapFromHive() {
+    return {
+      'axleConfigs':        OfflineHiveService.getAxleConfigs(),
+      'starRating':         OfflineHiveService.getStarRatings(),
+      'plyRating':          OfflineHiveService.getPlyRatings(),
+      'casingCondition':    OfflineHiveService.getCasingConditions(),
+      'tireDispositions':   OfflineHiveService.getTireDispositions(),
+      'tireManufacturers':  OfflineHiveService.getTireManufacturers(),
+      'tireRemovalReasons': OfflineHiveService.getTireRemovalReasons(),
+      'tireSizes':          OfflineHiveService.getTireSizes(),
+      'tireTypes':          OfflineHiveService.getTireTypes(),
+      'wearConditions':     OfflineHiveService.getWearConditions(),
+      // ─── Naye fields (create/edit tire ke liye) ───────────
+      'tireStatus':         OfflineHiveService.getTireStatus(),
+      'tireIndCodes':       OfflineHiveService.getTireIndCodes(),
+      'tireCompounds':      OfflineHiveService.getTireCompounds(),
+      'tireLoadRatings':    OfflineHiveService.getTireLoadRatings(),
+      'tireSpeedRatings':   OfflineHiveService.getTireSpeedRatings(),
+      'tireFillTypes':      OfflineHiveService.getTireFillTypes(),
+      // ─── Vehicle fields (create/edit vehicle ke liye) ──────
+      'vehicleManufacturers': OfflineHiveService.getVehicleManufacturers(),
+      'vehicleTypes':         OfflineHiveService.getVehicleTypes(),
+      'vehicleModels':        OfflineHiveService.getVehicleModels(),
+      'vehicleIcons':         OfflineHiveService.getVehicleIcons(),
+    };
+  }
+
+  /// Sirf API se fetch karo (network call)
   Future<Map<String, dynamic>> fetchMasterDataFromApi() async {
     final url = Uri.parse(
       '${ApiConstants.baseUrl}/api/MasterData/GetMasterDataMobile',
@@ -36,44 +109,37 @@ class MasterDataService {
       throw Exception('Session expired');
     }
 
-    throw Exception('Master data failed (${response.statusCode})');
+    throw Exception('Master data failed (${response.statusCode})}');
   }
 
-  // ─── Language List: API se language file content fetch karo ───
-  // API: GET /api/MasterData/GetLanguageFileContent/:languageCode
-  // Abhi available languages ki list return karta hai (ApiConstants se)
+  // ─── Force refresh: sync screen se call karo ───────────────
+  Future<Map<String, dynamic>> refreshMasterData() async {
+    return fetchMasterData(forceRefresh: true);
+  }
+
+  // ─── Language List ──────────────────────────────────────────
   Future<List<String>> fetchLanguageList() async {
     try {
-      // Language list ke liye server pe dedicated list endpoint nahi hai,
-      // isiliye ApiConstants mein defined supported languages return karte hain.
-      // Agar future mein API available ho to yahan replace kar sakte hain.
-      print('📡 LanguageList: returning from ApiConstants');
       return List<String>.from(ApiConstants.languages);
     } catch (e) {
-      print('⚠️ fetchLanguageList error: $e');
-      // Fallback: default language
       return ['English'];
     }
   }
 
-  // ─── Measurement Systems: ApiConstants se fetch ───
+  // ─── Measurement Systems ────────────────────────────────────
   Future<List<String>> fetchMeasurementSystems() async {
     try {
-      print('📡 MeasurementSystems: returning from ApiConstants');
       return List<String>.from(ApiConstants.measurements);
     } catch (e) {
-      print('⚠️ fetchMeasurementSystems error: $e');
       return ['Metric', 'Imperial'];
     }
   }
 
-  // ─── Pressure Units: ApiConstants se fetch ───
+  // ─── Pressure Units ─────────────────────────────────────────
   Future<List<String>> fetchPressureUnits() async {
     try {
-      print('📡 PressureUnits: returning from ApiConstants');
       return List<String>.from(ApiConstants.pressureUnits);
     } catch (e) {
-      print('⚠️ fetchPressureUnits error: $e');
       return ['PSI', 'KPA', 'BAR'];
     }
   }

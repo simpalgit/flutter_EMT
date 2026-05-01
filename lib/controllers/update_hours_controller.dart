@@ -7,6 +7,8 @@ import 'package:get/get.dart';
 import 'package:emtrack/services/update_hours_service.dart';
 import 'package:intl/intl.dart';
 
+import '../utils/local_helper.dart';
+
 class UpdateHoursController extends GetxController {
   var lastRecordedHours = 0.0.obs;
   var lastRecordedMiles = 0.0.obs;
@@ -47,22 +49,25 @@ class UpdateHoursController extends GetxController {
     super.onInit();
 
     final args = Get.arguments;
-    String currentDate = DateFormat("dd/MM/yyyy").format(DateTime.now());
+    String currentDate = LocaleHelper.formatDate(DateTime.now());
 
     if (args is VehicleInspectionModel) {
       vehicleModel = args;
-      vehicleId.value = vehicleModel!.vehicleId ?? 0;
-      lastRecordedHours.value = vehicleModel!.lastRecordedHours ?? 0.0;
-      lastRecordedMiles.value = vehicleModel!.lastRecordedMiles ?? 0.0;
-      lastRecordedDate.value = formatDate(vehicleModel!.lastRecordedDate);
+
+      // ✅ Null check with safe access
+      vehicleId.value = vehicleModel?.vehicleId ?? 0;
+      lastRecordedHours.value = vehicleModel?.lastRecordedHours ?? 0.0;
+      lastRecordedMiles.value = vehicleModel?.lastRecordedMiles ?? 0.0;
+      lastRecordedDate.value = formatDate(vehicleModel?.lastRecordedDate);
       surveyDate.value = currentDate;
-      vehicleNumber.value = vehicleModel!.vehicleNumber ?? '';
-      mileageType.value = vehicleModel!.vehicleMileageType ?? '3';
+      vehicleNumber.value = vehicleModel?.vehicleNumber ?? '';
+      mileageType.value = vehicleModel?.vehicleMileageType ?? '3';
 
       updateHoursController.clear();
       updateKmController.clear();
       surveyDateController.text = currentDate;
       vehicleIdCtrl.text = vehicleId.value.toString();
+
     } else if (args is int) {
       vehicleId.value = args;
       surveyDate.value = currentDate;
@@ -74,15 +79,40 @@ class UpdateHoursController extends GetxController {
           final inspeCtrl = Get.find<VehicleInspeController>();
           vehicleModel = inspeCtrl.model;
           if (vehicleModel != null) {
-            lastRecordedHours.value = vehicleModel!.lastRecordedHours ?? 0.0;
-            lastRecordedMiles.value = vehicleModel!.lastRecordedMiles ?? 0.0;
-            lastRecordedDate.value = formatDate(vehicleModel!.lastRecordedDate);
-            vehicleNumber.value = vehicleModel!.vehicleNumber ?? '';
-            mileageType.value = vehicleModel!.vehicleMileageType ?? '3';
+            lastRecordedHours.value = vehicleModel?.lastRecordedHours ?? 0.0;
+            lastRecordedMiles.value = vehicleModel?.lastRecordedMiles ?? 0.0;
+            lastRecordedDate.value = formatDate(vehicleModel?.lastRecordedDate);
+            vehicleNumber.value = vehicleModel?.vehicleNumber ?? '';
+            mileageType.value = vehicleModel?.vehicleMileageType ?? '3';
           }
         }
       } catch (e) {
         print("⚠️ Could not read VehicleInspeController: $e");
+      }
+
+    } else {
+      // ✅ Fallback — args null/unknown type pe crash mat karo
+      print("⚠️ UpdateHoursController: Unknown args type => ${args.runtimeType}");
+      surveyDate.value = currentDate;
+      surveyDateController.text = currentDate;
+
+      // VehicleInspeController se data lene ki koshish karo
+      try {
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final inspeCtrl = Get.find<VehicleInspeController>();
+          vehicleModel = inspeCtrl.model;
+          if (vehicleModel != null) {
+            vehicleId.value = vehicleModel?.vehicleId ?? 0;
+            lastRecordedHours.value = vehicleModel?.lastRecordedHours ?? 0.0;
+            lastRecordedMiles.value = vehicleModel?.lastRecordedMiles ?? 0.0;
+            lastRecordedDate.value = formatDate(vehicleModel?.lastRecordedDate);
+            vehicleNumber.value = vehicleModel?.vehicleNumber ?? '';
+            mileageType.value = vehicleModel?.vehicleMileageType ?? '3';
+            vehicleIdCtrl.text = vehicleId.value.toString();
+          }
+        }
+      } catch (e) {
+        print("⚠️ Fallback also failed: $e");
       }
     }
   }
@@ -138,10 +168,23 @@ class UpdateHoursController extends GetxController {
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F),
-                    secondary: Color(0xFFD32F2F),
+                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    onPrimary: Colors.white,
                   ),
-                  dialogBackgroundColor: const Color(0xFF1E1E1E),
+                  // ✅ Modern logic to remove current date highlight
+                  datePickerTheme: DatePickerThemeData(
+                    todayBorder: BorderSide.none, // Today ka border hatane ke liye
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return const Color(0xFFD32F2F); // Agar today select ho tabhi color aaye
+                      }
+                      return Colors.transparent; // Default me transparent
+                    }),
+                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                      return Colors.white; // Text hamesha white rahega
+                    }),
+                  ),
+                  dividerColor: Colors.transparent,
                 ),
                 child: SizedBox(
                   height: 320,
@@ -202,26 +245,22 @@ class UpdateHoursController extends GetxController {
     );
   }
 
-    void pickSurveyDate(BuildContext context) async {
-      DateTime initialDate;
-      try {
-        initialDate = DateFormat("dd/MM/yyyy").parse(surveyDate.value);
-      } catch (_) {
-        initialDate = DateTime.now();
-      }
-      final result = await showCustomDatePicker(context, initialDate);
-      if (result != null) {
-        if (result.year == 1900) {
-          surveyDateController.text = "";
-          surveyDate.value = "";
-        } else {
-          final formatted = DateFormat("dd/MM/yyyy").format(result);
-          surveyDateController.text = formatted;
-          surveyDate.value = formatted;
-        }
+  void pickSurveyDate(BuildContext context) async {
+    DateTime initialDate =
+        LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
+
+    final result = await showCustomDatePicker(context, initialDate);
+    if (result != null) {
+      if (result.year == 1900) {
+        surveyDateController.text = "";
+        surveyDate.value = "";
+      } else {
+        final formatted = LocaleHelper.formatDate(result);
+        surveyDateController.text = formatted;
+        surveyDate.value = formatted;
       }
     }
-
+  }
   Future<void> submitUpdateHours() async {
     loading.value = true;
     try {
@@ -268,11 +307,7 @@ class UpdateHoursController extends GetxController {
 
       // ✅ FIX 1: surveyDate ko parse karke API mein bhejo
       DateTime parsedSurveyDate;
-      try {
-        parsedSurveyDate = DateFormat("dd/MM/yyyy").parse(surveyDate.value);
-      } catch (_) {
-        parsedSurveyDate = DateTime.now();
-      }
+      parsedSurveyDate = LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
 
       final model = UpdateHoursModel(
         action: "UpdateHours",
@@ -333,10 +368,23 @@ class UpdateHoursController extends GetxController {
   void _updateLocalVehicleData(int vId, double hours, double km) {
     lastRecordedHours.value = hours;
     lastRecordedMiles.value = km;
+    lastRecordedDate.value = surveyDate.value; // ✅ Observable update
+
+    // ✅ vehicleModel bhi update karo taaki dobara open pe sahi aaye
+    if (vehicleModel != null) {
+      vehicleModel!.lastRecordedHours = hours;
+      vehicleModel!.lastRecordedMiles = km;
+
+      // surveyDate "30/04/2026" → ISO format mein convert karo
+      try {
+        final parsed = LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
+        vehicleModel!.lastRecordedDate = parsed.toIso8601String();
+      } catch (_) {}
+    }
+
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
-        // ✅ FIX 3: .toInt().toString() use karo — no ".0"
         ctrl.hours.value = hours.toInt().toString();
         ctrl.hoursCtrl.text = hours.toInt().toString();
         ctrl.km.value = km.toInt().toString();
@@ -345,6 +393,11 @@ class UpdateHoursController extends GetxController {
           if (val?.model != null) {
             val!.model!.lastRecordedHours = hours;
             val.model!.lastRecordedMiles = km;
+            // ✅ Yahan bhi date update karo
+            try {
+              final parsed = LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
+              val.model!.lastRecordedDate = parsed.toIso8601String();
+            } catch (_) {}
           }
         });
       }
@@ -369,23 +422,7 @@ class UpdateHoursController extends GetxController {
     return null;
   }
 
-  String formatDate(String? apiDate) {
-    if (apiDate == null || apiDate.isEmpty) return "";
-    try {
-      return DateFormat("dd/MM/yyyy").format(DateTime.parse(apiDate));
-    } catch (_) {}
-    try {
-      return DateFormat(
-        "dd/MM/yyyy",
-      ).format(DateFormat("MM/dd/yyyy").parse(apiDate));
-    } catch (_) {}
-    try {
-      return DateFormat(
-        "dd/MM/yyyy",
-      ).format(DateFormat("dd/MM/yyyy").parse(apiDate));
-    } catch (_) {}
-    return apiDate;
-  }
+  String formatDate(String? apiDate) => LocaleHelper.formatApiDate(apiDate);
 
   @override
   void onClose() {

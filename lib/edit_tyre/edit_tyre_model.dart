@@ -112,6 +112,8 @@ class EditTyreModel {
   double? warrantyAdjustment;
 
   String? wheelPosition;
+  // EditTyreModel mein add karo
+  String? dispositionName;
 
   // ---------------- CONSTRUCTOR ----------------
 
@@ -173,6 +175,7 @@ class EditTyreModel {
     this.locationId,
     this.warrantyAdjustment,
     this.wheelPosition,
+    this.dispositionName,
   });
 
   // ---------------- FROM JSON ----------------
@@ -199,6 +202,8 @@ class EditTyreModel {
       return int.tryParse(value.toString());
     }
     return EditTyreModel(
+      dispositionName: json['dispositionName']?.toString(),
+
       averageTreadDepth: safeDouble(json['averageTreadDepth']),
       brandNo: parseBrandNo(json['brandNo']),
       casingValue: safeDouble(json['casingValue']),
@@ -262,70 +267,67 @@ class EditTyreModel {
   // ---------------- TO JSON ----------------
 
   Map<String, dynamic> toJson() {
-    final data = {
-      "averageTreadDepth": averageTreadDepth,
-      if (brandNo != null && brandNo != 0) "brandNo": brandNo,
+    final data = <String, dynamic>{
       "casingValue": casingValue,
       "compoundId": compoundId,
       "costAdjustment": costAdjustment,
       "currentHours": currentHours,
       "currentMiles": currentMiles,
-      "currentPressure": currentPressure,
-      "currentTreadDepth": currentTreadDepth,
       "dispositionId": dispositionId,
-      "evaluationNo": evaluationNo?.isEmpty == true ? null : evaluationNo,
-      "fillTypeId": fillTypeId,
-      "fillCost": fillCost,
-      "indCodeId": indCodeId,
       "insideTread": insideTread,
       "isEditable": isEditable,
       "isMountToRim": isMountToRim,
-      "imagesLocation": imagesLocation,
-      "lotNo": lotNo?.isEmpty == true ? null : lotNo,
       "loadRatingId": loadRatingId,
       "mileageType": mileageType,
-      "middleTread": middleTread,
       "manufacturerId": manufacturerId,
       "mountStatus": mountStatus,
-      "mountedRimId": mountedRimId,
-      "mountedRimSerialNo": mountedRimSerialNo,
       "netCost": netCost,
       "numberOfRetreads": numberOfRetreads,
       "originalTread": originalTread,
       "outsideTread": outsideTread,
       "parentAccountId": parentAccountId,
-      "percentageWorn": percentageWorn,
-      "plyId": plyId,
-      "poNo": poNo?.isEmpty == true ? null : poNo,
       "purchaseCost": purchaseCost,
       "purchasedTread": purchasedTread,
-      "repairCount": repairCount,
       "repairCost": repairCost,
       "registeredDate": registeredDate,
       "removeAt": removeAt,
-      "retreadCount": retreadCount,
       "retreadCost": retreadCost,
-      "recommendedPressure": recommendedPressure,
       "sizeId": sizeId,
       "soldAmount": soldAmount,
-      "speedRatingId": speedRatingId,
-      "starRatingId": starRatingId,
       "tireId": tireId,
       "tireSerialNo": tireSerialNo,
       "tireStatusId": tireStatusId,
       "trackingMethod": trackingMethod,
       "typeId": typeId,
-      if (vehicleId != null && vehicleId != 0) "vehicleId": vehicleId,
-      if (vehicleNumber != null && vehicleNumber!.isNotEmpty)
-        "vehicleNumber": vehicleNumber,
       "locationId": locationId,
       "warrantyAdjustment": warrantyAdjustment,
-      "wheelPosition": wheelPosition,
+
+      // ✅ Optional string fields — empty hone par null bhejo
+      if (brandNo != null && brandNo != 0) "brandNo": brandNo,
+      if (lotNo != null && lotNo!.isNotEmpty) "lotNo": lotNo,
+      if (poNo != null && poNo!.isNotEmpty) "poNo": poNo,
+      if (evaluationNo != null && evaluationNo!.isNotEmpty) "evaluationNo": evaluationNo,
+      if (wheelPosition != null && wheelPosition!.isNotEmpty && wheelPosition != "N/A")
+        "wheelPosition": wheelPosition,
+
+      // ✅ Zero ID fields — 0 hone par send mat karo
+      if (speedRatingId != null && speedRatingId != 0) "speedRatingId": speedRatingId,
+      if (starRatingId != null && starRatingId != 0) "starRatingId": starRatingId,
+      if (indCodeId != null && indCodeId != 0) "indCodeId": indCodeId,
+      if (fillTypeId != null && fillTypeId != 0) "fillTypeId": fillTypeId,
+      if (fillCost != null && fillCost != 0.0) "fillCost": fillCost,
+      if (mountedRimId != null && mountedRimId != 0) "mountedRimId": mountedRimId,
+      if (mountedRimSerialNo != null && mountedRimSerialNo!.isNotEmpty)
+        "mountedRimSerialNo": mountedRimSerialNo,
+
+      // ✅ Vehicle fields
+      if (vehicleId != null && vehicleId != 0) "vehicleId": vehicleId,
+      if (vehicleNumber != null && vehicleNumber!.isNotEmpty) "vehicleNumber": vehicleNumber,
     };
 
-    return _removeNulls(data);
-  }
-}
+    data.removeWhere((key, value) => value == null);
+    return data;
+  }}
 
 Map<String, dynamic> _removeNulls(Map<String, dynamic> data) {
   data.removeWhere((key, value) => value == null);

@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import '../controllers/all_tyre_controller.dart';
 import '../color/app_color.dart';
 import '../controllers/preferences_controller.dart';
+import '../utils/app_utils.dart';
+import '../utils/local_helper.dart';
 import 'create_vehicle_view.dart';
 
 class AllTyresView extends StatelessWidget {
@@ -17,7 +19,11 @@ class AllTyresView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('All Tires'),
+        title: Text(
+          "All ${LocaleHelper.tyreName}",
+          style: const TextStyle(color: Colors.white),
+        ),
+
         centerTitle: true,
         leading: const BackButton(color: AppColors.primary),
       ),
@@ -191,16 +197,27 @@ class AllTyresView extends StatelessWidget {
                                   //   color: AppColors.buttonDanger,
                                   //   size: 34,
                                   // ),
-                                  Text(
-                                    "${formatNum(tyre.currentTreadDepth)}${_preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm"}",
-
-                                    //${formatNum(tyre.percentageWorn)}",
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
+                                  Builder(builder: (_) {
+                                    // Fallback: agar currentTreadDepth 0 ya null hai toh outside+inside se calculate karo
+                                    double tread = tyre.currentTreadDepth ?? 0;
+                                    if (tread == 0) {
+                                      final outside = tyre.outsideTread ?? 0;
+                                      final inside  = tyre.insideTread  ?? 0;
+                                      if (outside > 0 || inside > 0) {
+                                        tread = (outside + inside) / 2;
+                                      }
+                                    }
+                                    final unit = _preferencesController.selectedMeasurement.value == "Imperial"
+                                        ? "/32"
+                                        : "/mm";
+                                    return Text(
+                                      "${formatNum(tread)} $unit",   // ← single space, no double slash
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    );
+                                  }),                                ],
                               ),
                             ),
                           ),
@@ -299,8 +316,4 @@ class AllTyresView extends StatelessWidget {
     );
   }
 
-  String formatNum(num? value) {
-    if (value == null) return "0";
-    return value % 1 == 0 ? value.toInt().toString() : value.toString();
-  }
 }

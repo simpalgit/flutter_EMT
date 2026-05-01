@@ -1,14 +1,13 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
-import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
-import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/vehicle_model.dart';
+import '../utils/hive_prefe.dart';
 
 class VehicleView extends StatefulWidget {
   const VehicleView({super.key});
@@ -23,8 +22,9 @@ class _VehicleViewState extends State<VehicleView> {
 
   VehicleModel? vehicle;
   bool isLoading = true;
-  String _pressureUnitLabel = 'PSI';   // from preferences
-  String _kmMilesLabel      = 'KM';    // from preferences (KM or Miles)
+  String pressureUnit = 'PSI';
+  String measurementUnit = '/32nds';
+  String kmMilesLabel = 'KM';
 
   // ✅ Controller reference — initState ke baad banayenge
   VehicleInspeController? _inspeController;
@@ -32,20 +32,24 @@ class _VehicleViewState extends State<VehicleView> {
   @override
   void initState() {
     super.initState();
+    _loadPreferences(); // ✅ HivePref sync se turant milta hai
     _loadVehicle();
   }
+  void _loadPreferences() {
+    // Pressure unit: PSI / KPA / BAR
+    final savedPressure = HivePref.get<String>('pref_pressure');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit = savedPressure.toUpperCase();
+    }
 
+    // Measurement: Metric → KM, Imperial → Miles
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
+  }
   Future<void> _loadVehicle() async {
-    // ─── Load preferences ───────────────────────────────────
-    final pressure    = await SecureStorage.getPreference('pref_pressure');
-    final measurement = await SecureStorage.getPreference('pref_measurement');
-    if (pressure != null && pressure.isNotEmpty) {
-      _pressureUnitLabel = pressure;
-    }
-    if (measurement != null && measurement.isNotEmpty) {
-      _kmMilesLabel = (measurement.toLowerCase() == 'metric') ? 'KM' : 'Miles';
-    }
-
     final int? vehicleId = Get.arguments;
     if (vehicleId == null) {
       Get.snackbar("Error", "No Vehicle ID provided");
@@ -53,35 +57,29 @@ class _VehicleViewState extends State<VehicleView> {
       return;
     }
 
-    final fetchedVehicle = await _vehicleService.getVehicleById(vehicleId);
+    // ✅ Controller pehle banao aur dono fetches parallel chalao
+    if (Get.isRegistered<VehicleInspeController>()) {
+      Get.delete<VehicleInspeController>(force: true);
+    }
+    _inspeController = Get.put(VehicleInspeController());
+    _inspeController!.vehicleId.value = vehicleId.toString();
+
+    // ✅ Vehicle details + inspection data parallel fetch — ek doosre ka wait nahi
+    final results = await Future.wait([
+      _vehicleService.getVehicleById(vehicleId),
+      _inspeController!.fetchInspectionData(),
+    ]);
+
+    final fetchedVehicle = results[0] as VehicleModel?;
     if (fetchedVehicle == null) {
       Get.snackbar("Error", "Vehicle not found");
     }
 
-    setState(() {
-      vehicle = fetchedVehicle;
-      isLoading = false;
-    });
-
-    // ✅ Vehicle load hone ke baad controller banao aur data fetch karo
-    if (fetchedVehicle != null) {
-      // Pehle se registered ho to remove karo
-      if (Get.isRegistered<VehicleInspeController>()) {
-        Get.delete<VehicleInspeController>(force: true);
-      }
-
-      // ✅ Arguments set karke controller banao — vehicleId pass karo
-      _inspeController = Get.put(
-        VehicleInspeController(),
-        // tag: 'view_$vehicleId', // optional agar clash ho
-      );
-
-      // ✅ Manually vehicleId set karo aur data fetch karo
-      _inspeController!.vehicleId.value = vehicleId.toString();
-      await _inspeController!.fetchInspectionData();
-
-      // Refresh UI
-      if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        vehicle   = fetchedVehicle;
+        isLoading = false;
+      });
     }
   }
 
@@ -153,7 +151,7 @@ class _VehicleViewState extends State<VehicleView> {
 
             if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
               _row(
-                "Current ${_kmMilesLabel}",
+                "Current $kmMilesLabel",
                 _clean(vehicle!.currentMiles),
               ),
 
@@ -173,7 +171,7 @@ class _VehicleViewState extends State<VehicleView> {
             _inspeController == null
                 ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CircularProgressIndicator(color: Colors.red,)),
             )
                 : Obx(() {
               final response = _inspeController!.inspectionResponse.value;
@@ -202,7 +200,7 @@ class _VehicleViewState extends State<VehicleView> {
                 _pressureValues.length,
                     (i) => _row(
                   "Recommended Pressure for Axle ${i + 1}",
-                  "${_pressureValues[i]} ${_pressureUnitLabel}",
+                  "${_pressureValues[i]} $pressureUnit",
                 ),
               )
             else

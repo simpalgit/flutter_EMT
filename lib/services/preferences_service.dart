@@ -9,35 +9,85 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 
 class PreferencesService {
+  // ─── URLs ───────────────────────────────────────────────
   static const String _updatePrefUrl =
       ApiConstants.baseUrl + ApiConstants.updatePreferences;
 
   static const String _getCountriesUrl =
       ApiConstants.baseUrl + ApiConstants.getAllCountryName;
-  // 🔹 example: "/api/Country/GetAll"
 
-  /// 🔹 UPDATE PREFERENCES
+  // GET  /api/UserPreferences/GetUserPreferencesById/:userId
+  static const String _getPrefByUserIdBase =
+      '${ApiConstants.baseUrl}/api/UserPreferences/GetUserPreferencesById/';
+
+  // ─── GET PREFERENCES FROM API ────────────────────────────
+  /// Login ke baad call karo — server se user ki saved preferences laao.
+  /// Returns null agar koi preference record nahi mila (naya user).
+  Future<PreferencesModel?> fetchPreferences(String userId) async {
+    final cookie = await SecureStorage.getCookie();
+    if (cookie == null || cookie.isEmpty) {
+      throw Exception('Auth cookie missing. Please login again.');
+    }
+
+    final url = Uri.parse('$_getPrefByUserIdBase$userId');
+    print('📡 GET PREFERENCES => $url');
+
+    final response = await http.get(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': cookie,
+      },
+    );
+
+    print('📡 PREF GET STATUS => ${response.statusCode}');
+    print('📡 PREF GET BODY   => ${response.body}');
+
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      print('🔐 SESSION EXPIRED — forcing logout');
+      Get.find<GlobalLogoutHandler>().forceLogout();
+      return null;
+    }
+
+    if (response.statusCode == 404) {
+      // Naya user — koi record nahi, defaults use karo
+      return null;
+    }
+
+    if (response.statusCode == 200) {
+      final json = jsonDecode(response.body);
+      // API response format: { "model": { ...prefs... } }  OR direct object
+      final data = json['model'] ?? json;
+      if (data == null) return null;
+      return PreferencesModel.fromJson(data as Map<String, dynamic>);
+    }
+
+    throw Exception(
+      'Preferences GET failed (${response.statusCode}) => ${response.body}',
+    );
+  }
+
+  // ─── UPDATE PREFERENCES ──────────────────────────────────
   Future<bool> updatePreferences(PreferencesModel model) async {
     final cookie = await SecureStorage.getCookie();
     final username = await SecureStorage.getUserName();
 
     if (cookie == null || cookie.isEmpty) {
-      throw Exception("Auth cookie missing. Please login again.");
+      throw Exception('Auth cookie missing. Please login again.');
     }
-
     if (username == null || username.isEmpty) {
-      throw Exception("UpdatedBy missing. Please login again.");
+      throw Exception('UpdatedBy missing. Please login again.');
     }
 
     final body = {
-      "UserId": username,
-      "UpdatedBy": username,
-      "UserLanguage": model.language,
-      "UserMeasurementSystemValue": model.measurementSystem,
-      "UserPressureUnit": model.pressureUnit,
+      'UserId': username,
+      'UpdatedBy': username,
+      'UserLanguage': model.language,
+      'UserMeasurementSystemValue': model.measurementSystem,
+      'UserPressureUnit': model.pressureUnit,
     };
 
-    print("📤 REQUEST BODY => $body");
+    print('📤 UPDATE PREF REQUEST => $body');
 
     final response = await http.put(
       Uri.parse(_updatePrefUrl),
@@ -45,44 +95,40 @@ class PreferencesService {
       body: jsonEncode(body),
     );
 
-    print("📡 STATUS => ${response.statusCode}");
-    print("📡 BODY => ${response.body}");
+    print('📡 UPDATE PREF STATUS => ${response.statusCode}');
+    print('📡 UPDATE PREF BODY   => ${response.body}');
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return true;
-    } else {
-      throw Exception(
-        "Preferences API failed (${response.statusCode}) => ${response.body}",
-      );
     }
+    throw Exception(
+      'Preferences Update failed (${response.statusCode}) => ${response.body}',
+    );
   }
 
-  /// 🔹 GET COUNTRIES
+  // ─── GET COUNTRIES ───────────────────────────────────────
   Future<CountryResponse> getCountries() async {
     final cookie = await SecureStorage.getCookie();
-
     if (cookie == null || cookie.isEmpty) {
-      throw Exception("Auth cookie missing");
+      throw Exception('Auth cookie missing');
     }
 
     final response = await http.get(
       Uri.parse(_getCountriesUrl),
       headers: {'Content-Type': 'application/json', 'Cookie': cookie},
     );
+
     if (response.statusCode == 401 || response.statusCode == 403) {
-      print("🔐 SESSION EXPIRED");
+      print('🔐 SESSION EXPIRED');
       Get.find<GlobalLogoutHandler>().forceLogout();
       return getCountries();
     }
-    print("🌍 COUNTRY STATUS => ${response.statusCode}");
-    print("🌍 COUNTRY BODY => ${response.body}");
 
     if (response.statusCode == 200) {
       return CountryResponse.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception(
-        "Country API failed (${response.statusCode}) => ${response.body}",
-      );
     }
+    throw Exception(
+      'Country API failed (${response.statusCode}) => ${response.body}',
+    );
   }
 }

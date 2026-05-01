@@ -1,5 +1,6 @@
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class Step4View extends StatelessWidget {
@@ -178,60 +179,61 @@ class Step4View extends StatelessWidget {
         initialValue: controller == null ? value?.toString() : null,
         enabled: enabled,
         keyboardType: TextInputType.number,
+        // ✅ Is line se DOT (.) aur symbols disable ho jayenge
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         focusNode: focusNode,
         validator: validator,
         onChanged: onChanged,
-        decoration: _dec(
+        decoration: _dec( 
           hint: hintText,
           enabled: enabled,
           suffixIcon: clearIcon && controller != null
               ? IntrinsicWidth(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 25, left: 10),
-                        child: const Text(
-                          "INR",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, val, _) {
-                          if (val.text.trim().isEmpty)
-                            return const SizedBox.shrink();
-                          return IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              controller.clear();
-                              onChanged?.call('');
-                              focusNode?.requestFocus();
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    "INR",
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 25, left: 10),
+                  child: const Text(
+                    "0",
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: enabled && !clearIcon ? Colors.black : Colors.grey,
+                      color: Colors.black,
                     ),
                   ),
                 ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, val, _) {
+                    if (val.text.trim().isEmpty)
+                      return const SizedBox.shrink();
+                    return IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        controller.clear();
+                        onChanged?.call('');
+                        focusNode?.requestFocus();
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          )
+              : Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              "0",
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: enabled && !clearIcon ? Colors.black : Colors.grey,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
-
   Widget _dropdownTF({
     required String hintText,
     required TextEditingController controller,

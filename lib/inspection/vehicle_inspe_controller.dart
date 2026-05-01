@@ -66,14 +66,25 @@ class VehicleInspeController extends GetxController {
           mileageType.value == 'Both';
 
   @override
+  @override
   void onInit() {
     super.onInit();
     final argVehicleId = Get.arguments;
+
+    // ✅ YEH ADD KARO — null/0 check
+    if (argVehicleId == null || argVehicleId.toString() == '0') {
+      print("❌ vehicleId missing in arguments");
+      return;
+    }
+
     vehicleId.value    = argVehicleId.toString();
     vehicleIdCtrl.text = argVehicleId.toString();
     fetchInspectionData();
     _loadSavedImages();
   }
+
+
+
 
   // =========================================================
   // SharedPreferences — images
@@ -290,25 +301,24 @@ class VehicleInspeController extends GetxController {
         currentTreadDepth: tyreModel.currentTreadDepth,
         currentPressure:   tyreModel.currentPressure,
         currentHours:      tyreModel.currentHours,
-        // 👇 YEH LINE ADD KAREIN: Miles/KM value assign karne ke liye
         currentMiles:      tyreModel.currentMiles ?? 0.0,
         outsideTread:      tyreModel.outsideTread,
         insideTread:       tyreModel.insideTread,
         dispositionId:     tyreModel.dispositionId,
-        casingConditionId: tyreModel.casingConditionId,
-        wearConditionId:   tyreModel.wearConditionId,
+        casingConditionId: tyreModel.casingConditionId,  // ✅ already tha
+        wearConditionId:   tyreModel.wearConditionId,    // ✅ already tha
         percentageWorn:    tyreModel.percentageWorn,
         originalTread:     tyreModel.originalTread,
         sizeName:          tyreModel.sizeName,
         typeName:          tyreModel.typeName,
         manufacturerName:  tyreModel.manufacturerName,
-        // Baaki fields jo zaruri ho sakte hain
         removeAt:          tyreModel.removeAt,
         brandNo:           tyreModel.brandNo,
+        comments:          tyreModel.comments,           // ✅ YEH ADD KARO
       );
 
       tires.add(installedTire);
-      tires.refresh(); // UI ko force update karne ke liye
+      tires.refresh();
     } catch (e) {
       print("⚠️ addInstalledTyreLocally error: $e");
     }

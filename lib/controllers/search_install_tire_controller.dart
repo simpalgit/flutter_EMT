@@ -17,7 +17,7 @@ class SearchInstallTireController extends GetxController {
   final RxString searchText = ''.obs;
 
   @override
-void onInit() {
+  void onInit() {
     super.onInit();
     fetchInventoryTyres();
   }
@@ -33,22 +33,22 @@ void onInit() {
 
       final tyres = await service.getTyresByAccount(int.parse(parentAccountId));
 
-      // ✅ FIX: Sirf pure inventory tires dikhao
+      // ✅ FIX: Sahi filter — vehicleId == null condition hatayi
       final inventoryTyres = tyres.where((t) {
         final groupId  = t.dispositionGroupId ?? 0;
+        final dispId   = t.dispositionId ?? 0;
         final dispName = (t.dispositionName ?? '').toLowerCase().trim();
 
-        // Primary: dispositionGroupId == 1 (Inventory group)
-        // Fallback: dispositionName == 'inventory' (agar groupId null/0 ho)
-        final isInventory  = groupId == 1 || dispName == 'inventory';
+        // ✅ Primary: dispositionGroupId == 1 (Inventory group)
+        // ✅ Fallback: dispositionId == 8 ya name == 'inventory'
+        final isInventory = groupId == 1 ||
+            dispId == 8 ||
+            dispName == 'inventory';
 
-        // Kisi vehicle pe install nahi hona chahiye
-        final notOnVehicle = t.vehicleId == null;
+        // ✅ "Installed" explicitly exclude karo
+        final notInstalled = dispName != 'installed' && dispId != 7;
 
-        // "Installed" dispose nahi hona chahiye — double safety
-        final notInstalled = dispName != 'installed';
-
-        return isInventory && notOnVehicle && notInstalled;
+        return isInventory && notInstalled;
       }).toList();
 
       print("✅ API inventory tyres: ${inventoryTyres.length}");
@@ -57,8 +57,12 @@ void onInit() {
       visibleTyres.assignAll(inventoryTyres);
     } catch (e) {
       print("❌ fetchInventoryTyres error: $e");
-      Get.snackbar("Error", "Failed to load inventory. Check your connection.",
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Error",
+        "Failed to load inventory. Check your connection.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }

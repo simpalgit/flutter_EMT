@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:emtrack/routes/app_pages.dart';
 
 class ApiService {
+
   // ─── SILENT LOGIN HELPER ───a
   // Ye function check karega ki agar 401 aaya hai toh saved pass se login kar le
   static Future<bool> _attemptSilentLogin() async {
@@ -67,9 +68,7 @@ class ApiService {
     required String endpoint,
     Map<String, String>? queryParams,
   }) async {
-    final uri = Uri.parse(
-      ApiConstants.baseUrl + endpoint,
-    ).replace(queryParameters: queryParams);
+    final uri = Uri.parse(ApiConstants.baseUrl + endpoint).replace(queryParameters: queryParams);
     var cookie = await SecureStorage.getCookie();
 
     var response = await http.get(

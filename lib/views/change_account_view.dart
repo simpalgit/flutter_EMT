@@ -102,7 +102,7 @@ class ChangeAccountView extends StatelessWidget {
           Checkbox(
             value: value.value,
             shape: const CircleBorder(),
-            activeColor: Colors.black,
+            activeColor: Colors.red,
             onChanged: (v) => value.value = v!,
           ),
           Text(label, style: const TextStyle(fontSize: 16)),

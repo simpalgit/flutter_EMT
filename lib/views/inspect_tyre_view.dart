@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../inspection/vehicle_inspe_controller.dart';
+import '../utils/local_helper.dart';
 
 class InspectTyreView extends StatelessWidget {
   InspectTyreView({super.key});
@@ -60,8 +61,10 @@ class InspectTyreView extends StatelessWidget {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.black,
-        title: const Text("Inspect Tire", style: TextStyle(color: Colors.white)),
-        leading: const BackButton(color: Colors.white),
+        title: Text(
+          "Inspect ${LocaleHelper.tyreName}",  // ✅
+          style: const TextStyle(color: Colors.white),
+        ),        leading: const BackButton(color: Colors.white),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -119,15 +122,14 @@ class InspectTyreView extends StatelessWidget {
 
                 _counter32(
                   title: "Outside Tread Depth:",
-                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value}",
-                  onMinus: controller.decOutside,
+                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",                  onMinus: controller.decOutside,
                   onPlus:  controller.incOutside,
                 ),
                 const SizedBox(height: 16),
 
                 _counter32(
                   title: "Inside Tread Depth:",
-                  value: "${_clean(m.insideTread)} ${controller.measurementUnit.value}",
+                  value: "${_clean(m.insideTread)}  ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
                   onMinus: controller.decInside,
                   onPlus:  controller.incInside,
                 ),
@@ -160,6 +162,7 @@ class InspectTyreView extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // ─── AIR PRESSURE TYPE TOGGLE ──────────────────────────────
+                // ─── AIR PRESSURE TYPE TOGGLE ──────────────────────────────
                 const Text("Air Pressure Type:"),
                 const SizedBox(height: 8),
                 Obx(() => Row(
@@ -175,7 +178,7 @@ class InspectTyreView extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: controller.toggleHotCold,
+                      onTap: () => controller.toggleHotCold(), // ✅ FIXED
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         width: 52,
@@ -215,16 +218,19 @@ class InspectTyreView extends StatelessWidget {
                     ),
                   ],
                 )),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 12),
                 // ─── AIR PRESSURE ──────────────────────────────────────────
-                Column(
+                Obx(() => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+
                   children: [
-                    Obx(() => Text(
-                      "Air Pressure (${controller.isHotPressure.value ? 'Hot' : 'Cold'}) ${controller.pressureUnit.value}:",
-                    )),
-                    const SizedBox(height: 6),
+                    Text(
+                      "Air Pressure:",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w400,
+                        color: Colors.black,
+                      ),
+                    ),                    const SizedBox(height: 6),
                     Row(
                       children: [
                         _redBtn("-", controller.decAir),
@@ -234,32 +240,43 @@ class InspectTyreView extends StatelessWidget {
                             decoration: BoxDecoration(
                               border: Border.all(color: Colors.grey.shade300),
                             ),
-                            child: TextField(
-                              controller: controller.airPressureController,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                  decimal: true),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d*\.?\d*')),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                IntrinsicWidth(
+                                  child: TextField(
+                                    controller: controller.airPressureController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                                    ],
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      contentPadding: EdgeInsets.zero,
+                                      isDense: true,
+                                    ),
+                                    onChanged: controller.onAirPressureChanged,
+                                  ),
+                                ),
+                                // ✅ Baad mein unit
+                                Text(
+                                  " ${controller.pressureUnit.value}",
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ],
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w500),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                contentPadding:
-                                EdgeInsets.symmetric(vertical: 12),
-                              ),
-                              onChanged: controller.onAirPressureChanged,
                             ),
                           ),
                         ),
                         _redBtn("+", controller.incAir),
                       ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                    ),                  ],
+                )),                const SizedBox(height: 16),
 
                 searchDropdownDialog(
                   hintText: "Wear Condition",
@@ -286,15 +303,20 @@ class InspectTyreView extends StatelessWidget {
 
                 Row(
                   children: const [
+
                     Radio(value: true, groupValue: true, onChanged: null),
                     Text("Still Relevant"),
                   ],
                 ),
                 const SizedBox(height: 12),
 
-                _textBox("Comments", m.comments,
-                    onChanged: (v) =>
-                        controller.model.update((m) => m!.comments = v)),
+                _textBox(
+                  "Comments",
+                  controller.model.value.comments,
+                  onChanged: (v) => controller.model.update((m) => m!.comments = v),
+                ),
+
+
                 const SizedBox(height: 16),
 
                 // ─── UPLOAD BUTTON ─────────────────────────────────────────
@@ -471,16 +493,27 @@ class InspectTyreView extends StatelessWidget {
                       SizedBox(
                         width: MediaQuery.of(context).size.width - 32,
                         height: 54,
-                        child: ElevatedButton(
+                        // ✅ Sirf Obx aur Loader condition add ki hai
+                        child: Obx(() => ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
+                            disabledBackgroundColor: Colors.red,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
                           ),
-                          onPressed: controller.submit,
-                          child: const Text("Submit",
+                          onPressed: controller.isSubmitting.value ? null : controller.submit,
+                          child: controller.isSubmitting.value
+                              ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                              : const Text("Submit",
                               style: TextStyle(color: Colors.white)),
-                        ),
+                        )),
                       ),
                       const SizedBox(height: 10),
                       TextButton(
@@ -490,8 +523,7 @@ class InspectTyreView extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-              ],
+                ),              ],
             );
           }),
         ),

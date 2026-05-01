@@ -117,16 +117,16 @@ class AllVehicleController extends GetxController {
         content: SizedBox(
           height: 250,
           child: Obx(
-            () => ListView(
+                () => ListView(
               children: items
                   .map(
                     (e) => RadioListTile<String>(
-                      title: Text(e),
-                      value: e,
-                      groupValue: tempValue.value,
-                      onChanged: (val) => tempValue.value = val ?? '',
-                    ),
-                  )
+                  title: Text(e),
+                  value: e,
+                  groupValue: tempValue.value,
+                  onChanged: (val) => tempValue.value = val ?? '',
+                ),
+              )
                   .toList(),
             ),
           ),

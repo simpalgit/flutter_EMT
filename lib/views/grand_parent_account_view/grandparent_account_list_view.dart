@@ -68,7 +68,7 @@ class GrandparentAccountListView extends StatelessWidget {
     return Obx(() {
       return Stack(
         children: [
-          if (c.loading.value) const Center(child: CircularProgressIndicator()),
+          if (c.loading.value) const Center(child: CircularProgressIndicator(color: Colors.red,)),
           if (!c.loading.value && c.accounts.isEmpty)
             const Center(child: Text("No accounts found")),
 

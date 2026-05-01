@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/all_tyre_controller.dart';
+import '../utils/local_helper.dart';
 import 'create_tyre_controller.dart';
 
 class Step1View extends StatefulWidget {
@@ -87,7 +88,7 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
                 Obx(
-                  () => Padding(
+                      () => Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
@@ -116,13 +117,13 @@ class _Step1ViewState extends State<Step1View> {
                           final allTyres =
                               Get.find<AllTyreController>().allTyres;
                           final isDuplicate = allTyres.any(
-                            (t) =>
-                                t.tireSerialNo?.toLowerCase() ==
+                                (t) =>
+                            t.tireSerialNo?.toLowerCase() ==
                                 v.trim().toLowerCase(),
                           );
                           if (isDuplicate) {
                             c.tireSerialNoError.value =
-                                "This serial number already exists";
+                            "This serial number already exists";
                           }
                         }
                       },
@@ -232,22 +233,22 @@ class _Step1ViewState extends State<Step1View> {
                           decoration: _inputDecoration(
                             hintText: "Enter Current Hours",
                             suffixIcon:
-                                ValueListenableBuilder<TextEditingValue>(
-                                  valueListenable: c.currentHours,
-                                  builder: (context, value, _) {
-                                    if (value.text.isEmpty)
-                                      return const SizedBox.shrink();
-                                    return IconButton(
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () {
-                                        c.currentHours.clear();
-                                        FocusScope.of(
-                                          context,
-                                        ).requestFocus(_hoursFocusNode);
-                                      },
-                                    );
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: c.currentHours,
+                              builder: (context, value, _) {
+                                if (value.text.isEmpty)
+                                  return const SizedBox.shrink();
+                                return IconButton(
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    c.currentHours.clear();
+                                    FocusScope.of(
+                                      context,
+                                    ).requestFocus(_hoursFocusNode);
                                   },
-                                ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -297,22 +298,22 @@ class _Step1ViewState extends State<Step1View> {
                           decoration: _inputDecoration(
                             hintText: "Enter Current KM",
                             suffixIcon:
-                                ValueListenableBuilder<TextEditingValue>(
-                                  valueListenable: c.currentKm,
-                                  builder: (context, value, _) {
-                                    if (value.text.isEmpty)
-                                      return const SizedBox.shrink();
-                                    return IconButton(
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () {
-                                        c.currentKm.clear();
-                                        FocusScope.of(
-                                          context,
-                                        ).requestFocus(_kmFocusNode);
-                                      },
-                                    );
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: c.currentKm,
+                              builder: (context, value, _) {
+                                if (value.text.isEmpty)
+                                  return const SizedBox.shrink();
+                                return IconButton(
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    c.currentKm.clear();
+                                    FocusScope.of(
+                                      context,
+                                    ).requestFocus(_kmFocusNode);
                                   },
-                                ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -767,23 +768,11 @@ class _Step1ViewState extends State<Step1View> {
     ),
   );
 
+
   Future<void> pickDate(BuildContext context) async {
-    // ✅ Pehle se selected date parse karo
-    DateTime initialDate = DateTime.now();
-    if (c.registeredDate.text.isNotEmpty) {
-      try {
-        final parts = c.registeredDate.text.split('/');
-        if (parts.length == 3) {
-          initialDate = DateTime(
-            int.parse(parts[2]), // year
-            int.parse(parts[1]), // month
-            int.parse(parts[0]), // day
-          );
-        }
-      } catch (_) {
-        initialDate = DateTime.now();
-      }
-    }
+    // Parse existing text (handles both formats)
+    DateTime initialDate = LocaleHelper.parseDisplayDate(c.registeredDate.text)
+        ?? DateTime.now();
 
     final result = await showCustomDarkDatePicker(context, initialDate);
     if (result != null) {
@@ -791,19 +780,16 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDate.clear();
         c.registeredDateApi = null;
       } else {
-        c.registeredDate.text =
-        "${result.day.toString().padLeft(2, '0')}/"
-            "${result.month.toString().padLeft(2, '0')}/"
-            "${result.year}";
-        c.registeredDateApi =
-        "${result.year}-${result.month.toString().padLeft(2, '0')}-${result.day.toString().padLeft(2, '0')}T00:00:00";
+        c.registeredDate.text = LocaleHelper.formatDate(result);   // ✅ locale-aware display
+        c.registeredDateApi   =                                    // ✅ API always ISO
+        "${result.year}-${result.month.toString().padLeft(2,'0')}"
+            "-${result.day.toString().padLeft(2,'0')}T00:00:00";
       }
     }
-  }
-  Future<DateTime?> showCustomDarkDatePicker(
-    BuildContext context,
-    DateTime initialDate,
-  ) async {
+  }  Future<DateTime?> showCustomDarkDatePicker(
+      BuildContext context,
+      DateTime initialDate,
+      ) async {
     DateTime selectedDate = initialDate;
     return await showDialog<DateTime>(
       context: context,
@@ -814,6 +800,7 @@ class _Step1ViewState extends State<Step1View> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Header Section
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -846,12 +833,28 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
               ),
+
+              // Calendar Section
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F),
+                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    onPrimary: Colors.white,
+                  ),
+                  // ✅ Modern logic to remove current date highlight
+                  datePickerTheme: DatePickerThemeData(
+                    todayBorder: BorderSide.none, // Today ka border hatane ke liye
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return const Color(0xFFD32F2F); // Agar today select ho tabhi color aaye
+                      }
+                      return Colors.transparent; // Default me transparent
+                    }),
+                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                      return Colors.white; // Text hamesha white rahega
+                    }),
                   ),
                   dividerColor: Colors.transparent,
                 ),
@@ -865,6 +868,8 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
               ),
+
+              // Action Buttons
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -915,7 +920,6 @@ class _Step1ViewState extends State<Step1View> {
       ),
     );
   }
-
   String _getDayName(int day) =>
       ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
   String _getMonthName(int month) => [

@@ -35,7 +35,7 @@ class VehicleInspectionModel {
   String? vehicleModel;
   String? vehicleMileageType;
   String? axleConfig;
-  int? axleConfigId; // ✅ NEW: axleConfigId field add kiya
+  int? axleConfigId;
   String? tireSize;
   int? tireSizeId;
   double? lastRecordedHours;
@@ -60,7 +60,7 @@ class VehicleInspectionModel {
     this.vehicleModel,
     this.vehicleMileageType,
     this.axleConfig,
-    this.axleConfigId, // ✅ NEW
+    this.axleConfigId,
     this.tireSize,
     this.tireSizeId,
     this.lastRecordedHours,
@@ -85,7 +85,6 @@ class VehicleInspectionModel {
       vehicleModel: json['vehicleModel'],
       vehicleMileageType: json['vehicleMileageType'],
       axleConfig: json['axleConfig'],
-      // ✅ NEW: API se axleConfigId parse karo — int ya string dono handle
       axleConfigId: json['axleConfigId'] != null
           ? int.tryParse(json['axleConfigId'].toString())
           : null,
@@ -145,6 +144,7 @@ class InstalledTire {
   String? manufacturerName;
   dynamic pressureType;
   int? vehicleId;
+  String? vehicleNumber; // ✅ NEW
   dynamic removalReasonId;
 
   InstalledTire({
@@ -183,6 +183,7 @@ class InstalledTire {
     this.manufacturerName,
     this.pressureType,
     this.vehicleId,
+    this.vehicleNumber, // ✅ NEW
     this.removalReasonId,
   });
 
@@ -223,6 +224,7 @@ class InstalledTire {
       manufacturerName: json['manufacturerName'],
       pressureType: json['pressureType'],
       vehicleId: json['vehicleId'],
+      vehicleNumber: json['vehicleNumber'], // ✅ NEW
       removalReasonId: json['removalReasonId'],
     );
   }

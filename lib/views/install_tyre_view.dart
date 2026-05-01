@@ -5,6 +5,8 @@ import 'package:emtrack/utils/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../utils/local_helper.dart';
+
 class InstallTyreView extends StatelessWidget {
   InstallTyreView({super.key});
 
@@ -24,11 +26,10 @@ class InstallTyreView extends StatelessWidget {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.black,
-        title: const Text(
-          "Install Tyre",
-          style: TextStyle(color: Colors.white),
-        ),
-        leading: const BackButton(color: Colors.white),
+        title: Text(
+          "Install ${LocaleHelper.tyreName}",  // ✅
+          style: const TextStyle(color: Colors.white),
+        ),        leading: const BackButton(color: Colors.white),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -99,21 +100,20 @@ class InstallTyreView extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // 🔹 Outside Tread Depth — ✅ _clean() use kiya
+                // Outside Tread Depth
                 _counter32(
                   title: "Outside Tread Depth",
-                  value: "${_clean(m.outsideTread)} /32nds",
+                  value: "${_clean(m.outsideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
                   onMinus: controller.decOutside,
                   onPlus: controller.incOutside,
                 ),
 
                 const SizedBox(height: 16),
 
-
-
-                // 🔹 Inside Tread Depth — ✅ _clean() use kiya
+// Inside Tread Depth
                 _counter32(
                   title: "Inside Tread Depth",
-                  value: "${_clean(m.insideTread)} /32nds",
+                  value: "${_clean(m.insideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
                   onMinus: controller.decInside,
                   onPlus: controller.incInside,
                 ),
@@ -212,21 +212,32 @@ class InstallTyreView extends StatelessWidget {
                       SizedBox(
                         width: MediaQuery.of(context).size.width - 32,
                         height: 54,
-                        child: ElevatedButton(
+                        // ✅ Obx add kiya loader dikhane ke liye
+                        child: Obx(() => ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,
+                            disabledBackgroundColor: Colors.red.withOpacity(0.6), // Loading ke waqt thoda light red
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          onPressed: controller.submit,
-                          child: const Text(
+                          // ✅ Loading ke waqt click disable
+                          onPressed: controller.isSubmitting.value ? null : controller.submit,
+                          child: controller.isSubmitting.value
+                              ? const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                              : const Text(
                             "Install",
                             style: TextStyle(color: Colors.white),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                        )),
+                      ),                      const SizedBox(height: 10),
                       TextButton(
                         onPressed: () {
                           AppDialog.showConfirmDialog(
@@ -443,13 +454,13 @@ class InstallTyreView extends StatelessWidget {
       String label,
       VoidCallback minus,
       VoidCallback plus,
-      TextEditingController textCtrl, // Naya parameter
-      Function(String) onChanged,    // Naya parameter
+      TextEditingController textCtrl,
+      Function(String) onChanged,
       ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label), // Title label
+        Text(label),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -458,18 +469,37 @@ class InstallTyreView extends StatelessWidget {
               child: Container(
                 height: 44,
                 decoration: BoxDecoration(border: Border.all(color: Colors.grey)),
-                child: TextField(
-                  controller: textCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  textAlign: TextAlign.center,
-                  onChanged: onChanged,
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
+                child: Obx(() => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // ✅ Pehle value, phir unit
+                    IntrinsicWidth(
+                      child: TextField(
+                        controller: textCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textAlign: TextAlign.center,
+                        onChanged: onChanged,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                        ),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    // ✅ Unit baad mein
+                    Text(
+                      ' ${controller.pressureUnit.value}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                )),              ),
             ),
             _redBtn("+", plus),
           ],
@@ -505,7 +535,6 @@ class InstallTyreView extends StatelessWidget {
       ],
     );
   }
-
   Widget _redBtn(String t, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,

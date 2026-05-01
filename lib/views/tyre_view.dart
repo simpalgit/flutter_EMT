@@ -4,6 +4,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tyre_view_controller.dart';
+import '../utils/local_helper.dart';
 
 class TyreView extends StatefulWidget {
   const TyreView({super.key});
@@ -52,12 +53,15 @@ class _TyreViewState extends State<TyreView> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text("View Tire", style: TextStyle(color: Colors.white)),
-        leading: const BackButton(color: Colors.white),
+        centerTitle: true,
+        title: Text(
+          "View ${LocaleHelper.tyreName}",
+          style: const TextStyle(color: Colors.white),
+        ),        leading: const BackButton(color: Colors.white),
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator(color: Colors.red));
         }
 
         final tyre = controller.tyre.value;
@@ -67,7 +71,7 @@ class _TyreViewState extends State<TyreView> {
 
         return Column(
           children: [
-            _header(tyre),
+            _infoCard(tyre),
             _tabBar(),
             Expanded(
               child: TabBarView(
@@ -86,34 +90,34 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
-  Widget _header(TyreViewModel tyre) {
+  Widget _infoCard(TyreViewModel tyre) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
-      color: Colors.white,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFEEEEEE))),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Selected Parent Account & Location",
+            "Selected Parent Account and Location:",
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 4),
-          Obx(
-                () => Text(
-              "${selectController.parentAccountName.value ?? 'N/A'} - ${selectController.locationName.value ?? 'N/A'}",
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          const Divider(),
-          const Text(
-            "Vehicle Number:",
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          Obx(() => Text(
+            "${selectController.parentAccountName.value} - ${selectController.locationName.value}",
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red),
+          )),
+          const Divider(height: 20),
+          const Text("Vehicle Number:", style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 2),
           Text(
             tyre.vehicleNumber != null && tyre.vehicleNumber!.isNotEmpty
                 ? tyre.vehicleNumber!
                 : 'N/A',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
         ],
       ),
@@ -245,7 +249,7 @@ class _TyreViewState extends State<TyreView> {
       children: [
         _row("Tire Serial Number",  tyre.tireSerialNo ?? '-'),
         _row("Brand Number",        brandNoDisplay),
-        _row("Registered Date",     fmtDate(tyre.registeredDate)),
+        _row("Registered Date",    LocaleHelper.formatApiDate(tyre.registeredDate?.toString())),  // ✅
         _row("Evaluation Number",   tyre.evaluationNo ?? '-'),
         _row("Purchase Order Number", tyre.poNo ?? '-'),
         _row("Lot Number",          tyre.lotNo ?? '-'),
@@ -281,13 +285,16 @@ class _TyreViewState extends State<TyreView> {
             fallbackName: tyre.manufacturerName,
           ),
         ),
+
+        // ✅ UPDATED: Multiple sizes dikhane ke liye
         _row(
           "Tire Size",
-          controller.getTireSizeName(
-            tyre.sizeId ?? 0,
+          controller.getMultiTireSizeNames(
+            tyre.sizeId, // Ye ab list ya comma string handle karega
             fallbackName: tyre.sizeName,
           ),
         ),
+
         _row(
           "Type",
           controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName),
@@ -349,22 +356,21 @@ class _TyreViewState extends State<TyreView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _row(label, _fmt(tread), subvalue: pct),
-          // if (warn)
-          // Padding(
-          //   padding: const EdgeInsets.only(bottom: 10, top: 2),
-          //   child: Text(
-          //     "$pct% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
-          //     style: const TextStyle(
-          //       color: Colors.red,
-          //       fontSize: 12,
-          //       fontWeight: FontWeight.w500,
-          //     ),
-          //   ),
-          // ),
+          if (warn)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10, top: 2),
+              child: Text(
+                "$pct% worn",
+                style: const TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
         ],
       );
     }
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [

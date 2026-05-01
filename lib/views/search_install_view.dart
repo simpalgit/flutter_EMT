@@ -1,47 +1,65 @@
-import 'package:emtrack/color/app_color.dart';
-import 'package:emtrack/controllers/install_tyre_controller.dart';
-import 'package:emtrack/controllers/search_install_tire_controller.dart';
-import 'package:emtrack/create_tyre/create_tyre_screen.dart';
-import 'package:emtrack/routes/app_pages.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:get/get_core/src/get_main.dart';
+import 'package:get/get_instance/src/extension_instance.dart';
+import 'package:get/get_navigation/src/extension_navigation.dart';
+import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
 
+import '../color/app_color.dart';
+import '../controllers/install_tyre_controller.dart';
+import '../controllers/search_install_tire_controller.dart';
+import '../create_tyre/create_tyre_screen.dart';
 import '../models/tyre_model.dart';
+import '../routes/app_pages.dart';
+import '../utils/local_helper.dart';
 
-class SearchInstallView extends StatelessWidget {
-  final int vehicleId;
-  final String vehicleNumber;
-  final String wheelPosition;
+class SearchInstallView extends StatefulWidget {
+  const SearchInstallView({super.key});
 
-  SearchInstallView({super.key})
-    : vehicleId = Get.arguments["vehicleId"],
-      vehicleNumber = Get.arguments['vehicleNumber'],
-      wheelPosition = Get.arguments["wheelPosition"];
+  @override
+  State<SearchInstallView> createState() => _SearchInstallViewState();
+}
 
-  final SearchInstallTireController controller = Get.put(
-    SearchInstallTireController(),
-  );
+class _SearchInstallViewState extends State<SearchInstallView>
+    with RouteAware {
+  late final int vehicleId;
+  late final String vehicleNumber;
+  late final String wheelPosition;
+  late final SearchInstallTireController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    vehicleId = Get.arguments["vehicleId"];
+    vehicleNumber = Get.arguments['vehicleNumber'];
+    wheelPosition = Get.arguments["wheelPosition"];
+    controller = Get.put(SearchInstallTireController());
+  }
+
+  // ✅ Jab CreateTyreScreen se wapas aao to refresh
+  @override
+  void didPopNext() {
+    controller.fetchInventoryTyres();
+  }
 
   String clean(dynamic val) {
     if (val == null) return '-';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-
-    // agar .0 hai to hata do
     return d == d.truncateToDouble()
         ? d.toInt().toString()
         : d.toString();
   }
+
   void _goToInstallView({
     required int tireId,
     required String serialNo,
-    required TyreModel tyre, // ✅ ADD — pura tyre object lo
+    required TyreModel tyre,
   }) {
     if (Get.isRegistered<InstallTyreController>()) {
       Get.delete<InstallTyreController>(force: true);
     }
 
-    // ✅ inspectionDate TyreModel se lo
     final String inspectionDate = tyre.inspectionDate != null
         ? tyre.inspectionDate!.toIso8601String()
         : '';
@@ -49,24 +67,27 @@ class SearchInstallView extends StatelessWidget {
     Get.toNamed(
       AppPages.INSTALL_TYRE_VIEW,
       arguments: {
-        'vehicleId':      vehicleId,
-        'vehicleNumber':  vehicleNumber,
-        'wheelPosition':  wheelPosition,
-        'tireId':         tireId,
-        'serialNo':       serialNo,
-        'inspectionDate': inspectionDate, // ✅ Pass karo
+        'vehicleId':       vehicleId,
+        'vehicleNumber':   vehicleNumber,
+        'wheelPosition':   wheelPosition,
+        'tireId':          tireId,
+        'serialNo':        serialNo,
+        'inspectionDate':  inspectionDate,
+        // ✅ YE TEEN ADD KARO:
+        'outsideTread':    tyre.outsideTread    ?? 0.0,
+        'insideTread':     tyre.insideTread     ?? 0.0,
+        'currentPressure': tyre.currentPressure ?? 0.0,
       },
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text(
-          "Search, Install & Inspect Tire",
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          "Search, Install & Inspect ${LocaleHelper.tyreName}",  // ✅
+          style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
         leading: const BackButton(color: Colors.white),
@@ -113,15 +134,12 @@ class SearchInstallView extends StatelessWidget {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
-
                 focusedErrorBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2),
                 ),
-
                 errorBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 1),
                 ),
-
                 focusedBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2),
                 ),
@@ -134,8 +152,9 @@ class SearchInstallView extends StatelessWidget {
           // ─── TYRE LIST ───
           Expanded(
             child: Obx(() {
-              if (controller.isLoading.value && controller.allTyres.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+              if (controller.isLoading.value &&
+                  controller.allTyres.isEmpty) {
+                return const Center(child: CircularProgressIndicator(color: Colors.red,));
               }
 
               if (controller.visibleTyres.isEmpty) {
@@ -143,18 +162,11 @@ class SearchInstallView extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.search_off,
-                        size: 80,
-                        color: AppColors.primary,
-                      ),
+                      Icon(Icons.search_off, size: 80, color: AppColors.primary),
                       SizedBox(height: 10),
                       Text(
                         'No Inventory Tyres Found',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: AppColors.primary,
-                        ),
+                        style: TextStyle(fontSize: 16, color: AppColors.primary),
                       ),
                     ],
                   ),
@@ -167,13 +179,11 @@ class SearchInstallView extends StatelessWidget {
                   final tyre = controller.visibleTyres[i];
 
                   return GestureDetector(
-                    onTap: () {
-                      _goToInstallView(
-                        tireId:   tyre.tireId ?? 0,
-                        serialNo: tyre.tireSerialNo ?? '',
-                        tyre:     tyre, // ✅ ADD
-                      );
-                    },
+                    onTap: () => _goToInstallView(
+                      tireId: tyre.tireId ?? 0,
+                      serialNo: tyre.tireSerialNo ?? '',
+                      tyre: tyre,
+                    ),
                     child: Card(
                       margin: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -181,7 +191,7 @@ class SearchInstallView extends StatelessWidget {
                       ),
                       child: ListTile(
                         title: Text(
-                          tyre.tireSerialNo ?? "-",
+                          "${tyre.tireSerialNo ?? "-"}/${tyre.brandNo}",
                           style: const TextStyle(
                             color: AppColors.buttonDanger,
                             fontWeight: FontWeight.bold,
@@ -191,23 +201,20 @@ class SearchInstallView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Size: ${tyre.sizeName ?? '-'}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            Text(
                               'Status: ${tyre.tireStatusName ?? '-'}',
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              'Tread Depth: ${clean(tyre.currentTreadDepth)}',
+                              'Size: ${tyre.sizeName ?? '-'}',
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
-                            // Text(
-                            //   'Last Inspection: N/A',
-                            //   style: const TextStyle(fontSize: 12, color: Colors.grey),
-                            // ),
-                          ],
-                        ),                        trailing: const Icon(
+
+                            Text(
+                              'Tread Depth: ${_getTreadDepth(tyre)}',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),                         ],
+                        ),
+                        trailing: const Icon(
                           Icons.settings,
                           color: AppColors.buttonDanger,
                           size: 30,
@@ -233,17 +240,36 @@ class SearchInstallView extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         InkWell(
-          onTap: () {
-            Get.to(() => CreateTyreScreen());
-          },
-          child: Image.asset(
-            'assets/images/NewTire.png',
-            height: 40,
-          ),
+          onTap: () => Get.to(() => CreateTyreScreen()),
+          child: Image.asset('assets/images/NewTire.png', height: 40),
         ),
-
         const SizedBox(width: 10),
       ],
     );
+  }
+
+  String _getTreadDepth(TyreModel tyre) {
+    // ✅ Pehle currentTreadDepth check karo
+    if (tyre.currentTreadDepth != null && tyre.currentTreadDepth! > 0) {
+      return clean(tyre.currentTreadDepth);
+    }
+
+    // ✅ Dono available hain to average nikalo
+    final outside = tyre.outsideTread;
+    final inside = tyre.insideTread;
+
+    if (outside != null && inside != null) {
+      final avg = (outside + inside) / 2;
+      return avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(1);
+    }
+
+    // ✅ Sirf ek available ho
+    if (outside != null) return clean(outside);
+    if (inside != null) return clean(inside);
+
+    // ✅ Kuch nahi mila
+    return '-';
   }
 }

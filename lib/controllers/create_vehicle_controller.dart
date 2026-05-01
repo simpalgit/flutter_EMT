@@ -1,6 +1,7 @@
 import 'package:emtrack/controllers/preferences_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/hive_prefe.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/controllers/home_controller.dart';
 import 'package:flutter/material.dart';
@@ -24,30 +25,6 @@ class VehicleController extends GetxController {
   final tyreSizeCtrl     = TextEditingController();
   TextEditingController currentHoursCtrl = TextEditingController(text: "0");
   TextEditingController currentKmCtrl    = TextEditingController(text: "0");
-  /* ---------------- PRESSURE CONTROLLERS ---------------- */
-// TextField controllers for each axle pressure input
-  final List<TextEditingController> _pressureControllers = [];
-
-  TextEditingController getPressureController(int index) {
-    while (_pressureControllers.length <= index) {
-      _pressureControllers.add(TextEditingController(text: '0'));
-    }
-    return _pressureControllers[index];
-  }
-
-  void setPressure(int index, int value) {
-    if (index < axlePressures.length) {
-      axlePressures[index] = value < 0 ? 0 : value;
-      axlePressures.refresh();
-      // Sync controller text only if different (avoid cursor jump)
-      final ctrl = getPressureController(index);
-      final newText = axlePressures[index].toString();
-      if (ctrl.text != newText) {
-        ctrl.text = newText;
-        ctrl.selection = TextSelection.collapsed(offset: newText.length);
-      }
-    }
-  }
 
   /* ---------------- LOADING STATE ---------------- */
   RxBool isLoadingMasterData = true.obs;
@@ -57,6 +34,15 @@ class VehicleController extends GetxController {
   final RxString pressureUnit = 'PSI'.obs;
   final RxString measurementUnit = '/32nds'.obs;
   final RxString kmMilesLabel = 'KM'.obs;
+
+  final List<TextEditingController> _pressureControllers = [];
+
+  TextEditingController getPressureController(int index) {
+    while (_pressureControllers.length <= index) {
+      _pressureControllers.add(TextEditingController(text: '0'));
+    }
+    return _pressureControllers[index];
+  }
 
   /* ---------------- BASIC ---------------- */
   RxString vehicleNumber      = ''.obs;
@@ -71,8 +57,6 @@ class VehicleController extends GetxController {
   RxString selectedModel        = "".obs;
   RxString selectedTyreSize     = "".obs;
 
-  /* ---------------- PRESSURE ---------------- */
-  // ✅ FIX: pressure per axle — stored as list matching axle count from config
   RxList<int> axlePressures = <int>[0, 0].obs;
 
   /* ---------------- IDS ---------------- */
@@ -122,11 +106,25 @@ class VehicleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _loadPreferences();
     loadMasterData();
     ever(manufacturer, (v) => manufacturerCtrl.text = v);
     ever(type,         (v) => typeCtrl.text = v);
     ever(model,        (v) => modelCtrl.text = v);
     ever(tyreSize,     (v) => tyreSizeCtrl.text = v);
+  }
+
+
+  void _loadPreferences() {
+    final savedPressure    = HivePref.get<String>('pref_pressure');
+    final savedMeasurement = HivePref.get<String>('pref_measurement');
+    if (savedPressure != null && savedPressure.isNotEmpty) {
+      pressureUnit.value = savedPressure.toUpperCase();
+    }
+    if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+    }
   }
 
   /* ---------------- LOAD DATA ---------------- */
@@ -175,6 +173,35 @@ class VehicleController extends GetxController {
           backgroundColor: Colors.red, colorText: Colors.white);
     } finally {
       isLoadingMasterData.value = false;
+    }
+  }
+
+
+  void incrementPressure(int axleIndex) {
+    if (axleIndex < axlePressures.length) {
+      axlePressures[axleIndex]++;
+      axlePressures.refresh();
+      // ✅ TextEditingController bhi update karo
+      getPressureController(axleIndex).text =
+          axlePressures[axleIndex].toString();
+    }
+  }
+
+  void decrementPressure(int axleIndex) {
+    if (axleIndex < axlePressures.length && axlePressures[axleIndex] > 0) {
+      axlePressures[axleIndex]--;
+      axlePressures.refresh();
+      // ✅ TextEditingController bhi update karo
+      getPressureController(axleIndex).text =
+          axlePressures[axleIndex].toString();
+    }
+  }
+
+// ✅ YE METHOD ADD KARO - view mein setPressure call ho raha hai
+  void setPressure(int axleIndex, int value) {
+    if (axleIndex < axlePressures.length) {
+      axlePressures[axleIndex] = value;
+      axlePressures.refresh();
     }
   }
 
@@ -306,30 +333,9 @@ class VehicleController extends GetxController {
     final config = axleConfigValue;
     final int axleCount = config.replaceAll(RegExp(r'[^0-9]'), '').length;
     axlePressures.value = List.filled(axleCount > 0 ? axleCount : 2, 0);
-    // Reset all pressure controllers
-    for (int i = 0; i < _pressureControllers.length; i++) {
-      _pressureControllers[i].text = '0';
-    }
-  }
-  void incrementPressure(int axleIndex) {
-    if (axleIndex < axlePressures.length) {
-      axlePressures[axleIndex]++;
-      axlePressures.refresh();
-      final ctrl = getPressureController(axleIndex);
-      ctrl.text = axlePressures[axleIndex].toString();
-      ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
-    }
   }
 
-  void decrementPressure(int axleIndex) {
-    if (axleIndex < axlePressures.length && axlePressures[axleIndex] > 0) {
-      axlePressures[axleIndex]--;
-      axlePressures.refresh();
-      final ctrl = getPressureController(axleIndex);
-      ctrl.text = axlePressures[axleIndex].toString();
-      ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
-    }
-  }
+
 
   /* ---------------- SUBMIT ---------------- */
   Future<void> submitForm() async {
@@ -473,13 +479,13 @@ class VehicleController extends GetxController {
 
     if (trackingMethodValue == 2 || trackingMethodValue == 3) {
       if (currentKm.value.trim().isEmpty) {
-        currentKmError.value = "Current KM is required.";
+        currentKmError.value = "Current ${kmMilesLabel.value} is required.";
         isValid = false;
       } else if (double.tryParse(currentKm.value) == null) {
         currentKmError.value = "Only numeric value is allowed.";
         isValid = false;
       } else if (double.parse(currentKm.value) < 0) {
-        currentKmError.value = "Current KM cannot be negative.";
+        currentKmError.value = "Current ${kmMilesLabel.value} cannot be negative.";
         isValid = false;
       }
     }
@@ -565,14 +571,5 @@ class VehicleController extends GetxController {
       textConfirm: 'OK',
       onConfirm: Get.back,
     );
-  }
-
-
-  @override
-  void onClose() {
-    for (final ctrl in _pressureControllers) {
-      ctrl.dispose();
-    }
-    super.onClose();
   }
 }

@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
+import 'package:emtrack/utils/app_loader.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/widgets/vehicle_daigram_Rotate_tyres.dart';
 import 'package:flutter/material.dart';
@@ -164,71 +165,73 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
               // ─── SAVE BUTTON ───────────────────────────────────────────────
               InkWell(
-                onTap: () async {
-                  final controller = TyreRotationController.instance;
+                  onTap: () async {
+                    final controller = TyreRotationController.instance;
 
-                  // Buffer check
-                  if (controller.bufferTyre != null) {
-                    _showSnackbar(
-                      title: "Cannot Save",
-                      message: "Please place the tyre in a slot before saving.",
-                      backgroundColor: Colors.red,
+                    // Buffer check
+                    if (controller.bufferTyre != null) {
+                      _showSnackbar(
+                        title: "Cannot Save",
+                        message: "Please place the tyre in a slot before saving.",
+                        backgroundColor: Colors.red,
+                      );
+                      return;
+                    }
+
+                    if (!mounted) return;
+
+                    // Step 1: Apply rotation to in-memory tires list
+                    TyreRotationController.instance.applyRotationToInspection();
+
+                    // Step 2: Show loading and submit to server
+                    String vehicleId = '';
+                    bool submitSuccess = false;
+
+                    showDialog(
+
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) => const AppLoader1(isLoading: true)
                     );
-                    return;
-                  }
 
-                  if (!mounted) return;
+                    try {
+                      final inspeController = Get.find<VehicleInspeController>();
+                      vehicleId = inspeController.model?.vehicleId?.toString() ?? '';
 
-                  // Step 1: Apply rotation to in-memory tires list
-                  TyreRotationController.instance.applyRotationToInspection();
+                      submitSuccess = await inspeController.submitRotationOnly();
 
-                  // Step 2: Show loading and submit to server
-                  String vehicleId = '';
-                  bool submitSuccess = false;
+                      await inspeController.fetchInspectionData();
+                    } catch (e) {
+                      print("⚠️ Rotation submit error: $e");
+                    }
 
-                  showDialog(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (_) => const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    ),
-                  );
+                    if (mounted) Navigator.of(context).pop();
 
-                  try {
-                    final inspeController = Get.find<VehicleInspeController>();
-                    vehicleId = inspeController.model?.vehicleId?.toString() ?? '';
-
-                    submitSuccess = await inspeController.submitRotationOnly();
-
-                    // Step 3: Reload fresh data from server
-                    await inspeController.fetchInspectionData();
-                  } catch (e) {
-                    print("⚠️ Rotation submit error: $e");
-                  }
-
-                  if (mounted) Navigator.of(context).pop(); // close loader
-
-                  _showSnackbar(
-                    title: submitSuccess
-                        ? "Tire Rotation Successful."
-                        : "Rotation Save Failed",
-                    message: _vehicleId.isNotEmpty
-                        ? submitSuccess
-                        ? "Tire rotation update and saved successfully on Vehicle $_vehicleId."
-                        : "Could not save rotation to server. Please try again."
-                        : submitSuccess
-                        ? "Tire rotation saved successfully."
-                        : "Could not save rotation to server.",
-                    backgroundColor: submitSuccess ? Colors.green : Colors.red,
-                    duration: const Duration(seconds: 3),
-                  );
-
-                  await Future.delayed(const Duration(seconds: 2));
-
-                  if (mounted) {
-                    Get.back(result: true);
-                  }
-                },
+                    if (submitSuccess) {
+                      Get.back(result: true);
+                      await Future.delayed(const Duration(milliseconds: 300));
+                      Get.snackbar(
+                        "Tire Rotation Successful.",
+                        _vehicleId.isNotEmpty
+                            ? "Tire rotation updated and saved successfully on Vehicle $_vehicleId."
+                            : "Tire rotation saved successfully.",
+                        backgroundColor: Colors.green,
+                        colorText: Colors.white,
+                        snackPosition: SnackPosition.TOP,
+                        duration: const Duration(seconds: 3),
+                        margin: const EdgeInsets.all(12),
+                        borderRadius: 10,
+                        icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+                      );
+                    } else {
+                      _showSnackbar(
+                        title: "Rotation Save Failed",
+                        message: "Could not save rotation to server. Please try again.",
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 3),
+                      );
+                    }
+                  },
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   width: double.infinity,

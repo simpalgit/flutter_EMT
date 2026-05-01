@@ -43,28 +43,3 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-
-# Security - Sensitive files
-*.jks
-*.keystore
-*.p8
-*.p12
-*.key
-*.pem
-*.crt
-
-# Project files
-*.numbers
-*.xlsx
-*.xls
-*.docx
-*.doc
-*.pdf
-
-# Debug and analysis files
-analyze_output.txt
-*.log
-
-# IDE specific
-.vscode/
-.idea/

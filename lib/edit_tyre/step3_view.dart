@@ -1,5 +1,6 @@
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class Step3View extends StatefulWidget {
@@ -11,50 +12,42 @@ class Step3View extends StatefulWidget {
 
 class _Step3ViewState extends State<Step3View> {
   final EditTyreController c = Get.find<EditTyreController>();
-  final _formKey = GlobalKey<FormState>();
-  double outsidePercent = 0;
-  double insidePercent = 0;
+
+  double? outsidePercen;
+  double? insidePercent;
   bool outsideWarn = false;
   bool insideWarn = false;
 
-  // ✅ Common red focused border
-  InputDecoration _dec({String? hint, bool warn = false, String? suffixText, TextStyle? suffixStyle}) {
-    final borderColor = warn ? Colors.red : Colors.grey;
-    return InputDecoration(
-      hintText: hint,
-      suffixText: suffixText,
-      suffixStyle: suffixStyle,
-      border: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
-      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
-      focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
-      ),
-      errorBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.orange)),
-      focusedErrorBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.red, width: 2)),
-    );
-  }
+  final FocusNode _removeAtFocusNode = FocusNode();
+  String _removeAtText = "";
 
   @override
   void initState() {
     super.initState();
     if (c.removeAt.text.isEmpty) c.removeAt.text = "0";
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      loadCloneData();
-    });
+    _removeAtText = c.removeAt.text;
+    c.removeAt.addListener(_onRemoveAtChanged);
+    _calculate();
   }
 
-  void loadCloneData() {
-    c.outsideTread.addListener(_calculate);
-    c.insideTread.addListener(_calculate);
-    _calculate();
-    _formKey.currentState?.validate();
+  void _onRemoveAtChanged() {
+    if (_removeAtText != c.removeAt.text) {
+      setState(() => _removeAtText = c.removeAt.text);
+    }
+  }
+
+  @override
+  void dispose() {
+    c.removeAt.removeListener(_onRemoveAtChanged);
+    _removeAtFocusNode.dispose();
+    super.dispose();
   }
 
   void _calculate() {
     final original = double.tryParse(c.originalTread.text);
     final removeAt = double.tryParse(c.removeAt.text);
-    final outside = double.tryParse(c.outsideTread.text);
-    final inside = double.tryParse(c.insideTread.text);
+    final outside  = double.tryParse(c.outsideTread.text);
+    final inside   = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
     final denominator = original - removeAt;
@@ -62,49 +55,165 @@ class _Step3ViewState extends State<Step3View> {
 
     setState(() {
       if (outside != null) {
-        outsidePercent = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
-        outsideWarn = outsidePercent > 100 || outsidePercent < 0;
+        outsidePercen = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
+        outsideWarn = outsidePercen! > 100 || outsidePercen! < 0;
+      } else {
+        outsidePercen = 0;
+        outsideWarn = false;
       }
+
       if (inside != null) {
         insidePercent = ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
-        insideWarn = insidePercent > 100 || insidePercent < 0;
+        insideWarn = insidePercent! > 100 || insidePercent! < 0;
+      } else {
+        insidePercent = 0;
+        insideWarn = false;
       }
     });
   }
 
+  String? _requiredWithWorn(String? v, double percent) {
+    if (v == null || v.trim().isEmpty) return null;
+    if (num.tryParse(v) == null) return "Only numeric values are allowed.";
+    return null;
+  }
+
+  InputDecoration _inputDecoration({
+    String? hint,
+    Widget? suffixIcon,
+    String? suffixText,
+    TextStyle? suffixStyle,
+    bool warn = false,
+  }) {
+    final borderColor = warn ? Colors.red : Colors.grey;
+    return InputDecoration(
+      hintText: hint,
+      suffixIcon: suffixIcon,
+      suffixText: suffixText,
+      suffixStyle: suffixStyle,
+      border: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
+      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.orange),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const Row(children: [Text("Tread Depth(/32)", style: TextStyle(fontWeight: FontWeight.bold))]),
-        const SizedBox(height: 11),
+    return Obx(() {
+      // ✅ Dynamic unit — Imperial = /32, Metric = mm
+      final unit = c.measurementUnit.value;
 
-        Row(children: const [Text("Original Tread"), Text("*", style: TextStyle(color: Colors.red))]),
-        _tf(hint: "Enter Original Tread", controller: c.originalTread, validator: _required),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
 
-        Row(children: const [Text("Remove At"), Text("*", style: TextStyle(color: Colors.red))]),
-        _tf(hint: "Remove At", controller: c.removeAt, validator: _required, clearIcon: true,
-            onChanged: (_) { setState(() {}); _calculate(); }),
+          // ✅ Heading with dynamic unit + average
+          Builder(
+            builder: (_) {
+              final outside = double.tryParse(c.outsideTread.text);
+              final inside  = double.tryParse(c.insideTread.text);
+              String depthText = "Tread Depth($unit)";
+              if (outside != null && inside != null) {
+                final avg = (outside + inside) / 2;
+                final avgStr = avg == avg.truncateToDouble()
+                    ? avg.toInt().toString()
+                    : avg.toStringAsFixed(1);
+                depthText = "Tread Depth: $avgStr $unit";
+              }
+              return Text(
+                depthText,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              );
+            },
+          ),
+          const SizedBox(height: 11),
 
-        const Row(children: [Text("Purchase Tread")]),
-        _tf(hint: "Enter Purchase Tread", controller: c.purchasedTread),
+          // ✅ Original Tread
+          _label("Original Tread ($unit)", required: true),
+          _tf(
+            hint: "Enter Original Tread",
+            controller: c.originalTread,
+            validator: _required,
+            onChanged: (_) => _calculate(),
+          ),
 
-        Row(children: const [Text("Outside(a)"), Text("*", style: TextStyle(color: Colors.red))]),
-        _suffixTF(controller: c.outsideTread, percent: outsidePercent, warn: outsideWarn,
-            onChanged: (_) => _calculate(), validator: _required),
+          // ✅ Remove At
+          _label("Remove At ($unit)", required: true),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: TextFormField(
+              controller: c.removeAt,
+              focusNode: _removeAtFocusNode,
+              keyboardType: TextInputType.number,
+              validator: _required,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              inputFormatters: [_decimalOnlyFormatter()],
+              onChanged: (_) => _calculate(),
+              decoration: _inputDecoration(
+                hint: "Remove At",
+                suffixIcon: _removeAtText.isNotEmpty
+                    ? IconButton(
+                  icon: const Icon(Icons.close, color: Colors.black),
+                  onPressed: () {
+                    c.removeAt.clear();
+                    _removeAtFocusNode.requestFocus();
+                    _calculate();
+                  },
+                )
+                    : null,
+              ),
+            ),
+          ),
 
-        Row(children: const [Text("Inside(c)"), Text("*", style: TextStyle(color: Colors.red))]),
-        _suffixTF(controller: c.insideTread, percent: insidePercent, warn: insideWarn,
-            onChanged: (_) => _calculate(), validator: _required),
+          // ✅ Purchase Tread
+          _label("Purchase Tread ($unit)"),
+          _tf(
+            hint: "Enter Purchase Tread",
+            controller: c.purchasedTread,
+            onChanged: (_) => _calculate(),
+          ),
 
-        const SizedBox(height: 24),
-        _primaryBtn("Next", () { if (c.formKey.currentState!.validate()) c.nextStep(); }),
-        const SizedBox(height: 12),
-        _outlineBtn("Previous", c.previousStep),
-        const SizedBox(height: 12),
-        _outlineBtn("Cancel", c.cancelDialog),
-      ],
-    );
+          // ✅ Outside (a)
+          _label("Outside ($unit) (a)", required: true),
+          _suffixTF(
+            controller: c.outsideTread,
+            percent: outsidePercen ?? 0,
+            warn: outsideWarn,
+            validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0),
+            onChanged: (_) => _calculate(),
+          ),
+
+          // ✅ Inside (c)
+          _label("Inside ($unit) (c)", required: true),
+          _suffixTF(
+            controller: c.insideTread,
+            percent: insidePercent ?? 0,
+            warn: insideWarn,
+            validator: (v) => _requiredWithWorn(v, insidePercent ?? 0),
+            onChanged: (_) => _calculate(),
+          ),
+
+          const SizedBox(height: 24),
+
+          _primaryBtn("Next", () {
+            final valid = c.formKey.currentState?.validate() ?? false;
+            if (valid) c.nextStep();
+          }),
+          const SizedBox(height: 12),
+          _outlineBtn("Previous", c.previousStep),
+          const SizedBox(height: 12),
+          _outlineBtn("Cancel", c.cancelDialog),
+        ],
+      );
+    });
   }
 
   Widget _tf({
@@ -112,8 +221,6 @@ class _Step3ViewState extends State<Step3View> {
     required TextEditingController controller,
     String? Function(String?)? validator,
     void Function(String)? onChanged,
-    FocusNode? focusNode,
-    bool clearIcon = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -123,22 +230,8 @@ class _Step3ViewState extends State<Step3View> {
         validator: validator,
         onChanged: onChanged,
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        decoration: _dec(
-          hint: hint,
-          suffixText: null,
-        ).copyWith(
-          suffixIcon: clearIcon && controller.text.isNotEmpty
-              ? IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () {
-              controller.clear();
-              focusNode?.requestFocus();
-              setState(() {});
-              _calculate();
-            },
-          )
-              : null,
-        ),
+        inputFormatters: [_decimalOnlyFormatter()],
+        decoration: _inputDecoration(hint: hint),
       ),
     );
   }
@@ -150,33 +243,55 @@ class _Step3ViewState extends State<Step3View> {
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
+    final isEmpty = controller.text.trim().isEmpty;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (context, value, child) {
-              return TextFormField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                validator: validator,
-                onChanged: onChanged,
-                decoration: _dec(
-                  warn: warn,
-                  suffixText: controller.text.isEmpty ? "100% worn" : "${percent.toInt()}% worn",
-                  suffixStyle: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-                ),
-              );
-            },
+          TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            validator: validator,
+            onChanged: onChanged,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            inputFormatters: [_decimalOnlyFormatter()],
+            decoration: _inputDecoration(
+              warn: warn || isEmpty,
+              suffixText: (warn || isEmpty) ? null : "${percent.toStringAsFixed(0)}% worn",
+              suffixStyle: const TextStyle(
+                color: Colors.black,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
-          if (warn && controller.text.isNotEmpty)
+
+          if (warn || isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                "${percent.toInt()}% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
-                style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w500),
+                isEmpty
+                    ? "0% worn - Warning, you are decreasing tread on a tire past it's set pull point."
+                    : "${percent.toInt()}% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
+                style: const TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+
+          if (isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                "⚠️ Enter valid details.",
+                style: TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
         ],
@@ -184,29 +299,75 @@ class _Step3ViewState extends State<Step3View> {
     );
   }
 
+  TextInputFormatter _decimalOnlyFormatter() {
+    return TextInputFormatter.withFunction((oldValue, newValue) {
+      final text = newValue.text;
+      if (text.contains(',')) return oldValue;
+      if (text.isEmpty) return newValue;
+      if (!RegExp(r'^\d*\.?\d*$').hasMatch(text)) return oldValue;
+      if ('.'.allMatches(text).length > 1) return oldValue;
+      return newValue;
+    });
+  }
+
+  Widget _label(String text, {bool required = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Text(text),
+          if (required) const Text(" *", style: TextStyle(color: Colors.red)),
+        ],
+      ),
+    );
+  }
+
   String? _required(String? v) {
     if (v == null || v.trim().isEmpty) return "⚠️ Enter valid details.";
-    if (num.tryParse(v) == null) return "Only numeric values are allowed";
+    if (num.tryParse(v) == null) return "Only numeric values are allowed.";
     return null;
   }
 
   Widget _primaryBtn(String text, VoidCallback onTap) {
-    return SizedBox(width: double.infinity, height: 48,
-      child: ElevatedButton(onPressed: onTap,
-        style: ElevatedButton.styleFrom(backgroundColor: Colors.red,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: Colors.red,
+          ),
+          child: Center(
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _outlineBtn(String text, VoidCallback onTap) {
-    return SizedBox(width: double.infinity, height: 48,
-      child: OutlinedButton(onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            side: const BorderSide(color: Colors.grey)),
-        child: Text(text, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.grey, width: 1),
+          ),
+          child: Center(
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
       ),
     );
   }

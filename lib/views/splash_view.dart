@@ -21,9 +21,7 @@ class _SplashViewState extends State<SplashView>
   void initState() {
     super.initState();
     _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    );
+        vsync: this, duration: const Duration(seconds: 2));
     _fade = Tween<double>(begin: 0, end: 1).animate(_anim);
     _anim.forward();
     Future.delayed(const Duration(seconds: 3), _navigate);
@@ -35,14 +33,15 @@ class _SplashViewState extends State<SplashView>
 
     // 2. Ab cache se values uthayein
     final cookie = await SecureStorage.getCookie();
-    final user = await SecureStorage.getUserName();
-    final pass = await SecureStorage.getPassword();
+    final user   = await SecureStorage.getUserName();
+    final pass   = await SecureStorage.getPassword();
 
     print("DEBUG: Cookie found: ${cookie != null}");
     print("DEBUG: Username: $user");
 
     // 3. Kyunki aapka app Cookie-based hai, isliye cookie check karein
     if (cookie != null && cookie.isNotEmpty && user != null && pass != null) {
+
       // Silent Login: Background mein session refresh karein taaki dashboard error na de
       AuthService.login(user, pass);
 
@@ -53,7 +52,6 @@ class _SplashViewState extends State<SplashView>
       Get.offAllNamed(AppPages.LOGIN);
     }
   }
-
   @override
   void dispose() {
     _anim.dispose();

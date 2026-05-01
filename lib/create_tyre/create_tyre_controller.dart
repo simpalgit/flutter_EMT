@@ -8,9 +8,12 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../controllers/preferences_controller.dart';
 import '../routes/app_pages.dart';
 import '../services/tyre_service.dart';
 import '../utils/app_dialog.dart';
+import '../controllers/all_tyre_controller.dart';
+import '../utils/local_helper.dart';
 
 class CreateTyreController extends GetxController {
   // ================= STEPPER =================
@@ -21,6 +24,11 @@ class CreateTyreController extends GetxController {
   RxString tireSerialNoError = ''.obs;
 
   final Map<String, int> manufacturerMap = {};
+  RxString get measurementUnit {
+    final pref = Get.find<PreferencesController>();
+    return (pref.selectedMeasurement.value == "Imperial" ? "/32" : "mm").obs;
+  }
+
 
   final statusIdList = <int>[].obs;
   final manufacturerIdList = <int>[].obs;
@@ -141,8 +149,8 @@ class CreateTyreController extends GetxController {
   void checkStarEnable() {
     isStarEnabled.value =
         manufacturerId.text.trim().isNotEmpty &&
-        sizeId.text.trim().isNotEmpty &&
-        selectedSizeId.value > 0;
+            sizeId.text.trim().isNotEmpty &&
+            selectedSizeId.value > 0;
     update();
   }
 
@@ -178,11 +186,11 @@ class CreateTyreController extends GetxController {
     sizeId.addListener(checkStarEnable);
 
     final now = DateTime.now();
-    registeredDate.text =
-        "${now.day.toString().padLeft(2, '0')}/"
-        "${now.month.toString().padLeft(2, '0')}/"
-        "${now.year}";
-    registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
+    registeredDate.text = LocaleHelper.formatDate(now);  // ✅
+    registeredDateApi   =
+    "${now.year}-${now.month.toString().padLeft(2,'0')}"
+        "-${now.day.toString().padLeft(2,'0')}T00:00:00";
+
 
     model.dispositionId = 8;
     dispositionText.value = "Inventory";
@@ -217,7 +225,7 @@ class CreateTyreController extends GetxController {
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
       registeredDate.text =
-          "${now.day.toString().padLeft(2, '0')}/"
+      "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
       registeredDateApi = "${now.year}-${now.month.toString().padLeft(2,'0')}-${now.day.toString().padLeft(2,'0')}T00:00:00";
@@ -238,21 +246,26 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> bindToModel() async {
-    model.tireStatusId = selectedStatusId.value > 0
-        ? selectedStatusId.value
-        : 7;
+    // ================= BASIC =================
+    model.tireStatusId =
+    selectedStatusId.value > 0 ? selectedStatusId.value : 7;
+
     model.tireSerialNo = tireSerialNo.text.trim();
-    model.brandNo = brandNo.text.trim().isEmpty ? null : brandNo.text.trim();
+    model.brandNo =
+    brandNo.text.trim().isEmpty ? null : brandNo.text.trim();
+
     model.registeredDate = registeredDateApi != null
         ? DateTime.parse(registeredDateApi!)
         : DateTime.now();
-    model.evaluationNo = evaluationNo.text.trim().isEmpty
-        ? null
-        : evaluationNo.text.trim();
+
+    model.evaluationNo =
+    evaluationNo.text.trim().isEmpty ? null : evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim().isEmpty ? null : lotNo.text.trim();
     model.poNo = poNo.text.trim().isEmpty ? null : poNo.text.trim();
 
+    // ================= TRACKING =================
     final method = selectedTrackingMethod.value;
+
     if (method == "Hours") {
       model.currentHours = double.tryParse(currentHours.text) ?? 0;
       model.currentMiles = 0;
@@ -260,11 +273,11 @@ class CreateTyreController extends GetxController {
       model.currentHours = 0;
       model.currentMiles = double.tryParse(currentKm.text) ?? 0;
     } else {
-      // Both
       model.currentHours = double.tryParse(currentHours.text) ?? 0;
       model.currentMiles = double.tryParse(currentKm.text) ?? 0;
     }
 
+    // ================= MASTER DATA =================
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId = selectedSizeId.value;
     model.starRatingId = starRating.value;
@@ -276,13 +289,44 @@ class CreateTyreController extends GetxController {
     model.speedRatingId = selectedSpeedRatingId.value;
     model.fillTypeId = selectedFillTypeId.value;
 
-    model.originalTread = double.tryParse(originalTread.text) ?? 0;
-    model.removeAt = double.tryParse(removeAt.text) ?? 0;
-    model.purchasedTread = double.tryParse(purchasedTread.text) ?? 0;
-    model.outsideTread = double.tryParse(outsideTread.text) ?? 0;
-    model.middleTread = 0.0;
-    model.insideTread = double.tryParse(insideTread.text) ?? 0;
+    // ================= TREAD INPUT =================
+    final original = double.tryParse(originalTread.text) ?? 0;
+    final removeAtValue = double.tryParse(removeAt.text) ?? 0;
+    final outside = double.tryParse(outsideTread.text) ?? 0;
+    final inside = double.tryParse(insideTread.text) ?? 0;
 
+    model.originalTread = original;
+    model.removeAt = removeAtValue;
+    model.purchasedTread =
+        double.tryParse(purchasedTread.text) ?? 0;
+    model.outsideTread = outside;
+    model.middleTread = 0.0;
+    model.insideTread = inside;
+
+    // ================= 🔥 ICONIC LOGIC =================
+
+    // ✅ Average tread
+    final avgTread = (outside + inside) / 2;
+
+    // ✅ Safe denominator
+    final denom = (original - removeAtValue);
+
+    // ✅ % worn calculation
+    double percent = 0;
+
+    if (denom > 0) {
+      percent = (1 - (avgTread - removeAtValue) / denom) * 100;
+    }
+
+    // ✅ Clamp (MOST IMPORTANT)
+    percent = percent.clamp(0, 100);
+
+    // ✅ FINAL SAVE
+    model.averageTreadDepth = avgTread;
+    model.currentTreadDepth = avgTread;
+    model.percentageWorn = percent;
+
+    // ================= COST =================
     model.purchaseCost = double.tryParse(purchaseCost.text) ?? 0;
     model.casingValue = double.tryParse(casingValue.text) ?? 0;
     model.fillCost = double.tryParse(fillCost.text) ?? 0;
@@ -290,11 +334,14 @@ class CreateTyreController extends GetxController {
     model.repairCost = double.tryParse(repairCost.text) ?? 0;
     model.retreadCount = 0;
     model.retreadCost = double.tryParse(retreadCost.text) ?? 0;
-    model.warrantyAdjustment = double.tryParse(warrantyAdjustment.text) ?? 0;
-    model.costAdjustment = double.tryParse(costAdjustment.text) ?? 0;
+    model.warrantyAdjustment =
+        double.tryParse(warrantyAdjustment.text) ?? 0;
+    model.costAdjustment =
+        double.tryParse(costAdjustment.text) ?? 0;
     model.soldAmount = double.tryParse(soldAmount.text) ?? 0;
     model.netCost = double.tryParse(netCost.text) ?? 0;
 
+    // ================= DEFAULT =================
     model.mileageType = selectedTrackingMethod.value;
     model.dispositionId = 8;
     model.mountedRimId = 0;
@@ -304,13 +351,13 @@ class CreateTyreController extends GetxController {
     model.vehicleId = 0;
     model.recommendedPressure = 0;
     model.currentPressure = 0;
-    model.averageTreadDepth = 0;
-    model.currentTreadDepth = 0;
-    model.percentageWorn = 0;
+
     model.mountStatus = "Not Mounted";
     model.wheelPosition = "N/A";
     model.mountedRimSerialNo = "N/A";
+
     model.createdBy = "Sachin";
+
     model.tireGraphData = TireGraphData(
       treadDepthList: [],
       pressureList: [],
@@ -318,18 +365,19 @@ class CreateTyreController extends GetxController {
       hoursPerTreadDepthList: [],
       milesPerTreadDepthList: [],
     );
+
     model.vehicleNumber = "";
     model.tireHistory = [];
     model.tireHistory1 = [];
     model.imagesLocation = "";
 
+    // ================= STORAGE =================
     final parentId = await SecureStorage.getParentAccountId();
     model.parentAccountId = int.tryParse(parentId ?? "0") ?? 0;
+
     final storedLocation = await SecureStorage.getLocationId();
     model.locationId = int.tryParse(storedLocation!) ?? 0;
-  }
-
-  Future<void> submitTyre() async {
+  }  Future<void> submitTyre() async {
     if (!formKey.currentState!.validate()) {
       Get.snackbar(
         "Invalid Form",
@@ -379,7 +427,7 @@ class CreateTyreController extends GetxController {
       }
 
       Get.offAll(
-        () => HomeView(),
+            () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
@@ -398,7 +446,7 @@ class CreateTyreController extends GetxController {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
       message:
-          'Are you sure you want to cancel? You will \n lose unsaved data.',
+      'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -595,6 +643,11 @@ class CreateTyreController extends GetxController {
         borderRadius: 8,
         duration: const Duration(seconds: 3),
       );
+
+      // ✅ FIX: Clone ke baad AllTyreController refresh karo taaki list update ho
+      if (Get.isRegistered<AllTyreController>()) {
+        await Get.find<AllTyreController>().refresh();
+      }
 
       tireSerialNo.clear();
       brandNo.clear();

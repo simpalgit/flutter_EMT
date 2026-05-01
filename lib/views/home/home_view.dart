@@ -70,8 +70,8 @@ class _HomeViewState extends State<HomeView> {
       final int? vehicleId = isTyre
           ? null
           : (args["vehicleId"] is int
-                ? args["vehicleId"] as int
-                : int.tryParse(args["vehicleId"].toString()));
+          ? args["vehicleId"] as int
+          : int.tryParse(args["vehicleId"].toString()));
 
       // Refresh Data
       if (!savedOffline) {
@@ -162,7 +162,7 @@ class _HomeViewState extends State<HomeView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Obx(
-                              () => Text(
+                                  () => Text(
                                 "${AppLocalizations.of(context)!.greeting} ${ctrl.username.value},",
                                 style: const TextStyle(
                                   color: AppColors.textWhite,
@@ -188,10 +188,10 @@ class _HomeViewState extends State<HomeView> {
                                     ),
                                     SizedBox(
                                       width:
-                                          MediaQuery.of(context).size.width *
+                                      MediaQuery.of(context).size.width *
                                           0.5,
                                       child: Obx(
-                                        () => Text(
+                                            () => Text(
                                           _getLocationText(),
                                           style: const TextStyle(
                                             color: AppColors.textWhite,
@@ -205,7 +205,7 @@ class _HomeViewState extends State<HomeView> {
                                 InkWell(
                                   onTap: () async {
                                     final updated = await Get.to(
-                                      () => ChangeAccountView(),
+                                          () => ChangeAccountView(),
                                     );
                                     if (updated == true) {
                                       await ctrl.refreshHome();
@@ -279,7 +279,7 @@ class _HomeViewState extends State<HomeView> {
                                       ),
                                       child: Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
@@ -288,33 +288,33 @@ class _HomeViewState extends State<HomeView> {
                                                 width: 40,
                                                 height: 40,
                                                 colorFilter:
-                                                    const ColorFilter.mode(
-                                                      Colors.red,
-                                                      BlendMode.srcIn,
-                                                    ),
+                                                const ColorFilter.mode(
+                                                  Colors.red,
+                                                  BlendMode.srcIn,
+                                                ),
                                               ),
                                               const SizedBox(width: 10),
                                               Column(
                                                 crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
+                                                CrossAxisAlignment.start,
                                                 children: [
                                                   const Text(
                                                     'Total Tires',
                                                     style: TextStyle(
                                                       color:
-                                                          AppColors.textWhite,
+                                                      AppColors.textWhite,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
                                                   Obx(
-                                                    () => Text(
+                                                        () => Text(
                                                       ctrl.tyreCount.value
                                                           .toString(),
                                                       style: const TextStyle(
                                                         color: Colors.white,
                                                         fontSize: 26,
                                                         fontWeight:
-                                                            FontWeight.bold,
+                                                        FontWeight.bold,
                                                       ),
                                                     ),
                                                   ),
@@ -326,7 +326,7 @@ class _HomeViewState extends State<HomeView> {
                                             alignment: Alignment.bottomRight,
                                             child: Row(
                                               mainAxisAlignment:
-                                                  MainAxisAlignment.end,
+                                              MainAxisAlignment.end,
                                               children: [
                                                 Text(
                                                   'View',
@@ -368,7 +368,7 @@ class _HomeViewState extends State<HomeView> {
                                       ),
                                       child: Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
@@ -377,36 +377,36 @@ class _HomeViewState extends State<HomeView> {
                                                 width: 40,
                                                 height: 40,
                                                 colorFilter:
-                                                    const ColorFilter.mode(
-                                                      Colors.red,
-                                                      BlendMode.srcIn,
-                                                    ),
+                                                const ColorFilter.mode(
+                                                  Colors.red,
+                                                  BlendMode.srcIn,
+                                                ),
                                               ),
                                               const SizedBox(width: 8),
                                               Column(
                                                 crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
+                                                CrossAxisAlignment.start,
                                                 children: [
                                                   const Text(
                                                     'Vehicles',
                                                     style: TextStyle(
                                                       color:
-                                                          AppColors.textWhite,
+                                                      AppColors.textWhite,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
                                                   // ✅ FIX: ctrl.vehicleCount directly
                                                   // — always reflects local + offline count
                                                   Obx(
-                                                    () => Text(
+                                                        () => Text(
                                                       ctrl.vehicleCount.value
                                                           .toString(),
                                                       style: const TextStyle(
                                                         color:
-                                                            AppColors.textWhite,
+                                                        AppColors.textWhite,
                                                         fontSize: 26,
                                                         fontWeight:
-                                                            FontWeight.bold,
+                                                        FontWeight.bold,
                                                       ),
                                                     ),
                                                   ),
@@ -418,7 +418,7 @@ class _HomeViewState extends State<HomeView> {
                                             alignment: Alignment.bottomRight,
                                             child: Row(
                                               mainAxisAlignment:
-                                                  MainAxisAlignment.end,
+                                              MainAxisAlignment.end,
                                               children: [
                                                 Text(
                                                   'View',
@@ -473,10 +473,10 @@ class _HomeViewState extends State<HomeView> {
                                 }),
                               ],
                             ),                            Obx(
-                              () => ElevatedButton.icon(
+                                  () => ElevatedButton.icon(
                                 onPressed: ctrl.isLoading.value
                                     ? null
-                                    : () => ctrl.syncInspections(),
+                                    : () => ctrl.syncAllData(),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.white,
                                   side: const BorderSide(color: Colors.red),
@@ -576,20 +576,20 @@ class _HomeViewState extends State<HomeView> {
       ),
 
       bottomNavigationBar: InkWell(
-        onTap: () async {
-          await Get.to(() => SearchVehicleTyreView());
-          ctrl.fetchHome();
-          ctrl.loadTyreCountByAccount();
-          ctrl.loadVehicleCountByAccount();
-        },
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end, 
-          children: [
-            Image.asset('assets/images/Start-Insp.png', height: 47),
+          onTap: () async {
+            await Get.to(() => SearchVehicleTyreView());
+            ctrl.fetchHome();
+            ctrl.loadTyreCountByAccount();
+            ctrl.loadVehicleCountByAccount();
+          },
+          child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Image.asset('assets/images/Start-Insp.png', height: 47),
 
-            const SizedBox(width: 10),
-          ]
-        )
+                const SizedBox(width: 10),
+              ]
+          )
       ),
     );
   }
@@ -628,3 +628,5 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 }
+
+

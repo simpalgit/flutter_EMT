@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../utils/local_helper.dart';
 import 'edit_tyre_controller.dart';
 
 class Step1View extends StatefulWidget {
@@ -465,20 +466,7 @@ class _Step1ViewState extends State<Step1View> {
   Future<void> pickDate(BuildContext context) async {
     DateTime initialDate = DateTime.now();
     if (c.registeredDate.text.isNotEmpty) {
-      try {
-        final text  = c.registeredDate.text.trim();
-        final sep   = text.contains('/') ? '/' : '-';
-        final parts = text.split(sep);
-        if (parts.length == 3) {
-          initialDate = DateTime(
-            int.parse(parts[2]),
-            int.parse(parts[1]),
-            int.parse(parts[0]),
-          );
-        }
-      } catch (_) {
-        initialDate = DateTime.now();
-      }
+      initialDate = LocaleHelper.parseDisplayDate(c.registeredDate.text) ?? DateTime.now();
     }
 
     final result = await showCustomDarkDatePicker(context, initialDate);
@@ -487,16 +475,13 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDate.clear();
         c.registeredDateApi = null;
       } else {
-        c.registeredDate.text =
-        "${result.day.toString().padLeft(2, '0')}/"
-            "${result.month.toString().padLeft(2, '0')}/"
-            "${result.year}";
-
+        c.registeredDate.text = LocaleHelper.formatDate(result);
         c.registeredDateApi =
         "${result.year}-${result.month.toString().padLeft(2, '0')}-${result.day.toString().padLeft(2, '0')}T00:00:00";
       }
     }
   }
+
   Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
     DateTime selectedDate = initialDate;
     return await showDialog<DateTime>(
@@ -508,6 +493,7 @@ class _Step1ViewState extends State<Step1View> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Header Section
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -527,12 +513,28 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
               ),
+
+              // Calendar Section
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F),
+                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    onPrimary: Colors.white,
+                  ),
+                  // ✅ Modern logic to remove Today's highlight
+                  datePickerTheme: DatePickerThemeData(
+                    todayBorder: BorderSide.none, // Current date ka border/circle hatane ke liye
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return const Color(0xFFD32F2F); // Sirf select hone par highlight ho
+                      }
+                      return Colors.transparent; // Default me transparent (no circle)
+                    }),
+                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+                      return Colors.white; // Text hamesha white rahe
+                    }),
                   ),
                   dividerColor: Colors.transparent,
                 ),
@@ -546,6 +548,8 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
               ),
+
+              // Action Buttons
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 child: Row(
