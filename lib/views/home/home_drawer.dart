@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/auth_controller.dart';
+import '../../utils/local_helper.dart';
 
 class HomeDrawer extends StatelessWidget {
   final HomeController hc = Get.find<HomeController>();
@@ -164,7 +165,7 @@ class HomeDrawer extends StatelessWidget {
                         },
                       ),
                       DrawerItem(
-                        'Tire',
+                        LocaleHelper.tyreName,
                         color: AppColors.textWhite,
                         onTap: () {
                           Get.offNamed(

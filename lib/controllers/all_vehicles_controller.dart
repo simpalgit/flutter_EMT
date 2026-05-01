@@ -66,26 +66,7 @@ class AllVehicleController extends GetxController {
     }
   }
 
-  /// Pull-to-refresh: force API se fresh data lo
-  Future<void> refreshVehicles() async {
-    isLoading.value = true;
-    try {
-      final String? storedParentId = await SecureStorage.getParentAccountId();
-      if (storedParentId == null || storedParentId.isEmpty) return;
-      final int? parentId = int.tryParse(storedParentId);
-      if (parentId == null) return;
-      final data = await _service.getVehiclesByAccount(
-        parentAccountId: parentId,
-        forceRefresh: true,
-      );
-      vehicleList.assignAll(data);
-      filteredList.assignAll(data);
-    } catch (e) {
-      print("🔥 refreshVehicles error: \$e");
-    } finally {
-      isLoading.value = false;
-    }
-  }
+  Future<void> refreshVehicles() async => await loadVehicles();
 
   void onSearch(String value) {
     searchText.value = value.toLowerCase();

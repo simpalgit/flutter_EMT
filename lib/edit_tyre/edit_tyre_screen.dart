@@ -2,6 +2,7 @@ import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../utils/local_helper.dart';
 import 'edit_custom_stepper_header.dart';
 import 'step1_view.dart';
 import 'step2_view.dart';
@@ -21,7 +22,10 @@ class EditTyreScreen extends StatelessWidget {
         centerTitle: true,
         backgroundColor: Colors.black,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text("Edit Tire", style: TextStyle(color: Colors.white)),
+        title: Text(
+          "Edit ${LocaleHelper.tyreName}",
+          style: const TextStyle(color: Colors.white),
+        ),
       ),
       body: SafeArea(
         child: Padding(

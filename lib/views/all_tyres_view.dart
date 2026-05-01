@@ -6,6 +6,7 @@ import '../controllers/all_tyre_controller.dart';
 import '../color/app_color.dart';
 import '../controllers/preferences_controller.dart';
 import '../utils/app_utils.dart';
+import '../utils/local_helper.dart';
 import 'create_vehicle_view.dart';
 
 class AllTyresView extends StatelessWidget {
@@ -18,7 +19,11 @@ class AllTyresView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('All Tires'),
+        title: Text(
+          "All ${LocaleHelper.tyreName}",
+          style: const TextStyle(color: Colors.white),
+        ),
+
         centerTitle: true,
         leading: const BackButton(color: AppColors.primary),
       ),

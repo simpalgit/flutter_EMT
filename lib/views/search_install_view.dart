@@ -210,11 +210,9 @@ class _SearchInstallViewState extends State<SearchInstallView>
                             ),
 
                             Text(
-                              // ✅ 0 bhi show karo agar tread set hai
-                              'Tread Depth: ${clean(tyre.currentTreadDepth)}',
+                              'Tread Depth: ${_getTreadDepth(tyre)}',
                               style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ],
+                            ),                         ],
                         ),
                         trailing: const Icon(
                           Icons.settings,
@@ -248,5 +246,30 @@ class _SearchInstallViewState extends State<SearchInstallView>
         const SizedBox(width: 10),
       ],
     );
+  }
+
+  String _getTreadDepth(TyreModel tyre) {
+    // ✅ Pehle currentTreadDepth check karo
+    if (tyre.currentTreadDepth != null && tyre.currentTreadDepth! > 0) {
+      return clean(tyre.currentTreadDepth);
+    }
+
+    // ✅ Dono available hain to average nikalo
+    final outside = tyre.outsideTread;
+    final inside = tyre.insideTread;
+
+    if (outside != null && inside != null) {
+      final avg = (outside + inside) / 2;
+      return avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(1);
+    }
+
+    // ✅ Sirf ek available ho
+    if (outside != null) return clean(outside);
+    if (inside != null) return clean(inside);
+
+    // ✅ Kuch nahi mila
+    return '-';
   }
 }

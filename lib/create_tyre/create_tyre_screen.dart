@@ -2,6 +2,7 @@ import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../routes/app_pages.dart';
+import '../utils/local_helper.dart';
 import 'create_tyre_controller.dart';
 import 'custom_stepper_header.dart';
 import 'step1_view.dart';
@@ -32,9 +33,9 @@ class CreateTyreScreen extends StatelessWidget {
             }
           },
         ),
-        title: const Text(
-          "Create New Tire",
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          "Create New ${LocaleHelper.tyreName}",
+          style: const TextStyle(color: Colors.white),
         ),
       ),
       body: SafeArea(

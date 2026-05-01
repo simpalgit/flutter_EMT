@@ -55,7 +55,7 @@ class _TyreViewState extends State<TyreView> {
         backgroundColor: Colors.black,
         centerTitle: true,
         title: Text(
-          "View ${LocaleHelper.tyreName}",   // ✅ — no Obx needed
+          "View ${LocaleHelper.tyreName}",
           style: const TextStyle(color: Colors.white),
         ),        leading: const BackButton(color: Colors.white),
       ),

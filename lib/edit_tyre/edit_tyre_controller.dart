@@ -196,9 +196,9 @@ class EditTyreController extends GetxController {
     }
     const Map<int, String> dispositionMap = {
       1: "Scrap",      // ✅ Fixed
-      2: "Spare",
-      3: "Repair",
-      4: "Retread",
+      2: "Repair",
+      3: "Retread",
+      4: "On Hold",
       5: "Mounted",    // actual ID confirm karo
       6: "Sold",
       7: "Installed",  // log mein 7 = Installed dikh raha hai

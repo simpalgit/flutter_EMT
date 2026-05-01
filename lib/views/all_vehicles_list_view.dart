@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
+import '../utils/local_helper.dart';
+
 class AllVehicleListView extends StatelessWidget {
   AllVehicleListView({super.key});
 
@@ -182,7 +184,7 @@ class AllVehicleListView extends StatelessWidget {
                         children: [
                           const TextSpan(text: "Axel: "),
                           TextSpan(
-                            text: '${formatAxleConfig(vehicle.axleConfig)} Axel ${_getTireCount(vehicle)} Tires',
+                            text: '${formatAxleConfig(vehicle.axleConfig)} Axel ${_getTireCount(vehicle)} ${LocaleHelper.tyreName}',
                             style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,
