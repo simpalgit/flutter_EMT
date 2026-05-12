@@ -447,9 +447,11 @@ class ManualSyncService {
           await OfflineHiveService.markOperationSynced(op.id);
           result.successCount++;
           print('✅ Synced [${op.opType}] — ${op.id}');
+          final prefs = await SharedPreferences.getInstance();
+          final vId = payload['vehicleId'].toString();
+          await prefs.setInt('cache_protected_$vId', DateTime.now().millisecondsSinceEpoch);
 
-          // ✅ FIX: Sync ke baad inspection cache refresh karo (server se fresh data lo)
-          // Warna view screen pe stale/blank data dikhta hai
+
           if (op.opType == 'installTyre' ||
               op.opType == 'vehicleInspect' ||
               op.opType == 'inspectTyre' ||
@@ -459,7 +461,6 @@ class ManualSyncService {
               final vId = payload['vehicleId'];
               if (vId != null && vId.toString().isNotEmpty) {
                 final vehicleIdStr = vId.toString();
-                // Background mein fresh data fetch karo aur inspectionCacheBox update karo
                 final inspeService = VehicleInspeService();
                 inspeService
                     .getInspectionRecord(vehicleIdStr)
@@ -675,6 +676,7 @@ class ManualSyncService {
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Saare possible keys jo VehicleInspeController use karta hai
       final prefixes = [
         'vehicle_hours_delta_',
         'vehicle_km_delta_',
@@ -682,30 +684,39 @@ class ManualSyncService {
         'vehicle_prev_km_',
         'tire_hours_delta_map_',
         'tire_km_delta_map_',
+        'tire_comment_map_', // Comments bhi migrate karo
+        'vehicle_comment_',
         'vehicle_images_',
+        'server_hours_', // IMPORTANT: Server base value bhi migrate karo
+        'server_km_',
       ];
+
       for (final prefix in prefixes) {
         final oldKey = '$prefix$tempId';
         final newKey = '$prefix$realId';
-        final strList = prefs.getStringList(oldKey);
-        if (strList != null) {
-          await prefs.setStringList(newKey, strList);
-          await prefs.remove(oldKey);
-          print('🔑 SP key migrated (list): $oldKey → $newKey');
-        } else {
-          final str = prefs.getString(oldKey);
-          if (str != null) {
-            await prefs.setString(newKey, str);
-            await prefs.remove(oldKey);
-            print('🔑 SP key migrated (str): $oldKey → $newKey');
+
+        if (prefs.containsKey(oldKey)) {
+          final val = prefs.get(oldKey);
+          if (val is List<String>) {
+            await prefs.setStringList(newKey, val);
+          } else if (val is String) {
+            await prefs.setString(newKey, val);
+          } else if (val is double) {
+            await prefs.setDouble(newKey, val);
+          } else if (val is int) {
+            await prefs.setInt(newKey, val);
+          } else if (val is bool) {
+            await prefs.setBool(newKey, val);
           }
+          // Purana delete mat karo jab tak ensure na ho jaye (optional: delete for cleanup)
+          // await prefs.remove(oldKey);
         }
       }
+      print('🔑 All SP deltas migrated for Vehicle $realId');
     } catch (e) {
       print('⚠️ _migrateDeltaKeys error: $e');
     }
   }
-
   // ─── Persist tempId→realId mapping in SharedPreferences ────────────────────
   // Jab vehicle offline create hoti hai aur sync hoti hai, realId yahan save hoti
   // hai taaki future navigation (ViewInspectionPage → VehicleInspeView) bhi

@@ -121,6 +121,7 @@ class UpdateHoursController extends GetxController {
     }
   }
 
+  // ✅ FIXED: Hive se lastRecordedDate bhi load karo
   void _loadOfflineData(int vId) {
     final hiveVehicle = OfflineHiveService.getVehicleById(vId);
     if (hiveVehicle != null) {
@@ -128,26 +129,22 @@ class UpdateHoursController extends GetxController {
       lastRecordedHours.value = hiveVehicle.currentHours ?? 0.0;
       lastRecordedMiles.value = hiveVehicle.currentMiles ?? 0.0;
 
-      // ✅ FIX: lastRecordedDate → savedAt → "N/A" order mein try karo
-      final String? hDate = hiveVehicle.lastRecordedDate?.isNotEmpty == true
-          ? hiveVehicle.lastRecordedDate
-          : (hiveVehicle.savedAt?.isNotEmpty == true ? hiveVehicle.savedAt : null);
-
-      if (hDate != null && hDate.isNotEmpty) {
-        // ✅ formatDate handle karta hai both ISO aur display format
-        final formatted = formatDate(hDate);
-        lastRecordedDate.value = formatted.isNotEmpty ? formatted : hDate;
-      } else {
-        lastRecordedDate.value = "N/A";
-      }
+      // ✅ FIX: savedAt (Hive save time) nahi — lastRecordedDate use karo
+      // lastRecordedDate = actual survey/inspection date
+      // savedAt          = sirf Hive mein kab save hua (internal)
+      final String? hDate = hiveVehicle.lastRecordedDate ?? hiveVehicle.savedAt;
+      lastRecordedDate.value = (hDate != null && hDate.isNotEmpty)
+          ? formatDate(hDate)
+          : "N/A";
 
       mileageType.value = hiveVehicle.mileageType?.toString() ?? '3';
-      print('📦 Offline data recovered: vehicleId=$vId, date=${lastRecordedDate.value}');
+      print('📦 Offline data recovered from Hive for vehicle $vId');
     } else {
       print('⚠️ _loadOfflineData: No Hive data found for vehicleId=$vId');
       lastRecordedDate.value = "N/A";
     }
   }
+
   Future<DateTime?> showCustomDatePicker(
     BuildContext context,
     DateTime initialDate,
