@@ -1210,6 +1210,7 @@ class CreateTyreController extends GetxController {
       tireSerialNoError.value = "Tire serial number is required.";
       update();
 
+
     } catch (e) {
       print("❌ _assignCloneFromTyreModel error: $e");
     }
