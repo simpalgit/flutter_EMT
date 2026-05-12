@@ -231,6 +231,8 @@ class UpdateVehicleService {
       final vId = vehicle.vehicleId;
       if (vId == null) return;
 
+      final box = Hive.box<VehicleHiveModel>('vehicleBox');
+
       // ✅ FIX: Existing tireCount preserve karo (installed tires count nahi khoye)
       final existing = OfflineHiveService.getVehicleById(vId);
       final existingTireCount = existing?.tireCount ?? 0;
@@ -257,15 +259,34 @@ class UpdateVehicleService {
         'currentMiles':       vehicle.currentMiles,
         'severityComments':   vehicle.severityComments,
         'recommendedPressure': vehicle.recommendedPressure,
-        'tireCount':          existingTireCount, // ✅ FIX: preserve existing count
+        'tireCount':          existingTireCount, // ✅ preserve existing count
         'isPendingSync':      true,
       };
       final h = VehicleHiveModel.fromMap(payload.map((k, v) => MapEntry(k, v)));
-      await Hive.box<VehicleHiveModel>('vehicleBox').put(vId.toString(), h);
-      print('✅ Hive vehicleBox updated: vehicleId=$vId, tireCount=$existingTireCount');
+
+      // ✅ FIX: Existing entry ka actual Hive key dhundho aur wahi update karo
+      // Pehle box.put(vId.toString()) se string-key banta tha jo integer-key entries
+      // ke saath conflict karta tha — list mein purana data dikhta tha
+      dynamic existingKey;
+      for (final entry in box.toMap().entries) {
+        final val = entry.value as VehicleHiveModel?;
+        if (val?.vehicleId == vId) {
+          existingKey = entry.key;
+          break;
+        }
+      }
+
+      if (existingKey != null) {
+        // Existing entry same key se update karo
+        await box.put(existingKey, h);
+        print('✅ Hive vehicleBox updated (key=$existingKey): vehicleId=$vId, tireCount=$existingTireCount');
+      } else {
+        // Naya entry — string key se add karo (offline-created vehicle)
+        await box.put(vId.toString(), h);
+        print('✅ Hive vehicleBox new entry (key=$vId): vehicleId=$vId, tireCount=$existingTireCount');
+      }
 
       // ✅ FIX: Inspection cache mein bhi vehicle fields update karo
-      // Taaki vehicle_inspe_view (Edit Vehicle) mein fresh data dikhe
       await patchInspectionCacheWithVehicleFields(vehicle);
     } catch (e) {
       print('⚠️ _updateHiveVehicle error: $e');

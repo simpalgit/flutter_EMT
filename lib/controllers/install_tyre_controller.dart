@@ -118,6 +118,14 @@ class InstallTyreController extends GetxController {
     final int    dispositionId      = args['dispositionId']      ?? 0;
     final int    dispositionGroupId = args['dispositionGroupId'] ?? 0;
 
+    // ✅ FIX: originalTread aur removeAt args se lo — percentageWorn calculation ke liye
+    final double originalTread = (args['originalTread'] as num?)?.toDouble() ?? 0.0;
+    final double removeAt      = (args['removeAt']      as num?)?.toDouble() ?? 0.0;
+
+    // ✅ safeOriginalTread aur safeRemoveAt update karo
+    if (originalTread > 0) safeOriginalTread = originalTread;
+    if (removeAt      > 0) safeRemoveAt      = removeAt;
+
     isOfflineTyre.value = args['isOfflineTyre'] ?? (tId <= 0 && serialNo.isNotEmpty);
 
     print('🔍 InstallTyre Args => tireId: $tId | serialNo: $serialNo | vehicleId: $vId | hours: $currentHours | miles: $currentMiles');
@@ -164,6 +172,9 @@ class InstallTyreController extends GetxController {
           dispositionName:    dispositionName,
           dispositionId:      dispositionId,
           dispositionGroupId: dispositionGroupId,
+          // ✅ FIX: originalTread set karo — percentageWorn sahi calculate hoga
+          originalTread:      originalTread > 0 ? originalTread : null,
+          removeAt:           removeAt > 0 ? removeAt : null,
         ),
       ]);
       print('✅ tyreList populated: tireId=$tId serial=$serialNo hours=$currentHours miles=$currentMiles');
@@ -567,7 +578,7 @@ class InstallTyreController extends GetxController {
           'currentHours':      tireHours, // ✅
           'currentMiles':      tireMiles, // ✅
           'dispositionId':     installedDispositionId.value,
-          'percentageWorn':    tyreData?.percentageWorn ?? 0.0,
+          'percentageWorn':    calcPercentWorn,
           'brandNo':           tyreData?.brandNo        ?? '',
           'casingConditionId': selectedCasingConditionId.value,
           'wearConditionId':   selectedWearConditionsId.value,
