@@ -1,90 +1,141 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../color/app_color.dart';
+import '../controllers/home_controller.dart';
 import '../controllers/inspection_controller.dart';
+import '../inspection/vehicle_inspe_view.dart';
+import '../l10n/app_localizations.dart';
 import '../models/inspection_hive_models.dart';
+import '../services/offline_hive_service.dart';
 
 class ViewInspectionPage extends StatelessWidget {
   const ViewInspectionPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = Get.put(InspectionController());
+    final t = AppLocalizations.of(context)!;
+
+    if (!Get.isRegistered<InspectionController>()) {
+      Get.lazyPut(() => InspectionController());
+    }
+    final ctrl = Get.find<InspectionController>();
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'View Inspections',
-          style: TextStyle(color: Colors.white),
+        leading: IconButton(
+          icon:  Icon(Icons.adaptive.arrow_back, color: Colors.white),
+          onPressed: () {
+            _refreshHomeCount();
+            Get.back();
+
+          },
+        ),
+        title: Text(
+          t.viewInspection,
+          style: const TextStyle(
+              color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
         ),
         centerTitle: true,
-        actions: [
-          // Network indicator
-          Obx(() => Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Icon(
-              ctrl.isOnline.value ? Icons.wifi : Icons.wifi_off,
-              color: ctrl.isOnline.value ? Colors.greenAccent : Colors.red.shade200,
-            ),
-          )),
-        ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56),
-          child: Obx(() => Row(
-            children: [
-              _TabButton(
-                label: 'Unsynced',
-                count: ctrl.unsyncedCount,
-                isSelected: ctrl.tabController.index == 0,
-                onTap: () {
-                  ctrl.tabController.animateTo(0);
-                  (context as Element).markNeedsBuild();
-                },
-                activeColor: Colors.orange.shade800,
-              ),
-              _TabButton(
-                label: 'Synced',
-                count: ctrl.syncedCount,
-                isSelected: ctrl.tabController.index == 1,
-                onTap: () {
-                  ctrl.tabController.animateTo(1);
-                  (context as Element).markNeedsBuild();
-                },
-                activeColor: Colors.green.shade700,
-              ),
-            ],
-          )),
+          preferredSize: const Size.fromHeight(58),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+            child:  _SegmentTabs(
+              t: t,
+              selectedIndex: ctrl.tabController.index,
+
+              onTabChanged: (idx) {
+                ctrl.tabController.animateTo(idx);
+                (context as Element).markNeedsBuild();
+              },
+            )),
+          ),
+        ),
+      body: WillPopScope(
+        onWillPop: () async {
+          _refreshHomeCount();
+          return true;
+        },
+        child: AnimatedBuilder(
+          animation: ctrl.tabController,
+          builder: (_, __) => ctrl.tabController.index == 0
+              ? _UnsyncedTab(ctrl: ctrl, t: t)
+              : _SyncedTab(ctrl: ctrl, t: t),
         ),
       ),
-      body: AnimatedBuilder(
-        animation: ctrl.tabController,
-        builder: (_, __) {
-          return ctrl.tabController.index == 0
-              ? _UnsyncedTab(ctrl: ctrl)
-              : _SyncedTab(ctrl: ctrl);
-        },
+    );
+  }
+
+  void _refreshHomeCount() {
+    try {
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().refreshCounts();
+      }
+    } catch (_) {}
+  }
+}
+
+// ── Segment tabs ──────────────────────────────────────────────────────────────
+class _SegmentTabs extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onTabChanged;
+  final AppLocalizations t;
+  final int unsyncedCount;
+  final int syncedCount;
+
+  const _SegmentTabs({
+    required this.selectedIndex,
+    required this.onTabChanged,
+    required this.t,
+    this.unsyncedCount = 0,
+    this.syncedCount = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.white),
+        borderRadius: BorderRadius.circular(5),
       ),
+      child: Row(children: [
+        _TabItem(
+          label: t.unsynced,
+          isSelected: selectedIndex == 0,
+          isLeft: true,
+          count: unsyncedCount,
+          onTap: () => onTabChanged(0),
+        ),
+        _TabItem(
+          label: t.synced,
+          isSelected: selectedIndex == 1,
+          isLeft: false,
+          count: syncedCount,
+          onTap: () => onTabChanged(1),
+        ),
+      ]),
     );
   }
 }
 
-// ─── Tab Button ──────────────────────────────────────────────────────────────
-class _TabButton extends StatelessWidget {
+class _TabItem extends StatelessWidget {
   final String label;
-  final int count;
   final bool isSelected;
+  final bool isLeft;
   final VoidCallback onTap;
-  final Color activeColor;
+  final int count;
 
-  const _TabButton({
+  const _TabItem({
     required this.label,
-    required this.count,
     required this.isSelected,
+    required this.isLeft,
     required this.onTap,
-    required this.activeColor,
+    this.count = 0,
   });
 
   @override
@@ -93,43 +144,47 @@ class _TabButton extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          height: 42,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected ? activeColor : Colors.white.withOpacity(0.15),
-            border: Border(
-              bottom: BorderSide(
-                color: isSelected ? Colors.white : Colors.transparent,
-                width: 3,
-              ),
+            color: isSelected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.only(
+              topLeft: isLeft ? const Radius.circular(4) : Radius.zero,
+              bottomLeft: isLeft ? const Radius.circular(4) : Radius.zero,
+              topRight: !isLeft ? const Radius.circular(4) : Radius.zero,
+              bottomRight: !isLeft ? const Radius.circular(4) : Radius.zero,
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 label,
                 style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
                   fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: isSelected ? AppColors.primary : Colors.white,
                 ),
               ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$count',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+              if (count > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: isSelected ? Colors.white : AppColors.primary,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -138,10 +193,41 @@ class _TabButton extends StatelessWidget {
   }
 }
 
-// ─── UNSYNCED TAB ─────────────────────────────────────────────────────────────
+Map<String, List<InspectionHiveModel>> _groupByUser(
+    List<InspectionHiveModel> list) {
+  final result = <String, List<InspectionHiveModel>>{};
+  for (final item in list) {
+    final key = item.requestorName.isNotEmpty
+        ? item.requestorName
+        : (item.accountName.isNotEmpty ? item.accountName : '--');
+    result.putIfAbsent(key, () => []).add(item);
+  }
+  return result;
+}
+
+String _getHomeLocationText() {
+  try {
+    if (!Get.isRegistered<HomeController>()) return '';
+    final hc = Get.find<HomeController>();
+    final account = hc.homeData.value?.parentAccount.isNotEmpty == true
+        ? hc.homeData.value!.parentAccount
+        : hc.selectedParentAccountName.value;
+    final location = hc.homeData.value?.location.isNotEmpty == true
+        ? hc.homeData.value!.location
+        : hc.selectedLocationName.value;
+    final a = account.isNotEmpty  ? account  : '--';
+    final l = location.isNotEmpty ? location : '--';
+    return '$a - $l';
+  } catch (_) {
+    return '';
+  }
+}
+
 class _UnsyncedTab extends StatelessWidget {
   final InspectionController ctrl;
-  const _UnsyncedTab({required this.ctrl});
+  final AppLocalizations t;
+
+  const _UnsyncedTab({required this.ctrl, required this.t});
 
   @override
   Widget build(BuildContext context) {
@@ -149,269 +235,65 @@ class _UnsyncedTab extends StatelessWidget {
       if (ctrl.isLoading.value) {
         return const Center(child: CircularProgressIndicator());
       }
+      if (ctrl.unsyncedList.isEmpty) return _NoDataState(t: t);
 
-      if (ctrl.unsyncedList.isEmpty) {
-        return _EmptyState(
-          icon: Icons.cloud_done_outlined,
-          message: 'All inspections are synced!',
-          color: Colors.green,
-        );
-      }
+      final grouped = _groupByUser(ctrl.unsyncedList);
 
-      return Column(
-        children: [
-          // ── Sync All Banner ──
-          Obx(() => _SyncAllBanner(
-            count: ctrl.unsyncedCount,
-            isSyncing: ctrl.isSyncingAll.value,
-            isOnline: ctrl.isOnline.value,
-            onSyncAll: ctrl.syncAll,
-          )),
-          // ── List ──
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: ctrl.loadData,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: ctrl.unsyncedList.length,
-                itemBuilder: (_, i) {
-                  final item = ctrl.unsyncedList[i];
-                  return _UnsyncedCard(
-                    item: item,
-                    ctrl: ctrl,
-                  );
-                },
-              ),
+      return Column(children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: ctrl.loadData,
+            child: ListView.builder(
+              padding: const EdgeInsets.only(bottom: 24),
+              itemCount: grouped.keys.length,
+              itemBuilder: (_, i) {
+                final key = grouped.keys.elementAt(i);
+                final items = grouped[key]!;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _UserGroupHeader(
+                      username: key,
+                      locationName: _getHomeLocationText(),
+                      showSyncAll: true,
+                      ctrl: ctrl,
+                      t: t,
+                      onSyncAll: () async {
+                        await ctrl.syncAll();
+                        _refreshHome();
+                      },
+                    ),
+                    ...items.map((item) => _InspectionCard(
+                      item: item,
+                      isUnsynced: true,
+                      ctrl: ctrl,
+                      t: t,
+                    )),
+                    const SizedBox(height: 6),
+                  ],
+                );
+              },
             ),
           ),
-        ],
-      );
+        ),
+      ]);
     });
   }
-}
 
-// ─── Sync All Banner ─────────────────────────────────────────────────────────
-class _SyncAllBanner extends StatelessWidget {
-  final int count;
-  final bool isSyncing;
-  final bool isOnline;
-  final VoidCallback onSyncAll;
-
-  const _SyncAllBanner({
-    required this.count,
-    required this.isSyncing,
-    required this.isOnline,
-    required this.onSyncAll,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: isOnline ? Colors.orange.shade50 : Colors.grey.shade200,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isOnline ? Colors.orange.shade300 : Colors.grey.shade400,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isOnline ? Icons.cloud_upload_outlined : Icons.cloud_off_outlined,
-            color: isOnline ? Colors.orange.shade700 : Colors.grey.shade600,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              isOnline
-                  ? '$count unsynced inspection(s) pending upload'
-                  : 'Offline — connect internet to sync',
-              style: TextStyle(
-                color: isOnline ? Colors.orange.shade800 : Colors.grey.shade700,
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          if (isOnline)
-            isSyncing
-                ? const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-                : TextButton(
-              onPressed: onSyncAll,
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.orange.shade800,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              child: const Text(
-                'Sync All',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-        ],
-      ),
-    );
+  void _refreshHome() {
+    try {
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().refreshCounts();
+      }
+    } catch (_) {}
   }
 }
 
-// ─── Unsynced Card ───────────────────────────────────────────────────────────
-class _UnsyncedCard extends StatelessWidget {
-  final InspectionHiveModel item;
-  final InspectionController ctrl;
-
-  const _UnsyncedCard({required this.item, required this.ctrl});
-
-  @override
-  Widget build(BuildContext context) {
-    final isSyncing = ctrl.syncingIds.contains(item.id);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 2,
-      child: Column(
-        children: [
-          // ── Header ──
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade600,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.directions_car, color: Colors.white, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.vehicleNumber.isNotEmpty ? item.vehicleNumber : 'Vehicle',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                _StatusChip(status: item.status),
-              ],
-            ),
-          ),
-          // ── Body ──
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              children: [
-                _InfoRow(icon: Icons.business,       label: 'Account',  value: item.accountName.isNotEmpty ? item.accountName : '--'),
-                _InfoRow(icon: Icons.location_on,    label: 'Location', value: item.locationName.isNotEmpty ? item.locationName : '--'),
-                _InfoRow(icon: Icons.calendar_today, label: 'Date',     value: ctrl.formatDate(item.inspectionDate)),
-                _InfoRow(icon: Icons.person,         label: 'Requestor',value: item.requestorName.isNotEmpty ? item.requestorName : '--'),
-                if (item.comments.isNotEmpty)
-                  _InfoRow(icon: Icons.comment, label: 'Comments', value: item.comments),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      '${item.inspectedTyreCount}/${item.totalTyreCount} tyres inspected',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          // ── Action Buttons ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Row(
-              children: [
-                // Delete button
-                Obx(() => OutlinedButton.icon(
-                  onPressed: ctrl.isLoading.value
-                      ? null
-                      : () => _confirmDelete(context, item),
-                  icon: const Icon(Icons.delete_outline, size: 16),
-                  label: const Text('Delete'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade700,
-                    side: BorderSide(color: Colors.red.shade300),
-                  ),
-                )),
-                const Spacer(),
-                // Sync button
-                Obx(() => ElevatedButton.icon(
-                  onPressed: (ctrl.isOnline.value && !ctrl.syncingIds.contains(item.id))
-                      ? () => ctrl.syncSingle(item)
-                      : null,
-                  icon: ctrl.syncingIds.contains(item.id)
-                      ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                      : const Icon(Icons.cloud_upload, size: 16),
-                  label: Text(
-                    ctrl.syncingIds.contains(item.id) ? 'Syncing...' : 'Sync',
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ctrl.isOnline.value
-                        ? Colors.orange.shade700
-                        : Colors.grey,
-                    foregroundColor: Colors.white,
-                  ),
-                )),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmDelete(BuildContext context, InspectionHiveModel item) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Inspection?'),
-        content: Text(
-            'This will permanently delete inspection for ${item.vehicleNumber}.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ctrl.deleteInspection(item);
-            },
-            style:
-            ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete',
-                style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── SYNCED TAB (History) ─────────────────────────────────────────────────────
 class _SyncedTab extends StatelessWidget {
   final InspectionController ctrl;
-  const _SyncedTab({required this.ctrl});
+  final AppLocalizations t;
+
+  const _SyncedTab({required this.ctrl, required this.t});
 
   @override
   Widget build(BuildContext context) {
@@ -419,23 +301,37 @@ class _SyncedTab extends StatelessWidget {
       if (ctrl.isLoading.value) {
         return const Center(child: CircularProgressIndicator());
       }
+      if (ctrl.syncedList.isEmpty) return _NoDataState(t: t);
 
-      if (ctrl.syncedList.isEmpty) {
-        return _EmptyState(
-          icon: Icons.history,
-          message: 'No synced inspections yet.\nSync will appear here as history.',
-          color: Colors.grey,
-        );
-      }
+      final grouped = _groupByUser(ctrl.syncedList);
 
       return RefreshIndicator(
         onRefresh: ctrl.loadData,
         child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: ctrl.syncedList.length,
+          padding: const EdgeInsets.only(bottom: 24),
+          itemCount: grouped.keys.length,
           itemBuilder: (_, i) {
-            final item = ctrl.syncedList[i];
-            return _SyncedCard(item: item, ctrl: ctrl);
+            final key = grouped.keys.elementAt(i);
+            final items = grouped[key]!;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _UserGroupHeader(
+                  username: key,
+                  locationName: _getHomeLocationText(),
+                  showSyncAll: false,
+                  ctrl: ctrl,
+                  t: t,
+                ),
+                ...items.map((item) => _InspectionCard(
+                  item: item,
+                  isUnsynced: false,
+                  ctrl: ctrl,
+                  t: t,
+                )),
+                const SizedBox(height: 6),
+              ],
+            );
           },
         ),
       );
@@ -443,89 +339,60 @@ class _SyncedTab extends StatelessWidget {
   }
 }
 
-// ─── Synced History Card ──────────────────────────────────────────────────────
-class _SyncedCard extends StatelessWidget {
-  final InspectionHiveModel item;
+class _UserGroupHeader extends StatelessWidget {
+  final String username;
+  final String locationName;
+  final bool showSyncAll;
   final InspectionController ctrl;
+  final AppLocalizations t;
+  final VoidCallback? onSyncAll;
 
-  const _SyncedCard({required this.item, required this.ctrl});
+  const _UserGroupHeader({
+    required this.username,
+    required this.locationName,
+    required this.showSyncAll,
+    required this.ctrl,
+    required this.t,
+    this.onSyncAll,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 2,
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start, // ✅ Top se align kiya taaki bada text layout na bigade
         children: [
-          // ── Header ──
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.green.shade600,
-              borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(12)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.check_circle, color: Colors.white, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.vehicleNumber.isNotEmpty ? item.vehicleNumber : 'Vehicle',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'SYNCED',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // ── Body ──
-          Padding(
-            padding: const EdgeInsets.all(14),
+          Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _InfoRow(icon: Icons.business,       label: 'Account',      value: item.accountName.isNotEmpty ? item.accountName : '--'),
-                _InfoRow(icon: Icons.location_on,    label: 'Location',     value: item.locationName.isNotEmpty ? item.locationName : '--'),
-                _InfoRow(icon: Icons.calendar_today, label: 'Inspected On', value: ctrl.formatDate(item.inspectionDate)),
-                _InfoRow(
-                  icon: Icons.cloud_done,
-                  label: 'Synced At',
-                  value: item.syncedAt != null
-                      ? ctrl.formatDate(item.syncedAt!)
-                      : '--',
-                  valueColor: Colors.green.shade700,
-                ),
-                _InfoRow(icon: Icons.person, label: 'Requestor', value: item.requestorName.isNotEmpty ? item.requestorName : '--'),
-                const SizedBox(height: 4),
+                // Username label (Optional, if you want to show it)
+                // Text(username, style: TextStyle(fontSize: 12, color: Colors.grey)),
+
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.start, // ✅ Icon ke sath text wrap hoga
                   children: [
-                    Text(
-                      '${item.inspectedTyreCount}/${item.totalTyreCount} tyres',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                        fontStyle: FontStyle.italic,
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2), // Icon ko text ke sath align karne ke liye
+                      child: Icon(
+                        Icons.location_on,
+                        color: Colors.black,
+                        size: 16,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        locationName.isNotEmpty ? locationName : '--',
+                        style: const TextStyle(
+                          fontSize: 14, // ✅ Font thoda adjust kiya
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black,
+                          height: 1.3, // Line height di taaki wrap hone par saaf dikhe
+                        ),
+                        softWrap: true, // ✅ Text ko wrap karne ki permission di
+                        maxLines: 3,    // ✅ Max 3 lines tak allow kiya
                       ),
                     ),
                   ],
@@ -533,54 +400,301 @@ class _SyncedCard extends StatelessWidget {
               ],
             ),
           ),
+
+          if (showSyncAll) ...[
+            const SizedBox(width: 10), // Gap between text and button
+            Obx(() => GestureDetector(
+              onTap: (ctrl.isOnline.value && !ctrl.isSyncingAll.value)
+                  ? onSyncAll
+                  : null,
+              child: Container(
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: ctrl.isOnline.value
+                      ? Colors.red
+                      : Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ctrl.isSyncingAll.value
+                        ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                        : const Icon(Icons.sync, color: Colors.white, size: 16),
+                    const SizedBox(width: 6),
+                    Text(
+                      t.syncAll,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12, // ✅ Font thoda chhota kiya
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            )),
+          ],
         ],
       ),
     );
   }
 }
+class _InspectionCard extends StatelessWidget {
+  final InspectionHiveModel item;
+  final bool isUnsynced;
+  final InspectionController ctrl;
+  final AppLocalizations t;
 
-// ─── Shared Widgets ───────────────────────────────────────────────────────────
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.valueColor,
+  const _InspectionCard({
+    required this.item,
+    required this.isUnsynced,
+    required this.ctrl,
+    required this.t,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 15, color: Colors.grey.shade500),
-          const SizedBox(width: 6),
-          SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey.shade600,
-              ),
-            ),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.red),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: valueColor ?? Colors.black87,
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Header Row: Ab dynamic ID upar dikhegi ──
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    "ID: : ${item.vehicleNumber}",
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _fmtDateTime(item.inspectionDate),
+                  style: const TextStyle(
+                      fontSize: 12, color: Colors.black),
+                ),
+              ],
+            ),
+
+
+            // ── Reg Number (Vehicle Number) niche small text mein ──
+            if (item.vehicleId.isNotEmpty && item.vehicleId != '0') ...[
+              const SizedBox(height: 2),
+            ],
+
+            const SizedBox(height: 6),
+
+            // ── Line: Inspected count ─────────────────────────
+            RichText(
+              text: TextSpan(
+                style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w400),
+                children: [
+                  const TextSpan(text: 'Inspected '),
+                  TextSpan(
+                    text: '${item.inspectedTyreCount}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black),
+                  ),
+                  if (item.totalTyreCount > 0 &&
+                      item.totalTyreCount != item.inspectedTyreCount) ...[
+                    const TextSpan(text: ' of '),
+                    TextSpan(
+                      text: '${item.totalTyreCount}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87),
+                    ),
+                  ],
+                  TextSpan(
+                    text:
+                    ' Tire${item.inspectedTyreCount == 1 ? '' : 's'}',
+                  ),
+                ],
               ),
             ),
+
+            const SizedBox(height: 10),
+
+            // ── Buttons row ───────────────────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (isUnsynced) ...[
+                  Obx(() {
+                    final syncing = ctrl.syncingIds.contains(item.id);
+                    final canSync =
+                        ctrl.isOnline.value && !syncing;
+                    return _CardBtn(
+                      icon: syncing
+                          ? const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.black))
+                          : const Icon(Icons.sync,
+                          size: 16,
+                          color: Colors.black),
+                      label: syncing ? t.syncing : t.sync,
+                      onTap: canSync
+                          ? () async {
+                        await ctrl.syncSingle(item);
+                        _refreshHome();
+                      }
+                          : null,
+                    );
+                  }),
+                  const SizedBox(width: 8),
+                  Obx(() => _CardBtn(
+                    icon: const Icon(Icons.delete_outline,
+                        size: 16, color: Colors.black),
+                    label: t.delete,
+                    onTap: ctrl.isLoading.value
+                        ? null
+                        : () => _confirmDelete(context, item, t),
+                  )),
+                ],
+                if (!isUnsynced)
+                  _CardBtn(
+                    icon: const Icon(Icons.article_outlined,
+                        size: 16, color: Colors.black),
+                    label: t.view,
+                    onTap: () => _openVehicleInspection(item),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openVehicleInspection(InspectionHiveModel item) async {
+    final rawId = int.tryParse(item.vehicleId) ?? 0;
+
+    // ✅ FIX: Agar tempId (negative) hai — SP se realId resolve karo pehle
+    // Yeh purane synced vehicles ke liye bhi kaam karta hai
+    if (rawId < 0) {
+      final prefs = await SharedPreferences.getInstance();
+
+      // Step 1: SP mapping (naye syncs — fix ke baad)
+      final realId = prefs.getInt('vehicle_real_id_${item.vehicleId}');
+      if (realId != null && realId > 0) {
+        print('🔑 ViewInspection: TempId ${item.vehicleId} → realId $realId (SP)');
+        Get.to(() => const VehicleInspeView(), arguments: realId);
+        return;
+      }
+
+      // Step 2: Purane syncs (fix se pehle) — InspectionCache scan karo
+      // vehicleNumber se match karo
+      final targetVehicleNo = item.vehicleNumber.trim().toLowerCase();
+      final allPositiveIds = OfflineHiveService.getAllCachedPositiveVehicleIds();
+      for (final posId in allPositiveIds) {
+        final cached = OfflineHiveService.getInspectionCache(posId.toString());
+        if (cached == null) continue;
+        try {
+          final decoded = jsonDecode(cached) as Map<String, dynamic>;
+          final model   = decoded['model'] as Map<String, dynamic>?;
+          final vNum    = model?['vehicleNumber']?.toString().trim().toLowerCase() ?? '';
+          if (vNum == targetVehicleNo && vNum.isNotEmpty) {
+            print('🔑 ViewInspection: TempId ${item.vehicleId} → realId $posId (cache scan)');
+            await prefs.setInt('vehicle_real_id_${item.vehicleId}', posId);
+            Get.to(() => const VehicleInspeView(), arguments: posId);
+            return;
+          }
+        } catch (_) {}
+      }
+      print('⚠️ ViewInspection: Could not resolve TempId ${item.vehicleId} — navigating as-is');
+    }
+
+    Get.to(
+          () => const VehicleInspeView(),
+      arguments:
+      rawId != 0 ? rawId : item.vehicleId,
+    );
+  }
+
+  void _refreshHome() {
+    try {
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().refreshCounts();
+      }
+    } catch (_) {}
+  }
+
+  static String _fmtDateTime(String? raw) {
+    if (raw == null || raw.isEmpty) return '--';
+    try {
+      final dt = DateTime.tryParse(raw);
+      if (dt != null) {
+        final l = dt.toLocal();
+        final dd = l.day.toString().padLeft(2, '0');
+        final mm = l.month.toString().padLeft(2, '0');
+        final h =
+        l.hour > 12 ? l.hour - 12 : (l.hour == 0 ? 12 : l.hour);
+        final mi = l.minute.toString().padLeft(2, '0');
+        final ap = l.hour >= 12 ? 'PM' : 'AM';
+        return "$dd-$mm-${l.year}, "
+            "${h.toString().padLeft(2, '0')}:$mi $ap";
+      }
+    } catch (_) {}
+    return raw;
+  }
+
+  void _confirmDelete(
+      BuildContext context,
+      InspectionHiveModel item,
+      AppLocalizations t) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(t.confirmDeleteTitle),
+        content: Text(
+            '${t.confirmDeleteMessage} ${item.vehicleNumber}?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(t.cancel)),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ctrl.deleteInspection(item);
+              _refreshHome();
+            },
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red),
+            child: Text(t.delete,
+                style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -588,74 +702,75 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  final String status;
-  const _StatusChip({required this.status});
+class _CardBtn extends StatelessWidget {
+  final Widget icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  const _CardBtn(
+      {required this.icon, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    String label;
-    Color color;
-    switch (status) {
-      case 'P':
-        label = 'Pending';
-        color = Colors.blue;
-        break;
-      case 'R':
-        label = 'Rejected';
-        color = Colors.red;
-        break;
-      case 'A':
-      default:
-        label = 'Approved';
-        color = Colors.green;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.5)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
+    final enabled = onTap != null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
           color: Colors.white,
+          border: Border.all(
+              color: enabled
+                  ? Colors.black
+                  : Colors.grey.shade400,
+              width: 1.2),
+          borderRadius: BorderRadius.circular(20),
         ),
+        child:
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          icon,
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color:
+              enabled ? Colors.black : Colors.grey,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ]),
       ),
     );
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  final IconData icon;
-  final String message;
-  final Color color;
+class _NoDataState extends StatelessWidget {
+  final AppLocalizations t;
 
-  const _EmptyState(
-      {required this.icon, required this.message, required this.color});
+  const _NoDataState({required this.t});
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 80, color: color.withOpacity(0.4)),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey.shade600,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/images/NoDataimage.png',
+              width: MediaQuery.of(context).size.width * 0.5,
+              height: 160,
+              errorBuilder: (_, __, ___) => Icon(
+                  Icons.inbox_outlined,
+                  size: 80,
+                  color: Colors.grey.shade400),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 16),
+            Text(t.noDataAvailable,
+                style: const TextStyle(
+                    fontSize: 24, color: Color(0xFF0D54B5))),
+          ]),
     );
   }
 }

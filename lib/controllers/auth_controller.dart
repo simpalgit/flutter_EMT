@@ -38,12 +38,8 @@ class AuthController extends GetxController {
 
       if (loggedUser == null) {
         LoadingHelper.hideLoading();
-        Get.snackbar(
-          'Login Failed',
-          'Invalid username or password',
-          backgroundColor: Colors.redAccent,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Login Failed', 'Invalid username or password',
+            backgroundColor: Colors.redAccent, colorText: Colors.white);
         return null;
       }
 
@@ -51,28 +47,36 @@ class AuthController extends GetxController {
       await SecureStorage.savePassword(password);
       await SecureStorage.saveToken(loggedUser.token ?? 'session_active');
 
-      // Profile fetch
-      await getUserProfile();
+      // ✅ Is user ki last saved location restore karo
+      await _restoreLastLocationForUser(username);
 
+      await getUserProfile();
       await _syncUserPreferences();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
-
       await Future.delayed(const Duration(milliseconds: 300));
       LoadingHelper.hideLoading();
 
       return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar(
-        'Error',
-        'Connection problem.',
-        backgroundColor: Colors.orange,
-      );
+      Get.snackbar('Error', 'Connection problem.',
+          backgroundColor: Colors.orange);
       return null;
     }
   }
 
+  Future<void> _restoreLastLocationForUser(String username) async {
+    final lastLocId   = await SecureStorage.getLocationIdForUser(username);
+    final lastLocName = await SecureStorage.getLocationNameForUser(username);
+
+    if (lastLocId != null && lastLocId.isNotEmpty) {
+      // Is user ki last location current active location bana do
+      await SecureStorage.saveLocation(id: lastLocId, name: lastLocName ?? '');
+      print('✅ Restored last location for $username: $lastLocName ($lastLocId)');
+    }
+    // Agar koi saved location nahi → DownloadController apna default setup karega
+  }
   // ─── Sync preferences from API after login ───────────────
   /// API se saved preferences fetch karo aur Hive mein store karo.
   /// Fail ho toh silent — Hive mein jo pehle se pada hai woh use hoga.
@@ -124,8 +128,8 @@ class AuthController extends GetxController {
       await SecureStorage.clearPassword();
       await SecureStorage.saveUserProfileRole('');
       await SecureStorage.saveUserProfileName('');
-      // Logout pe Hive preferences bhi clear karo
       await SecureStorage.clearPreferences();
+      // await SecureStorage.clearLocation();
       user.value = null;
 
       Get.snackbar(

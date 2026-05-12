@@ -5,16 +5,14 @@ import 'package:emtrack/models/grand_parent_account_model/grandparent_account_li
 class GrandparentAccountListController extends GetxController {
   final GrandparentAccountListService service = GrandparentAccountListService();
 
-  /// UI DATA
   RxList<GrandparentAccountList> accounts = <GrandparentAccountList>[].obs;
 
-  RxBool loading = false.obs;
+  List<GrandparentAccountList> get filteredAccounts => accounts;
 
-  /// SEARCH & PAGINATION
+  RxBool loading = false.obs;
   RxString searchText = ''.obs;
   RxInt currentPage = 1.obs;
   final int pageSize = 10;
-
   RxInt totalRecords = 0.obs;
 
   int get totalPages => (totalRecords.value / pageSize).ceil();
@@ -25,41 +23,29 @@ class GrandparentAccountListController extends GetxController {
     fetchData();
   }
 
-  /// 🔹 FETCH DATA
   Future<void> fetchData() async {
     loading.value = true;
     try {
-      print(
-        "🔥 fetchData | page=${currentPage.value} | search='${searchText.value}'",
-      );
-
       final response = await service.fetchAccounts(
         page: currentPage.value,
         pageSize: pageSize,
-        search: searchText.value,
+        search: searchText.value.trim(),
       );
-
       accounts.value = response.items;
       totalRecords.value = response.totalCount;
-
-      print("✅ Loaded ${accounts.length} / ${totalRecords.value}");
     } catch (e) {
-      print("❌ Controller Error: $e");
       accounts.clear();
-      totalRecords.value = 0;
     } finally {
       loading.value = false;
     }
   }
 
-  /// 🔍 SEARCH
   void onSearch(String value) {
     searchText.value = value;
-    currentPage.value = 1; // 🔥 reset page on search
-    fetchData();
+    currentPage.value = 1;
+    fetchData(); // Backend se search mangwayega
   }
 
-  /// ➡️ NEXT PAGE
   void nextPage() {
     if (currentPage.value < totalPages) {
       currentPage.value++;
@@ -67,17 +53,10 @@ class GrandparentAccountListController extends GetxController {
     }
   }
 
-  /// ⬅️ PREVIOUS PAGE
   void prevPage() {
     if (currentPage.value > 1) {
       currentPage.value--;
       fetchData();
     }
-  }
-
-  /// 🔄 PULL TO REFRESH (future ready)
-  Future<void> refreshList() async {
-    currentPage.value = 1;
-    await fetchData();
   }
 }

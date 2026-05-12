@@ -16,7 +16,6 @@ class UserManagementListController extends GetxController {
     fetchUsers();
   }
 
-  /// ✅ Yeh method public hai — koi bhi bahar se call kar sakta hai
   Future<void> fetchUsers() async {
     try {
       loading.value = true;
@@ -26,13 +25,19 @@ class UserManagementListController extends GetxController {
       filteredUsers.assignAll(data);
     } catch (e) {
       print('❌ fetchUsers error: $e');
-      Get.snackbar("Error", "Failed to load users: $e");
+      Get.snackbar(
+        "Error",
+        "Failed to load users. Please check your network.",
+        backgroundColor: Colors.red,  // 🔴 Red background
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white), // 📶 Network icon
+        duration: const Duration(seconds: 4),
+      );
     } finally {
       loading.value = false;
     }
   }
 
-  /// ✅ Search — firstName ya lastName se
   void search(String value) {
     if (value.trim().isEmpty) {
       filteredUsers.assignAll(users);
@@ -51,12 +56,18 @@ class UserManagementListController extends GetxController {
     );
   }
 
-  /// ✅ Delete user
   Future<void> deleteUser(UserlListModel user) async {
     try {
       final username = user.userId;
       if (username == null || username.isEmpty) {
-        Get.snackbar("Error", "Invalid user ID");
+        Get.snackbar(
+          "Error",
+          "Invalid user ID. Please check your network.",
+          backgroundColor: Colors.red,  // 🔴 Red background
+          colorText: Colors.white,
+          icon: const Icon(Icons.wifi_off, color: Colors.white), // 📶 Network icon
+          duration: const Duration(seconds: 4),
+        );
         return;
       }
 
@@ -68,12 +79,19 @@ class UserManagementListController extends GetxController {
       Get.snackbar(
         "Deleted",
         "User deleted successfully",
-        backgroundColor: Colors.red,
+        backgroundColor: Colors.green, // ✅ Green for success
         colorText: Colors.white,
       );
     } catch (e) {
       debugPrint("Delete error: $e");
-      Get.snackbar("Error", "Failed to delete user");
+      Get.snackbar(
+        "Error",
+        "Failed to delete user. Please check your network.",
+        backgroundColor: Colors.red,  // 🔴 Red background
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white), // 📶 Network icon
+        duration: const Duration(seconds: 4),
+      );
     }
   }
 }

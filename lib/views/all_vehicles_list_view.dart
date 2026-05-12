@@ -1,37 +1,52 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
+import 'package:emtrack/controllers/auth_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
+import 'package:emtrack/services/role_service.dart';
 import 'package:emtrack/views/create_vehicle_view.dart';
-import 'package:emtrack/views/Edit_vehicle.dart';
 import 'package:emtrack/views/vehicle_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
 import '../utils/local_helper.dart';
+import '../l10n/app_localizations.dart';
+import 'Edit_vehicle.dart'; // ✅ Added localization import
 
 class AllVehicleListView extends StatelessWidget {
   AllVehicleListView({super.key});
 
   final controller = Get.put(AllVehicleController());
+  final AuthController _auth = Get.find<AuthController>();
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (controller.vehicleList.isNotEmpty) {
+        controller.loadVehicles();
+      }
+    });
+    final t = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: const Text('All Vehicles'), centerTitle: true),
+      appBar: AppBar(
+        title: Text(t.allVehicles),
+        centerTitle: true,
+      ), // ✅ Localized
       body: Column(
         children: [
           // 🔍 SEARCH BARR
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
+              controller:
+                  controller.searchController, // Controller assign karein
               onChanged: (value) => controller.onSearch(value),
               decoration: InputDecoration(
-                hintText: 'Search Vehicles...',
+                hintText: t.searchVehicles, // ✅ Localized
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.filter_alt, color: Colors.red),
-                  onPressed: () => _openFilterBottomSheet(),
+                  onPressed: () => _openFilterBottomSheet(t), // ✅ Passed t
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -47,13 +62,13 @@ class AllVehicleListView extends StatelessWidget {
             child: Obx(() {
               if (controller.filteredList.isEmpty &&
                   controller.isFilterApplied.value) {
-                return const Center(
+                return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.search_off, size: 50, color: Colors.red),
-                      SizedBox(height: 8),
-                      Text('No data available'),
+                      const Icon(Icons.search_off, size: 50, color: Colors.red),
+                      const SizedBox(height: 8),
+                      Text(t.noDataAvailable), // ✅ Localized
                     ],
                   ),
                 );
@@ -65,7 +80,8 @@ class AllVehicleListView extends StatelessWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   itemBuilder: (context, index) {
                     final vehicle = controller.filteredList[index];
-                    return _vehicleCard(vehicle);
+                    // ✅ Fixed: Context pass kiya hai
+                    return _vehicleCard(vehicle, t, context);
                   },
                 ),
               );
@@ -74,23 +90,17 @@ class AllVehicleListView extends StatelessWidget {
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: Material(
-        color: Colors.transparent,
-        type: MaterialType.transparency,
-        child: InkWell(
+      floatingActionButton: Obx(() {
+        final role = _auth.userRole.value;
+        if (!RoleService.canCreateVehicle(role)) return const SizedBox.shrink();
+        return GestureDetector(
           onTap: () => Get.to(() => CreateVehicleView()),
-          borderRadius: BorderRadius.circular(24),
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.all(5),
-              child:SvgPicture.asset(
-                'assets/svgImage/CreateVehicle.svg',
-                height: 47,
-              )
+          child: Container(
+            margin: const EdgeInsets.only(right: 4, bottom: 4),
+            child:      Image.asset('assets/images/CreateVehicle.png', width: 150,),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -115,9 +125,14 @@ class AllVehicleListView extends StatelessWidget {
   }
 
   // 🚘 VEHICLE CARD
-  Widget _vehicleCard(vehicle) {
+  Widget _vehicleCard(
+    dynamic vehicle,
+    AppLocalizations t,
+    BuildContext context,
+  ) {
+    // ✅ Added BuildContext context
     return GestureDetector(
-      onTap: () => _openActionBottomSheet(vehicle),
+      onTap: () => _openActionBottomSheet(vehicle, t), // ✅ Passed t
       child: Card(
         color: Colors.red.shade50.withValues(alpha: 0.8),
         elevation: 4,
@@ -136,22 +151,50 @@ class AllVehicleListView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '#${vehicle.vehicleNumber ?? ''}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.red,
-                        fontSize: 20,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '#${vehicle.vehicleNumber ?? ''}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red,
+                            fontSize: 20,
+                          ),
+                        ),
+                        if (vehicle.isPendingSync) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade700,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              t.pendingSync, // ✅ Localized
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 4),
 
                     // Make:
                     RichText(
                       text: TextSpan(
-                        style: const TextStyle(color: Colors.black, fontSize: 14),
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 14,
+                        ),
                         children: [
-                          const TextSpan(text: "Make: "),
+                          TextSpan(text: "${t.make}: "), // ✅ Localized
                           TextSpan(
                             text: vehicle.manufacturerName ?? '',
                             style: const TextStyle(fontWeight: FontWeight.bold),
@@ -163,9 +206,12 @@ class AllVehicleListView extends StatelessWidget {
                     // Model:
                     RichText(
                       text: TextSpan(
-                        style: const TextStyle(color: Colors.black, fontSize: 14),
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 14,
+                        ),
                         children: [
-                          const TextSpan(text: "Model: "),
+                          TextSpan(text: "${t.model}: "), // ✅ Localized
                           TextSpan(
                             text: vehicle.modelName ?? '',
                             style: TextStyle(
@@ -182,10 +228,10 @@ class AllVehicleListView extends StatelessWidget {
                       text: TextSpan(
                         style: const TextStyle(color: Colors.black, fontSize: 14),
                         children: [
-                          const TextSpan(text: "Axel: "),
+
+                          TextSpan(text: "${t.axleLabel}: "), // ✅ Localized
                           TextSpan(
-                            text: '${formatAxleConfig(vehicle.axleConfig)} Axel ${_getTireCount(vehicle)} ${LocaleHelper.tyreName}',
-                            style: TextStyle(
+                            text: '${formatAxleConfig(vehicle.axleConfig)} ${t.axleLabel} ${_getTireCount(vehicle)} ${LocaleHelper.tyreName(context)}',                            style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.bold,
                             ),
@@ -237,7 +283,6 @@ class AllVehicleListView extends StatelessWidget {
   String formatAxleConfig(String? value) {
     if (value == null || value.isEmpty) return '';
 
-
     if (RegExp(r'^\d+$').hasMatch(value.trim())) {
       return value.trim().length.toString();
       // "22"   → "2"
@@ -250,6 +295,7 @@ class AllVehicleListView extends StatelessWidget {
     result = result.replaceAll('Axles', 'Axle');
     return result.trim();
   }
+
   int calculateTireCount(String? axleConfig) {
     if (axleConfig == null || axleConfig.isEmpty) return 0;
 
@@ -272,44 +318,66 @@ class AllVehicleListView extends StatelessWidget {
   }
 
   // CARD ACTION BOTTOM SHEET
-  void _openActionBottomSheet(dynamic vehicle) {
+  void _openActionBottomSheet(dynamic vehicle, AppLocalizations t) {
+    final String role = _auth.userRole.value;
+
     Get.bottomSheet(
       Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            title: Center(
-              child: InkWell(
-                onTap: () {
-                  Get.to(
-                        () => VehicleInspeView(),
-                    arguments: vehicle.vehicleId,
-                  );
-                },
-                child: const Text('Inspect', style: TextStyle(color: Colors.red)),
+          // Inspect: sab roles kar sakte hain (matrix ke anusar)
+          if (RoleService.canInspectVehicle(role)) ...[
+            ListTile(
+              title: Center(
+                child: InkWell(
+                  onTap: () {
+                    Get.back();
+                    Get.to(
+                      () => VehicleInspeView(),
+                      arguments: vehicle.vehicleId,
+                    );
+                  },
+                  child: Text(
+                    t.inspect,
+                    style: const TextStyle(color: Colors.red),
+                  ), // ✅ Localized
+                ),
               ),
             ),
-          ),
-          const Divider(),
-          ListTile(
-            title: Center(
-              child: InkWell(
-                onTap: () {
-                  Get.to(() => VehicleView(), arguments: vehicle.vehicleId);
-                },
-                child: const Text('View', style: TextStyle(color: Colors.red)),
+            const Divider(),
+          ],
+          // View: sab roles dekh sakte hain
+          if (RoleService.canViewVehicle(role)) ...[
+            ListTile(
+              title: Center(
+                child: InkWell(
+                  onTap: () {
+                    Get.back();
+                    Get.to(() => VehicleView(), arguments: vehicle.vehicleId);
+                  },
+                  child: Text(
+                    t.view,
+                    style: const TextStyle(color: Colors.red),
+                  ), // ✅ Localized
+                ),
               ),
             ),
-          ),
-          const Divider(),
-          ListTile(
-            onTap: () {
-              Get.to(() => UpdateVehicleView(), arguments: vehicle.vehicleId);
-            },
-            title: const Center(
-              child: Text('Edit', style: TextStyle(color: Colors.red)),
+            const Divider(),
+          ],
+          // Edit: EMTVO ke liye hidden
+          if (RoleService.canEditVehicle(role))
+            ListTile(
+              onTap: () {
+                Get.back();
+                Get.to(() => UpdateVehicleView(), arguments: vehicle.vehicleId);
+              },
+              title: Center(
+                child: Text(
+                  t.editBtn,
+                  style: const TextStyle(color: Colors.red),
+                ), // ✅ Localized
+              ),
             ),
-          ),
         ],
       ),
       backgroundColor: Colors.white,
@@ -319,7 +387,7 @@ class AllVehicleListView extends StatelessWidget {
     );
   }
 
-  void _openFilterBottomSheet() {
+  void _openFilterBottomSheet(AppLocalizations t) {
     Get.bottomSheet(
       Padding(
         padding: const EdgeInsets.all(16),
@@ -327,42 +395,72 @@ class AllVehicleListView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Filters',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              t.filters, // ✅ Localized
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
 
             /// 🔽 TYPE DROPDOWN (Dynamic)
-            _buildFilterLabel("Type:"),
-            Obx(() => DropdownButtonFormField<String>(
-              initialValue: controller.selectedType.value.isEmpty ? null : controller.selectedType.value,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
-              items: controller.typeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (value) => controller.selectedType.value = value ?? '',
-            )),
+            _buildFilterLabel("${t.vehicleType}:"), // ✅ Localized
+            Obx(
+              () => DropdownButtonFormField<String>(
+                value: controller.selectedType.value.isEmpty
+                    ? null
+                    : controller.selectedType.value,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 10),
+                ),
+                items: controller.typeList
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                    .toList(),
+                onChanged: (value) =>
+                    controller.selectedType.value = value ?? '',
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             /// 🔽 MAKE DROPDOWN (Dynamic)
-            _buildFilterLabel("Make:"),
-            Obx(() => DropdownButtonFormField<String>(
-              initialValue: controller.selectedMake.value.isEmpty ? null : controller.selectedMake.value,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
-              items: controller.makeList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (value) => controller.selectedMake.value = value ?? '',
-            )),
+            _buildFilterLabel("${t.make}:"), // ✅ Localized
+            Obx(
+              () => DropdownButtonFormField<String>(
+                value: controller.selectedMake.value.isEmpty
+                    ? null
+                    : controller.selectedMake.value,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 10),
+                ),
+                items: controller.makeList
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                    .toList(),
+                onChanged: (value) =>
+                    controller.selectedMake.value = value ?? '',
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             /// 🔽 MODEL DROPDOWN (Dynamic)
-            _buildFilterLabel("Model:"),
-            Obx(() => DropdownButtonFormField<String>(
-              initialValue: controller.selectedModel.value.isEmpty ? null : controller.selectedModel.value,
-              decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
-              items: controller.modelList.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-              onChanged: (value) => controller.selectedModel.value = value ?? '',
-            )),
+            _buildFilterLabel("${t.model}:"), // ✅ Localized
+            Obx(
+              () => DropdownButtonFormField<String>(
+                value: controller.selectedModel.value.isEmpty
+                    ? null
+                    : controller.selectedModel.value,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 10),
+                ),
+                items: controller.modelList
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                    .toList(),
+                onChanged: (value) =>
+                    controller.selectedModel.value = value ?? '',
+              ),
+            ),
 
             const SizedBox(height: 24),
 
@@ -371,13 +469,21 @@ class AllVehicleListView extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
                 minimumSize: const Size(double.infinity, 45),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () {
                 controller.applyFilter();
                 Get.back();
               },
-              child: const Text('Apply Filters', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Text(
+                t.applyFilters,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ), // ✅ Localized
             ),
 
             const SizedBox(height: 8),
@@ -389,7 +495,13 @@ class AllVehicleListView extends StatelessWidget {
                   controller.clearFilter();
                   Get.back();
                 },
-                child: const Text('Clear All Filters', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                child: Text(
+                  t.clearAllFilters,
+                  style: const TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ), // ✅ Localized
               ),
             ),
           ],
@@ -397,7 +509,9 @@ class AllVehicleListView extends StatelessWidget {
       ),
       backgroundColor: Colors.white,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
     );
   }
 
@@ -406,4 +520,5 @@ class AllVehicleListView extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
     );
-  }}
+  }
+}

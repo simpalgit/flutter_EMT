@@ -1,13 +1,21 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart';
 
 class Step4View extends StatelessWidget {
   Step4View({super.key});
 
   final CreateTyreController c = Get.find<CreateTyreController>();
   final FocusNode _focusNode = FocusNode();
+
+  // ✅ Currency label - INR, USD etc.
+  String get _currencyLabel {
+    final curr = SecureStorage.getCurrency();
+    return curr.isNotEmpty ? curr : '0';
+  }
 
   // ✅ Common red focused border decoration
   InputDecoration _inputDecoration({
@@ -41,16 +49,17 @@ class Step4View extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return Column(
       children: [
         Row(
           children: [
-            Text("Tire Costs", style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(t.tireCosts, style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
-        SizedBox(height: 11),
+        const SizedBox(height: 11),
 
-        Row(children: [Text("Purchase Cost (a)")]),
+        Row(children: [Text(t.purchaseCostA)]),
         _tf(
           controller: c.purchaseCost,
           focusNode: _focusNode,
@@ -58,75 +67,83 @@ class Step4View extends StatelessWidget {
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Casing Value (B)")]),
+        Row(children: [Text(t.casingValueB)]),
         _tf(controller: c.casingValue, onChanged: (_) => c.calculateNetCost()),
 
-        Row(children: [Text("Fill Type")]),
+        Row(children: [Text(t.selectFillType)]),
         _dropdownTF(
-          hintText: "Fill Type",
+          hintText: t.selectFillType,
           controller: c.fillTypeId,
           onTap: () => _fillTypeDialog(
             context: context,
-            title: "Select Fill Type",
+            title: "Select ${t.selectFillType}",
             list: c.fillTypeList,
             controller: c.fillTypeId,
           ),
         ),
 
-        Row(children: [Text("Fill Cost (C)")]),
+        Row(children: [Text(t.fillCostC)]),
         _tf(
           hintText: "0",
           controller: c.fillCost,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Repair Cost")]),
+        Row(children: [Text(t.repairCost)]),
         _tf(
-          hintText: "Repair Cost",
+          hintText: t.repairCost,
           controller: c.repairCost,
           enabled: false,
-          validator: _required,
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return t.requiredField;
+            if (num.tryParse(v) == null) return t.onlyNumeric;
+            return null;
+          },
         ),
 
-        Row(children: [Text("Repairs Cost (D)")]),
+        Row(children: [Text(t.repairsCostD)]),
         _tf(
-          hintText: "Repairs Cost (D)",
+          hintText: t.repairsCostD,
           controller: c.repairCost,
           enabled: false,
-          validator: _required,
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return t.requiredField;
+            if (num.tryParse(v) == null) return t.onlyNumeric;
+            return null;
+          },
         ),
 
-        Row(children: [Text("Number of Retreads")]),
+        Row(children: [Text(t.numberOfRetreads)]),
         _tf(
-          hintText: "Number of Retreads",
+          hintText: t.numberOfRetreads,
           value: c.numberOfRetreadsVal.value,
           enabled: false,
         ),
 
-        Row(children: [Text("Retread Cost (E)")]),
+        Row(children: [Text(t.retreadCostE)]),
         _tf(
-          hintText: "Retread Cost (E)",
+          hintText: t.retreadCostE,
           controller: c.retreadCost,
           enabled: false,
         ),
 
-        Row(children: [Text("Warranty Adjustment (F)")]),
+        Row(children: [Text(t.warrantyAdjustmentF)]),
         _tf(
-          hintText: "Warranty Adjustment (F)",
+          hintText: t.warrantyAdjustmentF,
           controller: c.warrantyAdjustment,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Cost Adjustment (G)")]),
+        Row(children: [Text(t.costAdjustmentG)]),
         _tf(
-          hintText: "Cost Adjustment (G)",
+          hintText: t.costAdjustmentG,
           controller: c.costAdjustment,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Sold Amount (H)")]),
+        Row(children: [Text(t.soldAmountH)]),
         _tf(
-          hintText: "Sold Amount (H)",
+          hintText: t.soldAmountH,
           controller: c.soldAmount,
           onChanged: (_) => c.calculateNetCost(),
         ),
@@ -134,32 +151,33 @@ class Step4View extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text("Net Cost"),
+            Text(t.netCost, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(
-              "Net Cost = a - b + c + d + e + f - g - h",
-              style: TextStyle(
+              t.netCostFormula,
+              style: const TextStyle(
                 color: Colors.grey,
                 fontStyle: FontStyle.italic,
-                fontSize: 15,
+                fontSize: 13,
               ),
             ),
           ],
         ),
-        _tf(hintText: "Net Cost", controller: c.netCost, enabled: false),
+
+        _tf(hintText: t.netCost, controller: c.netCost, enabled: false),
 
         const SizedBox(height: 24),
 
-        _primaryBtn("Submit", () async {
+        _primaryBtn(t.submit, () async {
           if (c.formKey.currentState!.validate()) await c.submitTyre();
         }),
         const SizedBox(height: 12),
-        _outlineBtn("Save & Clone", () async {
+        _outlineBtn(t.saveAndClone, () async {
           if (c.formKey.currentState!.validate()) await c.saveAndClone();
         }),
         const SizedBox(height: 12),
-        _outlineBtn("Previous", c.previousStep),
+        _outlineBtn(t.previousBtn, c.previousStep),
         const SizedBox(height: 12),
-        _outlineBtn("Cancel", c.cancelDialog),
+        _outlineBtn(t.cancelBtn, c.cancelDialog),
       ],
     );
   }
@@ -197,9 +215,9 @@ class Step4View extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 25, left: 10),
-                  child: const Text(
-                    "0", // Aapne INR ki jagah 0 manga tha
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  child: Text(
+                    _currencyLabel,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
                 ValueListenableBuilder<TextEditingValue>(
@@ -220,9 +238,9 @@ class Step4View extends StatelessWidget {
             ),
           )
               : Padding(
-            padding: const EdgeInsets.only(top: 13), // Alignment thoda adjust kiya
+            padding: const EdgeInsets.only(top: 13),
             child: Text(
-              "0",
+              _currencyLabel,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: enabled && !clearIcon ? Colors.black : Colors.grey,
@@ -308,7 +326,7 @@ class Step4View extends StatelessWidget {
                               ),
                               child: Row(
                                 mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     item,
@@ -372,7 +390,7 @@ class Step4View extends StatelessWidget {
                             final idx = list.indexOf(tempSelected!);
                             if (idx != -1 && idx < c.fillTypeIdList.length) {
                               c.selectedFillTypeId.value =
-                                  c.fillTypeIdList[idx];
+                              c.fillTypeIdList[idx];
                             }
                           }
                           Navigator.pop(context);

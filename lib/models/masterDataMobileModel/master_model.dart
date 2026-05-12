@@ -19,6 +19,9 @@ import 'package:emtrack/models/masterDataMobileModel/vehicle_model_item_model.da
 import 'package:emtrack/models/masterDataMobileModel/vehicle_type_model.dart';
 import 'package:emtrack/models/masterDataMobileModel/wear_condition_model.dart';
 
+import '../offline_hive_models.dart';
+
+
 class MasterModel {
   final List<Manufacturer> vehicleManufacturers;
   final List<VehicleType> vehicleTypes;
@@ -66,9 +69,9 @@ class MasterModel {
 
   factory MasterModel.fromJson(Map<String, dynamic> json) {
     List<T> parseList<T>(
-      String key,
-      T Function(Map<String, dynamic>) fromJson,
-    ) {
+        String key,
+        T Function(Map<String, dynamic>) fromJson,
+        ) {
       return (json[key] as List? ?? []).map((e) => fromJson(e)).toList();
     }
 
@@ -102,6 +105,38 @@ class MasterModel {
       tireSpeedRatings: parseList('tireSpeedRatings', TireSpeedRating.fromJson),
       tireStatus: parseList('tireStatus', TireStatus.fromJson),
       tireFillTypes: parseList('tireFillTypes', TireFillType.fromJson),
+    );
+  }
+
+  // ── Hive MasterDataHiveModel se construct karo (offline fallback) ──
+  factory MasterModel.fromHive(MasterDataHiveModel hive) {
+    List<T> parse<T>(List<Map<dynamic, dynamic>> raw, T Function(Map<String, dynamic>) fn) {
+      return raw.map((e) {
+        try { return fn(Map<String, dynamic>.from(e)); } catch (_) { return null; }
+      }).whereType<T>().toList();
+    }
+
+    return MasterModel(
+      vehicleManufacturers: parse(hive.vehicleManufacturers, Manufacturer.fromJson),
+      vehicleTypes:         parse(hive.vehicleTypes,         VehicleType.fromJson),
+      vehicleModels:        parse(hive.vehicleModels,        VehicleModelItem.fromJson),
+      vehicleIcons:         parse(hive.vehicleIcons,         VehicleIcon.fromJson),
+      tireSizes:            parse(hive.tireSizes,            TireSize.fromJson),
+      axleConfigs:          parse(hive.axleConfigs,          AxleConfig.fromJson),
+      wearConditions:       parse(hive.wearConditions,       WearCondition.fromJson),
+      casingCondition:      parse(hive.casingConditions,     CasingCondition.fromJson),
+      tireDispositions:     parse(hive.tireDispositions,     TireDisposition.fromJson),
+      tireRemovalReasons:   parse(hive.tireRemovalReasons,   TireRemovalReason.fromJson),
+      tireManufacturers:    parse(hive.tireManufacturers,    TireManufacturer.fromJson),
+      starRating:           parse(hive.starRatings,          StarRating.fromJson),
+      plyRating:            parse(hive.plyRatings,           PlyRating.fromJson),
+      tireTypes:            parse(hive.tireTypes,            TireType.fromJson),
+      tireCompounds:        parse(hive.tireCompounds,        TireCompound.fromJson),
+      tireLoadRatings:      parse(hive.tireLoadRatings,      TireLoadRating.fromJson),
+      tireIndCodes:         parse(hive.tireIndCodes,         TireIndCode.fromJson),
+      tireSpeedRatings:     parse(hive.tireSpeedRatings,     TireSpeedRating.fromJson),
+      tireStatus:           parse(hive.tireStatus,           TireStatus.fromJson),
+      tireFillTypes:        parse(hive.tireFillTypes,        TireFillType.fromJson),
     );
   }
 }

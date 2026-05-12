@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/all_tyre_controller.dart';
+import '../l10n/app_localizations.dart';
 import '../utils/local_helper.dart';
 import 'create_tyre_controller.dart';
 
@@ -62,6 +63,7 @@ class _Step1ViewState extends State<Step1View> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return Obx(() {
       return Stack(
         children: [
@@ -70,8 +72,8 @@ class _Step1ViewState extends State<Step1View> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 15),
-                const Text(
-                  "Identification Details",
+                Text(
+                  t.identificationDetails,
                   style: TextStyle(
                     fontSize: 20,
                     color: Colors.black,
@@ -80,10 +82,16 @@ class _Step1ViewState extends State<Step1View> {
                 ),
                 const SizedBox(height: 10),
 
+
+
                 // ── Tire Serial Number ──
                 Row(
                   children: [
-                    const Text("Tire Serial Number "),
+                    Text(
+                        t != null
+                            ? t.tyreSerialNumbers(LocaleHelper.tyreName(context))
+                            : "${LocaleHelper.tyreName(context)} Serial Number"
+                    ),
                     const Text("*", style: TextStyle(color: Colors.red)),
                   ],
                 ),
@@ -92,18 +100,20 @@ class _Step1ViewState extends State<Step1View> {
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
+
+
                       autovalidateMode: c.autoValidateFields.value
                           ? AutovalidateMode.always
+
                           : AutovalidateMode.onUserInteraction,
                       decoration: _inputDecoration(
-                        hintText: "Enter Tire Serial Number",
-                        errorText: c.tireSerialNoError.value.isNotEmpty
+                        hintText: t.enterItemSerialNumber(LocaleHelper.tyreName(context)),                        errorText: c.tireSerialNoError.value.isNotEmpty
                             ? c.tireSerialNoError.value
                             : null,
                       ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
-                          return "Tire serial number is required.";
+                          return t.tyreSerialRequired;
                         }
                         return null;
                       },
@@ -123,7 +133,7 @@ class _Step1ViewState extends State<Step1View> {
                           );
                           if (isDuplicate) {
                             c.tireSerialNoError.value =
-                            "This serial number already exists";
+                                t.serialAlreadyExists;
                           }
                         }
                       },
@@ -131,76 +141,77 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
 
-                const Row(children: [Text("Enter Brand Number ")]),
-                _tf(label: "Enter Brand No.", controller: c.brandNo),
+                Row(children: [Text(t.enterBrandNumber)]),
+                _tf(label: t.enterBrandNumber, controller: c.brandNo),
 
                 Row(
                   children: [
-                    const Text("Register Date "),
+                    Text(t.registerDate),
                     const Text("*", style: TextStyle(color: Colors.red)),
                   ],
                 ),
                 _tf(
-                  label: "Registered Date",
+                  label: t.registerDate,
                   controller: c.registeredDate,
                   onTap: () => pickDate(context),
                   validator: (v) {
-                    if (v == null || v.isEmpty)
-                      return "Registered date is required.";
+                    if (v == null || v.isEmpty) {
+                      return t.registerDateRequired;
+                    }
                     return null;
                   },
                 ),
 
-                const Row(children: [Text("Evaluation Number ")]),
+                Row(children: [Text(t.evaluationNumber)]),
                 _tf(
-                  label: "Enter Evaluation Number",
+                  label: t.enterEvaluationNumber,
                   controller: c.evaluationNo,
                 ),
 
-                const Row(children: [Text("Lot Number ")]),
-                _tf(label: "Enter Lot Number", controller: c.lotNo),
+                Row(children: [Text(t.lotNumber)]),
+                _tf(label: t.enterLotNumber, controller: c.lotNo),
 
-                const Row(children: [Text("Purchase Order Number")]),
-                _tf(label: "Enter Purchase Order Number", controller: c.poNo),
+                Row(children: [Text(t.purchaseOrderNumber)]),
+                _tf(label: t.enterPurchaseOrderNumber, controller: c.poNo),
 
                 Row(
                   children: [
-                    const Text("Disposition "),
+                    Text(t.disposition),
                     const Text("*", style: TextStyle(color: Colors.red)),
                   ],
                 ),
                 _tf(
-                  label: "Enter Disposition",
+                  label: t.enterDisposition,
                   value: c.dispositionText.value,
                   enabled: false,
                 ),
 
-                const Row(children: [Text("Status ")]),
+                Row(children: [Text(t.status)]),
                 _dropdownTFStatus(
-                  label: "Status",
+                  label: t.status,
                   value: c.selectedstatus.value,
                   items: c.statusList,
                 ),
 
-                const Row(children: [Text("Tracking Method ")]),
+                Row(children: [Text(t.trackingMethod)]),
                 Obx(() {
                   return _dropdownTFTracking(
-                    label: "Tracking Method",
+                    label: t.trackingMethod,
                     currentValue: c.trackingMethodText.value,
-                    items: const ["Hours", "Distance", "Both"],
+                    items:  [(t.trackingMethodHours), (t.trackingMethodDistance), (t.trackingMethodBoth)],
                   );
                 }),
 
                 // ✅ Current Hours
                 Obx(() {
                   final method = c.trackingMethodText.value;
-                  if (method == "Distance") return const SizedBox.shrink();
+                  if (method == (t.trackingMethodDistance)) return const SizedBox.shrink();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Text("Current Hours "),
+                          Text(t.currentHours),
                           const Text("*", style: TextStyle(color: Colors.red)),
                         ],
                       ),
@@ -219,25 +230,29 @@ class _Step1ViewState extends State<Step1View> {
                           ],
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: (v) {
-                            if (c.trackingMethodText.value == "Distance")
+                            if (c.trackingMethodText.value == (t.trackingMethodDistance))
                               return null;
-                            if (v == null || v.trim().isEmpty)
-                              return "Current hours is required.";
+                            if (v == null || v.trim().isEmpty) {
+                              return t.currentHoursRequired;
+                            }
                             final parsed = double.tryParse(v);
-                            if (parsed == null)
-                              return "Enter a valid numeric value.";
-                            if (parsed < 0)
-                              return "Current hours cannot be negative.";
+                            if (parsed == null) {
+                              return t.enterValidNumeric;
+                            }
+                            if (parsed < 0) {
+                              return t.hoursNotNegative;
+                            }
                             return null;
                           },
                           decoration: _inputDecoration(
-                            hintText: "Enter Current Hours",
+                            hintText: t.enterCurrentHours,
                             suffixIcon:
                             ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentHours,
                               builder: (context, value, _) {
-                                if (value.text.isEmpty)
+                                if (value.text.isEmpty) {
                                   return const SizedBox.shrink();
+                                }
                                 return IconButton(
                                   icon: const Icon(Icons.close),
                                   onPressed: () {
@@ -259,13 +274,13 @@ class _Step1ViewState extends State<Step1View> {
                 // ✅ Current KM
                 Obx(() {
                   final method = c.trackingMethodText.value;
-                  if (method == "Hours") return const SizedBox.shrink();
+                  if (method == (t.trackingMethodHours)) return const SizedBox.shrink();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Text("Current KM "),
+                          Text("${t.currentKm.replaceAll('{unit}', 'KM')} "),
                           const Text("*", style: TextStyle(color: Colors.red)),
                         ],
                       ),
@@ -284,19 +299,23 @@ class _Step1ViewState extends State<Step1View> {
                           ],
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: (v) {
-                            if (c.trackingMethodText.value == "Hours")
+                            if (c.trackingMethodText.value == t.trackingMethodHours) {
                               return null;
-                            if (v == null || v.trim().isEmpty)
-                              return "Current KM is required.";
+                            }
+                            if (v == null || v.trim().isEmpty) {
+                              return t.currentKmRequired.replaceAll('{unit}', 'KM');
+                            }
                             final parsed = double.tryParse(v);
-                            if (parsed == null)
-                              return "Enter a valid numeric value.";
-                            if (parsed < 0)
-                              return "Current KM cannot be negative.";
+                            if (parsed == null) {
+                              return t.enterValidNumeric;
+                            }
+                            if (parsed < 0) {
+                              return t.kmNotNegative;
+                            }
                             return null;
                           },
                           decoration: _inputDecoration(
-                            hintText: "Enter Current KM",
+                            hintText: t.enterCurrentKm,
                             suffixIcon:
                             ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentKm,
@@ -322,9 +341,9 @@ class _Step1ViewState extends State<Step1View> {
                 }),
 
                 const SizedBox(height: 24),
-                _primaryBtn("Next", () => c.nextStep()),
+                _primaryBtn(t.nextBtn, () => c.nextStep()),
                 const SizedBox(height: 12),
-                _outlineBtn("Cancel", c.cancelDialog),
+                _outlineBtn(t.cancelBtn, c.cancelDialog),
                 const SizedBox(height: 40),
               ],
             ),
@@ -780,8 +799,8 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDate.clear();
         c.registeredDateApi = null;
       } else {
-        c.registeredDate.text = LocaleHelper.formatDate(result);   // ✅ locale-aware display
-        c.registeredDateApi   =                                    // ✅ API always ISO
+        c.registeredDate.text = LocaleHelper.formatDate(result);
+        c.registeredDateApi   =
         "${result.year}-${result.month.toString().padLeft(2,'0')}"
             "-${result.day.toString().padLeft(2,'0')}T00:00:00";
       }

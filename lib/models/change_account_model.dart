@@ -21,13 +21,15 @@ class ParentAccountModel {
 class LocationModel {
   final int locationId;
   final String locationName;
+  final String? currency;
 
-  LocationModel({required this.locationId, required this.locationName});
+  LocationModel({required this.locationId, required this.locationName, this.currency});
 
   factory LocationModel.fromJson(Map<String, dynamic> json) {
     return LocationModel(
       locationId: json['locationId'] ?? 0,
       locationName: json['locationName'] ?? '',
+      currency: json['currency'],
     );
   }
 }

@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../l10n/app_localizations.dart';
 import '../routes/app_pages.dart';
 import '../utils/app_dialog.dart';
 import '../widgets/vehicle_daigram.dart';
 
 class UpdateVehicleView extends StatelessWidget {
-  final vc             = Get.put(UpdateVehicleController());
-  final selectedCtrl   = Get.put(SelectedAccountController());
+  final vc = Get.put(UpdateVehicleController());
+  final selectedCtrl = Get.put(SelectedAccountController());
 
   UpdateVehicleView({super.key});
 
@@ -47,10 +48,14 @@ class UpdateVehicleView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('Edit Vehicle',
-            style: TextStyle(color: AppColors.textWhite, fontSize: 18)),
+        title: Text(
+          t.editVehicle, // ✅ Localized
+          style: TextStyle(color: AppColors.textWhite, fontSize: 18),
+        ),
         centerTitle: true,
         backgroundColor: AppColors.primary,
         iconTheme: IconThemeData(color: AppColors.textWhite),
@@ -61,76 +66,89 @@ class UpdateVehicleView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Parent Account ──────────────────────────────────────────────
-            const Text("Selected parent account & Location"),
-            Obx(() => Text(
-              "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
-              style: TextStyle(
+            Text(t.selectedParentAccountLocation), // ✅ Localized
+            Obx(
+                  () => Text(
+                "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
+                style: TextStyle(
                   color: AppColors.buttonDanger,
                   fontWeight: FontWeight.bold,
-                  fontSize: 12),
-            )),
+                  fontSize: 12,
+                ),
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Vehicle ID ──────────────────────────────────────────────────
-            _label("Vehicle ID"),
-            Obx(() => TextField(
-              controller: vc.vehicleNumberCtrl,
-              cursorColor: Colors.red,
-              decoration: _dec(
-                hint: 'Enter Vehicle Number',
-                errorText: vc.vehicleNumberError.value,
-                hasError: vc.vehicleNumberError.value.isNotEmpty,
+            _label(t.vehicleId), // ✅ Localized
+            Obx(
+                  () => TextField(
+                controller: vc.vehicleNumberCtrl,
+                cursorColor: Colors.red,
+                decoration: _dec(
+                  hint: '${t.enterPrefix}${t.vehicleNumber}', // ✅ Localized
+                  errorText: vc.vehicleNumberError.value,
+                  hasError: vc.vehicleNumberError.value.isNotEmpty,
+                ),
+                onChanged: (v) {
+                  vc.vehicleNumber.value = v;
+                  vc.clearVehicleNumberError();
+                },
               ),
-              onChanged: (v) {
-                vc.vehicleNumber.value = v;
-                vc.clearVehicleNumberError();
-              },
-            )),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Tracking Method ─────────────────────────────────────────────
-            _label("Tracking Method"),
-            Obx(() => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(
+            _label(t.trackingMethod), // ✅ Localized
+            Obx(
+                  () => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(
                         color: vc.trackingMethodError.value.isNotEmpty
                             ? Colors.red
-                            : Colors.grey),
-                    borderRadius: BorderRadius.circular(4),
+                            : Colors.grey,
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: ListTile(
+                      // Helper to translate internal strings "Hours", "Distance", "Both"
+                      title: Text(
+                        _getTrackingMethodLabel(t, vc.trackingMethodText.value),
+                      ),
+                      trailing: const Icon(
+                        Icons.arrow_drop_down,
+                        color: Colors.red,
+                      ),
+                      onTap: () => _showTrackingDialog(t), // ✅ Passed t
+                    ),
                   ),
-                  child: ListTile(
-                    title: Text(vc.trackingMethodText.value),
-                    trailing: const Icon(Icons.arrow_drop_down, color: Colors.red),
-                    onTap: () => _showTrackingDialog(),
-                  ),
-                ),
-                if (vc.trackingMethodError.value.isNotEmpty)
-                  _errText(vc.trackingMethodError.value),
-              ],
-            )),
+                  if (vc.trackingMethodError.value.isNotEmpty)
+                    _errText(vc.trackingMethodError.value),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Current Hours  (Hours / Both) ───────────────────────────────
             Obx(() {
               final method = vc.trackingMethodText.value;
-              if (method != 'Hours' && method != 'Both') return const SizedBox.shrink();
+              if (method != 'Hours' && method != 'Both')
+                return const SizedBox.shrink();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label("Current Hours"),
+                  _label(t.currentHours), // ✅ Localized
                   TextField(
                     controller: vc.currentHoursCtrl,
                     cursorColor: Colors.red,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly, // Changed: Block Dots
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: _dec(
                       hint: '0',
                       errorText: vc.currentHoursError.value,
@@ -139,18 +157,24 @@ class UpdateVehicleView extends StatelessWidget {
                         onTap: () {
                           vc.currentHoursCtrl.clear();
                           vc.currentHours.value = "";
-                          vc.currentHoursError.value = "This field is required";
+                          vc.currentHoursError.value =
+                              t.requiredField; // ✅ Localized
                         },
                         child: const Padding(
                           padding: EdgeInsets.only(right: 8),
-                          child: Icon(Icons.close, color: Colors.black, size: 20),
+                          child: Icon(
+                            Icons.close,
+                            color: Colors.black,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
                     onChanged: (v) {
                       vc.currentHours.value = v;
-                      vc.currentHoursError.value =
-                      v.trim().isEmpty ? "This field is required" : "";
+                      vc.currentHoursError.value = v.trim().isEmpty
+                          ? t.requiredField
+                          : "";
                     },
                   ),
                   const SizedBox(height: 12),
@@ -161,18 +185,19 @@ class UpdateVehicleView extends StatelessWidget {
             // ── Current KM  (Distance / Both) ──────────────────────────────
             Obx(() {
               final method = vc.trackingMethodText.value;
-              if (method != 'Distance' && method != 'Both') return const SizedBox.shrink();
+              if (method != 'Distance' && method != 'Both')
+                return const SizedBox.shrink();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label("Current ${vc.kmMilesLabel.value}"),
+                  _label(
+                    "${t.currentDistance} ${vc.kmMilesLabel.value}",
+                  ), // ✅ Localized
                   TextField(
                     controller: vc.currentKmCtrl,
                     cursorColor: Colors.red,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly, // Changed: Block Dots
-                    ],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: _dec(
                       hint: '0',
                       errorText: vc.currentKmError.value,
@@ -181,18 +206,24 @@ class UpdateVehicleView extends StatelessWidget {
                         onTap: () {
                           vc.currentKmCtrl.clear();
                           vc.currentKm.value = "";
-                          vc.currentKmError.value = "This field is required";
+                          vc.currentKmError.value =
+                              t.requiredField; // ✅ Localized
                         },
                         child: const Padding(
                           padding: EdgeInsets.only(right: 8),
-                          child: Icon(Icons.close, color: Colors.black, size: 20),
+                          child: Icon(
+                            Icons.close,
+                            color: Colors.black,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
                     onChanged: (v) {
                       vc.currentKm.value = v;
-                      vc.currentKmError.value =
-                      v.trim().isEmpty ? "This field is required" : "";
+                      vc.currentKmError.value = v.trim().isEmpty
+                          ? t.requiredField
+                          : "";
                     },
                   ),
                   const SizedBox(height: 12),
@@ -201,175 +232,197 @@ class UpdateVehicleView extends StatelessWidget {
             }),
 
             // ── Manufacturer ────────────────────────────────────────────────
-            _label("Manufacturer"),
-            Obx(() => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _searchField(
-                  context: context,
-                  hint: 'Select Manufacturer',
-                  controller: vc.manufacturerCtrl,
-                  enabled: true,
-                  hasError: vc.manufacturerError.value.isNotEmpty,
-                  onTap: () => _openDialog(
+            _label(t.manufacturer), // ✅ Localized
+            Obx(
+                  () => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _searchField(
                     context: context,
-                    title: 'Select Manufacturer',
-                    selectedValue: vc.selectedManufecturer,
-                    items: vc.manufacturerList,
-                    onSelect: (item) {
-                      vc.selectManufacturer(item);
-                      vc.manufacturerCtrl.text = item.toUpperCase();
-                      vc.clearManufacturerError();
-                    },
+                    hint: '${t.selectPrefix}${t.manufacturer}', // ✅ Localized
+                    controller: vc.manufacturerCtrl,
+                    enabled: true,
+                    hasError: vc.manufacturerError.value.isNotEmpty,
+                    onTap: () => _openDialog(
+                      context: context,
+                      title: '${t.selectPrefix}${t.manufacturer}',
+                      selectedValue: vc.manufacturer, // ✅ Use vc.manufacturer
+                      items: vc.manufacturerList,
+                      onSelect: (item) {
+                        vc.selectManufacturer(item);
+                        vc.manufacturerCtrl.text = item.toUpperCase();
+                        vc.clearManufacturerError();
+                      },
+                      t: t, // Pass t to dialog
+                    ),
                   ),
-                ),
-                if (vc.manufacturerError.value.isNotEmpty)
-                  _errText(vc.manufacturerError.value),
-              ],
-            )),
+                  if (vc.manufacturerError.value.isNotEmpty)
+                    _errText(vc.manufacturerError.value),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Type ────────────────────────────────────────────────────────
-            const Text("Type *"),
-            Obx(() => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _searchField(
-                  context: context,
-                  hint: 'Select Type',
-                  controller: vc.typeCtrl,
-                  enabled: vc.manufacturerId.value != 0,
-                  hasError: vc.typeError.value.isNotEmpty,
-                  onTap: vc.manufacturerId.value != 0
-                      ? () => _openDialog(
+            _label(t.vehicleType), // ✅ Localized
+            Obx(
+                  () => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _searchField(
                     context: context,
-                    title: 'Select Type',
-                    selectedValue: vc.selectedType,
-                    items: vc.typeList,
-                    onSelect: (item) {
-                      vc.selectType(item);
-                      vc.clearTypeError();
-                    },
-                  )
-                      : null,
-                ),
-                if (vc.typeError.value.isNotEmpty)
-                  _errText(vc.typeError.value),
-              ],
-            )),
+                    hint: '${t.selectPrefix}${t.vehicleType}', // ✅ Localized
+                    controller: vc.typeCtrl,
+                    enabled: vc.manufacturerId.value != 0,
+                    hasError: vc.typeError.value.isNotEmpty,
+                    onTap: vc.manufacturerId.value != 0
+                        ? () => _openDialog(
+                      context: context,
+                      title: '${t.selectPrefix}${t.vehicleType}',
+                      selectedValue: vc.type, // ✅ Use vc.type
+                      items: vc.typeList,
+                      onSelect: (item) {
+                        vc.selectType(item);
+                        vc.clearTypeError();
+                      },
+                      t: t,
+                    )
+                        : null,
+                  ),
+                  if (vc.typeError.value.isNotEmpty)
+                    _errText(vc.typeError.value),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Model
-            _label("Model"),
-            Obx(() => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _searchField(
-                  context: context,
-                  hint: 'Select Model',
-                  controller: vc.modelCtrl,
-                  enabled: true,
-                  hasError: vc.modelError.value.isNotEmpty,
-                  onTap: () => _openDialog(
+            _label(t.model), // ✅ Localized
+            Obx(
+                  () => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _searchField(
                     context: context,
-                    title: 'Select Model',
-                    selectedValue: vc.selectedModel,
-                    items: vc.modelList,
-                    onSelect: (item) {
-                      vc.selectModel(item);
-                      vc.clearModelError();
-                    },
+                    hint: '${t.selectPrefix}${t.model}', // ✅ Localized
+                    controller: vc.modelCtrl,
+                    enabled: true,
+                    hasError: vc.modelError.value.isNotEmpty,
+                    onTap: () => _openDialog(
+                      context: context,
+                      title: '${t.selectPrefix}${t.model}',
+                      selectedValue: vc.model, // ✅ Use vc.model
+                      items: vc.modelList,
+                      onSelect: (item) {
+                        vc.selectModel(item);
+                        vc.clearModelError();
+                      },
+                      t: t,
+                    ),
                   ),
-                ),
-                if (vc.modelError.value.isNotEmpty)
-                  _errText(vc.modelError.value),
-              ],
-            )),
+                  if (vc.modelError.value.isNotEmpty)
+                    _errText(vc.modelError.value),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Tyre Size ───────────────────────────────────────────────────
-            _label("Tyre Size"),
-            Obx(() => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _searchField(
-                  context: context,
-                  hint: 'Select Tyre Size',
-                  controller: vc.tyreSizeCtrl,
-                  enabled: true,
-                  hasError: vc.tyreSizeError.value.isNotEmpty,
-                  onTap: () => _openDialog(
+            _label(t.tyreSize), // ✅ Localized
+            Obx(
+                  () => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _searchField(
                     context: context,
-                    title: 'Select Tyre Size',
-                    selectedValue: vc.selectedTyreSize,
-                    items: vc.tyreSizeList,
-                    onSelect: (item) {
-                      vc.selectTyreSize(item);
-                      vc.clearTyreSizeError();
-                    },
+                    hint: '${t.selectPrefix}${t.tyreSize}', // ✅ Localized
+                    controller: vc.tyreSizeCtrl,
+                    enabled: true,
+                    hasError: vc.tyreSizeError.value.isNotEmpty,
+                    onTap: () => _openDialog(
+                      context: context,
+                      title: '${t.selectPrefix}${t.tyreSize}',
+                      selectedValue: vc.tyreSize, // ✅ Use vc.tyreSize
+                      items: vc.tyreSizeList,
+                      onSelect: (item) {
+                        vc.selectTyreSize(item);
+                        vc.clearTyreSizeError();
+                      },
+                      t: t,
+                    ),
                   ),
-                ),
-                if (vc.tyreSizeError.value.isNotEmpty)
-                  _errText(vc.tyreSizeError.value),
-              ],
-            )),
+                  if (vc.tyreSizeError.value.isNotEmpty)
+                    _errText(vc.tyreSizeError.value),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Removal Tread ───────────────────────────────────────────────
-            _label("Removal Tread"),
-            Obx(() => TextField(
-              controller: vc.removalTreadCtrl,
-              cursorColor: Colors.red,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly, // Changed: Block Dots
-              ],
-              decoration: _dec(
-                hint: 'Removal Tread',
-                errorText: vc.removalTreadError.value,
-                hasError: vc.removalTreadError.value.isNotEmpty,
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: Text("mm",
-                          style: TextStyle(
-                              color: Colors.black, fontWeight: FontWeight.bold)),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        vc.removalTreadCtrl.clear();
-                        vc.removalTread.value = "";
-                        vc.removalTreadError.value = "This field is required";
-                      },
-                      child: const Padding(
+            _label(t.removalTread), // ✅ Localized
+            Obx(
+                  () => TextField(
+                controller: vc.removalTreadCtrl,
+                cursorColor: Colors.red,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: _dec(
+                  hint: t.removalTread,
+                  errorText: vc.removalTreadError.value,
+                  hasError: vc.removalTreadError.value.isNotEmpty,
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Padding(
                         padding: EdgeInsets.only(right: 8),
-                        child: Icon(Icons.close, size: 18, color: Colors.black),
+                        child: Text(
+                          "mm",
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      GestureDetector(
+                        onTap: () {
+                          vc.removalTreadCtrl.clear();
+                          vc.removalTread.value = "";
+                          vc.removalTreadError.value =
+                              t.requiredField; // ✅ Localized
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                onChanged: (v) {
+                  vc.removalTread.value = v;
+                  vc.removalTreadError.value = v.trim().isEmpty
+                      ? t.requiredField
+                      : "";
+                },
               ),
-              onChanged: (v) {
-                vc.removalTread.value = v;
-                vc.removalTreadError.value =
-                v.trim().isEmpty ? "This field is required" : "";
-              },
-            )),
+            ),
 
             const SizedBox(height: 12),
 
             // ── Comments ────────────────────────────────────────────────────
-            const Text("Vehicle Comments"),
+            _label(t.vehicleComments), // ✅ Localized
             TextField(
               controller: vc.commentsCtrl,
               cursorColor: Colors.red,
-              decoration: _dec(hint: 'Comments go here. (Max 200 characters)'),
+              decoration: _dec(hint: t.commentsHint), // ✅ Localized hint
               maxLines: null,
               onChanged: (v) {
                 vc.comments.value = v;
@@ -384,11 +437,12 @@ class UpdateVehicleView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const Text("Vehicle Diagram",
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(
+                    t.vehicleDiagram, // ✅ Localized
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 20),
                   Obx(() {
-
                     return VehicleDiagram(
                       tires: vc.installedTires,
                       vehicleId: vc.vehicleId.value,
@@ -398,12 +452,18 @@ class UpdateVehicleView extends StatelessWidget {
                   }),
                   const SizedBox(height: 8),
 
-                  Obx(() => Column(
-                    children: List.generate(vc.axlePressures.length, (index) {
-                      // Fix: Passing context and logic correctly
-                      return _pressureRow(context, "Axel ${index + 1}", index);
-                    }),
-                  )),
+                  Obx(
+                        () => Column(
+                      children: List.generate(vc.axlePressures.length, (index) {
+                        return _pressureRow(
+                          context,
+                          "${t.axleLabel} ${index + 1}",
+                          index,
+                          t,
+                        ); // ✅ Localized
+                      }),
+                    ),
+                  ),
                 ],
               );
             }),
@@ -411,43 +471,52 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 24),
 
             // ── Submit ──────────────────────────────────────────────────────
-            Obx(() => InkWell(
-              onTap: vc.isSubmitting.value ? null : () async => await vc.updateForm(),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.red,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Center(
-                  child: vc.isSubmitting.value
-                      ? const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2),
-                      ),
-                      SizedBox(width: 10),
-                    ],
-                  )
-                      : Text('Submit',
+            Obx(
+                  () => InkWell(
+                onTap: vc.isSubmitting.value
+                    ? null
+                    : () async => await vc.updateForm(t), // ✅ Pass t
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Center(
+                    child: vc.isSubmitting.value
+                        ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                        SizedBox(width: 10),
+                      ],
+                    )
+                        : Text(
+                      t.submit, // ✅ Localized
                       style: TextStyle(
-                          color: AppColors.textWhite,
-                          fontWeight: FontWeight.bold)),
+                        color: AppColors.textWhite,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            )),
+            ),
             // ── Cancel ──────────────────────────────────────────────────────
             Center(
               child: TextButton(
                 onPressed: () => AppDialog.showConfirmDialog(
-                  title: 'Cancel Request',
-                  message:
-                  'Are you sure you want to cancel? You will\n lose unsaved data.',
+                  title: t.cancelRequestTitle, // ✅ Localized
+                  message: t.cancelRequestMessage, // ✅ Localized
+                  okText: t.cancelRequestYes, // ✅ Localized
                   onOk: () {
                     Get.back();
                     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -455,8 +524,10 @@ class UpdateVehicleView extends StatelessWidget {
                     });
                   },
                 ),
-                child: Text('Cancel',
-                    style: TextStyle(color: AppColors.buttonDanger)),
+                child: Text(
+                  t.cancel, // ✅ Localized
+                  style: TextStyle(color: AppColors.buttonDanger),
+                ),
               ),
             ),
           ],
@@ -465,15 +536,27 @@ class UpdateVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _pressureRow(BuildContext context, String label, int index) {
-    // Fix: Removed inner Obx that caused the "improper use of GetX" error
+  // ✅ Localized tracking method helper
+  String _getTrackingMethodLabel(AppLocalizations t, String internalValue) {
+    if (internalValue == "Hours") return t.trackingMethodHours;
+    if (internalValue == "Distance") return t.trackingMethodDistance;
+    if (internalValue == "Both") return t.trackingMethodBoth;
+    return internalValue;
+  }
+
+  Widget _pressureRow(
+      BuildContext context,
+      String label,
+      int index,
+      AppLocalizations t,
+      ) {
     final ctrl = vc.getPressureController(index);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 14),
-        Text("Recommended Pressure for $label"),
+        Text(t.recommendedPressureFor(label)), // ✅ Localized dynamic method
         const SizedBox(height: 4),
         Container(
           height: 55,
@@ -482,7 +565,6 @@ class UpdateVehicleView extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Minus Button
               Expanded(
                 flex: 1,
                 child: InkWell(
@@ -490,11 +572,14 @@ class UpdateVehicleView extends StatelessWidget {
                   child: Container(
                     color: AppColors.buttonDanger,
                     alignment: Alignment.center,
-                    child: const Icon(Icons.remove, color: Colors.white, size: 30),
+                    child: const Icon(
+                      Icons.remove,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                   ),
                 ),
               ),
-              // Editable TextField
               Expanded(
                 flex: 2,
                 child: Center(
@@ -509,7 +594,7 @@ class UpdateVehicleView extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
-                      decoration:  InputDecoration(
+                      decoration: InputDecoration(
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.zero,
                         isDense: true,
@@ -529,7 +614,8 @@ class UpdateVehicleView extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),              Expanded(
+              ),
+              Expanded(
                 flex: 1,
                 child: InkWell(
                   onTap: () => vc.incrementPressure(index),
@@ -547,17 +633,9 @@ class UpdateVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _pBtn(BuildContext context, IconData icon, VoidCallback onTap) =>
-      Container(
-        width: MediaQuery.of(context).size.width * 0.3,
-        decoration: const BoxDecoration(color: Colors.red),
-        child: IconButton(
-            icon: Icon(icon, color: Colors.white), onPressed: onTap),
-      );
-
-  void _showTrackingDialog() {
+  void _showTrackingDialog(AppLocalizations t) {
     Get.defaultDialog(
-      title: "Tracking Method",
+      title: t.trackingMethodTitle, // ✅ Localized
       titleStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       titlePadding: const EdgeInsets.only(top: 16, bottom: 8),
       contentPadding: EdgeInsets.zero,
@@ -568,67 +646,91 @@ class UpdateVehicleView extends StatelessWidget {
         children: [
           const Divider(height: 1),
           for (final option in ["Hours", "Distance", "Both"])
-            Obx(() => _iosTile(
-              text: option,
-              selected: vc.trackingMethodText.value == option,
-              onTap: () => vc.trackingMethodText.value = option,
-            )),
+            Obx(
+                  () => _iosTile(
+                text: _getTrackingMethodLabel(t, option), // ✅ Localized
+                selected: vc.trackingMethodText.value == option,
+                onTap: () => vc.trackingMethodText.value = option,
+              ),
+            ),
           const Divider(height: 1),
           SizedBox(
             height: 40,
-            child: Row(children: [
-              Expanded(
-
+            child: Row(
+              children: [
+                Expanded(
                   child: InkWell(
-                      onTap: () => Get.back(),
-                      child: const Center(
-                          child: Text("Cancel",
-                              style: TextStyle(color: Colors.red, fontSize: 16))))),
-              Container(width: 1, color: Colors.grey.shade300),
-              Expanded(
+                    onTap: () => Get.back(),
+                    child: Center(
+                      child: Text(
+                        t.cancel, // ✅ Localized
+                        style: const TextStyle(color: Colors.red, fontSize: 16),
+                      ),
+                    ),
+                  ),
+                ),
+                Container(width: 1, color: Colors.grey.shade300),
+                Expanded(
                   child: InkWell(
-                      onTap: () {
-                        vc.clearTrackingMethodError();
-                        Get.back();
-                      },
-                      child: const Center(
-                          child: Text("OK",
-                              style: TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600))))),
-            ]),
+                    onTap: () {
+                      vc.clearTrackingMethodError();
+                      Get.back();
+                    },
+                    child: Center(
+                      child: Text(
+                        t.okBtn, // ✅ Localized
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _iosTile(
-      {required String text, required bool selected, required VoidCallback onTap}) {
+  Widget _iosTile({
+    required String text,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       child: Container(
         height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [
-          Text(text,
+        child: Row(
+          children: [
+            Text(
+              text,
               style: TextStyle(
-                  fontSize: 16,
-                  color: selected ? Colors.red : Colors.black)),
-          const Spacer(),
-          if (selected) const Icon(Icons.check, color: Colors.red, size: 20),
-        ]),
+                fontSize: 16,
+                color: selected ? Colors.red : Colors.black,
+              ),
+            ),
+            const Spacer(),
+            if (selected) const Icon(Icons.check, color: Colors.red, size: 20),
+          ],
+        ),
       ),
     );
   }
 
   Widget _label(String text) => Padding(
     padding: const EdgeInsets.only(top: 12, bottom: 4),
-    child: Row(children: [
-      Text(text),
-      const Text(" *", style: TextStyle(color: Colors.red)),
-    ]),
+    child: Row(
+      children: [
+        Text(text),
+        const Text(" *", style: TextStyle(color: Colors.red)),
+      ],
+    ),
   );
 
   Widget _errText(String msg) => Padding(
@@ -644,70 +746,88 @@ class UpdateVehicleView extends StatelessWidget {
     required bool hasError,
     required VoidCallback? onTap,
   }) {
-    return TextFormField(
-      readOnly: true,
-      enabled: enabled,
-      controller: controller,
-      decoration: InputDecoration(
-        hintText: hint,
-        enabledBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: hasError ? Colors.red : Colors.grey)),
-        focusedBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.red, width: 2)),
-        errorBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.red)),
-        disabledBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.grey)),
-        border: const OutlineInputBorder(),
-        suffixIcon: enabled
-            ? IconButton(
-            icon: const Icon(Icons.arrow_drop_down, color: Colors.red),
-            onPressed: onTap)
-            : null,
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: AbsorbPointer(
+        child: TextFormField(
+          readOnly: true,
+          enabled: enabled,
+          controller: controller,
+          decoration: InputDecoration(
+            hintText: hint,
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: hasError ? Colors.red : Colors.grey),
+            ),
+            focusedBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.red, width: 2),
+            ),
+            errorBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.red),
+            ),
+            disabledBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.grey),
+            ),
+            border: const OutlineInputBorder(),
+            suffixIcon: enabled
+                ? const Icon(Icons.arrow_drop_down, color: Colors.red)
+                : const Icon(Icons.arrow_drop_down, color: Colors.grey),
+          ),
+        ),
       ),
-      onTap: onTap,
     );
   }
-
   void _openDialog({
     required BuildContext context,
     required String title,
     required RxString selectedValue,
     required List<String> items,
     required Function(String) onSelect,
+    required AppLocalizations t,
   }) {
     final RxList<String> filteredList = items.obs;
     final TextEditingController searchCtrl = TextEditingController();
-    String tempSelected = selectedValue.value;
+    final ScrollController scrollCtrl = ScrollController();
+
+    // ✅ FIX: selectedValue (UPPERCASE) ko list ke actual item se match karo
+    // vc.manufacturerCtrl.text ya selectedValue dono UPPERCASE ho sakte hain
+    // lekin list mein mixed case hai — isliye case-insensitive match karo
+    final String matchedInitial = items.firstWhere(
+          (item) => item.toUpperCase() == selectedValue.value.toUpperCase(),
+      orElse: () => selectedValue.value,
+    );
+    final RxString tempSelected = matchedInitial.obs;
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => Scaffold(
-          appBar: AppBar(
-            title: Text(title),
-            backgroundColor: AppColors.primary,
-            iconTheme: const IconThemeData(color: Colors.white),
-            titleTextStyle: const TextStyle(color: Colors.white, fontSize: 18),
-            leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Get.back()),
+      builder: (dialogContext) => Scaffold(
+        appBar: AppBar(
+          title: Text(title),
+          backgroundColor: AppColors.primary,
+          iconTheme: const IconThemeData(color: Colors.white),
+          titleTextStyle: const TextStyle(color: Colors.white, fontSize: 18),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(dialogContext).pop(),
           ),
-          body: Column(children: [
+        ),
+        body: Column(
+          children: [
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
                 controller: searchCtrl,
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  hintText: 'Search...',
-                  prefixIcon: Icon(Icons.search, color: Colors.red),
-                  enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.grey)),
-                  focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red, width: 2)),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  hintText: '${t.searchHint}...',
+                  prefixIcon: const Icon(Icons.search, color: Colors.red),
+                  enabledBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.grey),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.red, width: 2),
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) {
                   filteredList.value = items
@@ -718,26 +838,47 @@ class UpdateVehicleView extends StatelessWidget {
             ),
             Expanded(
               child: Obx(() {
-                if (filteredList.isEmpty)
-                  return const Center(child: Text("No data found"));
+                if (filteredList.isEmpty) {
+                  return Center(child: Text(t.noDataAvailable));
+                }
+
+                // ✅ FIX: filteredList mein bhi case-insensitive match karo scroll ke liye
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  final selectedIndex = filteredList.indexWhere(
+                        (item) => item.toUpperCase() == tempSelected.value.toUpperCase(),
+                  );
+                  if (selectedIndex != -1 && scrollCtrl.hasClients) {
+                    scrollCtrl.jumpTo(selectedIndex * 56.0);
+                  }
+                });
+
                 return ListView.builder(
+                  controller: scrollCtrl,
                   itemCount: filteredList.length,
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
-                    final isSelected = item == tempSelected;
-                    return ListTile(
-                      title: Text(item,
+                    return Obx(() {
+                      // ✅ FIX: isSelected bhi case-insensitive check karo
+                      final isSelected = item.toUpperCase() == tempSelected.value.toUpperCase();
+                      return ListTile(
+                        tileColor: isSelected
+                            ? Colors.red.withOpacity(0.08)
+                            : Colors.transparent,
+                        title: Text(
+                          item,
                           style: TextStyle(
                             color: isSelected ? Colors.red : Colors.black,
                             fontWeight: isSelected
                                 ? FontWeight.bold
                                 : FontWeight.normal,
-                          )),
-                      trailing: isSelected
-                          ? const Icon(Icons.check, color: Colors.red)
-                          : null,
-                      onTap: () => setState(() => tempSelected = item),
-                    );
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(Icons.check, color: Colors.red)
+                            : null,
+                        onTap: () => tempSelected.value = item,
+                      );
+                    });
                   },
                 );
               }),
@@ -745,32 +886,47 @@ class UpdateVehicleView extends StatelessWidget {
             Container(
               height: 56,
               decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: Colors.grey))),
-              child: Row(children: [
-                Expanded(
+                border: Border(top: BorderSide(color: Colors.grey)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
                     child: InkWell(
-                        onTap: () => Navigator.pop(context),
-                        child: const Center(
-                            child: Text("Cancel",
-                                style: TextStyle(
-                                    color: Colors.red, fontSize: 16))))),
-                Container(width: 0.5, color: Colors.grey),
-                Expanded(
+                      onTap: () => Navigator.of(dialogContext).pop(),
+                      child: Center(
+                        child: Text(
+                          t.cancel,
+                          style: const TextStyle(color: Colors.red, fontSize: 16),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(width: 0.5, color: Colors.grey),
+                  Expanded(
                     child: InkWell(
-                        onTap: () {
-                          selectedValue.value = tempSelected;
-                          onSelect(tempSelected);
-                          Get.back();
-                        },
-                        child: const Center(
-                            child: Text("OK",
-                                style: TextStyle(
-                                    color: Colors.red,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold))))),
-              ]),
+                      onTap: () {
+                        if (tempSelected.value.isNotEmpty) {
+                          selectedValue.value = tempSelected.value;
+                          onSelect(tempSelected.value);
+                          Navigator.of(dialogContext).pop();
+                        }
+                      },
+                      child: Center(
+                        child: Text(
+                          t.okBtn,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ]),
+          ],
         ),
       ),
     );

@@ -1,13 +1,22 @@
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
+import 'package:emtrack/utils/secure_storage.dart'; // ✅ Currency ke liye
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+
+import '../l10n/app_localizations.dart';
 
 class Step4View extends StatelessWidget {
   Step4View({super.key});
 
   final EditTyreController c = Get.find<EditTyreController>();
   final FocusNode _focusNode = FocusNode();
+
+  // ✅ Currency label - INR, USD etc. (create tyre jaisa)
+  String get _currencyLabel {
+    final curr = SecureStorage.getCurrency();
+    return curr.isNotEmpty ? curr : '0';
+  }
 
   // ✅ Common red focused border
   InputDecoration _dec({
@@ -25,7 +34,7 @@ class Step4View extends StatelessWidget {
         borderSide: BorderSide(color: Colors.grey),
       ),
       focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+        borderSide: BorderSide(color: Colors.red, width: 2),
       ),
       disabledBorder: OutlineInputBorder(
         borderSide: BorderSide(color: Colors.grey.withOpacity(0.4)),
@@ -41,16 +50,18 @@ class Step4View extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+
     return Column(
       children: [
         Row(
           children: [
-            Text("Tire Costs", style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(t.tireCosts, style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
-        SizedBox(height: 11),
+        const SizedBox(height: 11),
 
-        Row(children: [Text("Purchase Cost (a)")]),
+        Row(children: [Text(t.purchaseCostA)]),
         _tf(
           hintText: "0",
           controller: c.purchaseCost,
@@ -59,77 +70,78 @@ class Step4View extends StatelessWidget {
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Casing Value (B)")]),
+        Row(children: [Text(t.casingValueB)]),
         _tf(
           hintText: "0",
           controller: c.casingValue,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Fill Type")]),
+        Row(children: [Text(t.fillType)]),
         _dropdownTF(
-          hintText: "Fill Type",
+          hintText: t.fillType,
           controller: c.fillTypeId,
           onTap: () {
             _fillTypeDialog(
               context: context,
-              title: "Select Fill Type",
+              title: "${t.selectPrefix}${t.fillType}",
               list: c.fillTypeList.toList(),
               controller: c.fillTypeId,
               selectedId: c.selectedFillTypeId,
               idList: c.fillTypeIdList.toList(),
+              t: t,
             );
           },
         ),
 
-        Row(children: [Text("Fill Cost (C)")]),
+        Row(children: [Text(t.fillCostC)]),
         _tf(
           hintText: "0",
           controller: c.fillCost,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Repair Cost")]),
-        _tf(hintText: "Repair Cost", controller: c.repairCost, enabled: false),
+        Row(children: [Text(t.repairCost)]),
+        _tf(hintText: "0", controller: c.repairCost, enabled: false),
 
-        Row(children: [Text("Repairs Cost (D)")]),
+        Row(children: [Text(t.repairsCostD)]),
         _tf(
-          hintText: "Repairs Cost (D)",
+          hintText: "0",
           controller: c.repairCost,
           enabled: false,
         ),
 
-        Row(children: [Text("Number of Retreads")]),
+        Row(children: [Text(t.numberOfRetreads)]),
         _tf(
-          hintText: "Number of Retreads",
+          hintText: "0",
           value: c.numberOfRetreadsVal.value,
           enabled: false,
         ),
 
-        Row(children: [Text("Retread Cost (E)")]),
+        Row(children: [Text(t.retreadCostE)]),
         _tf(
-          hintText: "Retread Cost (E)",
+          hintText: "0",
           controller: c.retreadCost,
           enabled: false,
         ),
 
-        Row(children: [Text("Warranty Adjustment (F)")]),
+        Row(children: [Text(t.warrantyAdjustmentF)]),
         _tf(
-          hintText: "Warranty Adjustment (F)",
+          hintText: "0",
           controller: c.warrantyAdjustment,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Cost Adjustment (G)")]),
+        Row(children: [Text(t.costAdjustmentG)]),
         _tf(
-          hintText: "Cost Adjustment (G)",
+          hintText: "0",
           controller: c.costAdjustment,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
-        Row(children: [Text("Sold Amount (H)")]),
+        Row(children: [Text(t.soldAmountH)]),
         _tf(
-          hintText: "Sold Amount (H)",
+          hintText: "0",
           controller: c.soldAmount,
           onChanged: (_) => c.calculateNetCost(),
         ),
@@ -137,27 +149,27 @@ class Step4View extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text("Net Cost"),
+            Text(t.netCost, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(
-              "Net Cost = a - b + c + d + e + f - g - h",
-              style: TextStyle(
+              t.netCostFormula,
+              style: const TextStyle(
                 color: Colors.grey,
                 fontStyle: FontStyle.italic,
-                fontSize: 15,
+                fontSize: 13,
               ),
             ),
           ],
         ),
-        _tf(hintText: "Net Cost", controller: c.netCost, enabled: false),
+        _tf(hintText: t.netCost, controller: c.netCost, enabled: false),
 
         const SizedBox(height: 24),
-        _primaryBtn("Submit", () async {
+        _primaryBtn(t.submit, () async {
           if (c.formKey.currentState!.validate()) await c.updateTyre();
         }),
         const SizedBox(height: 12),
-        _outlineBtn("Previous", c.previousStep),
+        _outlineBtn(t.previousBtn, c.previousStep),
         const SizedBox(height: 12),
-        _outlineBtn("Cancel", c.cancelDialog),
+        _outlineBtn(t.cancelBtn, c.cancelDialog),
       ],
     );
   }
@@ -179,12 +191,11 @@ class Step4View extends StatelessWidget {
         initialValue: controller == null ? value?.toString() : null,
         enabled: enabled,
         keyboardType: TextInputType.number,
-        // ✅ Is line se DOT (.) aur symbols disable ho jayenge
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         focusNode: focusNode,
         validator: validator,
         onChanged: onChanged,
-        decoration: _dec( 
+        decoration: _dec(
           hint: hintText,
           enabled: enabled,
           suffixIcon: clearIcon && controller != null
@@ -194,9 +205,9 @@ class Step4View extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 25, left: 10),
-                  child: const Text(
-                    "0",
-                    style: TextStyle(
+                  child: Text(
+                    _currencyLabel, // ✅ Currency label
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Colors.black,
                     ),
@@ -223,7 +234,7 @@ class Step4View extends StatelessWidget {
               : Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              "0",
+              _currencyLabel, // ✅ Currency label
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: enabled && !clearIcon ? Colors.black : Colors.grey,
@@ -234,6 +245,7 @@ class Step4View extends StatelessWidget {
       ),
     );
   }
+
   Widget _dropdownTF({
     required String hintText,
     required TextEditingController controller,
@@ -248,7 +260,7 @@ class Step4View extends StatelessWidget {
         decoration: _dec(
           hint: hintText,
           suffixIcon: const Icon(Icons.arrow_drop_down),
-        ), // ✅
+        ),
       ),
     );
   }
@@ -258,6 +270,7 @@ class Step4View extends StatelessWidget {
     required String title,
     required List<String> list,
     required TextEditingController controller,
+    required AppLocalizations t,
     RxInt? selectedId,
     List<int>? idList,
   }) {
@@ -297,7 +310,8 @@ class Step4View extends StatelessWidget {
                       final item = uniqueList[index];
                       final isSelected = tempSelected == item;
                       return InkWell(
-                        onTap: () => setDialogState(() => tempSelected = item),
+                        onTap: () =>
+                            setDialogState(() => tempSelected = item),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -313,7 +327,9 @@ class Step4View extends StatelessWidget {
                                 item,
                                 style: TextStyle(
                                   fontSize: 16,
-                                  color: isSelected ? Colors.red : Colors.black,
+                                  color: isSelected
+                                      ? Colors.red
+                                      : Colors.black,
                                   fontWeight: isSelected
                                       ? FontWeight.bold
                                       : FontWeight.normal,
@@ -346,9 +362,9 @@ class Step4View extends StatelessWidget {
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    child: const Text(
-                      "Cancel",
-                      style: TextStyle(
+                    child: Text(
+                      t.cancel,
+                      style: const TextStyle(
                         color: Colors.red,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -356,7 +372,11 @@ class Step4View extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, height: 50, color: Colors.grey.shade300),
+                Container(
+                  width: 1,
+                  height: 50,
+                  color: Colors.grey.shade300,
+                ),
                 Expanded(
                   child: TextButton(
                     onPressed: () {
@@ -373,9 +393,9 @@ class Step4View extends StatelessWidget {
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    child: const Text(
-                      "OK",
-                      style: TextStyle(
+                    child: Text(
+                      t.okBtn,
+                      style: const TextStyle(
                         color: Colors.red,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -398,7 +418,8 @@ class Step4View extends StatelessWidget {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -416,19 +437,15 @@ class Step4View extends StatelessWidget {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+            color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );
-
-  String? _required(String? v) {
-    if (v == null || v.trim().isEmpty) return "This field is required";
-    if (num.tryParse(v) == null) return "Only numeric values are allowed";
-    return null;
-  }
 }

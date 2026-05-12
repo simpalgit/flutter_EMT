@@ -2,6 +2,7 @@ import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/change_account_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart'; // ✅ Added localization import
 
 class ChangeAccountView extends StatelessWidget {
   ChangeAccountView({super.key});
@@ -10,11 +11,13 @@ class ChangeAccountView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text("Change Account/Location", style: TextStyle(color: Colors.white)),
+        title: Text(t.changeLocationAccount, style: const TextStyle(color: Colors.white)), // ✅ Localized
       ),
       body: Obx(() {
         if (ctrl.isLoading.value) {
@@ -28,28 +31,28 @@ class ChangeAccountView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Change your parent account and location", style: TextStyle(fontSize: 16)),
+              Text(t.selectedParentAccountLocation, style: const TextStyle(fontSize: 16)), // ✅ Localized
               const SizedBox(height: 20),
               Row(
                 children: [
-                  _roundCheckbox("Own", ctrl.ownSelected),
+                  _roundCheckbox(t.own, ctrl.ownSelected), // ✅ Localized
                   const SizedBox(width: 50),
-                  _roundCheckbox("Shared", ctrl.sharedSelected),
+                  _roundCheckbox(t.shared, ctrl.sharedSelected), // ✅ Localized
                 ],
               ),
               const SizedBox(height: 20),
-              const Text("Parent Account"),
+              Text(t.parentAccount), // ✅ Localized
               const SizedBox(height: 6),
               InkWell(
-                onTap: _openParentAccountDialog,
-                child: _fakeDropdown(ctrl.selectedAccount.value?.accountName ?? "Select Parent Account"),
+                onTap: () => _openParentAccountDialog(t), // ✅ Passed t
+                child: _fakeDropdown(ctrl.selectedAccount.value?.accountName ?? "${t.selectPrefix}${t.parentAccount}"), // ✅ Localized
               ),
               const SizedBox(height: 16),
-              const Text("Location"),
+              Text(t.location), // ✅ Localized
               const SizedBox(height: 6),
               InkWell(
-                onTap: ctrl.selectedAccount.value == null ? null : _openLocationDialog,
-                child: _fakeDropdown(ctrl.selectedLocation.value?.locationName ?? "Select Location"),
+                onTap: ctrl.selectedAccount.value == null ? null : () => _openLocationDialog(t), // ✅ Passed t
+                child: _fakeDropdown(ctrl.selectedLocation.value?.locationName ?? "${t.selectPrefix}${t.location}"), // ✅ Localized
               ),
               const SizedBox(height: 30),
               SizedBox(
@@ -61,13 +64,13 @@ class ChangeAccountView extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: ctrl.submit,
-                  child: const Text("Select", style: TextStyle(fontSize: 18, color: Colors.white)),
+                  child: Text(t.select, style: const TextStyle(fontSize: 18, color: Colors.white)), // ✅ Localized
                 ),
               ),
               Center(
                 child: TextButton(
                   onPressed: Get.back,
-                  child: const Text("Cancel", style: TextStyle(color: Colors.red, fontSize: 16)),
+                  child: Text(t.cancel, style: const TextStyle(color: Colors.red, fontSize: 16)), // ✅ Localized
                 ),
               ),
             ],
@@ -113,13 +116,13 @@ class ChangeAccountView extends StatelessWidget {
 
   // --- UPDATED DIALOGS WITH LIVE DATA ---
 
-  void _openParentAccountDialog() {
+  void _openParentAccountDialog(AppLocalizations t) { // ✅ Added t
     ctrl.accountSearchQuery.value = ""; // Reset search
     Get.dialog(
       Scaffold(
         appBar: AppBar(
           backgroundColor: AppColors.primary,
-          title: const Text("Select Parent Account", style: TextStyle(color: Colors.white)),
+          title: Text("${t.selectPrefix}${t.parentAccount}", style: const TextStyle(color: Colors.white)), // ✅ Localized
           leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: Get.back),
         ),
         body: Column(
@@ -128,11 +131,11 @@ class ChangeAccountView extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: TextField(
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: "Search account",
-                  border: OutlineInputBorder(),
-                  focusedBorder: OutlineInputBorder(
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: t.searchAccount, // ✅ Localized
+                  border: const OutlineInputBorder(),
+                  focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: Colors.red, width: 2),
                   ),
                 ),
@@ -146,7 +149,7 @@ class ChangeAccountView extends StatelessWidget {
                     e.accountName.toLowerCase().contains(ctrl.accountSearchQuery.value.toLowerCase())
                 ).toList();
 
-                if (list.isEmpty) return const Center(child: Text("No accounts found"));
+                if (list.isEmpty) return Center(child: Text(t.noAccountsFound)); // ✅ Localized
 
                 return ListView.builder(
                   itemCount: list.length,
@@ -170,13 +173,13 @@ class ChangeAccountView extends StatelessWidget {
     );
   }
 
-  void _openLocationDialog() {
+  void _openLocationDialog(AppLocalizations t) { // ✅ Added t
     ctrl.locationSearchQuery.value = "";
     Get.dialog(
       Scaffold(
         appBar: AppBar(
           backgroundColor: AppColors.primary,
-          title: const Text("Select Location", style: TextStyle(color: Colors.white)),
+          title: Text("${t.selectPrefix}${t.location}", style: const TextStyle(color: Colors.white)), // ✅ Localized
           leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: Get.back),
         ),
         body: Column(
@@ -185,11 +188,11 @@ class ChangeAccountView extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: TextField(
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: "Search location",
-                  border: OutlineInputBorder(),
-                  focusedBorder: OutlineInputBorder(
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: t.searchLocation, // ✅ Localized
+                  border: const OutlineInputBorder(),
+                  focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: Colors.red, width: 2),
                   ),
                 ),
@@ -203,7 +206,7 @@ class ChangeAccountView extends StatelessWidget {
                     e.locationName.toLowerCase().contains(ctrl.locationSearchQuery.value.toLowerCase())
                 ).toList();
 
-                if (list.isEmpty) return const Center(child: Text("No locations found"));
+                if (list.isEmpty) return Center(child: Text(t.noLocationsFound)); // ✅ Localized
 
                 return ListView.builder(
                   itemCount: list.length,

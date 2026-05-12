@@ -69,4 +69,28 @@ class ChangeAccountService {
       return [];
     }
   }
+
+  Future<String?> fetchLocationCurrency(int locationId) async {
+    try {
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) return null;
+
+      final res = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}/api/Location/GetLocationById/$locationId'),
+        headers: {"Accept": "application/json", "Cookie": cookie},
+      );
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final model = decoded['model'];
+        if (model != null && model['currency'] != null) {
+          return model['currency'].toString();
+        }
+      }
+      return null;
+    } catch (e) {
+      print("❌ fetchLocationCurrency error => $e");
+      return null;
+    }
+  }
 }

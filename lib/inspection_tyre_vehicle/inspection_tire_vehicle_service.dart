@@ -1,19 +1,66 @@
+import 'package:emtrack/services/offline_hive_service.dart';
+import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/network_helper.dart';
+import 'package:emtrack/services/tyre_service.dart';
+
 class InspectionTireVehicleService {
-  Future<List<String>> fetchVehicles() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return ['#4032', '#5091', '12345', '1422', '2160', '2345', '24234'];
+  final TyreService _tyreService = TyreService();
+
+  /// ✅ FIX: Real data — Hive cache se tyres load karo (offline bhi kaam kare)
+  Future<List<String>> fetchTyres() async {
+    try {
+      final parentAccountId = await SecureStorage.getParentAccountId();
+      if (parentAccountId == null || parentAccountId.isEmpty) return [];
+      final int accId = int.parse(parentAccountId);
+
+      final online = await NetworkHelper.hasInternet();
+
+      if (online) {
+        // Online: API se fetch karo
+        try {
+          final tyres = await _tyreService.getTyresByAccount(accId);
+          return tyres
+              .where((t) => t.tireSerialNo != null && t.tireSerialNo!.isNotEmpty)
+              .map((t) => t.tireSerialNo!)
+              .toList();
+        } catch (_) {
+          // API fail ho to Hive fallback
+        }
+      }
+
+      // Offline ya API fail: Hive se load karo
+      final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
+      return cached
+          .where((h) => h.serialNumber != null && h.serialNumber!.isNotEmpty)
+          .map((h) => h.serialNumber!)
+          .toSet()
+          .toList();
+    } catch (e) {
+      print('InspectionTireVehicleService.fetchTyres error: $e');
+      return [];
+    }
   }
 
-  Future<List<String>> fetchTyres() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    return [
-      '0316NJ3475',
-      'F3R284522',
-      'F3R382561',
-      'F3R383276',
-      'F3R383283',
-      'XES7843AB',
-      'ZA00045',
-    ];
+  /// ✅ FIX: Real data — Hive cache se vehicles load karo (offline bhi kaam kare)
+  Future<List<String>> fetchVehicles() async {
+    try {
+      final parentAccountId = await SecureStorage.getParentAccountId();
+      if (parentAccountId == null || parentAccountId.isEmpty) return [];
+      final int accId = int.parse(parentAccountId);
+
+      // Hive vehicles use karo (online/offline dono mein)
+      final vehicles = OfflineHiveService.getVehicles(parentAccountId: accId);
+      if (vehicles.isNotEmpty) {
+        return vehicles
+            .where((v) => v.vehicleNumber != null && v.vehicleNumber!.isNotEmpty)
+            .map((v) => v.vehicleNumber!)
+            .toSet()
+            .toList();
+      }
+      return [];
+    } catch (e) {
+      print('InspectionTireVehicleService.fetchVehicles error: $e');
+      return [];
+    }
   }
 }

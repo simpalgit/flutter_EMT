@@ -25,8 +25,6 @@ class PreferencesController extends GetxController {
   RxString selectedMeasurement = 'Imperial'.obs;
   RxString selectedPressure = 'PSI'.obs;
 
-
-
   // ─── Locale-aware helpers ─────────────────────────────────
   String get tyreName =>
       selectedLanguage.value == 'English(uk/Australia)' ? 'Tyre' : 'Tire';
@@ -71,7 +69,6 @@ class PreferencesController extends GetxController {
       'polski': 'pl',
       'serbian': 'ser',
       'Arabic': 'ar',
-      'Hindi': 'hi',
     };
     return map[displayName] ?? 'en';
   }
@@ -92,19 +89,16 @@ class PreferencesController extends GetxController {
       'pl': 'polski',
       'ser': 'serbian',
       'ar': 'Arabic',
-      'hi': 'Hindi',
     };
     return map[code.toLowerCase()] ?? 'English (US/Canada)';
   }
 
   // Display name → Flutter Locale
-  // Sirf wahi languages jo l10n/ mein actual file hai unka Locale dete hain.
-  // serbian (ser) → en fallback (file nahi hai)
-  // English(uk/Australia) → en (Flutter mein 'en-uk' supported nahi)
+  // Hindi (hi) removed. serbian (ser) → en fallback. en-uk → en fallback.
   Locale _mapDisplayToLocale(String displayName) {
     const map = {
       'English (US/Canada)'    : Locale('en'),
-      'English(uk/Australia)'  : Locale('en'),  // en-uk file nahi → en
+      'English(uk/Australia)'  : Locale('en'),
       'Español'                : Locale('es'),
       'Deutsche'               : Locale('de'),
       'Italiano'               : Locale('it'),
@@ -113,9 +107,8 @@ class PreferencesController extends GetxController {
       'русский'                : Locale('ru'),
       'português'              : Locale('pt'),
       'polski'                 : Locale('pl'),
-      'serbian'                : Locale('en'),  // ser file nahi → en
+      'serbian'                : Locale('en'),
       'Arabic'                 : Locale('ar'),
-      'Hindi'                  : Locale('hi'),
     };
     return map[displayName] ?? const Locale('en');
   }
@@ -130,24 +123,17 @@ class PreferencesController extends GetxController {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.updateLocale(_mapDisplayToLocale(value));
     });
-    // Hive mein turant save (offline support)
     HivePref.set('pref_language_display', value);
     HivePref.set('pref_language_code', _mapDisplayToCode(value));
   }
 
   void updateMeasurement(String value) {
     selectedMeasurement.value = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.updateLocale(_mapDisplayToLocale(value));
-    });
     HivePref.set('pref_measurement', value);
   }
 
   void updatePressure(String value) {
     selectedPressure.value = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.updateLocale(_mapDisplayToLocale(value));
-    });
     HivePref.set('pref_pressure', value);
   }
 
@@ -183,8 +169,6 @@ class PreferencesController extends GetxController {
   }
 
   // ─── Sync from API, then save to Hive ────────────────────
-  /// Login ke baad ek baar call hota hai (auth_controller se).
-  /// Hive update karta hai taaki next time instant load ho.
   Future<void> syncFromApi() async {
     try {
       final username = await SecureStorage.getUserName();
@@ -198,13 +182,11 @@ class PreferencesController extends GetxController {
 
       final langDisplay = _mapCodeToDisplay(prefs.language);
 
-      // Hive update
       HivePref.set('pref_language_display', langDisplay);
       HivePref.set('pref_language_code', prefs.language);
       HivePref.set('pref_measurement', prefs.measurementSystem);
       HivePref.set('pref_pressure', prefs.pressureUnit);
 
-      // Runtime state update
       selectedLanguage.value = langDisplay;
       selectedMeasurement.value = prefs.measurementSystem;
       selectedPressure.value = prefs.pressureUnit;
@@ -217,7 +199,6 @@ class PreferencesController extends GetxController {
       print('✅ Preferences synced from API: lang=${prefs.language}, '
           'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}');
     } catch (e) {
-      // API fail hone pe Hive ka data use karte hain — silent fail
       print('⚠️ syncFromApi failed (using Hive cache): $e');
     }
   }
@@ -236,12 +217,11 @@ class PreferencesController extends GetxController {
       pressureUnits.assignAll(results[2]);
     } catch (e) {
       debugPrint('⚠️ _loadMasterLists error: $e');
-      // Fallback hardcoded lists
       if (languages.isEmpty) {
         languages.assignAll([
           'English (US/Canada)', 'Español', 'English(uk/Australia)',
           'Deutsche', 'Italiano', 'français', '中文', 'русский',
-          'português', 'polski', 'serbian',
+          'português', 'polski', 'serbian', 'Arabic',
         ]);
       }
       if (measurementSystems.isEmpty) {
@@ -259,7 +239,6 @@ class PreferencesController extends GetxController {
   void onInit() {
     super.onInit();
     _loadMasterLists();
-    // Pehle Hive se instant load, phir background mein API sync
     _applyFromHive();
   }
 
@@ -283,23 +262,38 @@ class PreferencesController extends GetxController {
         lastAccessedLocationName: '',
       );
 
-      // 1️⃣ API call (online sync)
-      await service.updatePreferences(model);
-
-      // 2️⃣ Hive save (offline cache)
       HivePref.set('pref_language_display', selectedLanguage.value);
       HivePref.set('pref_language_code', model.language);
       HivePref.set('pref_measurement', selectedMeasurement.value);
       HivePref.set('pref_pressure', selectedPressure.value);
 
-      Get.snackbar(
-        'Success',
-        'User Preference Updated Successfully.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFF4CAF50),
-        colorText: const Color(0xFFFFFFFF),
-        duration: const Duration(seconds: 2),
-      );
+      bool savedToServer = false;
+      try {
+        await service.updatePreferences(model);
+        savedToServer = true;
+      } catch (e) {
+        print('⚠️ Preferences API failed (offline?) — saved locally: $e');
+      }
+
+      if (savedToServer) {
+        Get.snackbar(
+          'Success',
+          'User Preference Updated Successfully.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: const Color(0xFF4CAF50),
+          colorText: const Color(0xFFFFFFFF),
+          duration: const Duration(seconds: 2),
+        );
+      } else {
+        Get.snackbar(
+          'Saved Offline',
+          'Preferences saved locally. Will sync when internet is available.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: Colors.orange.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 3),
+        );
+      }
 
       Get.offAllNamed(AppPages.HOME);
     } catch (e) {

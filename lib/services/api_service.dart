@@ -1,6 +1,7 @@
 import 'dart:convert';
+import 'dart:io'; // ✅ FIX: SocketException check ke liye
 import 'package:emtrack/services/api_constants.dart';
-import 'package:emtrack/services/auth_service.dart'; // AuthService import karein
+import 'package:emtrack/services/auth_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
@@ -8,17 +9,33 @@ import 'package:emtrack/routes/app_pages.dart';
 
 class ApiService {
 
-  // ─── SILENT LOGIN HELPER ───a
-  // Ye function check karega ki agar 401 aaya hai toh saved pass se login kar le
+  // ─── SILENT LOGIN HELPER ───
   static Future<bool> _attemptSilentLogin() async {
     final user = await SecureStorage.getUserName();
     final pass = await SecureStorage.getPassword();
     if (user != null && pass != null) {
       print("🔄 Session Expired. Attempting Silent Login...");
-      final result = await AuthService.login(user, pass);
-      return result != null; // Agar login ho gaya toh true
+      try {
+        final result = await AuthService.login(user, pass);
+        return result != null;
+      } catch (e) {
+        print("⚠️ Silent login attempt failed: $e");
+        return false;
+      }
     }
     return false;
+  }
+
+  // ✅ FIX (MAIN LOGOUT BUG):
+  // Offline ya network error ke waqt "session expired" treat nahi karna chahiye.
+  // Pehle check karo ki error network ki wajah se hai ya sach mein 401.
+  static bool _isNetworkError(dynamic e) {
+    return e is SocketException ||
+        e is HttpException ||
+        e.toString().contains('Connection refused') ||
+        e.toString().contains('Network is unreachable') ||
+        e.toString().contains('Failed host lookup') ||
+        e.toString().contains('TimeoutException');
   }
 
   // ─── POST API ───
@@ -29,37 +46,59 @@ class ApiService {
     final url = Uri.parse(ApiConstants.baseUrl + endpoint);
     var cookie = await SecureStorage.getCookie();
 
-    var response = await http.post(
-      url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
-      },
-      body: jsonEncode(body),
-    );
+    http.Response response;
 
-    // ✅ FIX: 401 aane par ek baar silent login try karo
+    try {
+      response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+        },
+        body: jsonEncode(body),
+      ).timeout(const Duration(seconds: 20));
+    } catch (e) {
+      // ✅ FIX: Network error pe LOGOUT NAHI karna — sirf exception throw karo
+      // Caller (jaise offline-aware service) is exception ko catch karke offline
+      // queue mein save karega. Logout sirf sach mein 401 pe hona chahiye.
+      if (_isNetworkError(e)) {
+        print("📡 postApi: Network error (offline?) — $e");
+        throw Exception("Network unavailable: $e");
+      }
+      rethrow;
+    }
+
+    // ✅ FIX: 401/403 sirf tab logout karo jab sach mein session expire hua ho
+    // Offline ya network error pe ye code kabhi execute nahi hoga (upar catch ho gaya)
     if (response.statusCode == 401 || response.statusCode == 403) {
       final success = await _attemptSilentLogin();
       if (success) {
-        // Naya cookie lein aur request fir se try karein
         cookie = await SecureStorage.getCookie();
-        response = await http.post(
-          url,
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
-          },
-          body: jsonEncode(body),
-        );
+        try {
+          response = await http.post(
+            url,
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+            },
+            body: jsonEncode(body),
+          ).timeout(const Duration(seconds: 20));
+        } catch (e) {
+          if (_isNetworkError(e)) throw Exception("Network unavailable: $e");
+          rethrow;
+        }
       } else {
-        Get.offAllNamed(AppPages.LOGIN); // Agar silent login bhi fail ho jaye
+        // ✅ Sirf tab logout karo jab silent login genuinely fail ho
+        // (user ka password change hua ya account lock hua)
+        print("❌ Silent login failed — genuine session expiry. Logging out.");
+        Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }
     }
 
+    if (response.body.isEmpty) return {};
     return jsonDecode(response.body);
   }
 
@@ -68,37 +107,55 @@ class ApiService {
     required String endpoint,
     Map<String, String>? queryParams,
   }) async {
-    final uri = Uri.parse(ApiConstants.baseUrl + endpoint).replace(queryParameters: queryParams);
+    final uri = Uri.parse(ApiConstants.baseUrl + endpoint)
+        .replace(queryParameters: queryParams);
     var cookie = await SecureStorage.getCookie();
 
-    var response = await http.get(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
-      },
-    );
+    http.Response response;
 
-    // ✅ FIX: 401 aane par silent retry
+    try {
+      response = await http.get(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+        },
+      ).timeout(const Duration(seconds: 20));
+    } catch (e) {
+      // ✅ FIX: Network error pe logout nahi — exception throw karo
+      if (_isNetworkError(e)) {
+        print("📡 getApi: Network error (offline?) — $e");
+        throw Exception("Network unavailable: $e");
+      }
+      rethrow;
+    }
+
     if (response.statusCode == 401 || response.statusCode == 403) {
       final success = await _attemptSilentLogin();
       if (success) {
         cookie = await SecureStorage.getCookie();
-        response = await http.get(
-          uri,
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
-          },
-        );
+        try {
+          response = await http.get(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+            },
+          ).timeout(const Duration(seconds: 20));
+        } catch (e) {
+          if (_isNetworkError(e)) throw Exception("Network unavailable: $e");
+          rethrow;
+        }
       } else {
+        print("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }
     }
 
+    if (response.body.isEmpty) return {};
     return jsonDecode(response.body);
   }
 
@@ -118,18 +175,35 @@ class ApiService {
         if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
       });
       if (body != null) request.body = jsonEncode(body);
-      final streamedResponse = await request.send();
+      final streamedResponse = await request.send()
+          .timeout(const Duration(seconds: 20));
       return await http.Response.fromStream(streamedResponse);
     }
 
-    var response = await _send();
+    http.Response response;
+    try {
+      response = await _send();
+    } catch (e) {
+      // ✅ FIX: Network error pe logout nahi
+      if (_isNetworkError(e)) {
+        print("📡 deleteApi: Network error (offline?) — $e");
+        throw Exception("Network unavailable: $e");
+      }
+      rethrow;
+    }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
       final success = await _attemptSilentLogin();
       if (success) {
         cookie = await SecureStorage.getCookie();
-        response = await _send();
+        try {
+          response = await _send();
+        } catch (e) {
+          if (_isNetworkError(e)) throw Exception("Network unavailable: $e");
+          rethrow;
+        }
       } else {
+        print("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }

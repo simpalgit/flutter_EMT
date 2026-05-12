@@ -1,4 +1,7 @@
 import 'package:emtrack/utils/hive_prefe.dart';
+import 'package:flutter/cupertino.dart';
+
+import '../l10n/app_localizations.dart';
 
 class LocaleHelper {
   // ─── Private ─────────────────────────────────────────────
@@ -10,9 +13,15 @@ class LocaleHelper {
   // ─── Public API ──────────────────────────────────────────
 
   /// 'Tyre' for UK/Australia, 'Tire' for everything else
-  static String get tyreName => _isUK ? 'Tyre' : 'Tire';
-
-  /// true  → DD/MM/YYYY  (UK)
+  /// 'Tyre/Tire' based on region AND language translation
+  static String tyreName(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    // Agar English hai toh regional check karo, warna localized word uthao
+    if (_lang.toLowerCase().contains('english')) {
+      return _isUK ? 'Tyre' : 'Tire';
+    }
+    return t?.tyresLabel ?? (_isUK ? 'Tyre' : 'Tire');
+  }  /// true  → DD/MM/YYYY  (UK)
   /// false → MM/DD/YYYY  (US/Canada and others)
   static bool get isDayFirst => _isUK;
 
@@ -69,4 +78,18 @@ class LocaleHelper {
       return null;
     }
   }
+
+
+
 }
+
+
+extension StringExtension on String {
+  String capitalize() {
+    if (this.isEmpty) return this;
+    return "${this[0].toUpperCase()}${this.substring(1).toLowerCase()}";
+  }
+}
+
+
+

@@ -1,4 +1,3 @@
-import 'package:emtrack/create_tyre/app_loader.dart';
 import 'package:emtrack/edit_tyre/edit_tyre_model.dart';
 import 'package:emtrack/edit_tyre/edit_tyre_service.dart';
 import 'package:emtrack/routes/app_pages.dart';
@@ -9,10 +8,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/preferences_controller.dart';
 import '../utils/app_dialog.dart';
+import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
 
 class EditTyreController extends GetxController {
   final RxInt currentStep = 0.obs;
+  final RxBool isSubmitting = false.obs; // ✅ Submit ke time loader ke liye
   int? tireId;
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
   final MasterDataService _masterService = MasterDataService();
@@ -169,8 +170,7 @@ class EditTyreController extends GetxController {
       "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
     }
 
-    // ✅ FIX: Sirf tab default lagao jab API ne kuch nahi diya
-    // loadTyreDetails() dispositionId aur dispositionText dono set kar chuka hai
+
     if (model.dispositionId == null || model.dispositionId == 0) {
       model.dispositionId = 8;
       selectedDispositionId.value = 8;
@@ -186,9 +186,7 @@ class EditTyreController extends GetxController {
     update();
   }
 
-  // ✅ NEW: dispositionId se name lookup karne ka helper
-  // IMPORTANT: Yeh IDs apne actual API response se match karni chahiye
-  // Agar aapki API alag IDs use karti hai to is map ko update karo
+
   String _getDispositionName(int? dispositionId) {
     if (dispositionIdList.isNotEmpty) {
       final index = dispositionIdList.indexOf(dispositionId ?? 0);
@@ -219,48 +217,40 @@ class EditTyreController extends GetxController {
   }
 
   void bindToModel() {
+    // --- Step 1: Basic Information ---
     model.tireStatusId = selectedstatus.value;
     model.tireSerialNo = tireSerialNo.text.trim();
-    model.brandNo =
-    brandNo.text.trim().isEmpty ? null : int.tryParse(brandNo.text.trim());
+    model.brandNo = brandNo.text.trim().isEmpty ? null : int.tryParse(brandNo.text.trim());
     model.registeredDate = registeredDateApi.toString();
     model.evaluationNo = evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim();
     model.poNo = poNo.text.trim();
 
-    // ✅ FIX: dispositionId model mein bind karo
+    // Disposition logic
     model.dispositionId = selectedDispositionId.value != 0
         ? selectedDispositionId.value
         : model.dispositionId;
 
-    final method = selectedTrackingMethod.value;
-    if (method == "Hours") {
-      model.currentHours = double.tryParse(currentHours.text) ?? 0;
-      model.currentMiles = 0;
-    } else if (method == "Distance") {
-      model.currentHours = 0;
-      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
-    } else {
-      model.currentHours = double.tryParse(currentHours.text) ?? 0;
-      model.currentMiles = double.tryParse(currentKm.text) ?? 0;
-    }
-
+    // --- Step 2: Tracking & Ratings ---
     switch (selectedTrackingMethod.value.toLowerCase()) {
       case "hours":
         model.trackingMethod = 1;
         model.mileageType = "1";
+        model.currentHours = double.tryParse(currentHours.text) ?? 0;
+        model.currentMiles = 0;
         break;
       case "distance":
         model.trackingMethod = 2;
         model.mileageType = "2";
+        model.currentHours = 0;
+        model.currentMiles = double.tryParse(currentKm.text) ?? 0;
         break;
       case "both":
         model.trackingMethod = 3;
         model.mileageType = "3";
+        model.currentHours = double.tryParse(currentHours.text) ?? 0;
+        model.currentMiles = double.tryParse(currentKm.text) ?? 0;
         break;
-      default:
-        model.trackingMethod = 1;
-        model.mileageType = "1";
     }
 
     model.manufacturerId = selectedManufacturerId.value;
@@ -273,12 +263,22 @@ class EditTyreController extends GetxController {
     model.speedRatingId = selectedSpeedRatingId.value;
     model.fillTypeId = selectedFillTypeId.value;
 
+    // --- Step 3: Tread Depth (Fix for 0 value) ---
+    final outTread = double.tryParse(outsideTread.text) ?? 0;
+    final insTread = double.tryParse(insideTread.text) ?? 0;
+
     model.originalTread = double.tryParse(originalTread.text) ?? 0;
     model.removeAt = double.tryParse(removeAt.text) ?? 0;
     model.purchasedTread = double.tryParse(purchasedTread.text) ?? 0;
-    model.outsideTread = double.tryParse(outsideTread.text) ?? 0;
-    model.insideTread = double.tryParse(insideTread.text) ?? 0;
+    model.outsideTread = outTread;
+    model.insideTread = insTread;
 
+    // ✅ Calculation to prevent 0 in database
+    double average = (outTread + insTread) / 2;
+    model.averageTreadDepth = average;
+    model.currentTreadDepth = average;
+
+    // --- Step 4: Financials ---
     model.purchaseCost = double.tryParse(purchaseCost.text) ?? 0;
     model.casingValue = double.tryParse(casingValue.text) ?? 0;
     model.fillCost = double.tryParse(fillCost.text) ?? 0;
@@ -289,6 +289,9 @@ class EditTyreController extends GetxController {
     model.soldAmount = double.tryParse(soldAmount.text) ?? 0;
     model.netCost = double.tryParse(netCost.text) ?? 0;
   }
+// =====================================================
+// edit_tyre_controller.dart mein sirf yeh method replace karo
+// =====================================================
 
   Future<void> updateTyre() async {
     if (!formKey.currentState!.validate()) {
@@ -300,18 +303,19 @@ class EditTyreController extends GetxController {
     }
 
     try {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
+      isSubmitting.value = true;
+
       final String? parentAccountId = await SecureStorage.getParentAccountId();
       final String? locationId = await SecureStorage.getLocationId();
 
       if (parentAccountId == null || parentAccountId.isEmpty) {
-        AppLoader.hide();
+        isSubmitting.value = false;
         Get.snackbar("Error", "Parent Account not selected",
             snackPosition: SnackPosition.BOTTOM);
         return;
       }
       if (locationId == null || locationId.isEmpty) {
-        AppLoader.hide();
+        isSubmitting.value = false;
         Get.snackbar("Error", "Location not selected",
             snackPosition: SnackPosition.BOTTOM);
         return;
@@ -323,8 +327,14 @@ class EditTyreController extends GetxController {
       model.isEditable = true;
       model.tireId = tireId;
 
-      await EditTyreService.updateTyre(model);
-      AppLoader.hide();
+      // ✅ savedOnline = true means online, false means offline
+      final bool savedOnline = await EditTyreService.updateTyre(model);
+      final bool savedOffline = !savedOnline;
+
+      isSubmitting.value = false;
+
+      String title = "Tyre Updated Successfully";
+      String message = "Tyre with serial no: ${tireSerialNo.text} updated successfully.";
 
       Get.offAll(
             () => HomeView(),
@@ -333,17 +343,28 @@ class EditTyreController extends GetxController {
           "serialNo": tireSerialNo.text,
           "module": "tyre",
           "type": "update",
+          "savedOffline": savedOffline,
         },
       );
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (savedOffline) {
+          AppSnackbar.offlineSuccess(
+            "$message\nWill be synced when you are back online.",
+            title: title,
+          );
+        } else {
+          AppSnackbar.success(message, title: title);
+        }
+      });
     } catch (e) {
-      AppLoader.hide();
+      isSubmitting.value = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Get.snackbar("Update Error", e.toString(),
             snackPosition: SnackPosition.BOTTOM);
       });
     }
   }
-
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: "Cancel Request",
@@ -381,6 +402,7 @@ class EditTyreController extends GetxController {
 
       final manufRaw = (data['tireManufacturers'] as List);
       manufacturerList.assignAll(
+
           manufRaw.map((e) => e['manufacturerName'].toString().toUpperCase()));
       manufacturerIdList.assignAll(
           manufRaw.map((e) => (e['manufacturerId'] as num).toInt()));
@@ -454,7 +476,9 @@ class EditTyreController extends GetxController {
 
   Future<void> loadTyreDetails() async {
     try {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.show());
+      // ✅ FIX: Dono cases mein isPageLoading use karo — dialog loader hata diya
+      isPageLoading.value = true;
+
       final tyre = await EditTyreService.getTyreById(tireId!);
 
       print("=== DEBUG DISPOSITION ===");
@@ -499,7 +523,7 @@ class EditTyreController extends GetxController {
       currentHours.text = formatNum(tyre.currentHours);
       currentKm.text = formatNum(tyre.currentMiles);
 
-      final mileage = tyre.mileageType?.toString() ?? "1";
+      final mileage = tyre.mileageType?.toString().toLowerCase().trim() ?? "1";
       switch (mileage) {
         case "1":
         case "hours":
@@ -509,6 +533,7 @@ class EditTyreController extends GetxController {
         case "2":
         case "distance":
         case "miles":
+        case "km":
           selectedTrackingMethod.value = "Distance";
           trackingMethodText.value = "Distance";
           break;
@@ -629,10 +654,11 @@ class EditTyreController extends GetxController {
       soldAmount.text = formatNum(tyre.soldAmount);
       netCost.text = formatNum(tyre.netCost);
 
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
+      // ✅ FIX: Dono cases mein isPageLoading.value = false
+      isPageLoading.value = false;
       update();
     } catch (e) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AppLoader.hide());
+      isPageLoading.value = false;
       Get.snackbar("Error", e.toString());
     }
   }

@@ -1,14 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_instance/src/extension_instance.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
+import 'package:get/get_navigation/src/snackbar/snackbar.dart';
 import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
 
 import '../color/app_color.dart';
 import '../controllers/install_tyre_controller.dart';
 import '../controllers/search_install_tire_controller.dart';
 import '../create_tyre/create_tyre_screen.dart';
+import '../l10n/app_localizations.dart';
 import '../models/tyre_model.dart';
 import '../routes/app_pages.dart';
 import '../utils/local_helper.dart';
@@ -20,8 +23,7 @@ class SearchInstallView extends StatefulWidget {
   State<SearchInstallView> createState() => _SearchInstallViewState();
 }
 
-class _SearchInstallViewState extends State<SearchInstallView>
-    with RouteAware {
+class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
   late final int vehicleId;
   late final String vehicleNumber;
   late final String wheelPosition;
@@ -36,7 +38,6 @@ class _SearchInstallViewState extends State<SearchInstallView>
     controller = Get.put(SearchInstallTireController());
   }
 
-  // ✅ Jab CreateTyreScreen se wapas aao to refresh
   @override
   void didPopNext() {
     controller.fetchInventoryTyres();
@@ -46,16 +47,27 @@ class _SearchInstallViewState extends State<SearchInstallView>
     if (val == null) return '-';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble()
-        ? d.toInt().toString()
-        : d.toString();
+    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
+  // ✅ FIXED: offline tyre (tireId=0) bhi allow karo
   void _goToInstallView({
     required int tireId,
     required String serialNo,
     required TyreModel tyre,
   }) {
+    // ✅ Dono missing ho tabhi error
+    if (tireId <= 0 && serialNo.trim().isEmpty) {
+      Get.snackbar(
+        'Error',
+        'Tyre data incomplete. Please try again.',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+      );
+      return;
+    }
+
     if (Get.isRegistered<InstallTyreController>()) {
       Get.delete<InstallTyreController>(force: true);
     }
@@ -63,30 +75,48 @@ class _SearchInstallViewState extends State<SearchInstallView>
     final String inspectionDate = tyre.inspectionDate != null
         ? tyre.inspectionDate!.toIso8601String()
         : '';
+    final bool isOfflineTyre = tireId <= 0;
+
+    print(
+      '🚗 Navigate to Install => tireId: $tireId | serial: $serialNo | isOffline: $isOfflineTyre',
+    );
 
     Get.toNamed(
       AppPages.INSTALL_TYRE_VIEW,
       arguments: {
-        'vehicleId':       vehicleId,
-        'vehicleNumber':   vehicleNumber,
-        'wheelPosition':   wheelPosition,
-        'tireId':          tireId,
-        'serialNo':        serialNo,
-        'inspectionDate':  inspectionDate,
-        // ✅ YE TEEN ADD KARO:
-        'outsideTread':    tyre.outsideTread    ?? 0.0,
-        'insideTread':     tyre.insideTread     ?? 0.0,
+        'vehicleId': vehicleId,
+        'vehicleNumber': vehicleNumber,
+        'wheelPosition': wheelPosition,
+        'tireId': tireId,
+        'serialNo': serialNo,
+        'inspectionDate': inspectionDate,
+        'outsideTread': tyre.outsideTread ?? 0.0,
+        'insideTread': tyre.insideTread ?? 0.0,
         'currentPressure': tyre.currentPressure ?? 0.0,
+        'currentTreadDepth': tyre.currentTreadDepth ?? 0.0,
+        'currentHours': tyre.currentHours ?? 0.0,
+        'currentMiles': tyre.currentMiles ?? 0.0,
+        'manufacturerName': tyre.manufacturerName ?? '',
+        'sizeName': tyre.sizeName ?? '',
+        'typeName': tyre.typeName ?? '',
+        'brandNo': tyre.brandNo ?? '',
+        'dispositionName': tyre.dispositionName ?? '',
+        'dispositionId': tyre.dispositionId ?? 0,
+        'dispositionGroupId': tyre.dispositionGroupId ?? 0,
+        'isOfflineTyre': isOfflineTyre,
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: Text(
-          "Search, Install & Inspect ${LocaleHelper.tyreName}",  // ✅
+          "${t.searchHint}, ${t.install} & ${t.inspect} ${LocaleHelper.tyreName(context)}", // ✅ Localized
           style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
@@ -108,13 +138,16 @@ class _SearchInstallViewState extends State<SearchInstallView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text("Vehicle ID:"),
+                Text("${t.vehicleId}:"), // ✅ Localized
                 Text(
                   vehicleNumber,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const Divider(),
-                const Text("Wheel Position:", style: TextStyle(fontSize: 12)),
+                Text(
+                  "${t.wheelPosition}:", // ✅ Localized
+                  style: const TextStyle(fontSize: 12),
+                ),
                 Text(
                   wheelPosition,
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -130,7 +163,7 @@ class _SearchInstallViewState extends State<SearchInstallView>
               onChanged: controller.onSearch,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: "Search Tyre from Inventory",
+                hintText: t.searchInventory, // ✅ Localized
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -152,21 +185,29 @@ class _SearchInstallViewState extends State<SearchInstallView>
           // ─── TYRE LIST ───
           Expanded(
             child: Obx(() {
-              if (controller.isLoading.value &&
-                  controller.allTyres.isEmpty) {
-                return const Center(child: CircularProgressIndicator(color: Colors.red,));
+              if (controller.isLoading.value && controller.allTyres.isEmpty) {
+                return const Center(
+                  child: CircularProgressIndicator(color: Colors.red),
+                );
               }
 
               if (controller.visibleTyres.isEmpty) {
-                return const Center(
+                return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.search_off, size: 80, color: AppColors.primary),
-                      SizedBox(height: 10),
+                      const Icon(
+                        Icons.search_off,
+                        size: 80,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(height: 10),
                       Text(
-                        'No Inventory Tyres Found',
-                        style: TextStyle(fontSize: 16, color: AppColors.primary),
+                        t.noInventoryFound, // ✅ Localized
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ],
                   ),
@@ -191,7 +232,9 @@ class _SearchInstallViewState extends State<SearchInstallView>
                       ),
                       child: ListTile(
                         title: Text(
-                          "${tyre.tireSerialNo ?? "-"}/${tyre.brandNo}",
+                          (tyre.brandNo != null && tyre.brandNo!.isNotEmpty)
+                              ? "${tyre.tireSerialNo ?? '-'} / ${tyre.brandNo}"
+                              : "${tyre.tireSerialNo ?? '-'}",
                           style: const TextStyle(
                             color: AppColors.buttonDanger,
                             fontWeight: FontWeight.bold,
@@ -201,23 +244,64 @@ class _SearchInstallViewState extends State<SearchInstallView>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Status: ${tyre.tireStatusName ?? '-'}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              '${t.status}: ${tyre.tireStatusName ?? tyre.dispositionName ?? '-'}', // ✅ Localized
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             Text(
-                              'Size: ${tyre.sizeName ?? '-'}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              '${t.tyreSize}: ${tyre.sizeName ?? '-'}', // ✅ Localized
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-
+                            if ((tyre.manufacturerName ?? '').isNotEmpty)
+                              Text(
+                                '${t.manufacturer}: ${tyre.manufacturerName}', // ✅ Localized
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             Text(
-                              'Tread Depth: ${_getTreadDepth(tyre)}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),                         ],
+                              '${t.treadDepth}: ${_getTreadDepth(tyre)}', // ✅ Localized
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            // ✅ Offline badge — user ko pata chale
+                            if ((tyre.tireId ?? 0) <= 0)
+                              Container(
+                                margin: const EdgeInsets.only(top: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.shade100,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: Colors.orange.shade400,
+                                  ),
+                                ),
+                                child: Text(
+                                  '⏳ ${t.pendingSync}', // ✅ Localized
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.orange.shade800,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        trailing: const Icon(
-                          Icons.settings,
-                          color: AppColors.buttonDanger,
-                          size: 30,
+                        trailing: SvgPicture.asset(
+                          'assets/svgImage/TIRE.svg',
+                          height: 30,
+                          colorFilter: const ColorFilter.mode(
+                            Colors.red,
+                            BlendMode.srcIn,
+                          ),
+
                         ),
                       ),
                     ),
@@ -229,7 +313,6 @@ class _SearchInstallViewState extends State<SearchInstallView>
         ],
       ),
 
-      // ─── FAB ───
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: _buildFAB(),
     );
@@ -239,9 +322,10 @@ class _SearchInstallViewState extends State<SearchInstallView>
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        InkWell(
+        GestureDetector(
           onTap: () => Get.to(() => CreateTyreScreen()),
-          child: Image.asset('assets/images/NewTire.png', height: 40),
+          child:                 Image.asset('assets/images/NewTire.png', width: 150,),
+
         ),
         const SizedBox(width: 10),
       ],
@@ -249,27 +333,20 @@ class _SearchInstallViewState extends State<SearchInstallView>
   }
 
   String _getTreadDepth(TyreModel tyre) {
-    // ✅ Pehle currentTreadDepth check karo
-    if (tyre.currentTreadDepth != null && tyre.currentTreadDepth! > 0) {
-      return clean(tyre.currentTreadDepth);
-    }
-
-    // ✅ Dono available hain to average nikalo
     final outside = tyre.outsideTread;
     final inside = tyre.insideTread;
 
-    if (outside != null && inside != null) {
+    if (outside != null && inside != null && (outside > 0 || inside > 0)) {
       final avg = (outside + inside) / 2;
       return avg == avg.truncateToDouble()
           ? avg.toInt().toString()
           : avg.toStringAsFixed(1);
     }
-
-    // ✅ Sirf ek available ho
-    if (outside != null) return clean(outside);
-    if (inside != null) return clean(inside);
-
-    // ✅ Kuch nahi mila
+    if (outside != null && outside > 0) return clean(outside);
+    if (inside != null && inside > 0) return clean(inside);
+    if (tyre.currentTreadDepth != null && tyre.currentTreadDepth! > 0) {
+      return clean(tyre.currentTreadDepth);
+    }
     return '-';
   }
 }

@@ -2,6 +2,7 @@ import 'package:emtrack/create_tyre/create_tyre_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart';
 
 class Step3View extends StatefulWidget {
   const Step3View({super.key});
@@ -72,9 +73,9 @@ class _Step3ViewState extends State<Step3View> {
     });
   }
 
-  String? _requiredWithWorn(String? v, double percent) {
+  String? _requiredWithWorn(String? v, double percent, AppLocalizations t) {
     if (v == null || v.trim().isEmpty) return null;
-    if (num.tryParse(v) == null) return "Only numeric values are allowed.";
+    if (num.tryParse(v) == null) return t.onlyNumeric;
     return null;
   }
 
@@ -107,6 +108,7 @@ class _Step3ViewState extends State<Step3View> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
     return Obx(() {
       // ✅ Dynamic unit — Imperial = /32, Metric = mm
       final unit = c. measurementUnit.value;
@@ -120,14 +122,14 @@ class _Step3ViewState extends State<Step3View> {
             builder: (_) {
               final outside = double.tryParse(c.outsideTread.text);
               final inside  = double.tryParse(c.insideTread.text);
-              String depthText = "Tread Depth($unit)";
+              String depthText = "${t.treadDepthUnit}($unit)";
               if (outside != null && inside != null) {
                 final avg = (outside + inside) / 2;
                 final avgStr = avg == avg.truncateToDouble()
 
                     ? avg.toInt().toString()
                     : avg.toStringAsFixed(1);
-                depthText = "Tread Depth: $avgStr $unit";
+                depthText = "${t.treadDepthUnit}: $avgStr $unit";
               }
               return Text(
                 depthText,
@@ -138,28 +140,36 @@ class _Step3ViewState extends State<Step3View> {
           const SizedBox(height: 11),
 
           // ✅ Original Tread
-          _label("Original Tread ($unit)", required: true),
+          _label("${t.originalTreadUnit} ($unit)", required: true),
           _tf(
-            hint: "Enter Original Tread",
+            hint: t.enterOriginalTread,
             controller: c.originalTread,
-            validator: _required,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return "⚠️ ${t.enterValidDetails}";
+              if (num.tryParse(v) == null) return t.onlyNumeric;
+              return null;
+            },
             onChanged: (_) => _calculate(),
           ),
 
           // ✅ Remove At
-          _label("Remove At ($unit)", required: true),
+          _label("${t.removeAtUnit} ($unit)", required: true),
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: TextFormField(
               controller: c.removeAt,
               focusNode: _removeAtFocusNode,
               keyboardType: TextInputType.number,
-              validator: _required,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return "⚠️ ${t.enterValidDetails}";
+                if (num.tryParse(v) == null) return t.onlyNumeric;
+                return null;
+              },
               autovalidateMode: AutovalidateMode.onUserInteraction,
               inputFormatters: [_decimalOnlyFormatter()],
               onChanged: (_) => _calculate(),
               decoration: _inputDecoration(
-                hint: "Remove At",
+                hint: t.enterRemoveAt,
                 suffixIcon: _removeAtText.isNotEmpty
                     ? IconButton(
                   icon: const Icon(Icons.close, color: Colors.black),
@@ -175,43 +185,49 @@ class _Step3ViewState extends State<Step3View> {
           ),
 
           // ✅ Purchase Tread
-          _label("Purchase Tread ($unit)"),
+          _label("${t.purchaseTreadUnit} ($unit)"),
           _tf(
-            hint: "Enter Purchase Tread",
+            hint: t.enterPurchaseTread,
             controller: c.purchasedTread,
             onChanged: (_) => _calculate(),
           ),
 
           // ✅ Outside (a)
-          _label("Outside ($unit) (a)", required: true),
+          _label("${t.outsideUnit} ($unit)", required: true),
           _suffixTF(
             controller: c.outsideTread,
             percent: outsidePercen ?? 0,
             warn: outsideWarn,
-            validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0),
+            wornLabel: t.wornPercent,
+            warningMsg: t.wornWarning,
+            validDetails: t.enterValidDetails,
+            validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0, t),
             onChanged: (_) => _calculate(),
           ),
 
           // ✅ Inside (c)
-          _label("Inside ($unit) (c)", required: true),
+          _label("${t.insideUnit} ($unit)", required: true),
           _suffixTF(
             controller: c.insideTread,
             percent: insidePercent ?? 0,
             warn: insideWarn,
-            validator: (v) => _requiredWithWorn(v, insidePercent ?? 0),
+            wornLabel: t.wornPercent,
+            warningMsg: t.wornWarning,
+            validDetails: t.enterValidDetails,
+            validator: (v) => _requiredWithWorn(v, insidePercent ?? 0, t),
             onChanged: (_) => _calculate(),
           ),
 
           const SizedBox(height: 24),
 
-          _primaryBtn("Next", () {
+          _primaryBtn(t.nextBtn, () {
             final valid = c.formKey.currentState?.validate() ?? false;
             if (valid) c.nextStep();
           }),
           const SizedBox(height: 12),
-          _outlineBtn("Previous", c.previousStep),
+          _outlineBtn(t.previousBtn, c.previousStep),
           const SizedBox(height: 12),
-          _outlineBtn("Cancel", c.cancelDialog),
+          _outlineBtn(t.cancelBtn, c.cancelDialog),
         ],
       );
     });
@@ -241,6 +257,9 @@ class _Step3ViewState extends State<Step3View> {
     required TextEditingController controller,
     required double percent,
     required bool warn,
+    required String wornLabel,
+    required String warningMsg,
+    required String validDetails,
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
@@ -260,7 +279,7 @@ class _Step3ViewState extends State<Step3View> {
             inputFormatters: [_decimalOnlyFormatter()],
             decoration: _inputDecoration(
               warn: warn || isEmpty,
-              suffixText: (warn || isEmpty) ? null : "${percent.toStringAsFixed(0)}% worn",
+              suffixText: (warn || isEmpty) ? null : "${percent.toStringAsFixed(0)}$wornLabel",
               suffixStyle: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -273,8 +292,8 @@ class _Step3ViewState extends State<Step3View> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 isEmpty
-                    ? "0% worn - Warning, you are decreasing tread on a tire past it's set pull point."
-                    : "${percent.toInt()}% worn - Warning, you are decreasing tread on a tire past it's set pull point.",
+                    ? "0$wornLabel - $warningMsg"
+                    : "${percent.toInt()}$wornLabel - $warningMsg",
                 style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -284,11 +303,11 @@ class _Step3ViewState extends State<Step3View> {
             ),
 
           if (isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
-                "⚠️ Enter valid details.",
-                style: TextStyle(
+                "⚠️ $validDetails",
+                style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,

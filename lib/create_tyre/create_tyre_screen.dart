@@ -1,6 +1,7 @@
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart';
 import '../routes/app_pages.dart';
 import '../utils/local_helper.dart';
 import 'create_tyre_controller.dart';
@@ -31,14 +32,20 @@ class CreateTyreScreen extends StatelessWidget {
             } else {
               Get.offAllNamed(AppPages.HOME);
             }
+
           },
         ),
-        title: Text(
-          "Create New ${LocaleHelper.tyreName}",
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
+        title: Builder(
+          builder: (context) {
+            final t = AppLocalizations.of(context);
+            return Text(
+              t.createNew(LocaleHelper.tyreName(context)),
+              style: const TextStyle(color: Colors.white),
+            );
+          },
+        ),      ),
       body: SafeArea(
+
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Form(

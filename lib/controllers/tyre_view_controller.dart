@@ -1,9 +1,11 @@
 import 'package:emtrack/models/masterDataMobileModel/master_model.dart';
+import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_view_model.dart';
 import '../services/tyre_view_service.dart';
+import '../models/tyre_model.dart'; // ✅ Added list model import
 
 class TyreViewController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -23,40 +25,225 @@ class TyreViewController extends GetxController
     super.onInit();
     tabController = TabController(length: 4, vsync: this);
 
+    final dynamic args = Get.arguments;
+
+    // ✅ PRIORITY 1: Agar poora TyreModel object aaya — INSTANT load, no loader
+    if (args != null && args is TyreModel) {
+      _loadInstantFromModel(args);
+      return; // ← ye missing tha, isliye neeche ka code bhi run hota tha
+    }
+
+    // ✅ PRIORITY 2: tireId constructor se
     if (tireId != null && tireId! > 0) {
       fetchData(tireId!);
-    } else {
-      final dynamic args = Get.arguments;
-      if (args != null && args is int && args > 0) {
+      return;
+    }
+
+    if (tireId != null && tireId! < 0) {
+      _loadOfflineTyre(tireId!);
+      return;
+    }
+
+    // ✅ PRIORITY 3: args se int
+    if (args != null && args is int) {
+      if (args > 0) {
         fetchData(args);
       } else {
-        isLoading.value = false;
-        print("❌ Error: Tire ID is null or invalid — tireId=$tireId, args=$args");
+        _loadOfflineTyre(args);
       }
+      return;
+    }
+
+    isLoading.value = false;
+    print("❌ Error: Tire ID is null or invalid");
+  }
+
+  void _loadInstantFromModel(TyreModel m) {
+    // ✅ PEHLE data set karo — screen turant data ke saath open hogi
+    tyre.value = TyreViewModel(
+      tireId:           m.tireId,
+      tireSerialNo:     m.tireSerialNo ?? '-',
+      brandNo:          m.brandNo,
+      manufacturerName: m.manufacturerName,
+      manufacturerId:   m.manufacturerId,
+      sizeName:         m.sizeName,
+      sizeId:           m.sizeId,
+      typeName:         m.typeName,
+      typeId:           m.typeId,
+      tireStatusName:   m.tireStatusName,
+      vehicleId:        m.vehicleId,
+      vehicleNumber:    m.vehicleNumber,
+      wheelPosition:    m.wheelPosition,
+      outsideTread:     m.outsideTread,
+      insideTread:      m.insideTread,
+      currentTreadDepth:m.currentTreadDepth,
+      currentPressure:  m.currentPressure,
+      currentHours:     m.currentHours,
+      currentMiles:     m.currentMiles,
+      dispositionId:    m.dispositionId,
+      dispositionName:  m.dispositionName,
+    );
+
+    isLoading.value = false; // ✅ Loader band — screen data ke saath dikhegi
+
+    // Background mein full detail + master data fetch (silently)
+    if (m.tireId != null && m.tireId! > 0) {
+      _service.fetchTyreDetailsById(m.tireId!).then((fullDetail) {
+        if (fullDetail != null) tyre.value = fullDetail; // ✅ Silently update
+      }).catchError((_) {}); // error pe kuch mat karo
+
+      _service.fetchMasterData().then((md) {
+        masterData.value = md;
+      }).catchError((_) {});
     }
   }
 
   Future<void> fetchData(int tireId) async {
-    isLoading.value = true;
+    final hiveTyre = OfflineHiveService.getTyreById(tireId);
+    if (hiveTyre != null) {
+      tyre.value = TyreViewModel(
+        tireId: hiveTyre.tireId,
+        tireSerialNo: hiveTyre.serialNumber ?? '-',
+        manufacturerName: hiveTyre.manufacturerName,
+        manufacturerId: hiveTyre.manufacturerId,
+        sizeName: hiveTyre.tireSizeName,
+        sizeId: hiveTyre.tireSizeId,
+        typeName: hiveTyre.tireTypeName ?? hiveTyre.typeName,
+        typeId: hiveTyre.tireTypeId,
+        dispositionId: hiveTyre.dispositionId,
+        dispositionName: hiveTyre.dispositionName,
+        vehicleId: hiveTyre.vehicleId,
+        wheelPosition: hiveTyre.wheelPosition,
+        outsideTread: hiveTyre.outsideTread,
+        insideTread: hiveTyre.insideTread,
+        currentTreadDepth: hiveTyre.currentTreadDepth,
+        currentPressure: hiveTyre.currentPressure,
+        currentHours: hiveTyre.currentHours,
+        currentMiles: hiveTyre.currentMiles,
+        brandNo: hiveTyre.brandNo,
+        registeredDate: hiveTyre.registeredDate != null
+            ? DateTime.tryParse(hiveTyre.registeredDate!)
+            : null,
+        mileageType: hiveTyre.mileageType,
+        tireStatusId: hiveTyre.tireStatusId,
+        originalTread: hiveTyre.originalTread,
+        purchasedTread: hiveTyre.purchasedTread,
+        removeAt: hiveTyre.removeAt,
+        starRatingId: hiveTyre.starRatingId,
+        indCodeId: hiveTyre.indCodeId,
+        compoundId: hiveTyre.compoundId,
+        loadRatingId: hiveTyre.loadRatingId,
+        speedRatingId: hiveTyre.speedRatingId,
+        purchaseCost: hiveTyre.purchaseCost,
+        casingValue: hiveTyre.casingValue,
+        fillTypeId: hiveTyre.fillTypeId,
+        fillCost: hiveTyre.fillCost,
+        repairCost: hiveTyre.repairCost,
+        retreadCost: hiveTyre.retreadCost,
+        warrantyAdjustment: hiveTyre.warrantyAdjustment,
+        costAdjustment: hiveTyre.costAdjustment,
+        soldAmount: hiveTyre.soldAmount,
+        netCost: hiveTyre.netCost,
+        evaluationNo: hiveTyre.evaluationNo,
+        lotNo: hiveTyre.lotNo,
+        poNo: hiveTyre.poNo,
+        percentageWorn: hiveTyre.percentageWorn,
+        averageTreadDepth: hiveTyre.averageTreadDepth,
+      );
+      isLoading.value = false; // ✅ Turant screen dikhao
+    }
+
+    // ✅ STEP 2: Background mein API se fresh data fetch karo (silently)
     try {
       final results = await Future.wait([
         _service.fetchTyreDetailsById(tireId),
         _service.fetchMasterData(),
       ]);
-      tyre.value = results[0] as TyreViewModel;
-      masterData.value = results[1] as MasterModel;
+      if (results[0] != null) tyre.value = results[0] as TyreViewModel;
+      if (results[1] != null) masterData.value = results[1] as MasterModel;
     } catch (e) {
-      Get.snackbar('Error', e.toString());
+      print('⚠️ Background fetch error: $e');
+    } finally {
+      // ✅ Agar hive data nahi tha toh yahan loader band hoga
+      isLoading.value = false;
+    }
+  }
+  void _loadOfflineTyre(int tireId) {
+    isLoading.value = true;
+    try {
+      final hiveTyre = OfflineHiveService.getTyreById(tireId);
+      if (hiveTyre != null) {
+        tyre.value = TyreViewModel(
+          tireId: hiveTyre.tireId,
+          tireSerialNo: hiveTyre.serialNumber ?? '-',
+          manufacturerName: hiveTyre.manufacturerName,
+          manufacturerId: hiveTyre.manufacturerId,
+          sizeName: hiveTyre.tireSizeName,
+          sizeId: hiveTyre.tireSizeId,
+          typeName: hiveTyre.tireTypeName ?? hiveTyre.typeName,
+          typeId: hiveTyre.tireTypeId,
+          dispositionId: hiveTyre.dispositionId,
+          dispositionName: hiveTyre.dispositionName,
+          vehicleId: hiveTyre.vehicleId,
+          wheelPosition: hiveTyre.wheelPosition,
+          outsideTread: hiveTyre.outsideTread,
+          insideTread: hiveTyre.insideTread,
+          currentTreadDepth: hiveTyre.currentTreadDepth,
+          currentPressure: hiveTyre.currentPressure,
+          currentHours: hiveTyre.currentHours,
+          currentMiles: hiveTyre.currentMiles,
+          brandNo: hiveTyre.brandNo,
+          registeredDate: hiveTyre.registeredDate != null
+              ? DateTime.tryParse(hiveTyre.registeredDate!)
+              : null,
+          mileageType: hiveTyre.mileageType,
+          tireStatusId: hiveTyre.tireStatusId,
+          originalTread: hiveTyre.originalTread,
+          purchasedTread: hiveTyre.purchasedTread,
+          removeAt: hiveTyre.removeAt,
+          starRatingId: hiveTyre.starRatingId,
+          indCodeId: hiveTyre.indCodeId,
+          compoundId: hiveTyre.compoundId,
+          loadRatingId: hiveTyre.loadRatingId,
+          speedRatingId: hiveTyre.speedRatingId,
+          purchaseCost: hiveTyre.purchaseCost,
+          casingValue: hiveTyre.casingValue,
+          fillTypeId: hiveTyre.fillTypeId,
+          fillCost: hiveTyre.fillCost,
+          repairCost: hiveTyre.repairCost,
+          retreadCost: hiveTyre.retreadCost,
+          warrantyAdjustment: hiveTyre.warrantyAdjustment,
+          costAdjustment: hiveTyre.costAdjustment,
+          soldAmount: hiveTyre.soldAmount,
+          netCost: hiveTyre.netCost,
+          evaluationNo: hiveTyre.evaluationNo,
+          lotNo: hiveTyre.lotNo,
+          poNo: hiveTyre.poNo,
+          percentageWorn: hiveTyre.percentageWorn,
+          averageTreadDepth: hiveTyre.averageTreadDepth,
+        );
+        _loadMasterDataOffline();
+      }
+    } catch (e) {
+      print('❌ _loadOfflineTyre error: $e');
     } finally {
       isLoading.value = false;
     }
   }
 
-  // ----------------------- MAPPING METHODS -----------------------
+  Future<void> _loadMasterDataOffline() async {
+    try {
+      masterData.value = await _service.fetchMasterData();
+    } catch (_) {}
+  }
+
+  // ... (Baaki Mapping Methods wahi rahenge jo aapne diye hain)
   String getTireStatusName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
       try {
-        final match = masterData.value!.tireStatus.where((e) => e.statusId == id);
+        final match = masterData.value!.tireStatus.where(
+              (e) => e.statusId == id,
+        );
         if (match.isNotEmpty) return match.first.statusName.toString();
       } catch (_) {}
     }
@@ -67,8 +254,9 @@ class TyreViewController extends GetxController
   String getManufacturerName(int id, {String? fallbackName}) {
     if (masterData.value != null && id != 0) {
       try {
-        final m = masterData.value!.tireManufacturers
-            .firstWhere((e) => e.manufacturerId == id);
+        final m = masterData.value!.tireManufacturers.firstWhere(
+              (e) => e.manufacturerId == id,
+        );
         return m.manufacturerName;
       } catch (_) {}
     }
@@ -79,8 +267,9 @@ class TyreViewController extends GetxController
   String getTireSizeName(int id, {String? fallbackName}) {
     if (masterData.value != null && id != 0) {
       try {
-        final t = masterData.value!.tireSizes
-            .firstWhere((e) => e.tireSizeId == id);
+        final t = masterData.value!.tireSizes.firstWhere(
+              (e) => e.tireSizeId == id,
+        );
         return t.tireSizeName;
       } catch (_) {}
     }
@@ -117,7 +306,9 @@ class TyreViewController extends GetxController
 
   String getCompoundName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
-      final match = masterData.value!.tireCompounds.where((e) => e.compoundId == id);
+      final match = masterData.value!.tireCompounds.where(
+            (e) => e.compoundId == id,
+      );
       if (match.isNotEmpty) return match.first.compoundName;
     }
     if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
@@ -126,7 +317,9 @@ class TyreViewController extends GetxController
 
   String getLoadRatingName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
-      final match = masterData.value!.tireLoadRatings.where((e) => e.ratingId == id);
+      final match = masterData.value!.tireLoadRatings.where(
+            (e) => e.ratingId == id,
+      );
       if (match.isNotEmpty) return match.first.ratingName;
     }
     if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
@@ -135,7 +328,9 @@ class TyreViewController extends GetxController
 
   String getFillTypeName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
-      final match = masterData.value!.tireFillTypes.where((e) => e.fillTypeId == id);
+      final match = masterData.value!.tireFillTypes.where(
+            (e) => e.fillTypeId == id,
+      );
       if (match.isNotEmpty) return match.first.fillTypeName;
     }
     if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
@@ -144,7 +339,9 @@ class TyreViewController extends GetxController
 
   String getDispositionName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
-      final match = masterData.value!.tireDispositions.where((e) => e.dispositionId == id);
+      final match = masterData.value!.tireDispositions.where(
+            (e) => e.dispositionId == id,
+      );
       if (match.isNotEmpty) return match.first.dispositionName.toString();
     }
     if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
@@ -154,7 +351,9 @@ class TyreViewController extends GetxController
   String getSpeedRatingName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
       try {
-        final match = masterData.value!.tireSpeedRatings.where((e) => e.speedRatingId == id);
+        final match = masterData.value!.tireSpeedRatings.where(
+              (e) => e.speedRatingId == id,
+        );
         if (match.isNotEmpty) return match.first.speedRatingName;
       } catch (_) {}
     }
@@ -180,57 +379,30 @@ class TyreViewController extends GetxController
     }
   }
 
-  Future<String> getParentAccountName() async {
-    final name = await SecureStorage.getParentAccountName();
-    final id = await SecureStorage.getParentAccountId();
-    if (name != null && id != null) return "$name - $id";
-    return "NA";
-  }
-
-  String formatDisplayDate(String? dateStr) {
-    if (dateStr == null || dateStr.isEmpty) return "-";
-    try {
-      final raw      = dateStr.trim();
-      final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
-      final parts    = datePart.split('-');
-      if (parts.length < 3) return raw;
-      final year     = parts[0];
-      final month    = parts[1];
-      final day      = parts[2];
-      return "$day/$month/$year";
-    } catch (_) {
-      return dateStr;
-    }
-  }
-  // TyreViewController ke andar ye method update ya add karein:
-
   String getMultiTireSizeNames(dynamic idOrIds, {String? fallbackName}) {
     if (masterData.value == null) return fallbackName ?? "-";
-
     List<int> ids = [];
-
-    // Check agar data multiple IDs (List) hai ya single int
     if (idOrIds is List<int>) {
       ids = idOrIds;
     } else if (idOrIds is int && idOrIds != 0) {
       ids = [idOrIds];
     } else if (idOrIds is String && idOrIds.isNotEmpty) {
-      // Agar API se "1,2,3" string format mein aa raha ho
-      ids = idOrIds.split(',').map((e) => int.tryParse(e.trim()) ?? 0).where((id) => id != 0).toList();
+      ids = idOrIds
+          .split(',')
+          .map((e) => int.tryParse(e.trim()) ?? 0)
+          .where((id) => id != 0)
+          .toList();
     }
-
     if (ids.isEmpty) return fallbackName ?? "-";
-
     List<String> names = [];
     for (var id in ids) {
       try {
-        final t = masterData.value!.tireSizes.firstWhere((e) => e.tireSizeId == id);
+        final t = masterData.value!.tireSizes.firstWhere(
+              (e) => e.tireSizeId == id,
+        );
         names.add(t.tireSizeName);
-      } catch (_) {
-        // Agar master data me na mile toh fallback use karein
-      }
+      } catch (_) {}
     }
-
     return names.isNotEmpty ? names.join(", ") : (fallbackName ?? "-");
   }
 

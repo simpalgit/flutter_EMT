@@ -2,22 +2,22 @@ import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/user_management/user_management_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart'; // ✅ Added localization import
 
 class UserManagementView extends StatelessWidget {
   const UserManagementView({super.key});
 
   @override
   Widget build(BuildContext context) {
-
-
     final c = Get.put(UserManagementController());
+    final t = AppLocalizations.of(context)!; // ✅ Localization Instance
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primary,
-        title: const Text(
-          "Create User",
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          t.createUser, // ✅ Localized "Create User"
+          style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
         leading: const BackButton(color: Colors.white),
@@ -27,8 +27,8 @@ class UserManagementView extends StatelessWidget {
           // ── Step UI ──────────────────────────────────────────────────────
           Obx(() => Column(
             children: [
-              _stepHeader(c),
-              Expanded(child: _stepBody(c)),
+              _stepHeader(c, t), // ✅ Passed t
+              Expanded(child: _stepBody(c, t)), // ✅ Passed t
             ],
           )),
 
@@ -45,13 +45,13 @@ class UserManagementView extends StatelessWidget {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircularProgressIndicator(color: Colors.red),
-                      SizedBox(height: 16),
-                      Text("Creating user...",
-                          style: TextStyle(fontSize: 14)),
+                      const CircularProgressIndicator(color: Colors.red),
+                      const SizedBox(height: 16),
+                      Text(t.creatingUser, // ✅ Localized "Creating user..."
+                          style: const TextStyle(fontSize: 14)),
                     ],
                   ),
                 ),
@@ -64,15 +64,15 @@ class UserManagementView extends StatelessWidget {
   }
 
   // ── Step Header ───────────────────────────────────────────────────────────
-  Widget _stepHeader(UserManagementController c) {
+  Widget _stepHeader(UserManagementController c, AppLocalizations t) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _circle(c, 0, "Login"),
-          _circle(c, 1, "Personal"),
-          _circle(c, 2, "Preference"),
+          _circle(c, 0, t.loginLabel), // ✅ Localized "Login"
+          _circle(c, 1, t.personalLabel), // ✅ Localized "Personal"
+          _circle(c, 2, t.preferenceLabel), // ✅ Localized "Preference"
         ],
       ),
     );
@@ -118,26 +118,27 @@ class UserManagementView extends StatelessWidget {
   }
 
   // ── Step Body switcher ────────────────────────────────────────────────────
-  Widget _stepBody(UserManagementController c) {
+  Widget _stepBody(UserManagementController c, AppLocalizations t) {
     switch (c.currentStep.value) {
       case 0:
-        return _loginInfo(c);
+        return _loginInfo(c, t);
       case 1:
-        return _personalDetail(c);
+        return _personalDetail(c, t);
       default:
         return Form(
           key: c.preferenceFormKey,
-          child: _preferences(c),
+          child: _preferences(c, t),
         );
     }
   }
 
   // ── Step 1 : Login Info ───────────────────────────────────────────────────
-  Widget _loginInfo(UserManagementController c) {
+  Widget _loginInfo(UserManagementController c, AppLocalizations t) {
     return Form(
       key: c.loginFormKey,
       child: _formWrapper(
         c: c,
+        t: t,
         stepIndex: 0,
         onNext: () {
           if (c.loginFormKey.currentState!.validate()) {
@@ -151,7 +152,7 @@ class UserManagementView extends StatelessWidget {
         },
         fields: [
           _textField(
-            label: "Username",
+            label: t.username, // ✅ Localized
             controller: c.usernameC,
             validator: (v) {
               if (v == null || v.isEmpty) return "Username required";
@@ -161,7 +162,7 @@ class UserManagementView extends StatelessWidget {
             },
           ),
           _textField(
-            label: "Password",
+            label: t.password, // ✅ Localized
             controller: c.passwordC,
             obscure: true,
             validator: (v) {
@@ -190,7 +191,7 @@ class UserManagementView extends StatelessWidget {
           ),
           // ── Role dropdown ──────────────────────────────────────────────
           Obx(() => AppDropdownField(
-            label: "User Role",
+            label: t.userRole, // ✅ Localized
             items: List<String>.from(c.roles),
             value: c.role,
             isRequired: true,
@@ -201,12 +202,13 @@ class UserManagementView extends StatelessWidget {
   }
 
   // ── Step 2 : Personal Detail ──────────────────────────────────────────────
-  Widget _personalDetail(UserManagementController c) {
+  Widget _personalDetail(UserManagementController c, AppLocalizations t) {
     final nameRegex = RegExp(r'^[A-Za-z ]{2,}$');
     return Form(
       key: c.personalFormKey,
       child: _formWrapper(
         c: c,
+        t: t,
         stepIndex: 1,
         onNext: () {
           if (c.personalFormKey.currentState!.validate()) {
@@ -220,7 +222,7 @@ class UserManagementView extends StatelessWidget {
         },
         fields: [
           _textField(
-            label: "First Name",
+            label: t.firstName, // ✅ Localized
             controller: c.firstNameC,
             focusNode: c.firstNameFocus,
             validator: (v) {
@@ -230,7 +232,7 @@ class UserManagementView extends StatelessWidget {
             },
           ),
           _textField(
-            label: "Middle Name",
+            label: t.middleName, // ✅ Localized
             controller: c.middleNameC,
             focusNode: c.middleNameFocus,
             validator: (v) {
@@ -240,7 +242,7 @@ class UserManagementView extends StatelessWidget {
             },
           ),
           _textField(
-            label: "Last Name",
+            label: t.lastName, // ✅ Localized
             controller: c.lastNameC,
             validator: (v) {
               if (v == null || v.trim().isEmpty) return "Last name required";
@@ -249,7 +251,7 @@ class UserManagementView extends StatelessWidget {
             },
           ),
           _textField(
-            label: "Phone",
+            label: t.phone, // ✅ Localized
             controller: c.phoneC,
             keyboardType: TextInputType.phone,
             validator: (v) {
@@ -261,7 +263,7 @@ class UserManagementView extends StatelessWidget {
           ),
           // ── Country dropdown ───────────────────────────────────────────
           Obx(() => AppDropdownField(
-            label: "Country",
+            label: t.country, // ✅ Localized
             items: List<String>.from(c.countries),
             value: c.country,
             isRequired: true,
@@ -272,8 +274,7 @@ class UserManagementView extends StatelessWidget {
   }
 
   // ── Step 3 : Preferences ──────────────────────────────────────────────────
-  // Uses its own ListView — no _formWrapper — avoids Obx type mismatch
-  Widget _preferences(UserManagementController c) {
+  Widget _preferences(UserManagementController c, AppLocalizations t) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -285,7 +286,7 @@ class UserManagementView extends StatelessWidget {
               children: [
                 // ── Language ───────────────────────────────────────────
                 Obx(() => AppDropdownField(
-                  label: 'Language',
+                  label: t.language, // ✅ Localized
                   items: List<String>.from(c.languages),
                   value: c.language,
                   isRequired: true,
@@ -293,7 +294,7 @@ class UserManagementView extends StatelessWidget {
 
                 // ── Measurement ────────────────────────────────────────
                 Obx(() => AppDropdownField(
-                  label: 'Measurement',
+                  label: t.measurement, // ✅ Localized
                   items: List<String>.from(c.measurements),
                   value: c.measurement,
                   isRequired: true,
@@ -301,7 +302,7 @@ class UserManagementView extends StatelessWidget {
 
                 // ── Pressure Unit ──────────────────────────────────────
                 Obx(() => AppDropdownField(
-                  label: 'Pressure Unit',
+                  label: t.pressureUnit, // ✅ Localized
                   items: List<String>.from(c.pressureUnits),
                   value: c.pressureUnit,
                   isRequired: true,
@@ -325,8 +326,8 @@ class UserManagementView extends StatelessWidget {
                             minimumSize:
                             const Size(double.infinity, 48),
                           ),
-                          child: const Text("PREVIOUS",
-                              style: TextStyle(color: Colors.red)),
+                          child: Text(t.previous, // ✅ Localized "PREVIOUS"
+                              style: const TextStyle(color: Colors.red)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -366,9 +367,9 @@ class UserManagementView extends StatelessWidget {
                           }
                           c.submit();
                         },
-                        child: const Text(
-                          "CREATE",
-                          style: TextStyle(
+                        child: Text(
+                          t.create, // ✅ Localized "CREATE"
+                          style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold),
                         ),
@@ -387,6 +388,7 @@ class UserManagementView extends StatelessWidget {
   // ── Generic form wrapper (Step 1 & 2 only) ────────────────────────────────
   Widget _formWrapper({
     required UserManagementController c,
+    required AppLocalizations t, // ✅ Added
     required int stepIndex,
     required VoidCallback onNext,
     required List<Widget> fields,
@@ -413,8 +415,8 @@ class UserManagementView extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10)),
                       minimumSize: const Size(double.infinity, 48),
                     ),
-                    child: const Text("PREVIOUS",
-                        style: TextStyle(color: Colors.red)),
+                    child: Text(t.previous, // ✅ Localized
+                        style: const TextStyle(color: Colors.red)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -431,9 +433,9 @@ class UserManagementView extends StatelessWidget {
                     Get.focusScope?.unfocus();
                     onNext();
                   },
-                  child: const Text(
-                    "NEXT",
-                    style: TextStyle(
+                  child: Text(
+                    t.next, // ✅ Localized "NEXT"
+                    style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold),
                   ),
@@ -494,8 +496,6 @@ class UserManagementView extends StatelessWidget {
 }
 
 
-
-
 class AppDropdownField extends StatelessWidget {
   final String label;
   final List<String> items;
@@ -514,6 +514,7 @@ class AppDropdownField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added
     final touched = false.obs;
 
     return Padding(
@@ -525,11 +526,10 @@ class AppDropdownField extends StatelessWidget {
         return GestureDetector(
           onTap: () {
             touched.value = true;
-            _openDialog(label, items, value, onChanged);
+            _openDialog(label, items, value, onChanged, t); // ✅ Passed t
           },
           child: InputDecorator(
             decoration: InputDecoration(
-              // Label with optional red *
               label: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -572,7 +572,7 @@ class AppDropdownField extends StatelessWidget {
               ),
             ),
             child: Text(
-              isEmpty ? 'Select $label' : value.value,
+              isEmpty ? "${t.selectPrefix} $label" : value.value, // ✅ Localized
               style: TextStyle(
                 fontSize: 14,
                 color: isEmpty ? Colors.grey : Colors.black,
@@ -584,12 +584,12 @@ class AppDropdownField extends StatelessWidget {
     );
   }
 
-  // ── Full-screen searchable dialog ─────────────────────────────────────────
   static void _openDialog(
       String label,
       List<String> items,
       RxString value,
       void Function(String)? onChanged,
+      AppLocalizations t, // ✅ Added
       ) {
     final filtered     = <String>[...items].obs;
     final tempSelected = RxString(value.value);
@@ -599,7 +599,7 @@ class AppDropdownField extends StatelessWidget {
       Scaffold(
         appBar: AppBar(
           title: Text(
-            'Select $label',
+            "${t.selectPrefix} $label", // ✅ Localized
             style: const TextStyle(color: Colors.white),
           ),
           backgroundColor: Colors.black,
@@ -607,22 +607,21 @@ class AppDropdownField extends StatelessWidget {
         ),
         body: Column(
           children: [
-            // ── Search bar ──────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
                 controller: searchCtrl,
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  hintText: 'Search...',
-                  prefixIcon: Icon(Icons.search, color: Colors.red),
-                  enabledBorder: OutlineInputBorder(
+                decoration: InputDecoration(
+                  hintText: "${t.searchHint}...", // ✅ Localized
+                  prefixIcon: const Icon(Icons.search, color: Colors.red),
+                  enabledBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: Colors.grey),
                   ),
-                  focusedBorder: OutlineInputBorder(
+                  focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: Colors.red, width: 2),
                   ),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (q) {
                   filtered.value = items
@@ -633,11 +632,10 @@ class AppDropdownField extends StatelessWidget {
               ),
             ),
 
-            // ── List ────────────────────────────────────────────────────
             Expanded(
               child: Obx(() {
                 if (filtered.isEmpty) {
-                  return const Center(child: Text('No data found'));
+                  return Center(child: Text(t.noDataAvailable)); // ✅ Localized
                 }
                 return ListView.separated(
                   itemCount: filtered.length,
@@ -667,7 +665,6 @@ class AppDropdownField extends StatelessWidget {
               }),
             ),
 
-            // ── Cancel / OK footer ──────────────────────────────────────
             Container(
               height: 56,
               decoration: BoxDecoration(
@@ -682,9 +679,9 @@ class AppDropdownField extends StatelessWidget {
                       style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                               vertical: 16)),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(color: Colors.red, fontSize: 16),
+                      child: Text(
+                        t.cancel, // ✅ Localized
+                        style: const TextStyle(color: Colors.red, fontSize: 16),
                       ),
                     ),
                   ),
@@ -702,9 +699,9 @@ class AppDropdownField extends StatelessWidget {
                       style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                               vertical: 16)),
-                      child: const Text(
-                        'OK',
-                        style: TextStyle(
+                      child: Text(
+                        t.okBtn, // ✅ Localized "OK"
+                        style: const TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.bold,
                             fontSize: 16),

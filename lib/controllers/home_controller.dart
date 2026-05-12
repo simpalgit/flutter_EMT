@@ -1,4 +1,8 @@
-
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:emtrack/inspection/vehicle_inspe_service.dart';
+import 'package:emtrack/services/all_vehicles_services.dart';
+import 'package:emtrack/services/tyre_view_service.dart';
+import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/home_model.dart';
@@ -6,16 +10,27 @@ import '../models/statical_model.dart';
 import '../services/home_service.dart';
 import '../services/master_data_service.dart';
 import '../services/network_sync_servives.dart';
+import '../services/offline_hive_service.dart';
 import '../utils/secure_storage.dart';
-import '../utils/sync_service.dart'; // ✅ NEW — Hive counts ke liye
+import '../utils/sync_service.dart';
+
+/// Inspection op types — InspectionService ke saath exact match hona chahiye
+const _homeInspOpTypes = {
+  'inspectTyre',
+  'vehicleInspect',
+  'installTyre',
+  'removeTyre',
+  'rotateTireRemove',
+  'rotateTireInstall',
+};
 
 class HomeController extends GetxController {
   var isLoading = false.obs;
   var username  = ''.obs;
-  RxBool isCreateOpen        = false.obs;
-  RxBool isUserMenuOpen      = false.obs;
+  RxBool isCreateOpen          = false.obs;
+  RxBool isUserMenuOpen        = false.obs;
   RxBool isGrandparentMenuOpen = false.obs;
-  RxBool isUserOpen          = false.obs;
+  RxBool isUserOpen            = false.obs;
 
   var homeCount    = Rxn<DashboardModel>();
   RxInt tyreCount    = 0.obs;
@@ -26,6 +41,13 @@ class HomeController extends GetxController {
   RxString selectedLocationName      = ''.obs;
   RxInt pendingCount = 0.obs;
 
+  // ✅ Dedicated reactive counters for Home inspection count cards
+  RxInt unsyncedInspectionCount = 0.obs;
+  RxInt syncedInspectionCount   = 0.obs;
+
+  // ✅ Reactive lastInspection
+  RxString lastInspectionDate = ''.obs;
+
   String get role           => homeData.value?.role           ?? '';
   String get parentAccount  => homeData.value?.parentAccount  ?? '';
   String get location       => homeData.value?.location       ?? '';
@@ -34,7 +56,10 @@ class HomeController extends GetxController {
   int    get vehicles       => homeData.value?.vehicles       ?? 0;
   int    get unsynced       => homeData.value?.unsyncedInspections ?? 0;
   int    get synced         => homeData.value?.syncedInspections   ?? 0;
-  String get lastInspection => homeData.value?.lastInspection ?? '—';
+  String get lastInspection =>
+      lastInspectionDate.value.isNotEmpty
+          ? lastInspectionDate.value
+          : (homeData.value?.lastInspection ?? '—');
   String get appVersion     => homeData.value?.appVersion     ?? '1.0';
 
   void openCreateMenu() {
@@ -58,11 +83,95 @@ class HomeController extends GetxController {
   }
 
   Future<void> _initHome() async {
+    _refreshInspectionCounts();
     await _loadFromSecureStorage();
     await _backgroundRefresh();
   }
 
-  // ─── Secure Storage + Hive counts load karo ──────────────────────────────
+  // ✅ FIXED: OfflineHiveService se grouped count — ek vehicle pe ek hi count
+  void _refreshInspectionCounts() {
+    // ── OfflineHiveService se count (real data source) ──────────────────────
+    final allOps = OfflineHiveService.getAllPendingOps()
+        .where((op) => _homeInspOpTypes.contains(op.opType))
+        .toList();
+
+    // ✅ KEY FIX: Group strictly by vehicleId only.
+    // Ek vehicle pe multiple ops (inspectTyre + vehicleInspect) ho sakte hain —
+    // lekin count sirf 1 hona chahiye per vehicle.
+    // Agar vehicleId valid nahi hai (empty/0), toh us op ko skip karo count se
+    // (orphan ops — vehicle se linked nahi).
+    final unsyncedVehicleIds = <String>{};
+    final syncedVehicleIds   = <String>{};
+
+    for (final op in allOps) {
+      final p   = Map<String, dynamic>.from(op.payload);
+      final vid = p['vehicleId']?.toString() ?? '';
+
+      // ✅ Sirf valid vehicleId wale ops ko count karo
+      // Invalid/empty vehicleId wale ops ko skip karo — woh orphan hain
+      if (vid.isEmpty || vid == '0') continue;
+
+      if (op.isSynced) {
+        syncedVehicleIds.add(vid);   // Set — duplicate automatically ignore
+      } else {
+        unsyncedVehicleIds.add(vid); // Set — duplicate automatically ignore
+      }
+    }
+
+    // ── Legacy SyncHiveService se bhi add karo ───────────────────────────────
+    final legacyUnsynced = SyncHiveService.unsyncedCount();
+    final legacySynced   = SyncHiveService.syncedCount();
+
+    final totalUnsynced = unsyncedVehicleIds.length + legacyUnsynced;
+    final totalSynced   = syncedVehicleIds.length   + legacySynced;
+
+    unsyncedInspectionCount.value = totalUnsynced;
+    syncedInspectionCount.value   = totalSynced;
+
+    print('🏠 HomeController counts — Unsynced: $totalUnsynced (vehicles: ${unsyncedVehicleIds}), Synced: $totalSynced');
+
+    if (homeData.value != null) {
+      homeData.value = homeData.value!.copyWith(
+        unsyncedInspections: totalUnsynced,
+        syncedInspections:   totalSynced,
+      );
+    }
+
+    homeData.refresh();
+  }
+
+  // ✅ refreshCounts — called from HomeView & ViewInspectionPage
+  void refreshCounts() {
+    loadTyreCountByAccount();
+    loadVehicleCountByAccount();
+    _refreshInspectionCounts();
+    _refreshLastInspectionDate();
+  }
+
+  // ✅ Pull latest inspection date from SecureStorage
+  Future<void> _refreshLastInspectionDate() async {
+    final saved = await SecureStorage.getLastInspectionDate();
+    if (saved != null && saved.isNotEmpty) {
+      lastInspectionDate.value = saved;
+      final cur = homeData.value;
+      if (cur != null) {
+        homeData.value = HomeModel(
+          username:            cur.username,
+          parentAccount:       cur.parentAccount,
+          location:            cur.location,
+          role:                cur.role,
+          lastInspection:      saved,
+          unsyncedInspections: unsyncedInspectionCount.value,
+          syncedInspections:   syncedInspectionCount.value,
+          totalTyres:          tyreCount.value,
+          vehicles:            vehicleCount.value,
+          appVersion:          cur.appVersion,
+          imageUrl:            cur.imageUrl,
+        );
+      }
+    }
+  }
+
   Future<void> _loadFromSecureStorage() async {
     final name         = await SecureStorage.getUserProfileName();
     final parentName   = await SecureStorage.getParentAccountName();
@@ -71,8 +180,12 @@ class HomeController extends GetxController {
     final lastInspe    = await SecureStorage.getLastInspectionDate();
 
     if (name != null && name.isNotEmpty) username.value = name;
-    if (parentName  != null) selectedParentAccountName.value = parentName;
+    if (parentName   != null) selectedParentAccountName.value = parentName;
     if (locationName != null) selectedLocationName.value      = locationName;
+
+    if (lastInspe != null && lastInspe.isNotEmpty) {
+      lastInspectionDate.value = lastInspe;
+    }
 
     final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
     final cachedTyre    = SecureStorage.getLastTyreCount()    ?? 0;
@@ -80,28 +193,24 @@ class HomeController extends GetxController {
     vehicleCount.value = cachedVehicle;
     tyreCount.value    = cachedTyre;
 
-    // ✅ Hive se unsynced/synced counts lo
-    final unsyncedCount = SyncHiveService.unsyncedCount();
-    final syncedCount   = SyncHiveService.syncedCount();
-
+    // ✅ Use already-computed counts from _refreshInspectionCounts
     homeData.value = HomeModel(
       username:             name ?? 'User',
       parentAccount:        parentName ?? '',
       location:             locationName ?? '',
       role:                 role,
       lastInspection:       lastInspe ?? '--',
-      unsyncedInspections:  unsyncedCount, // ✅ Hive se
-      syncedInspections:    syncedCount,   // ✅ Hive se
+      unsyncedInspections:  unsyncedInspectionCount.value,
+      syncedInspections:    syncedInspectionCount.value,
       totalTyres:           cachedTyre,
       vehicles:             cachedVehicle,
       appVersion:           '1.0',
       imageUrl:             '',
     );
 
-    print('🏠 HomeController loaded — Unsynced: $unsyncedCount, Synced: $syncedCount');
+    print('🏠 HomeController loaded — Last Inspection: $lastInspe');
   }
 
-  // ─── Background API refresh ───────────────────────────────────────────────
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -125,10 +234,83 @@ class HomeController extends GetxController {
         );
       }
 
-      // Prefetch master data in background (no caching)
-      MasterDataService().fetchMasterDataFromApi().catchError((_) {});
+      await _refreshLastInspectionDate();
+
+      MasterDataService().fetchMasterData(forceRefresh: true).catchError((_) {});
+      _silentFullPreCache().catchError((_) {});
     } catch (e) {
       print('❌ Background refresh ERROR: $e');
+    }
+  }
+
+  static bool _isCaching = false;
+
+  Future<void> _silentFullPreCache() async {
+    if (_isCaching) return;
+    _isCaching = true;
+
+    try {
+      final results = await Connectivity().checkConnectivity();
+      final online = results.any((r) => r != ConnectivityResult.none);
+      if (!online) {
+        print('📶 SilentPreCache: Offline — skip');
+        return;
+      }
+
+      final parentIdStr = await SecureStorage.getParentAccountId();
+      if (parentIdStr == null || parentIdStr.isEmpty || parentIdStr == '0') return;
+      final parentId = int.tryParse(parentIdStr);
+      if (parentId == null) return;
+
+      print('🔄 SilentPreCache: Start (parentId=$parentId)');
+
+      final inspeService    = VehicleInspeService();
+      final vehicleService  = UpdateVehicleService();
+      final tyreViewService = TyreViewService();
+      final vehicleApiSvc   = AllVehicleService();
+
+      try {
+        final vehicles = await vehicleApiSvc.getVehiclesByAccount(parentAccountId: parentId);
+        await OfflineHiveService.saveVehicles(
+          vehicles.map((v) => v.toJson()..['parentAccountId'] = parentId).toList(),
+        );
+        print('  ✅ Vehicles refreshed: ${vehicles.length}');
+      } catch (e) {
+        print('  ⚠️ Vehicle fetch failed: $e');
+      }
+
+      final hivVehicles = OfflineHiveService.getVehicles(parentAccountId: parentId);
+      for (final v in hivVehicles) {
+        if (v.vehicleId <= 0) continue;
+        try {
+          await inspeService.getInspectionRecord(v.vehicleId.toString());
+          if (!OfflineHiveService.hasVehicleDetailCache(v.vehicleId)) {
+            await vehicleService.getVehicleById(v.vehicleId);
+          }
+          await Future.delayed(const Duration(milliseconds: 200));
+        } catch (e) {
+          print('  ⚠️ Vehicle cache failed: vehicleId=${v.vehicleId}: $e');
+        }
+      }
+
+      final hivTyres = OfflineHiveService.getAllTyres(parentAccountId: parentId);
+      for (final t in hivTyres) {
+        if (t.tireId <= 0) continue;
+        try {
+          if (!OfflineHiveService.hasTireDetailCache(t.tireId)) {
+            await tyreViewService.fetchTyreDetailsById(t.tireId);
+          }
+          await Future.delayed(const Duration(milliseconds: 200));
+        } catch (e) {
+          print('  ⚠️ Tyre cache failed: tireId=${t.tireId}: $e');
+        }
+      }
+
+      print('✅ SilentPreCache: Complete');
+    } catch (e) {
+      print('⚠️ SilentPreCache error: $e');
+    } finally {
+      _isCaching = false;
     }
   }
 
@@ -153,9 +335,11 @@ class HomeController extends GetxController {
           parentAccount:       newAccountName,
           location:            newLocationName,
           role:                cur.role,
-          lastInspection:      cur.lastInspection,
-          unsyncedInspections: SyncHiveService.unsyncedCount(), // ✅ refresh
-          syncedInspections:   SyncHiveService.syncedCount(),   // ✅ refresh
+          lastInspection:      lastInspectionDate.value.isNotEmpty
+              ? lastInspectionDate.value
+              : cur.lastInspection,
+          unsyncedInspections: unsyncedInspectionCount.value,
+          syncedInspections:   syncedInspectionCount.value,
           totalTyres:          0,
           vehicles:            0,
           appVersion:          cur.appVersion,
@@ -178,6 +362,9 @@ class HomeController extends GetxController {
           tyreCount:    tyreCount.value,
         );
       }
+
+      _isCaching = false;
+      _silentFullPreCache().catchError((_) {});
     } catch (e) {
       print('❌ refreshForNewAccount ERROR: $e');
     } finally {
@@ -185,7 +372,6 @@ class HomeController extends GetxController {
     }
   }
 
-  // ─── _updateHomeDataCounts — vehicle/tyre + Hive counts ──────────────────
   void _updateHomeDataCounts() {
     final cur = homeData.value;
     if (cur != null) {
@@ -194,9 +380,11 @@ class HomeController extends GetxController {
         parentAccount:       cur.parentAccount,
         location:            cur.location,
         role:                cur.role,
-        lastInspection:      cur.lastInspection,
-        unsyncedInspections: SyncHiveService.unsyncedCount(), // ✅ always fresh
-        syncedInspections:   SyncHiveService.syncedCount(),   // ✅ always fresh
+        lastInspection:      lastInspectionDate.value.isNotEmpty
+            ? lastInspectionDate.value
+            : cur.lastInspection,
+        unsyncedInspections: unsyncedInspectionCount.value,
+        syncedInspections:   syncedInspectionCount.value,
         totalTyres:          tyreCount.value,
         vehicles:            vehicleCount.value,
         appVersion:          cur.appVersion,
@@ -233,8 +421,8 @@ class HomeController extends GetxController {
           selectedLocationName.value = response.location;
         if (response.username.isNotEmpty) username.value = response.username;
       }
-      // ✅ Hive counts bhi refresh karo
       _updateHomeDataCounts();
+      await _refreshLastInspectionDate();
     } catch (e) {
       print('❌ fetchHome error: $e');
     } finally {
@@ -250,8 +438,8 @@ class HomeController extends GetxController {
         loadTyreCountByAccount(),
         loadVehicleCountByAccount(),
       ]);
-      // ✅ After refresh, Hive counts bhi update karo
       _updateHomeDataCounts();
+      await _refreshLastInspectionDate();
     } finally {
       isLoading.value = false;
     }
@@ -271,57 +459,26 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<void> clearLocalStorage() async {
-    // Local storage removed — nothing to clear
-  }
+  Future<void> clearLocalStorage() async {}
 
-  // ─── Sync Button — Hive se saare unsynced sync karo ──────────────────────
-  /// Old app ke 'Sync' button jaisa behaviour
   Future<void> syncAllData() async {
     if (isLoading.value) return;
-
     isLoading.value = true;
-
     try {
       final result = await ManualSyncService.syncNow();
-
-      // Refresh counts after sync
+      _refreshInspectionCounts();
       _updateHomeDataCounts();
 
       if (result.alreadyRunning) {
-        Get.snackbar(
-          'Sync Running',
-          result.message,
-          snackPosition: SnackPosition.BOTTOM,
-        );
         return;
       }
-
       if (result.errorMessage != null) {
-        Get.snackbar(
-          'Sync Failed',
-          result.message,
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
-        );
         return;
       }
-
-      Get.snackbar(
-        'Sync Result',
-        result.message,
-        backgroundColor: result.failCount == 0 ? Colors.green : Colors.orange,
-        colorText: Colors.white,
-      );
-
     } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Sync failed: $e',
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
+      print(e);
     } finally {
       isLoading.value = false;
     }
-  }}
+  }
+}

@@ -4,6 +4,10 @@ import 'package:emtrack/models/masterDataMobileModel/tire_desposition_model.dart
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../l10n/app_localizations.dart';
+import '../utils/local_helper.dart';
+import '../utils/reusable_dialog.dart';
+
 class RemoveTyreView extends StatelessWidget {
   RemoveTyreView({super.key});
 
@@ -15,14 +19,17 @@ class RemoveTyreView extends StatelessWidget {
       prefixIcon: prefix,
       suffixIcon: suffix,
       border: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.grey)),
+        borderSide: BorderSide(color: Colors.grey),
+      ),
       enabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.grey)),
+        borderSide: BorderSide(color: Colors.grey),
+      ),
       focusedBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.red, width: 2),
       ),
       errorBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.orange)),
+        borderSide: BorderSide(color: Colors.orange),
+      ),
       focusedErrorBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.red, width: 2),
       ),
@@ -31,105 +38,146 @@ class RemoveTyreView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!;
+
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text("Remove Tyre",
-            style: TextStyle(color: Colors.white)),
+        title: Text(
+          "${t.remove}  ${LocaleHelper.tyreName(context)}",
+          style: const TextStyle(color: Colors.white),
+        ),
         leading: const BackButton(color: Colors.white),
         centerTitle: true,
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: MediaQuery.of(context).size.width - 32,
-              height: 54,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                onPressed: controller.submit,
-                child: const Text("Submit",
-                    style: TextStyle(color: Colors.white)),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => Get.back(),
-              child: const Text("Cancel",
-                  style: TextStyle(color: Colors.red)),
-            ),
-          ],
-        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Obx(() {
             final m = controller.model.value;
-
-            final selectedDisp = controller.dispositions
-                .firstWhereOrNull(
-                    (d) => d.dispositionId == m.dispositionId);
+            final selectedDisp = controller.dispositions.firstWhereOrNull(
+              (d) => d.dispositionId == m.dispositionId,
+            );
             final dispText = selectedDisp?.dispositionName ?? '';
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-
                 // 🔹 Disposition
-                const Text("Update Disposition *"),
+                Text(t.updateDisposition),
                 const SizedBox(height: 6),
-                TextFormField(
-                  readOnly: true,
-                  controller: TextEditingController(text: dispText),
-                  decoration: _dec(
-                    hint: "Select Disposition",
-                    suffix: const Icon(Icons.arrow_drop_down,
-                        color: Colors.red),
+                // ✅ Wrap in Obx to handle late data loading
+                Obx(() {
+                  final currentM = controller.model.value;
+                  final currentDisp = controller.dispositions.firstWhereOrNull(
+                    (d) => d.dispositionId == currentM.dispositionId,
+                  );
+                  final currentDispText = currentDisp?.dispositionName ?? '';
+
+                  return TextFormField(
+                    readOnly: true,
+                    // Force rebuild when text changes
+                    key: ValueKey(currentDispText),
+                    controller: TextEditingController(text: currentDispText),
+                    decoration: _dec(
+                      hint: t.selectDisposition,
+                      suffix: const Icon(
+                        Icons.arrow_drop_down,
+                        color: Colors.red,
+                      ),
+                    ),
+                    onTap: () => _showDispositionDialog(context, t),
+                  );
+                }),
+
+                const SizedBox(height: 16),
+
+                // 🔹 Removal Reason
+                Text(t.removalReason),
+                const SizedBox(height: 6),
+                Obx(
+                  () => TextFormField(
+                    readOnly: true,
+                    controller: TextEditingController(
+                      text: controller.selectedReason.value?.reasonName ?? '',
+                    ),
+                    decoration: _dec(
+                      hint:
+                          "${t.selectPrefix} ${LocaleHelper.tyreName(context)} ${t.removalReason}",
+                      suffix: const Icon(
+                        Icons.arrow_drop_down,
+                        color: Colors.red,
+                      ),
+                    ),
+                    onTap: () => _openReasonDialog(context, t),
                   ),
-                  onTap: () => _showDispositionDialog(context),
                 ),
 
                 const SizedBox(height: 16),
 
-                // 🔹 Removal Reason — full-screen dialog
-                const Text("Removal Reason"),
-                const SizedBox(height: 6),
-                Obx(() => TextFormField(
-                  readOnly: true,
-                  controller: TextEditingController(
-                    text: controller.selectedReason.value?.reasonName ?? '',
-                  ),
-                  decoration: _dec(
-                    hint: "Select Tyre Removal Reason",
-                    suffix: const Icon(Icons.arrow_drop_down,
-                        color: Colors.red),
-                  ),
-                  onTap: () => _openReasonDialog(context),
-                )),
-
-                const SizedBox(height: 16),
-
                 // 🔹 Comments
-                const Text("Comments"),
+                Text(t.commentsLabel),
                 const SizedBox(height: 6),
                 TextField(
                   maxLength: 200,
                   maxLines: 3,
                   onChanged: (v) =>
                       controller.model.update((m) => m!.comments = v),
-                  decoration: _dec(
-                      hint: "Comments go here. (Max 200 characters)"),
+                  decoration: _dec(hint: t.commentsHint),
                 ),
 
-                const SizedBox(height: 120),
+                const SizedBox(height: 40), // Spacer before buttons
+                // ─── BOTTOM BUTTONS (AB KATEGA NAHI AUR KEYBOARD SE BHI NAHI TAKRAYEGA) ───
+                Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity, // Full screen width
+                      height: 54,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: controller.submit,
+                        child: Text(
+                          t.submit,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () {
+                        DialogHelper.showConfirm(
+                          title: t.cancelRequestTitle,
+                          message: t.cancelRequestMessage,
+                          onConfirm: () {
+                            Get.back(closeOverlays: true);
+                            Future.delayed(
+                              const Duration(milliseconds: 200),
+                              () => Get.back(),
+                            );
+                          },
+                        );
+                      },
+                      child: Text(
+                        t.cancel,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20), // Bottom Safe Space
+                  ],
+                ),
               ],
             );
           }),
@@ -139,57 +187,58 @@ class RemoveTyreView extends StatelessWidget {
   }
 
   // ── Full-screen Reason Dialog ───────────────────────────────────────────────
-  void _openReasonDialog(BuildContext context) {
-    final RxList<TireRemovalReason> filteredList =
-        <TireRemovalReason>[...controller.reasons].obs;
+  void _openReasonDialog(BuildContext context, AppLocalizations t) {
+    final RxList<TireRemovalReason> filteredList = <TireRemovalReason>[
+      ...controller.reasons,
+    ].obs;
     final TextEditingController searchCtrl = TextEditingController();
-    final Rxn<TireRemovalReason> tempSelected =
-    Rxn(controller.selectedReason.value);
+    final Rxn<TireRemovalReason> tempSelected = Rxn(
+      controller.selectedReason.value,
+    );
 
     Get.dialog(
       Scaffold(
         appBar: AppBar(
-          title: const Text(
-            "Select Removal Reason",
-            style: TextStyle(color: Colors.white),
+          title: Text(
+            t.selectRemovalReason,
+            style: const TextStyle(color: Colors.white),
           ),
           backgroundColor: Colors.black,
           automaticallyImplyLeading: false,
         ),
         body: Column(
           children: [
-
-            // 🔍 Search bar
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
                 controller: searchCtrl,
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  hintText: 'Search...',
-                  prefixIcon: Icon(Icons.search, color: Colors.red),
-                  enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.grey)),
-                  focusedBorder: OutlineInputBorder(
-                      borderSide:
-                      BorderSide(color: Colors.red, width: 2)),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  hintText: "${t.searchHint}...",
+                  prefixIcon: const Icon(Icons.search, color: Colors.red),
+                  enabledBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.grey),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.red, width: 2),
+                  ),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) {
                   filteredList.value = controller.reasons
-                      .where((r) => r.reasonName
-                      .toLowerCase()
-                      .contains(v.toLowerCase()))
+                      .where(
+                        (r) => r.reasonName.toLowerCase().contains(
+                          v.toLowerCase(),
+                        ),
+                      )
                       .toList();
                 },
               ),
             ),
-
-            // 📋 List
             Expanded(
               child: Obx(() {
                 if (filteredList.isEmpty) {
-                  return const Center(child: Text("No reasons found"));
+                  return Center(child: Text(t.noDataAvailable));
                 }
                 return ListView.builder(
                   itemCount: filteredList.length,
@@ -202,8 +251,7 @@ class RemoveTyreView extends StatelessWidget {
                         title: Text(
                           item.reasonName,
                           style: TextStyle(
-                            color:
-                            isSelected ? Colors.red : Colors.black,
+                            color: isSelected ? Colors.red : Colors.black,
                             fontWeight: isSelected
                                 ? FontWeight.bold
                                 : FontWeight.normal,
@@ -219,12 +267,9 @@ class RemoveTyreView extends StatelessWidget {
                 );
               }),
             ),
-
-            // ── Cancel / OK ─────────────────────────────────────────────
             Container(
               decoration: BoxDecoration(
-                border: Border(
-                    top: BorderSide(color: Colors.grey.shade300)),
+                border: Border(top: BorderSide(color: Colors.grey.shade300)),
               ),
               child: Row(
                 children: [
@@ -232,33 +277,33 @@ class RemoveTyreView extends StatelessWidget {
                     child: TextButton(
                       onPressed: () => Get.back(),
                       style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 16)),
-                      child: const Text('Cancel',
-                          style: TextStyle(
-                              color: Colors.red, fontSize: 16)),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: Text(
+                        t.cancel,
+                        style: const TextStyle(color: Colors.red, fontSize: 16),
+                      ),
                     ),
                   ),
-                  Container(
-                      width: 1,
-                      height: 50,
-                      color: Colors.grey.shade300),
+                  Container(width: 1, height: 50, color: Colors.grey.shade300),
                   Expanded(
                     child: TextButton(
                       onPressed: () {
-                        if (tempSelected.value != null) {
+                        if (tempSelected.value != null)
                           controller.selectReason(tempSelected.value!);
-                        }
                         Get.back();
                       },
                       style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 16)),
-                      child: const Text('OK',
-                          style: TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16)),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: Text(
+                        t.okBtn,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -272,11 +317,11 @@ class RemoveTyreView extends StatelessWidget {
   }
 
   // ── Disposition Dialog ──────────────────────────────────────────────────────
-  void _showDispositionDialog(BuildContext context) {
+  void _showDispositionDialog(BuildContext context, AppLocalizations t) {
     final list = controller.dispositions;
-    TireDisposition? tempSelected = controller.dispositions
-        .firstWhereOrNull((d) =>
-    d.dispositionId == controller.model.value.dispositionId);
+    TireDisposition? tempSelected = controller.dispositions.firstWhereOrNull(
+      (d) => d.dispositionId == controller.model.value.dispositionId,
+    );
 
     showDialog(
       context: context,
@@ -286,16 +331,18 @@ class RemoveTyreView extends StatelessWidget {
           return AlertDialog(
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
+              borderRadius: BorderRadius.circular(12),
+            ),
             contentPadding: EdgeInsets.zero,
             titlePadding: const EdgeInsets.symmetric(vertical: 20),
-            title: const Text(
-              "Select Disposition",
+            title: Text(
+              t.selectDisposition,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                  color: Colors.black),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                color: Colors.black,
+              ),
             ),
             content: SizedBox(
               width: double.maxFinite,
@@ -305,48 +352,53 @@ class RemoveTyreView extends StatelessWidget {
                   const Divider(height: 1, thickness: 1),
                   Expanded(
                     child: list.isEmpty
-                        ? const Center(child: Text("No data found"))
+                        ? Center(child: Text(t.noDataAvailable))
                         : ListView.builder(
-                      itemCount: list.length,
-                      itemBuilder: (context, index) {
-                        final item = list[index];
-                        final isSelected =
-                            tempSelected?.dispositionId ==
-                                item.dispositionId;
-                        return InkWell(
-                          onTap: () => setDialogState(
-                                  () => tempSelected = item),
-                          child: Container(
-                            color: isSelected
-                                ? Colors.grey.withOpacity(0.15)
-                                : Colors.transparent,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 24, vertical: 16),
-                            child: Row(
-                              mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  item.dispositionName,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: isSelected
-                                        ? Colors.red
-                                        : Colors.black,
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
+                            itemCount: list.length,
+                            itemBuilder: (context, index) {
+                              final item = list[index];
+                              final isSelected =
+                                  tempSelected?.dispositionId ==
+                                  item.dispositionId;
+                              return InkWell(
+                                onTap: () =>
+                                    setDialogState(() => tempSelected = item),
+                                child: Container(
+                                  color: isSelected
+                                      ? Colors.grey.withOpacity(0.15)
+                                      : Colors.transparent,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 16,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        item.dispositionName,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: isSelected
+                                              ? Colors.red
+                                              : Colors.black,
+                                          fontWeight: isSelected
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        const Icon(
+                                          Icons.check,
+                                          color: Colors.red,
+                                          size: 20,
+                                        ),
+                                    ],
                                   ),
                                 ),
-                                if (isSelected)
-                                  const Icon(Icons.check,
-                                      color: Colors.red, size: 20),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                   const Divider(height: 1, thickness: 1),
                 ],
@@ -360,19 +412,19 @@ class RemoveTyreView extends StatelessWidget {
                     child: TextButton(
                       onPressed: () => Navigator.pop(context),
                       style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 16)),
-                      child: const Text("Cancel",
-                          style: TextStyle(
-                              color: Colors.red,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: Text(
+                        t.cancel,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
-                  Container(
-                      width: 1,
-                      height: 50,
-                      color: Colors.grey.shade300),
+                  Container(width: 1, height: 50, color: Colors.grey.shade300),
                   Expanded(
                     child: TextButton(
                       onPressed: () {
@@ -382,13 +434,16 @@ class RemoveTyreView extends StatelessWidget {
                         Navigator.pop(context);
                       },
                       style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 16)),
-                      child: const Text("OK",
-                          style: TextStyle(
-                              color: Colors.red,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: Text(
+                        t.okBtn,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ],

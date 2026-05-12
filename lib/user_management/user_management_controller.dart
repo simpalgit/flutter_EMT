@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../services/api_constants.dart';
+import '../services/role_service.dart';
 
 class UserManagementController extends GetxController {
-
   // ── Form Keys ──────────────────────────────────────────────────────────────
-  final loginFormKey      = GlobalKey<FormState>();
-  final personalFormKey   = GlobalKey<FormState>();
+  final loginFormKey = GlobalKey<FormState>();
+  final personalFormKey = GlobalKey<FormState>();
   final preferenceFormKey = GlobalKey<FormState>();
 
   // ── Step ───────────────────────────────────────────────────────────────────
@@ -21,32 +21,32 @@ class UserManagementController extends GetxController {
   final isLoading = false.obs;
 
   // ── Focus Nodes ────────────────────────────────────────────────────────────
-  final firstNameFocus  = FocusNode();
+  final firstNameFocus = FocusNode();
   final middleNameFocus = FocusNode();
 
   // ── Text Controllers ───────────────────────────────────────────────────────
-  final usernameC   = TextEditingController();
-  final passwordC   = TextEditingController();
-  final emailC      = TextEditingController();
-  final firstNameC  = TextEditingController();
+  final usernameC = TextEditingController();
+  final passwordC = TextEditingController();
+  final emailC = TextEditingController();
+  final firstNameC = TextEditingController();
   final middleNameC = TextEditingController();
-  final lastNameC   = TextEditingController();
-  final phoneC      = TextEditingController();
+  final lastNameC = TextEditingController();
+  final phoneC = TextEditingController();
 
   // ── Dropdown Values ────────────────────────────────────────────────────────
-  final role         = ''.obs;
-  final country      = ''.obs;
-  final language     = ''.obs;
-  final measurement  = ''.obs;
+  final role = ''.obs;
+  final country = ''.obs;
+  final language = ''.obs;
+  final measurement = ''.obs;
   final pressureUnit = ''.obs;
 
   // ── Dropdown Lists ─────────────────────────────────────────────────────────
-  final RxList<String> roles     = <String>[].obs;
+  final RxList<String> roles = <String>[].obs;
   final RxList<String> countries = <String>[].obs;
 
   // ── Preference lists ──────────────────────────────────────────────────────
-  final RxList<String> languages     = <String>[].obs;
-  final RxList<String> measurements  = <String>[].obs;
+  final RxList<String> languages = <String>[].obs;
+  final RxList<String> measurements = <String>[].obs;
   final RxList<String> pressureUnits = <String>[].obs;
 
   // ── Country code map ───────────────────────────────────────────────────────
@@ -63,9 +63,17 @@ class UserManagementController extends GetxController {
   // ── Load preference lists ──────────────────────────────────────────────────
   void _loadPreferenceLists() {
     languages.assignAll([
-      'English (US/Canada)', 'Español', 'English(uk/Australia)',
-      'Deutsche', 'Italiano', 'français', '中文', 'русский',
-      'português', 'polski', 'serbian',
+      'English (US/Canada)',
+      'Español',
+      'English(uk/Australia)',
+      'Deutsche',
+      'Italiano',
+      'français',
+      '中文',
+      'русский',
+      'português',
+      'polski',
+      'serbian',
     ]);
     measurements.assignAll(['Metric', 'Imperial']);
     pressureUnits.assignAll(['PSI', 'KPA', 'BAR']);
@@ -77,28 +85,55 @@ class UserManagementController extends GetxController {
       final cookie = await SecureStorage.getCookie();
       final res = await http.get(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.getRoleList}'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie ?? '',
-        },
+        headers: {'Content-Type': 'application/json', 'Cookie': cookie ?? ''},
       );
 
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
         List raw = [];
-        if (decoded is List)               raw = decoded;
-        else if (decoded['model'] is List) raw = decoded['model'];
-        else if (decoded['data'] is List)  raw = decoded['data'];
+        if (decoded is List)
+          raw = decoded;
+        else if (decoded['model'] is List)
+          raw = decoded['model'];
+        else if (decoded['data'] is List)
+          raw = decoded['data'];
 
-        roles.value = raw.map<String>((r) {
-          if (r is String) return r;
-          return r['roleName']?.toString()
-              ?? r['name']?.toString()
-              ?? r.toString();
-        }).where((s) => s.isNotEmpty).toList();
+        final allRoles = raw
+            .map<String>((r) {
+              if (r is String) return r;
+              return r['roleName']?.toString() ??
+                  r['name']?.toString() ??
+                  r.toString();
+            })
+            .where((s) => s.isNotEmpty)
+            .toList();
+
+        final currentRole = await SecureStorage.getUserProfileRole() ?? '';
+        final allowedRoles = RoleService.assignableRoles(currentRole);
+        roles.value = allowedRoles.isNotEmpty
+            ? allRoles.where((r) => allowedRoles.contains(r)).toList()
+            : allRoles;
       }
     } catch (e) {
-      roles.value = ['EMTADMIN', 'EMTUSER', 'EMTAUSER', 'EMTCADMIN', 'EMTVO', 'EMTSUADMIN'];
+      Get.snackbar(
+        'Network Error',
+        'Please check your network connection',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+      final currentRole = await SecureStorage.getUserProfileRole() ?? '';
+      final fallbackAll = [
+        'EMTADMIN',
+        'EMTUSER',
+        'EMTAUSER',
+        'EMTCADMIN',
+        'EMTVO',
+        'EMTSUADMIN',
+      ];
+      final allowedRoles = RoleService.assignableRoles(currentRole);
+      roles.value = allowedRoles.isNotEmpty
+          ? fallbackAll.where((r) => allowedRoles.contains(r)).toList()
+          : fallbackAll;
     }
   }
 
@@ -108,27 +143,29 @@ class UserManagementController extends GetxController {
       final cookie = await SecureStorage.getCookie();
       final res = await http.get(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.getAllCountryName}'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie ?? '',
-        },
+        headers: {'Content-Type': 'application/json', 'Cookie': cookie ?? ''},
       );
 
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
         List raw = [];
-        if (decoded is List)               raw = decoded;
-        else if (decoded['model'] is List) raw = decoded['model'];
-        else if (decoded['data'] is List)  raw = decoded['data'];
+        if (decoded is List)
+          raw = decoded;
+        else if (decoded['model'] is List)
+          raw = decoded['model'];
+        else if (decoded['data'] is List)
+          raw = decoded['data'];
 
         _countryCodeMap.clear();
         countries.value = [];
         for (final c in raw) {
-          final name = c['countryName']?.toString()
-              ?? c['name']?.toString() ?? '';
-          final code = c['countryCode']?.toString()
-              ?? c['code']?.toString()
-              ?? c['countryId']?.toString() ?? '';
+          final name =
+              c['countryName']?.toString() ?? c['name']?.toString() ?? '';
+          final code =
+              c['countryCode']?.toString() ??
+              c['code']?.toString() ??
+              c['countryId']?.toString() ??
+              '';
           if (name.isNotEmpty) {
             countries.add(name);
             _countryCodeMap[name] = code;
@@ -136,16 +173,30 @@ class UserManagementController extends GetxController {
         }
       }
     } catch (e) {
+      Get.snackbar(
+        'Network Error',
+        'Please check your network connection',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       countries.value = ['India', 'USA', 'UK', 'Australia'];
       _countryCodeMap.addAll({
-        'India': 'IN', 'USA': 'US', 'UK': 'GB', 'Australia': 'AU',
+        'India': 'IN',
+        'USA': 'US',
+        'UK': 'GB',
+        'Australia': 'AU',
       });
     }
   }
 
   // ── Navigation ─────────────────────────────────────────────────────────────
-  void next()     { if (currentStep.value < totalSteps - 1) currentStep.value++; }
-  void previous() { if (currentStep.value > 0) currentStep.value--; }
+  void next() {
+    if (currentStep.value < totalSteps - 1) currentStep.value++;
+  }
+
+  void previous() {
+    if (currentStep.value > 0) currentStep.value--;
+  }
 
   // ── Submit ─────────────────────────────────────────────────────────────────
   Future<void> submit() async {
@@ -155,40 +206,47 @@ class UserManagementController extends GetxController {
 
       // Step 1: Create User
       final userId = await _createUser(username);
-      if (userId == null) { isLoading.value = false; return; }
+      if (userId == null) {
+        isLoading.value = false;
+        return;
+      }
 
       // Step 2: Create Profile
       final profileOk = await _createUserProfile(userId, username);
-      if (!profileOk) { isLoading.value = false; return; }
+      if (!profileOk) {
+        isLoading.value = false;
+        return;
+      }
 
       // Step 3: Assign Role
       final roleOk = await _assignRole(username);
-      if (!roleOk) { isLoading.value = false; return; }
+      if (!roleOk) {
+        isLoading.value = false;
+        return;
+      }
 
       // Step 4: Create Preference (non-critical)
       await _createUserPreference(userId);
 
       isLoading.value = false;
 
-      // ✅ Pehle back jao
       Get.back();
 
-      // ✅ List refresh karo — naya user turant dikhega
       try {
         Get.find<UserManagementListController>().fetchUsers();
-      } catch (_) {
-        // Controller nahi mila toh ignore karo
-      }
+      } catch (_) {}
 
       Get.snackbar(
-        'Success', 'User created successfully',
+        'Success',
+        'User created successfully',
         backgroundColor: Colors.green,
         colorText: Colors.white,
       );
     } catch (e) {
       isLoading.value = false;
       Get.snackbar(
-        'Error', 'Something went wrong. Please try again.',
+        'Network Error',
+        'Please check your network connection',
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );
@@ -202,15 +260,12 @@ class UserManagementController extends GetxController {
       final body = {
         "username": username,
         "password": passwordC.text.trim(),
-        "email"   : emailC.text.trim(),
+        "email": emailC.text.trim(),
       };
 
       final res = await http.post(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.createUser}'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie ?? '',
-        },
+        headers: {'Content-Type': 'application/json', 'Cookie': cookie ?? ''},
         body: jsonEncode(body),
       );
 
@@ -219,10 +274,10 @@ class UserManagementController extends GetxController {
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         final decoded = jsonDecode(res.body);
-        if (decoded is String)       return decoded;
+        if (decoded is String) return decoded;
         if (decoded['model'] != null) return decoded['model'].toString();
         if (decoded['userId'] != null) return decoded['userId'].toString();
-        if (decoded['id'] != null)    return decoded['id'].toString();
+        if (decoded['id'] != null) return decoded['id'].toString();
         if (decoded['message'] != null &&
             decoded['message'].toString().contains('created successfully')) {
           return username;
@@ -233,21 +288,31 @@ class UserManagementController extends GetxController {
         final decoded = jsonDecode(res.body);
         String errorMsg = 'Create user failed';
         if (decoded['errors'] is List && decoded['errors'].isNotEmpty) {
-          errorMsg = decoded['errors'][0]['description']?.toString() ?? errorMsg;
+          errorMsg =
+              decoded['errors'][0]['description']?.toString() ?? errorMsg;
         } else if (decoded['errorMessage'] != null) {
           errorMsg = decoded['errorMessage'].toString();
         } else if (decoded['message'] != null) {
           errorMsg = decoded['message'].toString();
         }
-        Get.snackbar('Error', errorMsg,
-            backgroundColor: Colors.red, colorText: Colors.white,
-            duration: const Duration(seconds: 5));
+        Get.snackbar(
+          'Error',
+          errorMsg,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 5),
+        );
       } catch (_) {
         _showError('Create user failed (${res.statusCode})', res.body);
       }
       return null;
     } catch (e) {
-      _showError('Network error', 'Could not create user');
+      Get.snackbar(
+        'Network Error',
+        'Please check your network connection',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return null;
     }
   }
@@ -255,27 +320,24 @@ class UserManagementController extends GetxController {
   // ── API 2: Create User Profile ─────────────────────────────────────────────
   Future<bool> _createUserProfile(String userId, String username) async {
     try {
-      final cookie      = await SecureStorage.getCookie();
+      final cookie = await SecureStorage.getCookie();
       final countryCode = _countryCodeMap[country.value] ?? country.value;
 
       final body = {
-        "userId"      : userId,
-        "firstName"   : firstNameC.text.trim(),
-        "middleName"  : middleNameC.text.trim(),
-        "lastName"    : lastNameC.text.trim(),
+        "userId": userId,
+        "firstName": firstNameC.text.trim(),
+        "middleName": middleNameC.text.trim(),
+        "lastName": lastNameC.text.trim(),
         "emailAddress": emailC.text.trim(),
-        "phoneNumber" : phoneC.text.trim(),
-        "countryCode" : countryCode,
-        "userRole"    : role.value,
-        "updatedDate" : DateTime.now().toIso8601String(),
+        "phoneNumber": phoneC.text.trim(),
+        "countryCode": countryCode,
+        "userRole": role.value,
+        "updatedDate": DateTime.now().toIso8601String(),
       };
 
       final res = await http.post(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.createUserProfile}'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie ?? '',
-        },
+        headers: {'Content-Type': 'application/json', 'Cookie': cookie ?? ''},
         body: jsonEncode(body),
       );
 
@@ -286,7 +348,12 @@ class UserManagementController extends GetxController {
       _showError('Create profile failed (${res.statusCode})', res.body);
       return false;
     } catch (e) {
-      _showError('Network error', 'Could not create profile');
+      Get.snackbar(
+        'Network Error',
+        'Please check your network connection',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return false;
     }
   }
@@ -295,17 +362,11 @@ class UserManagementController extends GetxController {
   Future<bool> _assignRole(String username) async {
     try {
       final cookie = await SecureStorage.getCookie();
-      final body = {
-        "roleName": role.value,
-        "username": username,
-      };
+      final body = {"roleName": role.value, "username": username};
 
       final res = await http.post(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.assignRole}'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie ?? '',
-        },
+        headers: {'Content-Type': 'application/json', 'Cookie': cookie ?? ''},
         body: jsonEncode(body),
       );
 
@@ -316,7 +377,12 @@ class UserManagementController extends GetxController {
       _showError('Assign role failed (${res.statusCode})', res.body);
       return false;
     } catch (e) {
-      _showError('Network error', 'Could not assign role');
+      Get.snackbar(
+        'Network Error',
+        'Please check your network connection',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return false;
     }
   }
@@ -324,32 +390,31 @@ class UserManagementController extends GetxController {
   // ── API 4: Create User Preference ──────────────────────────────────────────
   Future<void> _createUserPreference(String userId) async {
     try {
-      final cookie            = await SecureStorage.getCookie();
-      final parentAccountId   = await SecureStorage.getParentAccountId();
-      final locationId        = await SecureStorage.getLocationId();
+      final cookie = await SecureStorage.getCookie();
+      final parentAccountId = await SecureStorage.getParentAccountId();
+      final locationId = await SecureStorage.getLocationId();
       final parentAccountName = await SecureStorage.getParentAccountName();
-      final locationName      = await SecureStorage.getLocationName();
+      final locationName = await SecureStorage.getLocationName();
 
       final body = {
-        "userId"                    : userId,
-        "userLanguage"              : language.value,
+        "userId": userId,
+        "userLanguage": language.value,
         "userMeasurementSystemValue": measurement.value,
-        "userPressureUnit"          : pressureUnit.value,
-        "logoLocation"              : "",
-        "updatedBy"                 : usernameC.text.trim(),
-        "updatedDate"               : DateTime.now().toIso8601String(),
-        "lastAccessedAccountId"     : int.tryParse(parentAccountId ?? '0') ?? 0,
-        "lastAccessedLocationId"    : int.tryParse(locationId      ?? '0') ?? 0,
-        "lastAccessedAccountName"   : parentAccountName ?? "",
-        "lastAccessedLocationName"  : locationName      ?? "",
+        "userPressureUnit": pressureUnit.value,
+        "logoLocation": "",
+        "updatedBy": usernameC.text.trim(),
+        "updatedDate": DateTime.now().toIso8601String(),
+        "lastAccessedAccountId": int.tryParse(parentAccountId ?? '0') ?? 0,
+        "lastAccessedLocationId": int.tryParse(locationId ?? '0') ?? 0,
+        "lastAccessedAccountName": parentAccountName ?? "",
+        "lastAccessedLocationName": locationName ?? "",
       };
 
       final res = await http.post(
-        Uri.parse('${ApiConstants.baseUrl}${ApiConstants.createUserPreference}'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Cookie': cookie ?? '',
-        },
+        Uri.parse(
+          '${ApiConstants.baseUrl}${ApiConstants.createUserPreference}',
+        ),
+        headers: {'Content-Type': 'application/json', 'Cookie': cookie ?? ''},
         body: jsonEncode(body),
       );
 
@@ -365,9 +430,10 @@ class UserManagementController extends GetxController {
     String display = msg;
     try {
       final decoded = jsonDecode(msg);
-      display = decoded['errorMessage']?.toString()
-          ?? decoded['message']?.toString()
-          ?? msg;
+      display =
+          decoded['errorMessage']?.toString() ??
+          decoded['message']?.toString() ??
+          msg;
     } catch (_) {}
     Get.snackbar(
       title,

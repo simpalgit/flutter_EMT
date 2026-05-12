@@ -1,15 +1,15 @@
-  name: emtrack
-  description: "A new Flutter project."
-  publish_to: 'none'
+name: emtrack
+description: "A new Flutter project."
+publish_to: 'none'
 
-  version: 1.0.0+1
+version: 1.0.0+1
 
-  environment:
+environment:
     sdk: ^3.9.2
 
-  dependencies:
+dependencies:
     flutter:
-      sdk: flutter
+        sdk: flutter
 
     cupertino_icons: ^1.0.8
     get: ^4.7.3
@@ -24,7 +24,7 @@
 
     intl: any
     flutter_localizations:
-      sdk: flutter
+        sdk: flutter
 
     hive: ^2.2.3
     hive_flutter: ^1.1.0
@@ -32,24 +32,27 @@
 
     connectivity_plus: ^6.0.3
 
-  dev_dependencies:
+dev_dependencies:
     flutter_test:
-      sdk: flutter
+        sdk: flutter
     flutter_launcher_icons: ^0.14.4
     flutter_lints: ^5.0.0
     hive_generator: ^2.0.1
     build_runner: ^2.4.9
 
-  flutter_launcher_icons:
+flutter_launcher_icons:
     android: true
     ios: true
     image_path: "assets/images/logo_emtrack.png"
     adaptive_icon_background: "#000000"
     adaptive_icon_foreground: "assets/images/logo_emtrack_logo.png"
 
-  flutter:
-    generate: true
+
+
+
+flutter:
     uses-material-design: true
     assets:
-      - assets/images/
-      - assets/svgImage/
+        - assets/images/
+        - assets/svgImage/
+

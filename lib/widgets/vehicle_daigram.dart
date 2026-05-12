@@ -1,5 +1,7 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
+import 'package:emtrack/services/role_service.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/inspect_tyre_view.dart';
 import 'package:emtrack/views/search_install_view.dart';
 import 'package:flutter/material.dart';
@@ -73,6 +75,37 @@ class VehicleDiagram extends StatefulWidget {
 }
 
 class _VehicleDiagramState extends State<VehicleDiagram> {
+  // ✅ FIX: null rakho — null = role abhi load ho rahi hai (loading state)
+  //         sirf jab role load ho jaye TAB permission decide karo
+  String? _userRole;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserRole();
+  }
+
+
+
+  Future<void> _loadUserRole() async {
+    final role = await SecureStorage.getUserProfileRole();
+    if (mounted) setState(() => _userRole = role ?? '');
+  }
+
+  // ── Role helpers ──────────────────────────────────────────
+  // ✅ FIX: null (loading) pe true return karo — jab tak role nahi aaya, allow karo
+  //         Sirf explicitly EMTVO ho tabhi block karo
+  bool get _canInstall {
+    if (_userRole == null) return true;          // loading — allow
+    if (_userRole!.isEmpty) return true;         // role empty = allow (fallback)
+    return _userRole != RoleService.emtVo;       // EMTVO = block, baaki sab = allow
+  }
+
+  bool get _canInspect {
+    if (_userRole == null) return true;          // loading — allow
+    if (_userRole!.isEmpty) return true;         // role empty = allow (fallback)
+    return _userRole != RoleService.emtVo;       // EMTVO = block, baaki sab = allow
+  }
 
   String _clean(dynamic val) {
     if (val == null) return '';
@@ -88,20 +121,11 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     return Colors.green;
   }
 
-  // =========================================================
-  // Tire tap → InspectTyreView navigate karo
-  //
-  // result: true aane pe KUCH NAHI karna — kyunki InspectTyreController
-  // submit() mein _updateParentTireLocally() already VehicleInspeController
-  // ke tires[] mein directly update kar deta hai.
-  // Obx() instantly re-render karta hai bina kisi server call ke.
-  // =========================================================
   Future<void> _navigateToInspect(InstalledTire tire) async {
     await Get.to(
           () => InspectTyreView(),
       arguments: tire,
     );
-    // No action needed — parent tires already updated locally in submit()
   }
 
   @override
@@ -123,7 +147,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
           .map((c) => int.tryParse(c) ?? 2)
           .toList();
 
-      final int axleCount = axleDigits.length.clamp(1, 6);
+      final int axleCount = axleDigits.length.clamp(1, 10);
 
       double totalBarHeight = 0;
       for (int i = 0; i < axleCount; i++) {
@@ -294,74 +318,119 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       alignment: Alignment.center,
       child: Text(
         axleNo,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.w700),
       ),
     );
   }
 
   Widget _emptyTyreBox({required String axleNo, required String side}) {
+    final canInstall = _canInstall;
     return InkWell(
-      onTap: () => Get.to(
+      onTap: canInstall
+          ? () => Get.to(
             () => SearchInstallView(),
         arguments: {
           "vehicleNumber": widget.vehicleNumber,
           "vehicleId":     widget.vehicleId,
           "wheelPosition": "$axleNo$side",
         },
-      ),
+      )
+          : null,
       child: Container(
         width: 72,
         height: 160,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade500, width: 2),
+          border: Border.all(
+            // ✅ FIX: loading state (null) me normal border dikhao
+            color: canInstall ? Colors.grey.shade500 : Colors.grey.shade300,
+            width: 2,
+          ),
+          color: canInstall ? null : Colors.grey.shade100,
         ),
         alignment: Alignment.center,
-        child: Text(
-          side,
-          style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold, fontSize: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              side,
+              style: TextStyle(
+                color: canInstall
+                    ? Colors.grey.shade600
+                    : Colors.grey.shade400,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+            // ✅ FIX: lock sirf tab dikhao jab role fully loaded ho aur EMTVO ho
+            if (_userRole != null && !canInstall) ...[
+              const SizedBox(height: 2), // ✅ 4 → 2
+              Icon(Icons.lock, size: 12, color: Colors.grey.shade400),
+            ],
+          ],
         ),
       ),
     );
   }
 
   Widget _emptyTyreBoxDual({required String axleNo, required String side}) {
+    final canInstall = _canInstall;
     return InkWell(
-      onTap: () => Get.to(
+      onTap: canInstall
+          ? () => Get.to(
             () => SearchInstallView(),
         arguments: {
           "vehicleNumber": widget.vehicleNumber,
           "vehicleId":     widget.vehicleId,
           "wheelPosition": "$axleNo$side",
         },
-      ),
+      )
+          : null,
       child: Container(
         width: 60,
         height: 130,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade500, width: 2),
+          border: Border.all(
+            color: canInstall ? Colors.grey.shade500 : Colors.grey.shade300,
+            width: 2,
+          ),
+          color: canInstall ? null : Colors.grey.shade100,
         ),
         alignment: Alignment.center,
-        child: Text(
-          side,
-          style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold, fontSize: 11),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              side,
+              style: TextStyle(
+                color: canInstall
+                    ? Colors.grey.shade600
+                    : Colors.grey.shade400,
+                fontWeight: FontWeight.bold,
+                fontSize: 11,
+              ),
+            ),
+            // ✅ FIX: lock sirf tab dikhao jab role loaded ho aur EMTVO ho
+            if (_userRole != null && !canInstall) ...[
+              const SizedBox(height: 4),
+              Icon(Icons.lock, size: 12, color: Colors.grey.shade400),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  // =========================================================
-  // _tyre: onTap → _navigateToInspect (async, result-aware)
-  // =========================================================
   Widget _tyre(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
+    final canInspect  = _canInspect;
 
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      // ✅ FIX: async onTap — result pakad ke parent controller refresh karo
-      onTap: () => _navigateToInspect(tire),
+      onTap: canInspect ? () => _navigateToInspect(tire) : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -381,12 +450,16 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
             ),
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center, // ✅ center karo
               children: [
                 VehicleDiagram._percent("$percent%", borderColor),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 VehicleDiagram._value('P',  _clean(tire.currentPressure)),
                 VehicleDiagram._value('To', _clean(tire.outsideTread)),
                 VehicleDiagram._value('Ti', _clean(tire.insideTread)),
+                // ✅ Lock — SizedBox nahi, sirf icon (space khud manage hoga)
+                if (_userRole != null && !canInspect)
+                  const Icon(Icons.lock, size: 14, color: Colors.white60),
               ],
             ),
           ),
@@ -400,18 +473,14 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       ),
     );
   }
-
-  // =========================================================
-  // _tyreDual: onTap → _navigateToInspect (async, result-aware)
-  // =========================================================
   Widget _tyreDual(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
+    final canInspect  = _canInspect;
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      // ✅ FIX: async onTap — result pakad ke parent controller refresh karo
-      onTap: () => _navigateToInspect(tire),
+      onTap: canInspect ? () => _navigateToInspect(tire) : null,
       child: SizedBox(
         width: 60,
         child: Column(
@@ -450,9 +519,9 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: borderColor, width: 3),
               ),
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2), // ✅ vertical kam kiya
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center, // ✅ center
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
@@ -470,10 +539,13 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   _dualValue('P',  _clean(tire.currentPressure)),
                   _dualValue('To', _clean(tire.outsideTread)),
                   _dualValue('Ti', _clean(tire.insideTread)),
+                  // ✅ Lock — SizedBox hatao, sirf icon
+                  if (_userRole != null && !canInspect)
+                    const Icon(Icons.lock, size: 11, color: Colors.white60),
                 ],
               ),
             ),
@@ -488,7 +560,6 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       ),
     );
   }
-
   Widget _dualValue(String label, String val) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),

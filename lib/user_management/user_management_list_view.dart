@@ -3,6 +3,7 @@ import 'package:emtrack/user_management/user_management_list_controller.dart';
 import 'package:emtrack/utils/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart';
 import 'user_list_model.dart';
 
 class UserManagementListView extends StatelessWidget {
@@ -13,10 +14,11 @@ class UserManagementListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
+    final t = AppLocalizations.of(context)!; // ✅ Localization Instance
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("USER MANAGEMENT"),
+        title: Text(t.userManagement), // ✅ Localized "USER MANAGEMENT"
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -52,9 +54,9 @@ class UserManagementListView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(30),
                   ),
                 ),
-                child: const Text(
-                  "+ CREATE USER",
-                  style: TextStyle(color: Colors.white),
+                child: Text(
+                  "+ ${t.createUser.toUpperCase()}", // ✅ Localized "+ CREATE USER"
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ),
@@ -67,7 +69,7 @@ class UserManagementListView extends StatelessWidget {
               onChanged: c.search,
               cursorColor: Colors.red,
               decoration: InputDecoration(
-                hintText: "Search User",
+                hintText: t.searchUser, // ✅ Localized "Search User"
                 prefixIcon: const Icon(Icons.search),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -96,10 +98,10 @@ class UserManagementListView extends StatelessWidget {
               }
 
               if (c.filteredUsers.isEmpty) {
-                return const Center(
+                return Center(
                   child: Text(
-                    "No users found",
-                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                    t.noDataAvailable, // ✅ Localized "No users found" (using generic key)
+                    style: const TextStyle(color: Colors.grey, fontSize: 16),
                   ),
                 );
               }
@@ -112,7 +114,7 @@ class UserManagementListView extends StatelessWidget {
                   itemCount: c.filteredUsers.length,
                   itemBuilder: (context, index) {
                     final user = c.filteredUsers[index];
-                    return _userCard(user);
+                    return _userCard(user, t); // ✅ Passed t to card
                   },
                 ),
               );
@@ -123,7 +125,7 @@ class UserManagementListView extends StatelessWidget {
     );
   }
 
-  Widget _userCard(UserlListModel user) {
+  Widget _userCard(UserlListModel user, AppLocalizations t) { // ✅ Parameter t added
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -168,7 +170,7 @@ class UserManagementListView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        "Phone: ${user.phoneNumber}",
+                        "${t.phone}: ${user.phoneNumber}", // ✅ Localized "Phone:"
                         style: const TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ),
@@ -180,8 +182,8 @@ class UserManagementListView extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),
               onPressed: () => AppDialog.showConfirmDialog(
-                title: 'Delete User',
-                message: 'Are you sure you want to delete this user?',
+                title: t.deleteUser, // ✅ Localized "Delete User"
+                message: t.deleteUserConfirm, // ✅ Localized "Are you sure..."
                 onOk: () {
                   Get.find<UserManagementListController>().deleteUser(user);
                 },
@@ -191,4 +193,5 @@ class UserManagementListView extends StatelessWidget {
         ),
       ),
     );
-  }}
+  }
+}

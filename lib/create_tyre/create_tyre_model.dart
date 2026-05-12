@@ -19,6 +19,7 @@ class CreateTyreModel {
   double? currentMiles;
   double? currentHours;
   int? tireStatusId;
+
   String? wheelPosition;
   bool? isMountToRim;
   int? mountedRimId;

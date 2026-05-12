@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart';
 import '../utils/local_helper.dart';
 import 'edit_tyre_controller.dart';
 
@@ -59,8 +60,18 @@ class _Step1ViewState extends State<Step1View> {
     );
   }
 
+  // ✅ Helper to localize internal tracking method strings
+  String _getTrackingLabel(AppLocalizations t, String val) {
+    if (val == "Hours") return t.trackingMethodHours;
+    if (val == "Distance") return t.trackingMethodDistance;
+    if (val == "Both") return t.trackingMethodBoth;
+    return val;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added
+
     return Obx(() {
       return Stack(
         children: [
@@ -69,47 +80,49 @@ class _Step1ViewState extends State<Step1View> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 15),
-                const Text(
-                  "Identification Details",
-                  style: TextStyle(fontSize: 20, color: Colors.red, fontWeight: FontWeight.bold),
+                Text(
+                  t.identificationDetails, // ✅ Localized
+                  style: const TextStyle(fontSize: 20, color: Colors.red, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 10),
 
-                Row(children: [const Text("Tire Serial Number "), const Text("*", style: TextStyle(color: Colors.red))]),
-                _tf(hint: "Enter Tire Serial Number", controller: c.tireSerialNo),
+                Row(children: [ Text("${LocaleHelper.tyreName(context)} ${t.serialNumber} "), const Text("*", style: TextStyle(color: Colors.red))]),
+                _tf(hint: "${t.enter} ${LocaleHelper.tyreName(context)} ${t.serialNumber}", controller: c.tireSerialNo), // ✅ Localized
 
-                const Row(children: [Text("Enter Brand Number ")]),
-                _tf(hint: "Enter Brand No.", controller: c.brandNo),
+                Row(children: [Text("${t.enter} ${t.brandNumber} ")]),
+                _tf(hint: "${t.enter} ${t.brandNumber}", controller: c.brandNo), // ✅ Localized
 
-                Row(children: [const Text("Register Date "), const Text("*", style: TextStyle(color: Colors.red))]),
-                _tf(hint: "Registered Date", controller: c.registeredDate, onTap: () => pickDate(context)),
+                Row(children: [Text("${t.registerDate} "), const Text("*", style: TextStyle(color: Colors.red))]),
+                _tf(hint: t.registerDate, controller: c.registeredDate, onTap: () => pickDate(context)), // ✅ Localized
 
-                const Row(children: [Text("Evaluation Number ")]),
-                _tf(hint: "Enter Evaluation Number", controller: c.evaluationNo),
+                Row(children: [Text("${t.enter} ${t.evaluationNumber} ")]),
+                _tf(hint: "${t.enter} ${t.evaluationNumber}", controller: c.evaluationNo), // ✅ Localized
 
-                const Row(children: [Text("Lot Number ")]),
-                _tf(hint: "Enter Lot Number", controller: c.lotNo),
+                Row(children: [Text("${t.enter} ${t.lotNumber} ")]),
+                _tf(hint: "${t.enter} ${t.lotNumber}", controller: c.lotNo), // ✅ Localized
 
-                const Row(children: [Text("Purchase Order Number")]),
-                _tf(hint: "Enter Purchase Order Number", controller: c.poNo),
+                Row(children: [Text("${t.enter} ${t.purchaseOrderNumber}")]),
+                _tf(hint: "${t.enter} ${t.purchaseOrderNumber}", controller: c.poNo), // ✅ Localized
 
-                Row(children: [const Text("Disposition "), const Text("*", style: TextStyle(color: Colors.red))]),
-                _tf(hint: "Enter Disposition", value: c.dispositionText.value, enabled: false),
+                Row(children: [Text("${t.disposition} "), const Text("*", style: TextStyle(color: Colors.red))]),
+                _tf(hint: "${t.enter} ${t.disposition}", value: c.dispositionText.value, enabled: false), // ✅ Localized
 
-                const Row(children: [Text("Status ", style: TextStyle(fontWeight: FontWeight.bold))]),
+                Row(children: [Text("${t.status} ", style: const TextStyle(fontWeight: FontWeight.bold))]),
                 _dropdownTFStatus(
-                  label: "Tire Status",
+                  label: "${LocaleHelper.tyreName(context)} ${t.status}", // ✅ Localized
                   controller: c.tireStatusId,
                   items: c.statusList,
                   ids: c.statusIdList.toList(),
+                  t: t,
                 ),
 
-                const Row(children: [Text("Tracking Method ")]),
+                Row(children: [Text("${t.trackingMethod} ")]),
                 Obx(() {
                   return _dropdownTFTracking(
-                    label: "Tracking Method",
-                    currentValue: c.trackingMethodText.value,
-                    items: const ["Hours", "Distance", "Both"],
+                    label: t.trackingMethod, // ✅ Localized
+                    currentValue: _getTrackingLabel(t, c.trackingMethodText.value),
+                    items: [t.trackingMethodHours, t.trackingMethodDistance, t.trackingMethodBoth],
+                    t: t,
                   );
                 }),
 
@@ -120,7 +133,7 @@ class _Step1ViewState extends State<Step1View> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [const Text("Current Hours "), const Text("*", style: TextStyle(color: Colors.red))]),
+                      Row(children: [Text("${t.currentHours} "), const Text("*", style: TextStyle(color: Colors.red))]),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: TextFormField(
@@ -130,12 +143,12 @@ class _Step1ViewState extends State<Step1View> {
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,1}'))],
                           validator: (value) {
                             if (c.trackingMethodText.value == "Distance") return null;
-                            if (value == null || value.isEmpty) return "Enter Valid Details";
-                            if (!RegExp(r'^-?\d+(\.\d{1,2})?$').hasMatch(value)) return "Enter valid number";
+                            if (value == null || value.isEmpty) return t.enterValidDetails; // ✅ Localized
+                            if (!RegExp(r'^-?\d+(\.\d{1,2})?$').hasMatch(value)) return t.enterValidNumber; // ✅ Localized
                             return null;
                           },
                           decoration: _dec(
-                            hint: "Enter Current Hours",
+                            hint: "${t.enter} ${t.currentHours}", // ✅ Localized
                             suffixIcon: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentHours,
                               builder: (context, value, _) {
@@ -161,10 +174,11 @@ class _Step1ViewState extends State<Step1View> {
                 Obx(() {
                   final method = c.trackingMethodText.value;
                   if (method == "Hours") return const SizedBox.shrink();
+                  final unitLabel = c.measurementUnit.value == 'Imperial' ? 'Miles' : 'KM';
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [const Text("Current KM "), const Text("*", style: TextStyle(color: Colors.red))]),
+                      Row(children: [Text("${t.currentDistance} $unitLabel "), const Text("*", style: TextStyle(color: Colors.red))]),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: TextFormField(
@@ -174,12 +188,12 @@ class _Step1ViewState extends State<Step1View> {
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^-?\d*\.?\d{0,1}'))],
                           validator: (value) {
                             if (c.trackingMethodText.value == "Hours") return null;
-                            if (value == null || value.isEmpty) return "Enter Valid Details";
-                            if (!RegExp(r'^-?\d+(\.\d{1,2})?$').hasMatch(value)) return "Enter valid number";
+                            if (value == null || value.isEmpty) return t.enterValidDetails; // ✅ Localized
+                            if (!RegExp(r'^-?\d+(\.\d{1,2})?$').hasMatch(value)) return t.enterValidNumber; // ✅ Localized
                             return null;
                           },
                           decoration: _dec(
-                            hint: "Enter Current KM",
+                            hint: "${t.enter} ${t.currentDistance}", // ✅ Localized
                             suffixIcon: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentKm,
                               builder: (context, value, _) {
@@ -202,9 +216,9 @@ class _Step1ViewState extends State<Step1View> {
                 }),
 
                 const SizedBox(height: 24),
-                _primaryBtn("Next", () => c.nextStep()),
+                _primaryBtn(t.nextBtn, () => c.nextStep()), // ✅ Localized
                 const SizedBox(height: 12),
-                _outlineBtn("Cancel", c.cancelDialog),
+                _outlineBtn(t.cancelBtn, c.cancelDialog), // ✅ Localized
                 const SizedBox(height: 40),
               ],
             ),
@@ -249,17 +263,22 @@ class _Step1ViewState extends State<Step1View> {
     required String label,
     required String currentValue,
     required List<String> items,
+    required AppLocalizations t,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
           final res = await _showTrackingDialog(
-            label: label, items: items, currentValue: currentValue,
+            label: label, items: items, currentValue: currentValue, t: t,
           );
           if (res != null) {
-            c.trackingMethodText.value = res;
-            c.selectedTrackingMethod.value = res;
+            // Logic ke liye internal English string use hogi
+            if (res == t.trackingMethodHours) c.trackingMethodText.value = "Hours";
+            else if (res == t.trackingMethodDistance) c.trackingMethodText.value = "Distance";
+            else if (res == t.trackingMethodBoth) c.trackingMethodText.value = "Both";
+
+            c.selectedTrackingMethod.value = c.trackingMethodText.value;
           }
         },
         child: AbsorbPointer(
@@ -280,6 +299,7 @@ class _Step1ViewState extends State<Step1View> {
     required String label,
     required List<String> items,
     required String currentValue,
+    required AppLocalizations t,
   }) async {
     String tempSelected = currentValue;
     return await Get.dialog<String>(
@@ -334,13 +354,13 @@ class _Step1ViewState extends State<Step1View> {
                 Expanded(child: TextButton(
                   onPressed: () => Get.back(),
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: const Text("Cancel", style: TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(t.cancel, style: const TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
                 )),
                 Container(width: 1, height: 50, color: Colors.grey.shade300),
                 Expanded(child: TextButton(
                   onPressed: () => Get.back(result: tempSelected),
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: const Text("OK", style: TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(t.okBtn, style: const TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
                 )),
               ]),
             ],
@@ -353,6 +373,7 @@ class _Step1ViewState extends State<Step1View> {
 
   Widget _dropdownTFStatus({
     required String label,
+    required AppLocalizations t,
     TextEditingController? controller,
     required List<String> items,
     required List<int> ids,
@@ -367,7 +388,7 @@ class _Step1ViewState extends State<Step1View> {
       child: GestureDetector(
         onTap: () async {
           await _showStatusDialog(label: label, items: items, ids: ids,
-              selectedId: c.selectedstatus, textController: ec);
+              selectedId: c.selectedstatus, textController: ec, t: t);
         },
         child: AbsorbPointer(
           child: TextFormField(
@@ -388,6 +409,7 @@ class _Step1ViewState extends State<Step1View> {
     required List<int> ids,
     required RxInt selectedId,
     required TextEditingController textController,
+    required AppLocalizations t,
   }) async {
     int tempSelected = selectedId.value;
     await Get.dialog(
@@ -441,7 +463,7 @@ class _Step1ViewState extends State<Step1View> {
                 Expanded(child: TextButton(
                   onPressed: () => Get.back(),
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: const Text("Cancel", style: TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(t.cancel, style: const TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
                 )),
                 Container(width: 1, height: 50, color: Colors.grey.shade300),
                 Expanded(child: TextButton(
@@ -452,7 +474,7 @@ class _Step1ViewState extends State<Step1View> {
                     Get.back();
                   },
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                  child: const Text("OK", style: TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(t.okBtn, style: const TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
                 )),
               ]),
             ],
@@ -464,12 +486,13 @@ class _Step1ViewState extends State<Step1View> {
   }
 
   Future<void> pickDate(BuildContext context) async {
+    final t = AppLocalizations.of(context)!;
     DateTime initialDate = DateTime.now();
     if (c.registeredDate.text.isNotEmpty) {
       initialDate = LocaleHelper.parseDisplayDate(c.registeredDate.text) ?? DateTime.now();
     }
 
-    final result = await showCustomDarkDatePicker(context, initialDate);
+    final result = await showCustomDarkDatePicker(context, initialDate, t);
     if (result != null) {
       if (result.year == 1900) {
         c.registeredDate.clear();
@@ -482,7 +505,7 @@ class _Step1ViewState extends State<Step1View> {
     }
   }
 
-  Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate) async {
+  Future<DateTime?> showCustomDarkDatePicker(BuildContext context, DateTime initialDate, AppLocalizations t) async {
     DateTime selectedDate = initialDate;
     return await showDialog<DateTime>(
       context: context,
@@ -520,20 +543,19 @@ class _Step1ViewState extends State<Step1View> {
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    primary: Color(0xFFD32F2F),
                     onPrimary: Colors.white,
                   ),
-                  // ✅ Modern logic to remove Today's highlight
                   datePickerTheme: DatePickerThemeData(
-                    todayBorder: BorderSide.none, // Current date ka border/circle hatane ke liye
+                    todayBorder: BorderSide.none,
                     todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
-                        return const Color(0xFFD32F2F); // Sirf select hone par highlight ho
+                        return const Color(0xFFD32F2F);
                       }
-                      return Colors.transparent; // Default me transparent (no circle)
+                      return Colors.transparent;
                     }),
                     todayForegroundColor: WidgetStateProperty.resolveWith((states) {
-                      return Colors.white; // Text hamesha white rahe
+                      return Colors.white;
                     }),
                   ),
                   dividerColor: Colors.transparent,
@@ -556,16 +578,16 @@ class _Step1ViewState extends State<Step1View> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, DateTime(1900)),
-                      child: const Text("CLEAR", style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold, fontSize: 16)),
+                      child: Text(t.clear, style: const TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold, fontSize: 16)),
                     ),
                     const Spacer(),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text("CANCEL", style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold, fontSize: 16)),
+                      child: Text(t.cancel.toUpperCase(), style: const TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold, fontSize: 16)),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context, selectedDate),
-                      child: const Text("SET", style: TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold, fontSize: 16)),
+                      child: Text(t.set, style: const TextStyle(color: Color(0xFFEF5350), fontWeight: FontWeight.bold, fontSize: 16)),
                     ),
                   ],
                 ),
