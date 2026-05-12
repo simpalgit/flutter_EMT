@@ -20,14 +20,34 @@ class MasterDataService {
       return _buildMapFromHive();
     }
 
-    print('📡 MasterData: API se fetch kar rahe hain...');
-    final data = await fetchMasterDataFromApi();
+    // Cache stale/missing — try online
+    try {
+      print('📡 MasterData: API se fetch kar rahe hain...');
+      final data = await fetchMasterDataFromApi();
 
-    // Hive mein save karo future ke liye
-    await OfflineHiveService.saveMasterData(data);
-    print('💾 MasterData: Hive mein save ho gaya');
+      // Hive mein save karo future ke liye
+      await OfflineHiveService.saveMasterData(data);
+      print('💾 MasterData: Hive mein save ho gaya');
 
-    return data;
+      return data;
+    } catch (e) {
+      // Offline ya network error — stale cache se bhi kaam chalao
+      print('⚠️ MasterData API failed: $e — stale Hive cache try kar rahe hain...');
+      if (OfflineHiveService.hasMasterData()) {
+        print('📦 MasterData: Stale Hive cache use kar rahe hain (offline fallback)');
+        return _buildMapFromHive();
+      }
+      // ✅ FIX: JSON cache bhi try karo (tyre_view_service wala)
+      final cachedJson = OfflineHiveService.getMasterDataJson();
+      if (cachedJson != null) {
+        try {
+          print('📦 MasterData: JSON cache se load kar rahe hain (fallback)');
+          final jsonMap = jsonDecode(cachedJson);
+          return jsonMap['model'] as Map<String, dynamic>;
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   // Cache version — jab bhi model fields badhao, ye increment karo

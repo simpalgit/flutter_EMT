@@ -2,7 +2,6 @@ import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/search_tyre_vehicle/search_vehicle_tyre_view.dart';
 import 'package:emtrack/user_management/user_management_list_view.dart';
-import 'package:emtrack/user_management/user_management_view.dart';
 import 'package:emtrack/views/change_account_view.dart';
 import 'package:emtrack/views/create_vehicle_view.dart';
 import 'package:emtrack/views/grand_parent_account_view/grand_parent_account_view.dart';
@@ -11,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';
 import '../../controllers/auth_controller.dart';
+import '../../l10n/app_localizations.dart';
+import '../../services/role_service.dart';
 import '../../utils/local_helper.dart';
 
 class HomeDrawer extends StatelessWidget {
@@ -21,7 +22,9 @@ class HomeDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Reset menu states when drawer opens to always show main menu first
+    // ✅ Added localization instance
+    final t = AppLocalizations.of(context)!;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       hc.closeCreateMenu();
       hc.closeUserMenu();
@@ -29,6 +32,8 @@ class HomeDrawer extends StatelessWidget {
 
     return Obx(() {
       final data = hc.homeData.value;
+      final String role = auth.userRole.value;
+
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         color: AppColors.primary,
@@ -73,7 +78,24 @@ class HomeDrawer extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        RoleService.roleDisplayName(role),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -81,11 +103,10 @@ class HomeDrawer extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            /// PARENT ACCOUNT
             Text(
-              'Parent Account:',
+              '${t.parentAccount}:',
               style: TextStyle(color: AppColors.drawerHighlight),
-            ),
+            ), // ✅ Localized
             const SizedBox(height: 6),
             Text(
               data?.parentAccount ?? hc.selectedParentAccountName.value,
@@ -97,11 +118,10 @@ class HomeDrawer extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            /// LOCATION
             Text(
-              'Location:',
+              '${t.location}:',
               style: TextStyle(color: AppColors.drawerHighlight),
-            ),
+            ), // ✅ Localized
             const SizedBox(height: 6),
             Text(
               data?.location ?? hc.selectedLocationName.value,
@@ -115,22 +135,20 @@ class HomeDrawer extends StatelessWidget {
 
             /// CHANGE ACCOUNT BUTTON
             InkWell(
-              onTap: () {
-                Get.to(() => ChangeAccountView());
-              },
+              onTap: () => Get.to(() => ChangeAccountView()),
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: AppColors.buttonDanger,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.place, color: Colors.white),
+                    const Icon(Icons.place, color: Colors.white),
                     Text(
-                      ' Change Location/ Account',
-                      style: TextStyle(
+                      ' ${t.changeLocationAccount}', // ✅ Localized
+                      style: const TextStyle(
                         color: AppColors.textWhite,
                         fontWeight: FontWeight.bold,
                       ),
@@ -142,109 +160,100 @@ class HomeDrawer extends StatelessWidget {
 
             const SizedBox(height: 22),
 
-            /// ================= MENU AREA =================
+            /// MENU AREA
             Expanded(
               child: Obx(() {
-                /// 🔽 CREATE SUB MENU
+                /// CREATE SUB MENU
                 if (hc.isCreateOpen.value) {
                   return ListView(
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       DrawerItem(
-                        '← Main Menu',
+                        '← ${t.mainMenu}',
                         color: AppColors.drawermenu,
                         onTap: hc.closeCreateMenu,
-                      ),
-                      DrawerItem(
-                        'Vehicle',
-                        color: AppColors.textWhite,
-                        onTap: () {
-                          Get.off(
-                            () => CreateVehicleView(),
-                          ); // Fixed: Use Get.off() instead
-                        },
-                      ),
-                      DrawerItem(
-                        LocaleHelper.tyreName,
-                        color: AppColors.textWhite,
-                        onTap: () {
-                          Get.offNamed(
-                            AppPages.CREATE_TYRE,
-                          ); // Fixed: Use Get.offNamed() instead
-                        },
-                      ),
+                      ), // ✅ Localized
+                      if (RoleService.canCreateVehicle(role))
+                        DrawerItem(
+                          t.createVehicleMenu,
+                          color: AppColors.textWhite,
+                          onTap: () => Get.off(() => const CreateVehicleView()),
+                        ), // ✅ Localized
+                      if (RoleService.canCreateTire(role))
+                        DrawerItem(
+                          "${t.create} ${LocaleHelper.tyreName(context)}", // ✅ Example: "Create Tyre" ya "Create Tire"
+                          color: AppColors.textWhite,
+                          onTap: () => Get.offNamed(AppPages.CREATE_TYRE),
+                        ),                      if (!RoleService.canCreateVehicle(role) &&
+                          !RoleService.canCreateTire(role))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            t.noPermissionCreate, // ✅ Localized
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 }
 
+                /// ADMIN SUB MENU
                 if (hc.isUserOpen.value) {
                   return ListView(
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       DrawerItem(
-                        '← Main Menu',
+                        '← ${t.mainMenu}',
                         color: AppColors.drawermenu,
                         onTap: hc.closeUserMenu,
-                      ),
-                      // DrawerItem(
-                      //   'User Management',
-                      //   color: AppColors.textWhite,
-                      //   onTap: () {
-                      //     Get.back();
-                      //     Get.to(() => UserManagementView());
-                      //   },
-                      // ),
-                      if (auth.userRole.value == "EMTSUADMIN") ...[
+                      ), // ✅ Localized
+                      if (RoleService.canAccessUserManagement(role)) ...[
                         DrawerItem(
-                          'User Management List',
-                          color: AppColors.textWhite,
-                          onTap: () {
-                            Get.off(
-                              () => UserManagementListView(),
-                            ); // Fixed: Use Get.off() instead
-                          },
+                          t.userManagementList,
+                          color: AppColors.textWhite, // ✅ Localized
+                          onTap: () => Get.off(() => UserManagementListView()),
+                        ),
+                      ],
+                      if (RoleService.canManageGrandparentAccount(role)) ...[
+                        DrawerItem(
+                          t.grandparentAccount,
+                          color: AppColors.textWhite, // ✅ Localized
+                          onTap: () => Get.off(() => GrandparentAccountView()),
                         ),
                         DrawerItem(
-                          'Grandparent Account',
-                          color: AppColors.textWhite,
-                          onTap: () {
-                            Get.off(
-                              () => GrandparentAccountView(),
-                            ); // Fixed: Use Get.off() instead
-                          },
-                        ),
-                        DrawerItem(
-                          'Grandparent Account List',
-                          color: AppColors.textWhite,
-                          onTap: () {
-                            Get.off(
-                              () => GrandparentAccountListView(),
-                            ); // Fixed: Use Get.off() instead
-                          },
+                          t.grandparentAccountList,
+                          color: AppColors.textWhite, // ✅ Localized
+                          onTap: () =>
+                              Get.off(() => GrandparentAccountListView()),
                         ),
                       ],
                     ],
                   );
                 }
 
-                /// 🔹 MAIN MENU
+                /// MAIN MENU
                 return ListView(
                   children: [
                     DrawerItem(
-                      'Home',
+                      t.home,
                       color: AppColors.textWhite,
                       onTap: () => Get.back(),
-                    ),
-                    DrawerItem(
-                      'Create >',
-                      color: AppColors.textWhite,
-                      onTap: hc.openCreateMenu,
-                    ),
+                    ), // ✅ Localized
+                    if (RoleService.canCreateVehicle(role) ||
+                        RoleService.canCreateTire(role))
+                      DrawerItem(
+                        '${t.create} >',
+                        color: AppColors.textWhite,
+                        onTap: hc.openCreateMenu,
+                      ), // ✅ Localized
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Start Inspection',
-                        style: TextStyle(
+                      title: Text(
+                        t.startInspection, // ✅ Localized
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -256,45 +265,39 @@ class HomeDrawer extends StatelessWidget {
                       },
                     ),
                     DrawerItem(
-                      'Preferences',
-                      color: AppColors.textWhite,
+                      t.preferences,
+                      color: AppColors.textWhite, // ✅ Localized
                       onTap: () {
                         Get.back();
                         Get.toNamed(AppPages.PREFERENCE);
                       },
                     ),
-
-                    // User Menu Trigger
+                    if (RoleService.canAccessUserManagement(role) ||
+                        RoleService.canManageGrandparentAccount(role))
+                      DrawerItem(
+                        '${t.user} >',
+                        color: AppColors.textWhite,
+                        onTap: hc.openUserMenu,
+                      ), // ✅ Localized
                     DrawerItem(
-                      'User >',
+                      t.logout,
                       color: AppColors.textWhite,
-                      onTap: hc.openUserMenu,
-                    ),
-
-                    DrawerItem(
-                      'Logout',
-                      color: AppColors.textWhite,
-                      onTap: _showLogoutDialog,
-                    ),
+                      onTap: () => _showLogoutDialog(t),
+                    ), // ✅ Localized
                   ],
                 );
               }),
             ),
 
             const SizedBox(height: 12),
-
-            /// APP VERSION
             Text(
-              'App Version: ${data?.appVersion ?? '14'}',
+              '${t.appVersion}: ${data?.appVersion ?? '14'}', // ✅ Localized
               style: const TextStyle(
                 color: AppColors.textWhite,
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const SizedBox(height: 12),
-
-            /// FOOTER
             Row(
               children: [
                 Image.asset('assets/images/apk_logo.png', width: 40),
@@ -311,7 +314,8 @@ class HomeDrawer extends StatelessWidget {
     });
   }
 
-  void _showLogoutDialog() {
+  void _showLogoutDialog(AppLocalizations t) {
+    // ✅ Passed t
     Get.dialog(
       Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -334,17 +338,17 @@ class HomeDrawer extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                "Logout",
-                style: TextStyle(
+              Text(
+                t.logout,
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
                 ),
-              ),
+              ), // ✅ Localized
               const SizedBox(height: 16),
               const Text(
-                "Are you sure you want to logout?",
+                "Are you sure you want to logout?", // You can add a key for this in l10n too
                 style: TextStyle(fontSize: 16, color: Colors.black54),
                 textAlign: TextAlign.center,
               ),
@@ -352,7 +356,6 @@ class HomeDrawer extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  // Cancel Button
                   TextButton(
                     onPressed: () => Get.back(),
                     style: TextButton.styleFrom(
@@ -361,16 +364,15 @@ class HomeDrawer extends StatelessWidget {
                         vertical: 10,
                       ),
                     ),
-                    child: const Text(
-                      "Cancel",
-                      style: TextStyle(
+                    child: Text(
+                      t.cancel,
+                      style: const TextStyle(
                         color: Colors.grey,
                         fontWeight: FontWeight.w600,
                       ),
-                    ),
+                    ), // ✅ Localized
                   ),
                   const SizedBox(width: 8),
-                  // Logout Button
                   ElevatedButton(
                     onPressed: () {
                       Get.back();
@@ -387,13 +389,13 @@ class HomeDrawer extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    child: const Text(
-                      "OK",
-                      style: TextStyle(
+                    child: Text(
+                      t.okBtn,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
+                    ), // ✅ Localized
                   ),
                 ],
               ),

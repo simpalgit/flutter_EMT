@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/inspection_hive_models.dart';
 import '../services/inspection_service.dart';
+import 'home_controller.dart';
 
 class InspectionController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -13,6 +14,7 @@ class InspectionController extends GetxController
   // ─── Observable lists ─────────────────────────────────────────────────────
   final unsyncedList = <InspectionHiveModel>[].obs;
   final syncedList   = <InspectionHiveModel>[].obs;
+
 
   // ─── Loading states ────────────────────────────────────────────────────────
   final isLoading     = false.obs;
@@ -50,25 +52,56 @@ class InspectionController extends GetxController
       final wasOffline = !isOnline.value;
       isOnline.value = result != ConnectivityResult.none;
 
-      // Internet wapas aaya to auto-sync karo
+      // ✅ Auto-sync: Internet wapas aaya to automatically sync karo
       if (wasOffline && isOnline.value && unsyncedList.isNotEmpty) {
-        _showAutoSyncSnack();
+        _triggerAutoSync();
       }
     });
   }
 
-  void _showAutoSyncSnack() {
+  Future<void> _triggerAutoSync() async {
+    await Future.delayed(const Duration(seconds: 2));
+    if (!isOnline.value || unsyncedList.isEmpty) return;
+
     Get.snackbar(
       'Internet Connected',
-      'You have ${unsyncedList.length} unsynced inspection(s). Tap "Sync All" to upload.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.green.shade700,
+      'Auto-syncing ${unsyncedList.length} pending inspection(s)...',
+      snackPosition: SnackPosition.TOP,
+      backgroundColor: Colors.blue.shade700,
       colorText: Colors.white,
-      duration: const Duration(seconds: 4),
+      duration: const Duration(seconds: 3),
     );
+
+    try {
+      final result = await _service.syncAll();
+      await loadData();
+
+      try {
+        if (Get.isRegistered<HomeController>()) {
+          Get.find<HomeController>().refreshCounts();
+        }
+      } catch (_) {}
+
+      final success = result['success'] ?? 0;
+      final failed  = result['failed']  ?? 0;
+
+      if (failed == 0 && success > 0) {
+      } else if (success > 0 && failed > 0) {
+        Get.snackbar(
+          'Partial Auto-Sync',
+          '\$success synced, \$failed still pending.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+        );
+      }
+    } catch (e) {
+      print('⚠️ Auto-sync error: \$e');
+    }
   }
 
-  // ─── Data load karo Hive se ───────────────────────────────────────────────
+    // ─── Data load karo Hive se ───────────────────────────────────────────────
   Future<void> loadData() async {
     isLoading.value = true;
     try {
@@ -94,15 +127,12 @@ class InspectionController extends GetxController
     try {
       final ok = await _service.syncInspection(inspection);
       if (ok) {
-        Get.snackbar(
-          'Synced ✓',
-          '${inspection.vehicleNumber} synced successfully.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade700,
-          colorText: Colors.white,
-        );
+        await loadData();
+        // Sync hone ke turant baad Home controller ko update karein
+        if (Get.isRegistered<HomeController>()) {
+          Get.find<HomeController>().refreshCounts();
         await loadData(); // list refresh karo
-      } else {
+      }} else {
         _showSyncFailSnack(inspection.vehicleNumber);
       }
     } catch (e) {
@@ -130,21 +160,7 @@ class InspectionController extends GetxController
       await loadData();
 
       if (failed == 0) {
-        Get.snackbar(
-          'All Synced ✓',
-          '$success inspection(s) synced successfully.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade700,
-          colorText: Colors.white,
-        );
       } else {
-        Get.snackbar(
-          'Partial Sync',
-          '$success synced, $failed failed. Retry for failed ones.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
-        );
       }
     } finally {
       isSyncingAll.value = false;
@@ -158,7 +174,7 @@ class InspectionController extends GetxController
     Get.snackbar(
       'Deleted',
       'Inspection for ${inspection.vehicleNumber} deleted.',
-      snackPosition: SnackPosition.BOTTOM,
+      snackPosition: SnackPosition.TOP,
       backgroundColor: Colors.red.shade700,
       colorText: Colors.white,
     );
@@ -169,20 +185,13 @@ class InspectionController extends GetxController
     Get.snackbar(
       'No Internet',
       'Please connect to internet to sync inspections.',
-      snackPosition: SnackPosition.BOTTOM,
+      snackPosition: SnackPosition.TOP,
       backgroundColor: Colors.red.shade700,
       colorText: Colors.white,
     );
   }
 
   void _showSyncFailSnack(String vehicleNo) {
-    Get.snackbar(
-      'Sync Failed',
-      'Could not sync $vehicleNo. Please retry.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.orange,
-      colorText: Colors.white,
-    );
   }
 
   /// Formatted date string for display

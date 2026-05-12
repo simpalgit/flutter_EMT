@@ -15,7 +15,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 Locale _localeFromCode(String? code) {
   if (code == null || code.isEmpty) return const Locale('en');
   const supported = {
-    'en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'zh', 'ar', 'pl', 'hi',
+    'en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'zh', 'ar', 'pl',
   };
   final normalized = code
       .toLowerCase()

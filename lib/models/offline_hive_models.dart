@@ -10,20 +10,17 @@
 //    5  → AccountHiveModel
 //    6  → LocationHiveModel
 //    7  → PendingOperationHiveModel
-// ============================================================a
+// ============================================================
 
 import 'package:hive/hive.dart';
 
 // ─────────────────────────────────────────────────────────────
 // 1.  MASTER DATA MODEL  (typeId = 2)
-//     Ionic: axleConfigs, starRating, plyRating, casingCondition,
-//            tireDispositions, tireManufacturers, tireRemovalReasons,
-//            tireSizes, tireTypes  ← sab ek JSON mein save
 // ─────────────────────────────────────────────────────────────
 @HiveType(typeId: 2)
 class MasterDataHiveModel extends HiveObject {
   @HiveField(0)
-  String savedAt; // ISO datetime — kb download hua
+  String savedAt;
 
   @HiveField(1)
   List<Map<dynamic, dynamic>> axleConfigs;
@@ -55,7 +52,6 @@ class MasterDataHiveModel extends HiveObject {
   @HiveField(10)
   List<Map<dynamic, dynamic>> wearConditions;
 
-  // ─── Extra fields — create/edit tire ke liye ─────────────
   @HiveField(11)
   List<Map<dynamic, dynamic>> tireStatus;
 
@@ -74,7 +70,6 @@ class MasterDataHiveModel extends HiveObject {
   @HiveField(16)
   List<Map<dynamic, dynamic>> tireFillTypes;
 
-  // ─── Vehicle fields — create/edit vehicle ke liye ──────────
   @HiveField(17)
   List<Map<dynamic, dynamic>> vehicleManufacturers;
 
@@ -111,7 +106,6 @@ class MasterDataHiveModel extends HiveObject {
     this.vehicleIcons = const [],
   });
 
-  /// API response (model Map) se banao
   factory MasterDataHiveModel.fromApiMap(Map<String, dynamic> m) {
     List<Map<dynamic, dynamic>> _list(String key) {
       final raw = m[key];
@@ -122,7 +116,7 @@ class MasterDataHiveModel extends HiveObject {
     }
 
     return MasterDataHiveModel(
-      savedAt: 'v3|' + DateTime.now().toIso8601String(),
+      savedAt: 'v3|${DateTime.now().toIso8601String()}',
       axleConfigs: _list('axleConfigs'),
       starRatings: _list('starRating'),
       plyRatings: _list('plyRating'),
@@ -149,7 +143,6 @@ class MasterDataHiveModel extends HiveObject {
 
 // ─────────────────────────────────────────────────────────────
 // 2.  VEHICLE MODEL  (typeId = 3)
-//     Ionic: vehicles table
 // ─────────────────────────────────────────────────────────────
 @HiveType(typeId: 3)
 class VehicleHiveModel extends HiveObject {
@@ -187,10 +180,10 @@ class VehicleHiveModel extends HiveObject {
   int? tireSizeId;
 
   @HiveField(11)
-  int? recommendedPressure;
+  String? recommendedPressure;
 
   @HiveField(12)
-  int? removalTread;
+  double? removalTread;
 
   @HiveField(13)
   double? currentHours;
@@ -199,7 +192,7 @@ class VehicleHiveModel extends HiveObject {
   double? currentMiles;
 
   @HiveField(15)
-  String? mileageType; // KM / MI
+  String? mileageType;
 
   @HiveField(16)
   int tireCount;
@@ -207,12 +200,27 @@ class VehicleHiveModel extends HiveObject {
   @HiveField(17)
   String savedAt;
 
-  /// Offline-create vehicle ke liye — pending sync
   @HiveField(18)
   bool isPendingSync;
 
   @HiveField(19)
   String? typeName;
+
+  @HiveField(20)
+  String? tireSizeName;
+
+  @HiveField(21)
+  String? severityComments;
+
+  @HiveField(22)
+  int? trackingMethod;
+
+  @HiveField(23)
+  double? removalTreadDouble;
+
+  // ✅ NEW: actual survey/inspection date — offline reload ke liye
+  @HiveField(24)
+  String? lastRecordedDate;
 
   VehicleHiveModel({
     required this.vehicleId,
@@ -235,6 +243,11 @@ class VehicleHiveModel extends HiveObject {
     required this.savedAt,
     this.isPendingSync = false,
     this.typeName,
+    this.tireSizeName,
+    this.severityComments,
+    this.trackingMethod,
+    this.removalTreadDouble,
+    this.lastRecordedDate, // ✅ NEW
   });
 
   factory VehicleHiveModel.fromMap(Map<String, dynamic> m) {
@@ -244,21 +257,43 @@ class VehicleHiveModel extends HiveObject {
       parentAccountId: _toInt(m['parentAccountId']),
       locationId: _toInt(m['locationId']),
       manufacturerName: m['manufacturerName']?.toString(),
-      manufacturerId: m['manufacturerId'] != null ? _toInt(m['manufacturerId']) : null,
+      manufacturerId: m['manufacturerId'] != null
+          ? _toInt(m['manufacturerId'])
+          : null,
       modelName: m['modelName']?.toString(),
       modelId: m['modelId'] != null ? _toInt(m['modelId']) : null,
       axleConfig: m['axleConfig']?.toString(),
-      axleConfigId: m['axleConfigId'] != null ? _toInt(m['axleConfigId']) : null,
+      axleConfigId: m['axleConfigId'] != null
+          ? _toInt(m['axleConfigId'])
+          : null,
       tireSizeId: m['tireSizeId'] != null ? _toInt(m['tireSizeId']) : null,
-      recommendedPressure: m['recommendedPressure'] != null ? _toInt(m['recommendedPressure']) : null,
-      removalTread: m['removalTread'] != null ? _toInt(m['removalTread']) : null,
-      currentHours: m['currentHours'] != null ? _toDouble(m['currentHours']) : null,
-      currentMiles: m['currentMiles'] != null ? _toDouble(m['currentMiles']) : null,
+      recommendedPressure: m['recommendedPressure']?.toString(),
+      removalTread: m['removalTread'] != null
+          ? _toDouble(m['removalTread'])
+          : null,
+      currentHours: m['currentHours'] != null
+          ? _toDouble(m['currentHours'])
+          : null,
+      currentMiles: m['currentMiles'] != null
+          ? _toDouble(m['currentMiles'])
+          : null,
       mileageType: m['mileageType']?.toString(),
       tireCount: _toInt(m['tireCount']),
       savedAt: DateTime.now().toIso8601String(),
       isPendingSync: m['isPendingSync'] == true,
       typeName: m['typeName']?.toString(),
+      tireSizeName: m['tireSizeName']?.toString() ?? m['tireSize']?.toString(),
+      severityComments: m['severityComments']?.toString(),
+      trackingMethod: m['trackingMethod'] != null
+          ? _toInt(m['trackingMethod'])
+          : (m['mileageType'] != null ? _toInt(m['mileageType']) : null),
+      removalTreadDouble: m['removalTread'] != null
+          ? _toDouble(m['removalTread'])
+          : null,
+      // ✅ NEW: lastRecordedDate — API key fallback ke saath
+      lastRecordedDate:
+          m['lastRecordedDate']?.toString() ??
+          m['lastInspectionDate']?.toString(),
     );
   }
 
@@ -280,12 +315,16 @@ class VehicleHiveModel extends HiveObject {
     'currentMiles': currentMiles,
     'mileageType': mileageType,
     'tireCount': tireCount,
+    'tireSizeName': tireSizeName,
+    'tireSize': tireSizeName,
+    'severityComments': severityComments,
+    'trackingMethod': trackingMethod,
+    'lastRecordedDate': lastRecordedDate, // ✅ NEW
   };
 }
 
 // ─────────────────────────────────────────────────────────────
 // 3.  TYRE MODEL  (typeId = 4)
-//     Ionic: tires table
 // ─────────────────────────────────────────────────────────────
 @HiveType(typeId: 4)
 class TyreHiveModel extends HiveObject {
@@ -326,9 +365,10 @@ class TyreHiveModel extends HiveObject {
   String? dispositionName;
 
   @HiveField(12)
-  int? vehicleId;         // null = inventory mein
+  int? vehicleId;
+
   @HiveField(13)
-  String? wheelPosition;  // null = inventory mein
+  String? wheelPosition;
 
   @HiveField(14)
   String savedAt;
@@ -341,6 +381,114 @@ class TyreHiveModel extends HiveObject {
 
   @HiveField(17)
   String? typeName;
+
+  @HiveField(18)
+  double? outsideTread;
+
+  @HiveField(19)
+  double? insideTread;
+
+  @HiveField(20)
+  double? currentPressure;
+
+  @HiveField(21)
+  double? currentTreadDepth;
+
+  @HiveField(22)
+  double? currentHours;
+
+  @HiveField(23)
+  double? currentMiles;
+
+  @HiveField(24)
+  double? originalTread;
+
+  @HiveField(25)
+  double? removeAt;
+
+  @HiveField(26)
+  double? purchasedTread;
+
+  @HiveField(27)
+  String? brandNo;
+
+  @HiveField(28)
+  int? tireStatusId;
+
+  @HiveField(29)
+  String? tireStatusName;
+
+  @HiveField(30)
+  String? mileageType;
+
+  @HiveField(31)
+  int? starRatingId;
+
+  @HiveField(32)
+  double? purchaseCost;
+
+  @HiveField(33)
+  double? percentageWorn;
+
+  @HiveField(34)
+  double? averageTreadDepth;
+
+  @HiveField(35)
+  double? casingValue;
+
+  @HiveField(36)
+  double? fillCost;
+
+  @HiveField(37)
+  double? repairCost;
+
+  @HiveField(38)
+  double? retreadCost;
+
+  @HiveField(39)
+  double? warrantyAdjustment;
+
+  @HiveField(40)
+  double? costAdjustment;
+
+  @HiveField(41)
+  double? soldAmount;
+
+  @HiveField(42)
+  double? netCost;
+
+  @HiveField(43)
+  int? loadRatingId;
+
+  @HiveField(44)
+  int? speedRatingId;
+
+  @HiveField(45)
+  int? compoundId;
+
+  @HiveField(46)
+  int? indCodeId;
+
+  @HiveField(47)
+  int? fillTypeId;
+
+  @HiveField(48)
+  String? lotNo;
+
+  @HiveField(49)
+  String? poNo;
+
+  @HiveField(50)
+  String? evaluationNo;
+
+  @HiveField(51)
+  String? registeredDate;
+
+  @HiveField(52)
+  int? wearConditionId;
+
+  @HiveField(53)
+  int? casingConditionId;
 
   TyreHiveModel({
     required this.tireId,
@@ -361,6 +509,42 @@ class TyreHiveModel extends HiveObject {
     this.isPendingSync = false,
     this.dispositionGroupId,
     this.typeName,
+    this.outsideTread,
+    this.insideTread,
+    this.currentPressure,
+    this.currentTreadDepth,
+    this.currentHours,
+    this.currentMiles,
+    this.originalTread,
+    this.removeAt,
+    this.purchasedTread,
+    this.brandNo,
+    this.tireStatusId,
+    this.tireStatusName,
+    this.mileageType,
+    this.starRatingId,
+    this.purchaseCost,
+    this.percentageWorn,
+    this.averageTreadDepth,
+    this.casingValue,
+    this.fillCost,
+    this.repairCost,
+    this.retreadCost,
+    this.warrantyAdjustment,
+    this.costAdjustment,
+    this.soldAmount,
+    this.netCost,
+    this.loadRatingId,
+    this.speedRatingId,
+    this.compoundId,
+    this.indCodeId,
+    this.fillTypeId,
+    this.lotNo,
+    this.poNo,
+    this.evaluationNo,
+    this.registeredDate,
+    this.wearConditionId,
+    this.casingConditionId,
   });
 
   factory TyreHiveModel.fromMap(Map<String, dynamic> m) {
@@ -369,20 +553,104 @@ class TyreHiveModel extends HiveObject {
       parentAccountId: _toInt(m['parentAccountId']),
       locationId: _toInt(m['locationId']),
       serialNumber: m['serialNumber']?.toString(),
-      manufacturerId: m['manufacturerId'] != null ? _toInt(m['manufacturerId']) : null,
+      manufacturerId: m['manufacturerId'] != null
+          ? _toInt(m['manufacturerId'])
+          : null,
       manufacturerName: m['manufacturerName']?.toString(),
       tireSizeId: m['tireSizeId'] != null ? _toInt(m['tireSizeId']) : null,
       tireSizeName: m['tireSizeName']?.toString(),
       tireTypeId: m['tireTypeId'] != null ? _toInt(m['tireTypeId']) : null,
       tireTypeName: m['tireTypeName']?.toString(),
-      dispositionId: m['dispositionId'] != null ? _toInt(m['dispositionId']) : null,
+      dispositionId: m['dispositionId'] != null
+          ? _toInt(m['dispositionId'])
+          : null,
       dispositionName: m['dispositionName']?.toString(),
       vehicleId: m['vehicleId'] != null ? _toInt(m['vehicleId']) : null,
       wheelPosition: m['wheelPosition']?.toString(),
       savedAt: DateTime.now().toIso8601String(),
       isPendingSync: m['isPendingSync'] == true,
-      dispositionGroupId: m['dispositionGroupId'] != null ? _toInt(m['dispositionGroupId']) : null,
+      dispositionGroupId: m['dispositionGroupId'] != null
+          ? _toInt(m['dispositionGroupId'])
+          : null,
       typeName: m['typeName']?.toString(),
+      outsideTread: m['outsideTread'] != null
+          ? _toDouble(m['outsideTread'])
+          : null,
+      insideTread: m['insideTread'] != null
+          ? _toDouble(m['insideTread'])
+          : null,
+      currentPressure: m['currentPressure'] != null
+          ? _toDouble(m['currentPressure'])
+          : null,
+      currentTreadDepth: m['currentTreadDepth'] != null
+          ? _toDouble(m['currentTreadDepth'])
+          : null,
+      currentHours: m['currentHours'] != null
+          ? _toDouble(m['currentHours'])
+          : null,
+      currentMiles: m['currentMiles'] != null
+          ? _toDouble(m['currentMiles'])
+          : null,
+      originalTread: m['originalTread'] != null
+          ? _toDouble(m['originalTread'])
+          : null,
+      removeAt: m['removeAt'] != null ? _toDouble(m['removeAt']) : null,
+      purchasedTread: m['purchasedTread'] != null
+          ? _toDouble(m['purchasedTread'])
+          : null,
+      brandNo: m['brandNo']?.toString(),
+      tireStatusId: m['tireStatusId'] != null
+          ? _toInt(m['tireStatusId'])
+          : null,
+      tireStatusName: m['tireStatusName']?.toString(),
+      mileageType: m['mileageType']?.toString(),
+      starRatingId: m['starRatingId'] != null
+          ? _toInt(m['starRatingId'])
+          : null,
+      purchaseCost: m['purchaseCost'] != null
+          ? _toDouble(m['purchaseCost'])
+          : null,
+      percentageWorn: m['percentageWorn'] != null
+          ? _toDouble(m['percentageWorn'])
+          : null,
+      averageTreadDepth: m['averageTreadDepth'] != null
+          ? _toDouble(m['averageTreadDepth'])
+          : null,
+      casingValue: m['casingValue'] != null
+          ? _toDouble(m['casingValue'])
+          : null,
+      fillCost: m['fillCost'] != null ? _toDouble(m['fillCost']) : null,
+      repairCost: m['repairCost'] != null ? _toDouble(m['repairCost']) : null,
+      retreadCost: m['retreadCost'] != null
+          ? _toDouble(m['retreadCost'])
+          : null,
+      warrantyAdjustment: m['warrantyAdjustment'] != null
+          ? _toDouble(m['warrantyAdjustment'])
+          : null,
+      costAdjustment: m['costAdjustment'] != null
+          ? _toDouble(m['costAdjustment'])
+          : null,
+      soldAmount: m['soldAmount'] != null ? _toDouble(m['soldAmount']) : null,
+      netCost: m['netCost'] != null ? _toDouble(m['netCost']) : null,
+      loadRatingId: m['loadRatingId'] != null
+          ? _toInt(m['loadRatingId'])
+          : null,
+      speedRatingId: m['speedRatingId'] != null
+          ? _toInt(m['speedRatingId'])
+          : null,
+      compoundId: m['compoundId'] != null ? _toInt(m['compoundId']) : null,
+      indCodeId: m['indCodeId'] != null ? _toInt(m['indCodeId']) : null,
+      fillTypeId: m['fillTypeId'] != null ? _toInt(m['fillTypeId']) : null,
+      lotNo: m['lotNo']?.toString(),
+      poNo: m['poNo']?.toString(),
+      evaluationNo: m['evaluationNo']?.toString(),
+      registeredDate: m['registeredDate']?.toString(),
+      wearConditionId: m['wearConditionId'] != null
+          ? _toInt(m['wearConditionId'])
+          : null,
+      casingConditionId: m['casingConditionId'] != null
+          ? _toInt(m['casingConditionId'])
+          : null,
     );
   }
 
@@ -391,22 +659,60 @@ class TyreHiveModel extends HiveObject {
     'parentAccountId': parentAccountId,
     'locationId': locationId,
     'serialNumber': serialNumber,
+    'tireSerialNo': serialNumber,
     'manufacturerId': manufacturerId,
     'manufacturerName': manufacturerName,
     'tireSizeId': tireSizeId,
+    'sizeId': tireSizeId,
     'tireSizeName': tireSizeName,
     'tireTypeId': tireTypeId,
+    'typeId': tireTypeId,
     'tireTypeName': tireTypeName,
     'dispositionId': dispositionId,
     'dispositionName': dispositionName,
     'vehicleId': vehicleId,
     'wheelPosition': wheelPosition,
+    'outsideTread': outsideTread,
+    'insideTread': insideTread,
+    'currentPressure': currentPressure,
+    'currentTreadDepth': currentTreadDepth,
+    'currentHours': currentHours,
+    'currentMiles': currentMiles,
+    'originalTread': originalTread,
+    'removeAt': removeAt,
+    'purchasedTread': purchasedTread,
+    'brandNo': brandNo,
+    'tireStatusId': tireStatusId,
+    'tireStatusName': tireStatusName,
+    'mileageType': mileageType,
+    'starRatingId': starRatingId,
+    'purchaseCost': purchaseCost,
+    'percentageWorn': percentageWorn,
+    'averageTreadDepth': averageTreadDepth,
+    'casingValue': casingValue,
+    'fillCost': fillCost,
+    'repairCost': repairCost,
+    'retreadCost': retreadCost,
+    'warrantyAdjustment': warrantyAdjustment,
+    'costAdjustment': costAdjustment,
+    'soldAmount': soldAmount,
+    'netCost': netCost,
+    'loadRatingId': loadRatingId,
+    'speedRatingId': speedRatingId,
+    'compoundId': compoundId,
+    'indCodeId': indCodeId,
+    'fillTypeId': fillTypeId,
+    'lotNo': lotNo,
+    'poNo': poNo,
+    'evaluationNo': evaluationNo,
+    'registeredDate': registeredDate,
+    'wearConditionId': wearConditionId,
+    'casingConditionId': casingConditionId,
   };
 }
 
 // ─────────────────────────────────────────────────────────────
 // 4.  ACCOUNT MODEL  (typeId = 5)
-//     Ionic: accounts list
 // ─────────────────────────────────────────────────────────────
 @HiveType(typeId: 5)
 class AccountHiveModel extends HiveObject {
@@ -436,7 +742,6 @@ class AccountHiveModel extends HiveObject {
 
 // ─────────────────────────────────────────────────────────────
 // 5.  LOCATION MODEL  (typeId = 6)
-//     Ionic: locations list
 // ─────────────────────────────────────────────────────────────
 @HiveType(typeId: 6)
 class LocationHiveModel extends HiveObject {
@@ -471,29 +776,23 @@ class LocationHiveModel extends HiveObject {
 
 // ─────────────────────────────────────────────────────────────
 // 6.  PENDING OPERATION MODEL  (typeId = 7)
-//     Ionic: createVehicle, editTire, updateHours jaise tables
-//     Generic queue — offline mein jo bhi karo, yahan save ho
 // ─────────────────────────────────────────────────────────────
 @HiveType(typeId: 7)
 class PendingOperationHiveModel extends HiveObject {
   @HiveField(0)
-  String id; // unique id (timestamp)
+  String id;
 
-  /// Operation type:
-  ///  'createVehicle' | 'updateVehicle' | 'createTyre' | 'editTyre'
-  ///  'installTyre'   | 'removeTyre'    | 'inspectTyre'
-  ///  'updateHours'   | 'inspectionRequest'
   @HiveField(1)
   String opType;
 
   @HiveField(2)
-  Map<dynamic, dynamic> payload; // API ko bhejna wala data
+  Map<dynamic, dynamic> payload;
 
   @HiveField(3)
-  String endpoint; // e.g. '/api/Vehicle/Create'
+  String endpoint;
 
   @HiveField(4)
-  String httpMethod; // 'POST' | 'PUT'
+  String httpMethod;
 
   @HiveField(5)
   String createdAt;
@@ -523,6 +822,7 @@ class PendingOperationHiveModel extends HiveObject {
     this.lastError,
   });
 }
+
 
 // ─── shared helpers ────────────────────────────────────────
 int _toInt(dynamic val) {

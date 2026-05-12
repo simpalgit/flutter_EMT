@@ -1,9 +1,11 @@
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/models/tyre_view_model.dart';
+import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tyre_view_controller.dart';
+import '../l10n/app_localizations.dart';
 import '../utils/local_helper.dart';
 
 class TyreView extends StatefulWidget {
@@ -50,14 +52,17 @@ class _TyreViewState extends State<TyreView> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
         centerTitle: true,
         title: Text(
-          "View ${LocaleHelper.tyreName}",
+          t.viewTyre, // ✅ Localized
           style: const TextStyle(color: Colors.white),
-        ),        leading: const BackButton(color: Colors.white),
+        ),
+        leading: const BackButton(color: Colors.white),
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
@@ -66,21 +71,21 @@ class _TyreViewState extends State<TyreView> {
 
         final tyre = controller.tyre.value;
         if (tyre == null) {
-          return const Center(child: Text("No data available"));
+          return Center(child: Text(t.noDataAvailable)); // ✅ Localized
         }
 
         return Column(
           children: [
-            _infoCard(tyre),
-            _tabBar(),
+            _infoCard(tyre, t), // ✅ Passed t
+            _tabBar(t), // ✅ Passed t
             Expanded(
               child: TabBarView(
                 controller: controller.tabController,
                 children: [
-                  _identificationTab(tyre),
-                  _descriptionTab(tyre),
-                  _treadDepthTab(tyre),
-                  _costsTab(tyre),
+                  _identificationTab(tyre, t), // ✅ Passed t
+                  _descriptionTab(tyre, t), // ✅ Passed t
+                  _treadDepthTab(tyre, t), // ✅ Passed t
+                  _costsTab(tyre, t), // ✅ Passed t
                 ],
               ),
             ),
@@ -90,7 +95,7 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
-  Widget _infoCard(TyreViewModel tyre) {
+  Widget _infoCard(TyreViewModel tyre, AppLocalizations t) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -101,9 +106,9 @@ class _TyreViewState extends State<TyreView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Selected Parent Account and Location:",
-            style: TextStyle(fontSize: 12, color: Colors.grey),
+          Text(
+            t.selectedParentAccountLocation, // ✅ Localized
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 4),
           Obx(() => Text(
@@ -111,7 +116,7 @@ class _TyreViewState extends State<TyreView> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red),
           )),
           const Divider(height: 20),
-          const Text("Vehicle Number:", style: TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(t.vehicleNumber, style: const TextStyle(fontSize: 12, color: Colors.grey)), // ✅ Localized
           const SizedBox(height: 2),
           Text(
             tyre.vehicleNumber != null && tyre.vehicleNumber!.isNotEmpty
@@ -124,7 +129,7 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
-  Widget _tabBar() {
+  Widget _tabBar(AppLocalizations t) {
     return TabBar(
       padding: const EdgeInsets.symmetric(horizontal: 0),
       tabAlignment: TabAlignment.start,
@@ -136,36 +141,36 @@ class _TyreViewState extends State<TyreView> {
       ),
       labelColor: Colors.white,
       unselectedLabelColor: Colors.black,
-      tabs: const [
+      tabs: [
         Tab(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Identification"),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(t.identification), // ✅ Localized
           ),
         ),
         Tab(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Description"),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(t.description), // ✅ Localized
           ),
         ),
         Tab(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Tread Depth"),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(t.treadDepth), // ✅ Localized
           ),
         ),
         Tab(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text("Costs"),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(t.costs), // ✅ Localized
           ),
         ),
       ],
     );
   }
 
-  Widget _row(String title, String value, {String? subvalue}) {
+  Widget _row(String title, String value, {String? subvalue, AppLocalizations? t}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
@@ -187,7 +192,7 @@ class _TyreViewState extends State<TyreView> {
               ),
               if (subvalue != null)
                 Text(
-                  "$subvalue% Worn",
+                  "$subvalue${t?.percentageWorn ?? "% Worn"}", // ✅ Localized % Worn if t is passed
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Colors.red,
@@ -200,20 +205,16 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
-  Widget _identificationTab(TyreViewModel tyre) {
-
-    // ✅ FIX: DateTime parse/toLocal nahi — string split karo
+  Widget _identificationTab(TyreViewModel tyre, AppLocalizations t) {
     String fmtDate(dynamic d) {
       if (d == null) return '-';
       try {
         final raw      = d.toString().trim();
-        // Agar already DateTime object hai
         if (d is DateTime) {
           return "${d.day.toString().padLeft(2,'0')}/"
               "${d.month.toString().padLeft(2,'0')}/"
               "${d.year}";
         }
-        // String hai — split karo
         final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
         final parts    = datePart.split('-');
         if (parts.length < 3) return raw;
@@ -247,92 +248,41 @@ class _TyreViewState extends State<TyreView> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Tire Serial Number",  tyre.tireSerialNo ?? '-'),
-        _row("Brand Number",        brandNoDisplay),
-        _row("Registered Date",    LocaleHelper.formatApiDate(tyre.registeredDate?.toString())),  // ✅
-        _row("Evaluation Number",   tyre.evaluationNo ?? '-'),
-        _row("Purchase Order Number", tyre.poNo ?? '-'),
-        _row("Lot Number",          tyre.lotNo ?? '-'),
-        _row(
-          "Disposition",
-          controller.getDispositionName(
-            tyre.dispositionId,
-            fallbackName: tyre.dispositionName,
-          ),
-        ),
-        _row(
-          "Status",
-          controller.getTireStatusName(
-            tyre.tireStatusId,
-            fallbackName: tyre.tireStatusName,
-          ),
-        ),
-        _row("Tracking Method", controller.getTrackingMethod(tyre.mileageType)),
-        _row("Wheel Position",  tyre.wheelPosition ?? '-'),
-        if (showHours) _row("Current Hours", _fmt(tyre.currentHours)),
-        if (showKm)    _row("Current $_kmMilesLabel",    _fmt(tyre.currentMiles)),
+        _row(t.tyreSerialNumber,  tyre.tireSerialNo ?? '-'), // ✅ Localized
+        _row(t.brandNumber,        brandNoDisplay), // ✅ Localized
+        _row(t.registerDate,    LocaleHelper.formatApiDate(tyre.registeredDate?.toString())),
+        _row(t.evaluationNumber,   tyre.evaluationNo ?? '-'), // ✅ Localized
+        _row(t.purchaseOrderNumber, tyre.poNo ?? '-'), // ✅ Localized
+        _row(t.lotNumber,          tyre.lotNo ?? '-'), // ✅ Localized
+        _row(t.disposition, controller.getDispositionName(tyre.dispositionId, fallbackName: tyre.dispositionName)),
+        _row(t.status, controller.getTireStatusName(tyre.tireStatusId, fallbackName: tyre.tireStatusName)),
+        _row(t.trackingMethod, controller.getTrackingMethod(tyre.mileageType)),
+        _row(t.wheelPosition,  tyre.wheelPosition ?? '-'),
+        if (showHours) _row(t.currentHours, _fmt(tyre.currentHours)),
+        if (showKm)    _row("${t.currentDistance} $_kmMilesLabel",    _fmt(tyre.currentMiles)), // ✅ Localized
       ],
     );
   }
-  Widget _descriptionTab(TyreViewModel tyre) {
+  Widget _descriptionTab(TyreViewModel tyre, AppLocalizations t) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row(
-          "Manufacturer",
-          controller.getManufacturerName(
-            tyre.manufacturerId ?? 0,
-            fallbackName: tyre.manufacturerName,
-          ),
-        ),
-
-        // ✅ UPDATED: Multiple sizes dikhane ke liye
-        _row(
-          "Tire Size",
-          controller.getMultiTireSizeNames(
-            tyre.sizeId, // Ye ab list ya comma string handle karega
-            fallbackName: tyre.sizeName,
-          ),
-        ),
-
-        _row(
-          "Type",
-          controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName),
-        ),
-        _row(
-          "Star Rating",
-          (tyre.starRatingId != null &&
-              tyre.starRatingId! >= 1 &&
-              tyre.starRatingId! <= 5)
-              ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! -
-              1]
-              : (tyre.ratingName ?? "-"),
-        ),
-        _row("Ind. Code", controller.getIndCodeName(tyre.indCodeId ?? 0)),
-        _row(
-          "Compound",
-          controller.getCompoundName(
-            tyre.compoundId ?? 0,
-            fallbackName: tyre.compoundName,
-          ),
-        ),
-        _row(
-          "Load Rating",
-          controller.getLoadRatingName(tyre.loadRatingId ?? 0),
-        ),
-        _row(
-          "Speed Rating",
-          controller.getSpeedRatingName(tyre.speedRatingId ?? 0),
-        ),
+        _row(t.manufacturer, controller.getManufacturerName(tyre.manufacturerId ?? 0, fallbackName: tyre.manufacturerName)),
+        _row(t.tyreSize, controller.getMultiTireSizeNames(tyre.sizeId, fallbackName: tyre.sizeName)),
+        _row(t.vehicleType, controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName)),
+        _row(t.starRating, (tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5) ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1] : (tyre.ratingName ?? "-")),
+        _row(t.indCode, controller.getIndCodeName(tyre.indCodeId ?? 0)),
+        _row(t.compound, controller.getCompoundName(tyre.compoundId ?? 0, fallbackName: tyre.compoundName)),
+        _row(t.loadRating, controller.getLoadRatingName(tyre.loadRatingId ?? 0)),
+        _row(t.speedRating, controller.getSpeedRatingName(tyre.speedRatingId ?? 0)),
       ],
     );
   }
 
-  Widget _treadDepthTab(TyreViewModel tyre) {
+  Widget _treadDepthTab(TyreViewModel tyre, AppLocalizations t) {
     final orig   = tyre.originalTread ?? 0;
     final remove = tyre.removeAt ?? 0;
 
-    // ✅ Worn % calculate karo
     String wornPct(double? tread) {
       if (orig <= remove) return '0';
       final t   = tread ?? 0;
@@ -340,7 +290,6 @@ class _TyreViewState extends State<TyreView> {
       return pct.toString();
     }
 
-    // ✅ Warning dikhani chahiye?
     bool isWarn(double? tread) {
       if (orig <= remove) return false;
       final t   = tread ?? 0;
@@ -348,19 +297,18 @@ class _TyreViewState extends State<TyreView> {
       return pct > 100 || pct < 0;
     }
 
-    // ✅ Row + warning message niche
     Widget rowWithWarn(String label, double? tread) {
       final pct  = wornPct(tread);
       final warn = isWarn(tread);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row(label, _fmt(tread), subvalue: pct),
+          _row(label, _fmt(tread), subvalue: pct, t: t), // ✅ Passed t for % Worn
           if (warn)
             Padding(
               padding: const EdgeInsets.only(bottom: 10, top: 2),
               child: Text(
-                "$pct% worn",
+                "$pct${t.percentageWorn}", // ✅ Localized % worn warning
                 style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -374,35 +322,35 @@ class _TyreViewState extends State<TyreView> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Original Tread",      _fmt(tyre.originalTread)),
-        _row("Remove At",           _fmt(tyre.removeAt)),
-        _row("Purchased Tread",     _fmt(tyre.purchasedTread)),
-        rowWithWarn("Outside Tread", tyre.outsideTread), // ✅
-        rowWithWarn("Inside Tread",  tyre.insideTread),  // ✅
-        _row("Middle Tread",        _fmt(tyre.middleTread)),
-        _row("Current Tread Depth", _fmt(tyre.currentTreadDepth)),
-        _row("% Worn",              "${_fmt(tyre.percentageWorn)}%"),
-        _row("Recommended Pressure (${_pressureUnitLabel})", _fmt(tyre.recommendedPressure)),
-        _row("Current Pressure (${_pressureUnitLabel})",    _fmt(tyre.currentPressure)),
+        _row(t.originalTread,      _fmt(tyre.originalTread)),
+        _row(t.removeAt,           _fmt(tyre.removeAt)),
+        _row(t.purchasedTread,     _fmt(tyre.purchasedTread)),
+        rowWithWarn(t.outside, tyre.outsideTread),
+        rowWithWarn(t.inside,  tyre.insideTread),
+        _row(t.middleTread,        _fmt(tyre.middleTread)),
+        _row(t.currentTreadDepth, _fmt(tyre.currentTreadDepth)),
+        _row(t.percentageWorn,              "${_fmt(tyre.percentageWorn)}%"),
+        _row("${t.recommendedPressure} (${_pressureUnitLabel})", _fmt(tyre.recommendedPressure)),
+        _row("${t.currentPressure} (${_pressureUnitLabel})",    _fmt(tyre.currentPressure)),
       ],
     );
   }
-  Widget _costsTab(TyreViewModel tyre) {
+  Widget _costsTab(TyreViewModel tyre, AppLocalizations t) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row("Purchase Cost", _fmt(tyre.purchaseCost)),
-        _row("Casing Value", _fmt(tyre.casingValue)),
-        _row("Fill Type", controller.getFillTypeName(tyre.fillTypeId ?? 0)),
-        _row("Fill Cost", _fmt(tyre.fillCost)),
-        _row("Number of Repairs", (tyre.repairCount ?? 0).toString()),
-        _row("Repair Cost", _fmt(tyre.repairCost)),
-        _row("Number of Retreads", (tyre.retreadCount ?? 0).toString()),
-        _row("Retread Cost", _fmt(tyre.retreadCost)),
-        _row("Warranty Adjustment", _fmt(tyre.warrantyAdjustment)),
-        _row("Cost Adjustment", _fmt(tyre.costAdjustment)),
-        _row("Sold Amount", _fmt(tyre.soldAmount)),
-        _row("Net Cost", _fmt(tyre.netCost)),
+        _row(t.purchaseCostA, _fmt(tyre.purchaseCost)),
+        _row(t.casingValueB, _fmt(tyre.casingValue)),
+        _row(t.fillType, controller.getFillTypeName(tyre.fillTypeId ?? 0)),
+        _row(t.fillCost, _fmt(tyre.fillCost)),
+        _row("Number of Repairs", (tyre.repairCount ?? 0).toString()), // This wasn't in your keys, kept as is
+        _row(t.repairCost, _fmt(tyre.repairCost)),
+        _row(t.numberOfRetreads, (tyre.retreadCount ?? 0).toString()),
+        _row(t.retreadCost, _fmt(tyre.retreadCost)),
+        _row(t.warrantyAdjustment, _fmt(tyre.warrantyAdjustment)),
+        _row(t.costAdjustment, _fmt(tyre.costAdjustment)),
+        _row(t.soldAmount, _fmt(tyre.soldAmount)),
+        _row(t.netCost, _fmt(tyre.netCost)),
       ],
     );
   }

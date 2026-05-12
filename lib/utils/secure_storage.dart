@@ -21,6 +21,24 @@ class SecureStorage {
     }
   }
 
+  // ─── USER-SPECIFIC LOCATION ───
+  static Future<void> saveLocationForUser({
+    required String username,
+    required String id,
+    required String name,
+  }) async {
+    await Future.wait([
+      _write('location_id_$username',   id),
+      _write('location_name_$username', name),
+    ]);
+  }
+
+  static Future<String?> getLocationIdForUser(String username) async =>
+      _get('location_id_$username');
+
+  static Future<String?> getLocationNameForUser(String username) async =>
+      _get('location_name_$username');
+
   static String? _get(String key) {
     return _cache[key];
   }
@@ -119,6 +137,14 @@ class SecureStorage {
   static Future<String?> getLocationName() async => _get('location_name');
   static Future<String?> getLocationId()   async => _get('location_id');
 
+  // ─── CLEAR LOCATION (logout pe call karo) ───
+  static Future<void> clearLocation() async {
+    await Future.wait([
+      _delete('location_id'),
+      _delete('location_name'),
+    ]);
+  }
+
   // ─── BOOL ───
   static Future<void> saveBool(String key, bool value) =>
       _write(key, value.toString());
@@ -161,6 +187,12 @@ class SecureStorage {
   static Future<String?> getLastTyre() async => _get('last_tyre');
   static Future<void> clearLastTyre() => _delete('last_tyre');
 
+  // ─── CURRENCY ───
+  static Future<void> saveCurrency(String currency) =>
+      _write('pref_currency', currency);
+
+  static String getCurrency() => _get('pref_currency') ?? '';
+
   // ─── PREFERENCES (persistent — flutter_secure_storage mein save hoti hain) ───
   static Future<void> savePreference(String key, String value) =>
       _write('pref_$key', value);
@@ -174,6 +206,7 @@ class SecureStorage {
       _delete('pref_language_code'),
       _delete('pref_measurement'),
       _delete('pref_pressure'),
+      _delete('pref_currency'),
     ]);
   }
 

@@ -94,7 +94,6 @@ class ChangeAccountController extends GetxController {
     isLoading.value = true;
 
     try {
-      // ✅ FIX 1: Naye IDs local variables mein store karo
       final newAccountId =
       selectedAccount.value!.parentAccountId.toString();
       final newLocationId =
@@ -102,19 +101,30 @@ class ChangeAccountController extends GetxController {
       final newAccountName = selectedAccount.value!.accountName;
       final newLocationName = selectedLocation.value!.locationName;
 
-      // ✅ FIX 2: Pehle SecureStorage mein save karo — await karo poori tarah
+      // ✅ Currency: pehle model se lo, nahi toh API se fetch karo
+      String newCurrency = selectedLocation.value!.currency ?? '';
+      if (newCurrency.isEmpty) {
+        final fetched = await service.fetchLocationCurrency(
+            selectedLocation.value!.locationId);
+        newCurrency = fetched ?? '';
+      }
+      final username = await SecureStorage.getUserName() ?? '';
+
       await Future.wait([
-        SecureStorage.saveParentAccount(
-          id: newAccountId,
-          name: newAccountName,
-        ),
-        SecureStorage.saveLocation(
-          id: newLocationId,
-          name: newLocationName,
-        ),
+        SecureStorage.saveParentAccount(id: newAccountId, name: newAccountName),
+        SecureStorage.saveLocation(id: newLocationId, name: newLocationName),
+        // ✅ User-specific location bhi save karo
+        if (username.isNotEmpty)
+          SecureStorage.saveLocationForUser(
+            username: username,
+            id: newLocationId,
+            name: newLocationName,
+          ),
         SecureStorage.saveBool('own_selected', ownSelected.value),
         SecureStorage.saveBool('shared_selected', sharedSelected.value),
+        if (newCurrency.isNotEmpty) SecureStorage.saveCurrency(newCurrency),
       ]);
+
 
       // ✅ FIX 3: Pehle back jao — taaki AllVehicle/AllTyre controllers
       //    onInit() se purana data load na kare
@@ -143,7 +153,6 @@ class ChangeAccountController extends GetxController {
     required String newAccountName,
     required String newLocationName,
   }) {
-    // ✅ HomeController — naya method call karo jo counts reset karta hai
     if (Get.isRegistered<HomeController>()) {
       Get.find<HomeController>().refreshForNewAccount(
         newAccountId: newAccountId,
@@ -153,17 +162,13 @@ class ChangeAccountController extends GetxController {
       );
     }
 
-    // ✅ FIX 5: 400ms delay do — SecureStorage settle hone do
-    //    phir vehicle aur tyre list refresh karo
     Future.delayed(const Duration(milliseconds: 400), () {
       if (Get.isRegistered<AllVehicleController>()) {
         Get.find<AllVehicleController>().loadVehicles();
       }
       if (Get.isRegistered<AllTyreController>()) {
         final t = Get.find<AllTyreController>();
-        if (t.tabController != null) {
-          t.fetchData(t.tabs[t.tabController!.index]);
-        }
+        t.fetchData(); // ✅ No argument
       }
     });
   }

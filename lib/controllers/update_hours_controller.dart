@@ -1,12 +1,14 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/models/update_hours_model.dart';
+import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/services/update_hours_service.dart';
 import 'package:intl/intl.dart';
 
+import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
 
 class UpdateHoursController extends GetxController {
@@ -54,7 +56,6 @@ class UpdateHoursController extends GetxController {
     if (args is VehicleInspectionModel) {
       vehicleModel = args;
 
-      // ✅ Null check with safe access
       vehicleId.value = vehicleModel?.vehicleId ?? 0;
       lastRecordedHours.value = vehicleModel?.lastRecordedHours ?? 0.0;
       lastRecordedMiles.value = vehicleModel?.lastRecordedMiles ?? 0.0;
@@ -67,7 +68,6 @@ class UpdateHoursController extends GetxController {
       updateKmController.clear();
       surveyDateController.text = currentDate;
       vehicleIdCtrl.text = vehicleId.value.toString();
-
     } else if (args is int) {
       vehicleId.value = args;
       surveyDate.value = currentDate;
@@ -84,19 +84,23 @@ class UpdateHoursController extends GetxController {
             lastRecordedDate.value = formatDate(vehicleModel?.lastRecordedDate);
             vehicleNumber.value = vehicleModel?.vehicleNumber ?? '';
             mileageType.value = vehicleModel?.vehicleMileageType ?? '3';
+          } else {
+            _loadOfflineData(args);
           }
+        } else {
+          _loadOfflineData(args);
         }
       } catch (e) {
         print("⚠️ Could not read VehicleInspeController: $e");
+        _loadOfflineData(args);
       }
-
     } else {
-      // ✅ Fallback — args null/unknown type pe crash mat karo
-      print("⚠️ UpdateHoursController: Unknown args type => ${args.runtimeType}");
+      print(
+        "⚠️ UpdateHoursController: Unknown args type => ${args.runtimeType}",
+      );
       surveyDate.value = currentDate;
       surveyDateController.text = currentDate;
 
-      // VehicleInspeController se data lene ki koshish karo
       try {
         if (Get.isRegistered<VehicleInspeController>()) {
           final inspeCtrl = Get.find<VehicleInspeController>();
@@ -114,6 +118,30 @@ class UpdateHoursController extends GetxController {
       } catch (e) {
         print("⚠️ Fallback also failed: $e");
       }
+    }
+  }
+
+  // ✅ FIXED: Hive se lastRecordedDate bhi load karo
+  void _loadOfflineData(int vId) {
+    final hiveVehicle = OfflineHiveService.getVehicleById(vId);
+    if (hiveVehicle != null) {
+      vehicleNumber.value = hiveVehicle.vehicleNumber ?? '';
+      lastRecordedHours.value = hiveVehicle.currentHours ?? 0.0;
+      lastRecordedMiles.value = hiveVehicle.currentMiles ?? 0.0;
+
+      // ✅ FIX: savedAt (Hive save time) nahi — lastRecordedDate use karo
+      // lastRecordedDate = actual survey/inspection date
+      // savedAt          = sirf Hive mein kab save hua (internal)
+      final String? hDate = hiveVehicle.lastRecordedDate ?? hiveVehicle.savedAt;
+      lastRecordedDate.value = (hDate != null && hDate.isNotEmpty)
+          ? formatDate(hDate)
+          : "N/A";
+
+      mileageType.value = hiveVehicle.mileageType?.toString() ?? '3';
+      print('📦 Offline data recovered from Hive for vehicle $vId');
+    } else {
+      print('⚠️ _loadOfflineData: No Hive data found for vehicleId=$vId');
+      lastRecordedDate.value = "N/A";
     }
   }
 
@@ -168,20 +196,23 @@ class UpdateHoursController extends GetxController {
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    primary: Color(0xFFD32F2F),
                     onPrimary: Colors.white,
                   ),
-                  // ✅ Modern logic to remove current date highlight
                   datePickerTheme: DatePickerThemeData(
-                    todayBorder: BorderSide.none, // Today ka border hatane ke liye
-                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                    todayBorder: BorderSide.none,
+                    todayBackgroundColor: WidgetStateProperty.resolveWith((
+                      states,
+                    ) {
                       if (states.contains(WidgetState.selected)) {
-                        return const Color(0xFFD32F2F); // Agar today select ho tabhi color aaye
+                        return const Color(0xFFD32F2F);
                       }
-                      return Colors.transparent; // Default me transparent
+                      return Colors.transparent;
                     }),
-                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
-                      return Colors.white; // Text hamesha white rahega
+                    todayForegroundColor: WidgetStateProperty.resolveWith((
+                      states,
+                    ) {
+                      return Colors.white;
                     }),
                   ),
                   dividerColor: Colors.transparent,
@@ -261,32 +292,38 @@ class UpdateHoursController extends GetxController {
       }
     }
   }
+
   Future<void> submitUpdateHours() async {
     loading.value = true;
     try {
+      // 1. Validation
       final hoursErr = showHours ? validateHours() : null;
       final kmErr = showKm ? validateKm() : null;
 
       if (hoursErr != null) {
         updateHoursError.value = hoursErr;
+        loading.value = false;
         return;
       }
       if (kmErr != null) {
         updateKmError.value = kmErr;
+        loading.value = false;
         return;
       }
 
-      // ✅ Survey date empty check
       if (surveyDate.value.isEmpty) {
         Get.snackbar("Error", "Please select a survey date");
+        loading.value = false;
         return;
       }
 
       if (vehicleId.value == 0) {
         Get.snackbar("Error", "Invalid Vehicle ID. Please go back and retry.");
+        loading.value = false;
         return;
       }
 
+      // 2. Values prepare
       final updatedHours = showHours
           ? (double.tryParse(updateHoursController.text) ?? 0.0)
           : lastRecordedHours.value;
@@ -295,6 +332,22 @@ class UpdateHoursController extends GetxController {
           ? (double.tryParse(updateKmController.text) ?? 0.0)
           : lastRecordedMiles.value;
 
+      // 3. Dynamic message
+      final bool isHoursUpdated =
+          showHours && updateHoursController.text.trim().isNotEmpty;
+      final bool isKmUpdated =
+          showKm && updateKmController.text.trim().isNotEmpty;
+
+      String fieldName = "Vehicle data";
+      if (isHoursUpdated && isKmUpdated) {
+        fieldName = "Hours and KM";
+      } else if (isHoursUpdated) {
+        fieldName = "Hours";
+      } else if (isKmUpdated) {
+        fieldName = "KM";
+      }
+
+      // 4. Auth data
       final locationIdStr = await SecureStorage.getLocationId();
       final parentAccountIdStr = await SecureStorage.getParentAccountId();
       final locationId = int.tryParse(locationIdStr ?? '');
@@ -302,16 +355,17 @@ class UpdateHoursController extends GetxController {
 
       if (locationId == null || parentAccountId == null) {
         Get.snackbar("Error", "Location or ParentAccount missing");
+        loading.value = false;
         return;
       }
 
-      // ✅ FIX 1: surveyDate ko parse karke API mein bhejo
-      DateTime parsedSurveyDate;
-      parsedSurveyDate = LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
+      final parsedSurveyDate =
+          LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
 
+      // 5. Model bind
       final model = UpdateHoursModel(
         action: "UpdateHours",
-        inspectionDate: parsedSurveyDate, // ✅ Selected survey date
+        inspectionDate: parsedSurveyDate,
         locationId: locationId,
         parentAccountId: parentAccountId,
         vehicleId: vehicleId.value,
@@ -322,35 +376,31 @@ class UpdateHoursController extends GetxController {
         isMobInstall: true,
       );
 
+      // 6. Submit
       final result = await updateHoursService.submitUpdate(model);
 
+      // 7. Local update
+      _updateLocalVehicleData(vehicleId.value, updatedHours, updatedKm);
+
+      Get.back(
+        result: {'hours': updatedHours, 'km': updatedKm, 'isOffline': !result},
+      );
+
+      await Future.delayed(const Duration(milliseconds: 350));
+
       if (result) {
-        _updateLocalVehicleData(vehicleId.value, updatedHours, updatedKm);
-        Get.back(
-          result: {'hours': updatedHours, 'km': updatedKm, 'isOffline': false},
-        );
-        await Future.delayed(const Duration(milliseconds: 300));
-        Get.snackbar(
-          "Updated Successfully",
-          "Vehicle data updated successfully",
-          backgroundColor: Colors.green.shade700,
-          colorText: Colors.white,
-          snackPosition: SnackPosition.TOP,
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.all(12),
-          borderRadius: 10,
-          icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+        AppSnackbar.success(
+          "$fieldName updated successfully",
+          title: 'updated successfully',
         );
       } else {
-        Get.snackbar(
-          "Error",
-          "Failed to update. Please try again.",
-          backgroundColor: Colors.red,
-          colorText: Colors.white,
+        AppSnackbar.offlineSuccess(
+          "$fieldName updated successfully. Will sync when internet available.",
+          title: 'updated successfully',
         );
       }
     } catch (e) {
-      print("❌ submitUpdateHours error: $e");
+      print("❌ submitUpdateHours fatal error: $e");
       Get.snackbar(
         "Error",
         "Something went wrong. Please try again.",
@@ -365,23 +415,34 @@ class UpdateHoursController extends GetxController {
     }
   }
 
+  // ✅ FIXED: Hive mein bhi lastRecordedDate persist karo
   void _updateLocalVehicleData(int vId, double hours, double km) {
+    // ── In-memory update ────────────────────────────────────
     lastRecordedHours.value = hours;
     lastRecordedMiles.value = km;
-    lastRecordedDate.value = surveyDate.value; // ✅ Observable update
+    lastRecordedDate.value = surveyDate.value;
 
-    // ✅ vehicleModel bhi update karo taaki dobara open pe sahi aaye
+    // ── vehicleModel update ─────────────────────────────────
     if (vehicleModel != null) {
       vehicleModel!.lastRecordedHours = hours;
       vehicleModel!.lastRecordedMiles = km;
-
-      // surveyDate "30/04/2026" → ISO format mein convert karo
       try {
-        final parsed = LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
+        final parsed =
+            LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
         vehicleModel!.lastRecordedDate = parsed.toIso8601String();
       } catch (_) {}
     }
 
+    // ✅ FIX: Hive mein bhi lastRecordedDate save karo
+    // Taaki next time offline open karne pe sahi date dikhe
+    OfflineHiveService.updateVehicleHours(
+      vId,
+      hours,
+      km,
+      lastRecordedDate: surveyDate.value,
+    );
+
+    // ── VehicleInspeController sync ─────────────────────────
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
@@ -393,16 +454,17 @@ class UpdateHoursController extends GetxController {
           if (val?.model != null) {
             val!.model!.lastRecordedHours = hours;
             val.model!.lastRecordedMiles = km;
-            // ✅ Yahan bhi date update karo
             try {
-              final parsed = LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
+              final parsed =
+                  LocaleHelper.parseDisplayDate(surveyDate.value) ??
+                  DateTime.now();
               val.model!.lastRecordedDate = parsed.toIso8601String();
             } catch (_) {}
           }
         });
       }
     } catch (e) {
-      print("⚠️ _updateLocalVehicleData: $e");
+      print('⚠️ _updateLocalVehicleData: $e');
     }
   }
 

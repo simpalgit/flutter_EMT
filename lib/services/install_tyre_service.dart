@@ -1,67 +1,109 @@
 import 'dart:convert';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+// ============================================================
+//  InstallTyreService — Online + Offline Support
+//
+//  Online  → PUT /api/Inspection/InstallTire → returns true
+//  Offline → OfflineHiveService pending queue → throws _OfflineSavedException
+// ============================================================
+
 class InstallTyreService {
 
-  // ═══════════════════════════════════════════════════════════
-  //  Submit — try API, fail → Hive pending queue
-  // ═══════════════════════════════════════════════════════════
   Future<bool> submitInspection(Map<String, dynamic> data) async {
-    // inspectionDate DateTime → String
+    // DateTime → String
     if (data['inspectionDate'] is DateTime) {
-      data['inspectionDate'] =
-          (data['inspectionDate'] as DateTime).toIso8601String();
+      data['inspectionDate'] = (data['inspectionDate'] as DateTime).toIso8601String();
     }
 
-    // ── 1. Network try ────────────────────────────────────────
-    bool apiSuccess = false;
-    String? apiError;
+    // ── 1. Connectivity check ─────────────────────────────────
+    final results  = await Connectivity().checkConnectivity();
+    final isOnline = results.any((r) => r != ConnectivityResult.none);
 
-    try {
-      apiSuccess = await _callApi(data);
-    } catch (e) {
-      apiError = e.toString();
-      print('⚠️ InstallTyre API failed: $e');
+    if (isOnline) {
+      try {
+        final ok = await _callApi(data);
+        if (ok) {
+          // ✅ Online success: TyreBox + VehicleBox update karo
+          final tireId    = data['tireId'];
+          final vehicleId = data['vehicleId'];
+          if (tireId != null && tireId is int && tireId > 0) {
+            await OfflineHiveService.updateTyreDisposition(
+              tireId:          tireId,
+              dispositionId:   data['dispositionId'] ?? 7,
+              dispositionName: 'Installed',
+              wheelPosition:   data['wheelPosition']?.toString(),
+              vehicleId:       vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
+            );
+          }
+          if (vehicleId != null) {
+            final vId = vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString());
+            if (vId != null && vId > 0) {
+              await OfflineHiveService.updateVehicleTireCount(vId, 1);
+            }
+          }
+          return true;
+        }
+      } catch (e) {
+        print('⚠️ InstallTyre API failed: $e');
+        // fall through to offline
+      }
     }
 
-    if (apiSuccess) return true;
-
-    // ── 2. Offline queue mein save karo ──────────────────────
+    // ── 2. Offline — save to pending queue ───────────────────
     await OfflineHiveService.addPendingOperation(
       opType:     'installTyre',
       payload:    data,
       endpoint:   '/api/Inspection/InstallTire',
       httpMethod: 'PUT',
     );
-    print('📦 InstallTyre saved offline (will sync later)');
 
-    // Caller ko pata chale ki offline save hua — true return karo
-    // Controller isse "offline success" manega
-    throw _OfflineSavedException('Saved offline: ${apiError ?? 'no network'}');
-  }
-
-  // ─── Raw API call ─────────────────────────────────────────
-  Future<bool> _callApi(Map<String, dynamic> data) async {
-    final cookie = await SecureStorage.getCookie();
-    if (cookie == null || cookie.isEmpty) {
-      throw Exception('Session expired.');
+    // ✅ TyreBox update: tyre ko installed mark karo
+    final tireId   = data['tireId'];
+    final vehicleId = data['vehicleId'];
+    if (tireId != null && tireId is int && tireId > 0) {
+      await OfflineHiveService.updateTyreDisposition(
+        tireId:          tireId,
+        dispositionId:   data['dispositionId'] ?? 7,
+        dispositionName: 'Installed',
+        wheelPosition:   data['wheelPosition']?.toString(),
+        vehicleId:       vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
+      );
     }
 
-    final url = Uri.parse(
-        '${ApiConstants.baseUrl}/api/Inspection/InstallTire');
-    final headers = {
-      'Content-Type': 'application/json',
-      'Accept':       'application/json',
-      'Cookie':       cookie,
-    };
+    // ✅ VehicleBox tireCount +1 karo
+    if (vehicleId != null) {
+      final vId = vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString());
+      if (vId != null && vId > 0) {
+        await OfflineHiveService.updateVehicleTireCount(vId, 1);
+      }
+    }
 
+    // ✅ InspectionCache mein bhi naya tire add karo (diagram update ke liye)
+    if (vehicleId != null) {
+      await OfflineHiveService.addTireToInspectionCache(vehicleId.toString(), data);
+    }
+
+    print('📦 InstallTyre saved offline (will sync later)');
+    throw _OfflineSavedException('Saved offline');
+  }
+
+  Future<bool> _callApi(Map<String, dynamic> data) async {
+    final cookie = await SecureStorage.getCookie();
+    if (cookie == null || cookie.isEmpty) throw Exception('Session expired.');
+
+    final url = Uri.parse('${ApiConstants.baseUrl}/api/Inspection/InstallTire');
     print('📤 InstallTyre PAYLOAD => ${jsonEncode(data)}');
 
-    final response =
-    await http.put(url, headers: headers, body: jsonEncode(data));
+    final response = await http.put(
+      url,
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': cookie},
+      body: jsonEncode(data),
+    ).timeout(const Duration(seconds: 20));
 
     print('📡 InstallTyre STATUS: ${response.statusCode}');
     print('📥 InstallTyre BODY: ${response.body}');
@@ -71,20 +113,16 @@ class InstallTyreService {
       if (decoded['didError'] == false) return true;
       throw Exception(decoded['errorMessage'] ?? 'Backend error');
     }
-
     if (response.statusCode == 401 || response.statusCode == 403) {
       await SecureStorage.clearCookie();
       throw Exception('Session expired.');
     }
-
-    throw Exception('Failed with status ${response.statusCode}');
+    throw Exception('InstallTyre failed (${response.statusCode})');
   }
 }
 
-// Internal exception — offline save hua, caller ko alag handle karna hai
 class _OfflineSavedException implements Exception {
   final String message;
   _OfflineSavedException(this.message);
-  @override
-  String toString() => message;
+  @override String toString() => message;
 }

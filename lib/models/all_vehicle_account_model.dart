@@ -62,6 +62,7 @@ class AccountVehicleModel {
   String? assetNumber;
   int? tireCount;
   int? locationId;
+  bool isPendingSync; // ✅ offline created vehicle indicator
 
   AccountVehicleModel({
     this.vehicleId,
@@ -76,6 +77,7 @@ class AccountVehicleModel {
     this.assetNumber,
     this.tireCount,
     this.locationId,
+    this.isPendingSync = false,
   });
 
   factory AccountVehicleModel.fromJson(Map<String, dynamic> json) {

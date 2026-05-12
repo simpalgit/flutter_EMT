@@ -3,6 +3,7 @@ import 'package:emtrack/controllers/grand_parent_account_controller/grand_parent
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../l10n/app_localizations.dart';
 
 class GrandparentAccountView extends StatelessWidget {
   final c = Get.put(GrandparentAccountController());
@@ -11,6 +12,8 @@ class GrandparentAccountView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Localization Instance
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.primary,
@@ -24,9 +27,9 @@ class GrandparentAccountView extends StatelessWidget {
             }
           },
         ),
-        title: const Text(
-          "GRANDPARENT ACCOUNT INFORMATION",
-          style: TextStyle(
+        title: Text(
+          t.grandparentAccountInformation, // ✅ Localized
+          style: const TextStyle(
             fontSize: 16,
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -39,8 +42,8 @@ class GrandparentAccountView extends StatelessWidget {
           children: [
             Column(
               children: [
-                _stepHeader(),
-                Expanded(child: _stepBody()),
+                _stepHeader(t), // ✅ Passed t
+                Expanded(child: _stepBody(t)), // ✅ Passed t
               ],
             ),
             if (c.isloading.value)
@@ -57,8 +60,7 @@ class GrandparentAccountView extends StatelessWidget {
   }
 
   /// STEP HEADER
-  /// STEP HEADER (Ab clickable hai)
-  Widget _stepHeader() {
+  Widget _stepHeader(AppLocalizations t) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -67,7 +69,7 @@ class GrandparentAccountView extends StatelessWidget {
           // Step 0: Create Account
           GestureDetector(
             onTap: () => c.currentStep.value = 0,
-            child: _stepCircle(0, "create account"),
+            child: _stepCircle(0, t.createAccount), // ✅ Localized
           ),
 
           Padding(
@@ -82,7 +84,7 @@ class GrandparentAccountView extends StatelessWidget {
           // Step 1: Assign Account
           GestureDetector(
             onTap: () => c.currentStep.value = 1,
-            child: _stepCircle(1, "assign account"),
+            child: _stepCircle(1, t.assignAccount), // ✅ Localized
           ),
         ],
       ),
@@ -120,21 +122,21 @@ class GrandparentAccountView extends StatelessWidget {
   }
 
   /// BODY SWITCHER
-  Widget _stepBody() {
-    return c.currentStep.value == 0 ? _createAccountUI() : _assignAccountUI();
+  Widget _stepBody(AppLocalizations t) {
+    return c.currentStep.value == 0 ? _createAccountUI(t) : _assignAccountUI(t);
   }
 
   /// STEP-1 UI: CREATE ACCOUNT
-  Widget _createAccountUI() {
+  Widget _createAccountUI(AppLocalizations t) {
     return Form(
       key: c.createFormKey,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            const Text(
-              "Create Grandparent Account",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Text(
+              t.createAccount, // ✅ Localized (using generic or specific key)
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -142,7 +144,7 @@ class GrandparentAccountView extends StatelessWidget {
               cursorColor: Colors.red,
               autovalidateMode: AutovalidateMode.onUserInteraction,
               decoration: InputDecoration(
-                labelText: "OWNED",
+                labelText: t.accountTypeLabel, // ✅ Localized "OWNED"
                 border: const OutlineInputBorder(),
                 focusedBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2.0),
@@ -153,28 +155,26 @@ class GrandparentAccountView extends StatelessWidget {
                 ),
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? "Account Type is required"
+                  ? "${t.accountTypeLabel} is required"
                   : null,
               onChanged: (v) => c.accountType.value = v,
             ),            const SizedBox(height: 12),
             TextFormField(
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              cursorColor: Colors.red, // Typing cursor ko red karne ke liye
+              cursorColor: Colors.red,
               decoration: InputDecoration(
-                labelText: "Grandparent Account Name",
-                // Normal border
+                labelText: t.grandparentNameLabel, // ✅ Localized
                 border: const OutlineInputBorder(),
                 focusedBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red, width: 2.0),
                 ),
                 floatingLabelStyle: const TextStyle(color: Colors.red),
-                // Error aane par border ka color (by default red hi hota hai)
                 errorBorder: const OutlineInputBorder(
                   borderSide: BorderSide(color: Colors.red),
                 ),
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? "Grandparent Account Name is required"
+                  ? "${t.grandparentNameLabel} is required"
                   : null,
               onChanged: (v) => c.grandparentName.value = v,
             ),
@@ -191,11 +191,11 @@ class GrandparentAccountView extends StatelessWidget {
                       side: const BorderSide(color: Colors.grey),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    child: const Text("CANCEL", style: TextStyle(color: Colors.red)),
+                    child: Text(t.cancel, style: const TextStyle(color: Colors.red)), // ✅ Localized
                   ),
                 ),
                 const SizedBox(width: 15),
-                // SAVE BUTTON (Moves to next screen on success)
+                // SAVE BUTTON
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
@@ -208,7 +208,7 @@ class GrandparentAccountView extends StatelessWidget {
                       backgroundColor: Colors.red,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    child: const Text("SAVE", style: TextStyle(color: Colors.white)),
+                    child: Text(t.save, style: const TextStyle(color: Colors.white)), // ✅ Localized
                   ),
                 ),
               ],
@@ -220,36 +220,37 @@ class GrandparentAccountView extends StatelessWidget {
   }
 
   /// STEP-2 UI: ASSIGN ACCOUNT
-  /// STEP-2 UI: ASSIGN ACCOUNT
-  Widget _assignAccountUI() {
+  Widget _assignAccountUI(AppLocalizations t) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          const Text(
-            "Assign Account",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          Text(
+            t.assignAccount, // ✅ Localized
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
 
           // ── Parent Account ──────────────────────────────────────────────
           _searchableDropdown(
-            label: "Parent Account",
+            label: t.selectParentAccount, // ✅ Localized
             selectedValue: c.selectedParentId,
-            displayText: c.selectedParentName, // see note below
+            displayText: c.selectedParentName,
             items: c.parentAccounts,
             onSelect: (id) => c.selectedParentId.value = id,
+            t: t, // Passed t
           ),
 
           const SizedBox(height: 12),
 
           // ── Grandparent Account ─────────────────────────────────────────
           _searchableDropdown(
-            label: "Grandparent Account",
+            label: t.selectGrandparentAccount, // ✅ Localized
             selectedValue: c.selectedGrandparentId,
             displayText: c.selectedGrandparentName,
             items: c.grandparentAccounts,
             onSelect: (id) => c.selectedGrandparentId.value = id,
+            t: t, // Passed t
           ),
 
           const SizedBox(height: 24),
@@ -264,8 +265,8 @@ class GrandparentAccountView extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: const Text("Cancel",
-                      style: TextStyle(color: Colors.red)),
+                  child: Text(t.cancel,
+                      style: const TextStyle(color: Colors.red)), // ✅ Localized
                 ),
               ),
               const SizedBox(width: 15),
@@ -279,7 +280,7 @@ class GrandparentAccountView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10)),
                   ),
                   child:
-                  const Text("ASSIGN", style: TextStyle(color: Colors.white)),
+                  Text(t.assignBtn, style: const TextStyle(color: Colors.white)), // ✅ Localized
                 ),
               ),
             ],
@@ -296,6 +297,7 @@ class GrandparentAccountView extends StatelessWidget {
     required RxString displayText,
     required List<Map<String, dynamic>> items,
     required Function(int) onSelect,
+    required AppLocalizations t, // ✅ Added t parameter
   }) {
     return Obx(() {
       final hasValue = selectedValue.value != 0;
@@ -313,6 +315,7 @@ class GrandparentAccountView extends StatelessWidget {
                 selectedValue.value = id;
                 displayText.value = name;
               },
+              t: t, // Passed t
             ),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -324,7 +327,7 @@ class GrandparentAccountView extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      hasValue ? displayText.value : "Select $label",
+                      hasValue ? displayText.value : "${t.selectPrefix} $label", // ✅ Localized
                       style: TextStyle(
                         fontSize: 14,
                         color: hasValue ? Colors.black : Colors.grey,
@@ -341,12 +344,13 @@ class GrandparentAccountView extends StatelessWidget {
     });
   }
 
-  /// Full-screen searchable dialog (same pattern as CreateVehicleView)
+  /// Full-screen searchable dialog
   void _openFullScreenDialog({
     required String label,
     required List<Map<String, dynamic>> items,
     required int currentId,
     required Function(int id, String name) onSelect,
+    required AppLocalizations t, // ✅ Added t parameter
   }) {
     final RxList<Map<String, dynamic>> filtered =
         <Map<String, dynamic>>[].obs;
@@ -358,7 +362,7 @@ class GrandparentAccountView extends StatelessWidget {
     Get.dialog(
       Scaffold(
         appBar: AppBar(
-          title: Text("Select $label",
+          title: Text("${t.selectPrefix} $label", // ✅ Localized
               style: const TextStyle(color: Colors.white)),
           backgroundColor: Colors.black,
           automaticallyImplyLeading: false,
@@ -371,14 +375,14 @@ class GrandparentAccountView extends StatelessWidget {
               child: TextField(
                 controller: searchCtrl,
                 cursorColor: Colors.red,
-                decoration: const InputDecoration(
-                  hintText: 'Search...',
-                  prefixIcon: Icon(Icons.search, color: Colors.red),
-                  enabledBorder: OutlineInputBorder(
+                decoration: InputDecoration(
+                  hintText: "${t.searchHint}...", // ✅ Localized
+                  prefixIcon: const Icon(Icons.search, color: Colors.red),
+                  enabledBorder: const OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.grey)),
-                  focusedBorder: OutlineInputBorder(
+                  focusedBorder: const OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.red, width: 2)),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (q) {
                   filtered.value = items
@@ -394,7 +398,7 @@ class GrandparentAccountView extends StatelessWidget {
             Expanded(
               child: Obx(() {
                 if (filtered.isEmpty) {
-                  return const Center(child: Text("No data available"));
+                  return Center(child: Text(t.noDataAvailable)); // ✅ Localized
                 }
                 return ListView.builder(
                   itemCount: filtered.length,
@@ -437,8 +441,8 @@ class GrandparentAccountView extends StatelessWidget {
                       style: TextButton.styleFrom(
                           padding:
                           const EdgeInsets.symmetric(vertical: 16)),
-                      child: const Text('Cancel',
-                          style: TextStyle(color: Colors.red, fontSize: 16)),
+                      child: Text(t.cancel, // ✅ Localized
+                          style: const TextStyle(color: Colors.red, fontSize: 16)),
                     ),
                   ),
                   Container(
@@ -462,8 +466,8 @@ class GrandparentAccountView extends StatelessWidget {
                       style: TextButton.styleFrom(
                           padding:
                           const EdgeInsets.symmetric(vertical: 16)),
-                      child: const Text('OK',
-                          style: TextStyle(
+                      child: Text(t.okBtn, // ✅ Localized
+                          style: const TextStyle(
                               color: Colors.red,
                               fontWeight: FontWeight.bold,
                               fontSize: 16)),
@@ -477,4 +481,5 @@ class GrandparentAccountView extends StatelessWidget {
       ),
       barrierDismissible: false,
     );
-  }}
+  }
+}

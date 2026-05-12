@@ -5,7 +5,7 @@ import 'package:emtrack/utils/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-
+import '../l10n/app_localizations.dart'; // ✅ Added Localization Import
 
 class UpdateHoursView extends StatelessWidget {
   UpdateHoursView({super.key});
@@ -44,14 +44,16 @@ class UpdateHoursView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added Localization instance
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         centerTitle: true,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          "Update Hours",
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          t.updateHours, // ✅ Localized
+          style: const TextStyle(color: Colors.white),
         ),
         backgroundColor: Colors.black,
       ),
@@ -63,10 +65,10 @@ class UpdateHoursView extends StatelessWidget {
             const SizedBox(height: 20),
 
             // ─── Selected Account ───────────────────────────────────────
-            _label("Selected Parent Account"),
+            _label(t.selectedParentAccount), // ✅ Localized
             const SizedBox(height: 4),
             Obx(
-              () => Text(
+                  () => Text(
                 "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
                 style: const TextStyle(
                   color: Colors.red,
@@ -79,10 +81,10 @@ class UpdateHoursView extends StatelessWidget {
             const SizedBox(height: 20),
 
             // ─── Vehicle ID ─────────────────────────────────────────────
-            _label("Vehicle ID"),
+            _label(t.vehicleId), // ✅ Localized
             const SizedBox(height: 4),
             Obx(
-              () => Text(
+                  () => Text(
                 updatectrl.vehicleNumber.value,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -94,14 +96,14 @@ class UpdateHoursView extends StatelessWidget {
             const SizedBox(height: 24),
 
             // ─── Last Recorded Date ─────────────────────────────────────
-            _label("Last Recorded Date"),
+            _label(t.lastRecordedDate), // ✅ Localized
             const SizedBox(height: 10),
             Obx(() => _disabledField(updatectrl.lastRecordedDate.value)),
 
             const SizedBox(height: 20),
 
             // ─── Survey Date ────────────────────────────────────────────
-            _requiredLabel("Survey Date"),
+            _requiredLabel(t.surveyDate), // ✅ Localized
             const SizedBox(height: 10),
             GestureDetector(
               onTap: () => updatectrl.pickSurveyDate(context),
@@ -109,7 +111,7 @@ class UpdateHoursView extends StatelessWidget {
                 child: TextField(
                   controller: updatectrl.surveyDateController,
                   decoration: InputDecoration(
-                    hintText: "Select Date",
+                    hintText: t.selectDate, // ✅ Localized
                     suffixIcon: const Icon(
                       Icons.calendar_month,
                       color: Colors.red,
@@ -139,10 +141,10 @@ class UpdateHoursView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Last Recorded Hours
-                  _label("Last Recorded Hours"),
+                  _label(t.lastRecordedHours), // ✅ Localized
                   const SizedBox(height: 10),
                   Obx(
-                    () => _disabledField(
+                        () => _disabledField(
                       updatectrl.lastRecordedHours.value.toInt().toString(),
                     ),
                   ),
@@ -150,7 +152,7 @@ class UpdateHoursView extends StatelessWidget {
                   const SizedBox(height: 20),
 
                   // Update Hours
-                  _requiredLabel("Update Hours"),
+                  _requiredLabel(t.updateHoursLabel), // ✅ Localized
                   const SizedBox(height: 10),
                   Obx(() {
                     final String? errorMsg = updatectrl.updateHoursError.value;
@@ -166,7 +168,7 @@ class UpdateHoursView extends StatelessWidget {
                         updatectrl.updateHoursError.value = updatectrl.validateHours();
                       },
                       decoration: _fieldDecoration(
-                        hint: "Enter Hours",
+                        hint: t.enterHours, // ✅ Localized
                         errorText: hasError ? errorMsg : null,
                       ).copyWith(
 
@@ -197,10 +199,10 @@ class UpdateHoursView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Last Recorded KM
-                  _label("Last Recorded KM"),
+                  _label(t.lastRecordedKm), // ✅ Localized
                   const SizedBox(height: 10),
                   Obx(
-                    () => _disabledField(
+                        () => _disabledField(
                       updatectrl.lastRecordedMiles.value.toInt().toString(),
                     ),
                   ),
@@ -208,7 +210,7 @@ class UpdateHoursView extends StatelessWidget {
                   const SizedBox(height: 20),
 
                   // Update KM
-                  _requiredLabel("Update KM"),
+                  _requiredLabel(t.updateKmLabel), // ✅ Localized
                   const SizedBox(height: 10),
                   Obx(
                         () {
@@ -227,7 +229,7 @@ class UpdateHoursView extends StatelessWidget {
                           updatectrl.updateKmError.value = updatectrl.validateKm();
                         },
                         decoration: _fieldDecoration(
-                          hint: "Enter KM",
+                          hint: t.enterKm, // ✅ Localized
                           errorText: hasError ? errorMsg : null,
                         ).copyWith(
 
@@ -255,7 +257,7 @@ class UpdateHoursView extends StatelessWidget {
 
             // ─── Update Button ──────────────────────────────────────────
             Obx(
-              () => SizedBox(
+                  () => SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
@@ -268,40 +270,39 @@ class UpdateHoursView extends StatelessWidget {
                   onPressed: updatectrl.loading.value
                       ? null
                       : () {
-                          // ✅ Dono validate karo
-                          final hoursErr = updatectrl.showHours
-                              ? updatectrl.validateHours()
-                              : null;
-                          final kmErr = updatectrl.showKm
-                              ? updatectrl.validateKm()
-                              : null;
+                    // ✅ Dono validate karo
+                    final hoursErr = updatectrl.showHours
+                        ? updatectrl.validateHours()
+                        : null;
+                    final kmErr = updatectrl.showKm
+                        ? updatectrl.validateKm()
+                        : null;
 
-                          updatectrl.updateHoursError.value = hoursErr;
-                          updatectrl.updateKmError.value = kmErr;
+                    updatectrl.updateHoursError.value = hoursErr;
+                    updatectrl.updateKmError.value = kmErr;
 
-                          if (hoursErr != null || kmErr != null) return;
+                    if (hoursErr != null || kmErr != null) return;
 
-                          FocusManager.instance.primaryFocus?.unfocus();
+                    FocusManager.instance.primaryFocus?.unfocus();
 
-                          AppDialog.showConfirmDialog(
-                            title: 'Update Vehicle Data',
-                            message:
-                                'These changes will impact tire hours/KM.\nDo you wish to proceed?',
-                            okText: 'Proceed',
-                            cancelText: 'Cancel',
-                            onOk: () => updatectrl.submitUpdateHours(),
-                          );
-                        },
+                    AppDialog.showConfirmDialog(
+                      title: t.updateVehicleDataTitle, // ✅ Localized
+                      message: t.updateVehicleDataMsg, // ✅ Localized
+                      okText: t.proceed, // ✅ Localized
+                      cancelText: t.cancel, // ✅ Localized
+                      onOk: () => updatectrl.submitUpdateHours(),
+                    );
+                  },
                   child: updatectrl.loading.value
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          "Update",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
+                      : Text(
+                    t.updateBtn, // ✅ Localized
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -312,9 +313,9 @@ class UpdateHoursView extends StatelessWidget {
             Center(
               child: GestureDetector(
                 onTap: () => Get.back(),
-                child: const Text(
-                  "Cancel",
-                  style: TextStyle(
+                child: Text(
+                  t.cancel, // ✅ Localized
+                  style: const TextStyle(
                     color: Colors.red,
                     fontWeight: FontWeight.bold,
                     fontSize: 15,

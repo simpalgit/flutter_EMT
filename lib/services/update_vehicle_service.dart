@@ -1,98 +1,323 @@
 import 'dart:convert';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/global_logout_handler.dart';
+import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
+import '../models/offline_hive_models.dart';
 import '../models/vehicle_model.dart';
 
 class UpdateVehicleService {
-  /// 🔥 GET VEHICLE DETAILS BY ID
   Future<VehicleModel?> getVehicleById(int vehicleId) async {
-    final url = Uri.parse(
-      '${ApiConstants.baseUrl}/api/Vehicle/GetDetailsById/$vehicleId',
-    );
-
-    final cookie = await SecureStorage.getCookie();
-    if (cookie == null || cookie.isEmpty) {
-      throw Exception('Unauthorized: No cookie found.');
+    if (vehicleId < 0) {
+      return _buildVehicleFromHive(vehicleId);
     }
 
-    try {
-      final response = await http.get(
-        url,
-        headers: {'Content-Type': 'application/json', 'Cookie': cookie},
+    final isOnline = await _isOnline();
+
+    if (isOnline) {
+      final url = Uri.parse(
+        '${ApiConstants.baseUrl}/api/Vehicle/GetDetailsById/$vehicleId',
       );
 
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        print("🔐 SESSION EXPIRED");
-        Get.find<GlobalLogoutHandler>().forceLogout();
-        return null;
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) {
+        throw Exception('Unauthorized: No cookie found.');
       }
 
-      if (response.statusCode == 200) {
-        final jsonResp = jsonDecode(response.body);
+      try {
+        final response = await http.get(
+          url,
+          headers: {'Content-Type': 'application/json', 'Cookie': cookie},
+        );
 
-        if (jsonResp['didError'] == false) {
-          return VehicleModel.fromJson(jsonResp['model']);
+        if (response.statusCode == 401 || response.statusCode == 403) {
+          print("🔐 SESSION EXPIRED");
+          Get.find<GlobalLogoutHandler>().forceLogout();
+          return null;
         }
 
-        throw Exception(jsonResp['errorMessage'] ?? 'Unknown error');
-      }
+        if (response.statusCode == 200) {
+          final jsonResp = jsonDecode(response.body);
 
-      throw Exception('Server error ${response.statusCode}');
-    } catch (e) {
-      print('🚨 GET VEHICLE ERROR: $e');
-      return null;
+          if (jsonResp['didError'] == false) {
+            await OfflineHiveService.saveVehicleDetailCache(
+              vehicleId,
+              response.body,
+            );
+            print('💾 Vehicle detail cached: vehicleId=$vehicleId');
+            return VehicleModel.fromJson(jsonResp['model']);
+          }
+
+          throw Exception(jsonResp['errorMessage'] ?? 'Unknown error');
+        }
+
+        throw Exception('Server error ${response.statusCode}');
+      } catch (e) {
+        print('🚨 GET VEHICLE ONLINE ERROR: $e — trying cache...');
+        // Fall through to offline cache
+      }
     }
+
+    // ── OFFLINE: Hive cache se load karo ─────────────────────
+    final cached = OfflineHiveService.getVehicleDetailCache(vehicleId);
+    if (cached != null) {
+      print('📦 VehicleDetail: Loading from Hive cache (vehicleId=$vehicleId)');
+      try {
+        final jsonResp = jsonDecode(cached);
+        final vehicle = VehicleModel.fromJson(jsonResp['model']);
+
+        return vehicle;
+      } catch (e) {
+        print('❌ Vehicle detail cache parse error: $e');
+        return null;
+      }
+    }
+
+    // ── No cache ──────────────────────────────────────────────
+    print('❌ No vehicle detail cache for vehicleId=$vehicleId');
+
+    return null;
   }
 
-  /// update VEHICLE (with Cookie)
+  static Future<bool> _isOnline() async {
+    final results = await Connectivity().checkConnectivity();
+    return results.any((r) => r != ConnectivityResult.none);
+  }
+
+  /// update VEHICLE — Online + Offline Queue Support
   Future<bool> updateVehicle(VehicleModel vehicle) async {
     if (vehicle.vehicleId == null) {
       throw Exception("vehicleId is required for update");
     }
-    final url = Uri.parse('${ApiConstants.baseUrl}/api/Vehicle/Update');
 
-    final cookie = await SecureStorage.getCookie();
-    if (cookie == null || cookie.isEmpty) {
-      throw Exception('Unauthorized: No cookie found.');
-    }
-
-    final body = jsonEncode(vehicle.toJson());
+    final isOnline = await _isOnline();
+    final payload = vehicle.toJson();
+    final body = jsonEncode(payload);
     print("📤 REQUEST BODY: $body");
 
-    try {
-      final response = await http.put(
-        // ✅ POST (NOT PUT)
-        url,
-        headers: {'Content-Type': 'application/json', 'Cookie': cookie},
-        body: body,
-      );
-
-      print("📡 RESPONSE STATUS: ${response.statusCode}");
-      print("📥 RESPONSE BODY: ${response.body}");
-
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        print("🔐 SESSION EXPIRED");
-        Get.find<GlobalLogoutHandler>().forceLogout();
-        return false;
+    if (isOnline) {
+      final url = Uri.parse('${ApiConstants.baseUrl}/api/Vehicle/Update');
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) {
+        throw Exception('Unauthorized: No cookie found.');
       }
 
-      if (response.statusCode == 200) {
-        final jsonResp = jsonDecode(response.body);
+      try {
+        final response = await http.put(
+          url,
+          headers: {'Content-Type': 'application/json', 'Cookie': cookie},
+          body: body,
+        );
 
-        if (jsonResp['didError'] == false) {
-          return true; // ✅ UPDATE SUCCESS
+        print("📡 RESPONSE STATUS: ${response.statusCode}");
+        print("📥 RESPONSE BODY: ${response.body}");
+
+        if (response.statusCode == 401 || response.statusCode == 403) {
+          print("🔐 SESSION EXPIRED");
+          Get.find<GlobalLogoutHandler>().forceLogout();
+          return false;
         }
 
-        throw Exception(jsonResp['errorMessage'] ?? 'Update failed');
+        if (response.statusCode == 200) {
+          final jsonResp = jsonDecode(response.body);
+
+          if (jsonResp['didError'] == false) {
+            if (vehicle.vehicleId != null) {
+              // ✅ FIX: Cache DELETE mat karo — sirf vehicle fields patch karo
+              // delete ho jayega aur reset ho jayega
+
+              // ✅ Step 1: Vehicle detail cache update karo (fresh API data se)
+              await OfflineHiveService.saveVehicleDetailCache(
+                vehicle.vehicleId!,
+                jsonEncode({'didError': false, 'model': vehicle.toJson()}),
+              );
+              print('💾 Vehicle detail cache updated: vehicleId=${vehicle.vehicleId}');
+
+              // ✅ Step 2: Inspection cache mein sirf vehicle fields patch karo
+              // Tire hours/miles NAHI badlenge — woh safe rahenge
+              await patchInspectionCacheWithVehicleFields(vehicle);
+              print('✅ Inspection cache vehicle fields patched: vehicleId=${vehicle.vehicleId}');
+            }
+            return true;
+          }
+          throw Exception(jsonResp['errorMessage'] ?? 'Update failed');
+        }
+
+        throw Exception('Server error ${response.statusCode}');
+      } catch (e) {
+        print("🚨 VEHICLE UPDATE EXCEPTION: $e — saving offline");
+      }
+    }
+
+    // ── OFFLINE: pending queue mein save karo ─────────────────
+    await OfflineHiveService.addPendingOperation(
+      opType:     'updateVehicle',
+      payload:    payload,
+      endpoint:   '/api/Vehicle/Update',
+      httpMethod: 'PUT',
+    );
+
+    // ✅ Local Hive cache update karo taaki offline view correct rahe
+    if (vehicle.vehicleId != null) {
+      await OfflineHiveService.saveVehicleDetailCache(
+        vehicle.vehicleId!,
+        jsonEncode({'didError': false, 'model': payload}),
+      );
+      await _updateHiveVehicle(vehicle);
+    }
+    print('📦 Vehicle update saved offline: vehicleId=${vehicle.vehicleId}');
+    return true;
+  }
+  // ── Helper: Hive se offline vehicle banao (VehicleModel ke roop mein) ──
+  VehicleModel? _buildVehicleFromHive(int vehicleId) {
+    final h = OfflineHiveService.getVehicleById(vehicleId);
+    if (h == null) {
+      print('❌ Offline vehicle not found in Hive: vehicleId=$vehicleId');
+      return null;
+    }
+    print('📦 Offline vehicle loaded from Hive: vehicleId=$vehicleId');
+    return VehicleModel(
+      vehicleId:          h.vehicleId,
+      vehicleNumber:      h.vehicleNumber,
+      parentAccountId:    h.parentAccountId,
+      locationId:         h.locationId,
+      manufacturerId:     h.manufacturerId ?? 0,
+      manufacturer:       h.manufacturerName ?? '',
+      typeId:             0,
+      typeName:           h.typeName ?? '',
+      modelId:            h.modelId ?? 0,
+      modelName:          h.modelName ?? '',
+      tireSizeId:         h.tireSizeId ?? 0,
+      tireSize:           h.tireSizeName ?? '',
+      axleConfig:         h.axleConfig ?? '22',
+      axleConfigId:       h.axleConfigId ?? 0,
+      mileageType:        h.trackingMethod ?? 1,
+      trackingMethod:     h.trackingMethod ?? 1,
+      removalTread:       h.removalTread ?? h.removalTreadDouble ?? 0,
+      currentHours:       h.currentHours ?? 0,
+      currentMiles:       h.currentMiles ?? 0,
+      severityComments:   h.severityComments ?? '',
+      recommendedPressure: h.recommendedPressure ?? '0,0',
+      registeredDate:     DateTime.now(),
+      hoursDate:          DateTime.now(),
+      vehjsonFootprint:   '{}',
+      areaOfOperation:    '',
+      modifications:      '',
+      imagesLocation:     '',
+      installedTireCount: 0,
+      installedTires:     [],
+      averageLoadingReqId: 0,
+      averageLoadingReq:  '',
+      speedId:            0,
+      speed:              '',
+      cutting:            '',
+      cuttingId:          0,
+      createdBy:          null,
+      createdDate:        DateTime.now(),
+      updatedBy:          null,
+      updatedDate:        DateTime.now(),
+      lastUpdatedDate:    DateTime.now(),
+    );
+  }
+
+  // ── Helper: Hive vehicleBox mein updated data save karo ──
+  Future<void> _updateHiveVehicle(VehicleModel vehicle) async {
+    try {
+      final vId = vehicle.vehicleId;
+      if (vId == null) return;
+
+      // ✅ FIX: Existing tireCount preserve karo (installed tires count nahi khoye)
+      final existing = OfflineHiveService.getVehicleById(vId);
+      final existingTireCount = existing?.tireCount ?? 0;
+
+      final payload = {
+        'vehicleId':          vId,
+        'vehicleNumber':      vehicle.vehicleNumber,
+        'parentAccountId':    vehicle.parentAccountId,
+        'locationId':         vehicle.locationId,
+        'manufacturerId':     vehicle.manufacturerId,
+        'manufacturerName':   vehicle.manufacturer,
+        'modelId':            vehicle.modelId,
+        'modelName':          vehicle.modelName,
+        'typeName':           vehicle.typeName,
+        'tireSizeId':         vehicle.tireSizeId,
+        'tireSizeName':       vehicle.tireSize,
+        'tireSize':           vehicle.tireSize,
+        'axleConfig':         vehicle.axleConfig,
+        'axleConfigId':       vehicle.axleConfigId,
+        'trackingMethod':     vehicle.trackingMethod,
+        'mileageType':        vehicle.mileageType,
+        'removalTread':       vehicle.removalTread,
+        'currentHours':       vehicle.currentHours,
+        'currentMiles':       vehicle.currentMiles,
+        'severityComments':   vehicle.severityComments,
+        'recommendedPressure': vehicle.recommendedPressure,
+        'tireCount':          existingTireCount, // ✅ FIX: preserve existing count
+        'isPendingSync':      true,
+      };
+      final h = VehicleHiveModel.fromMap(payload.map((k, v) => MapEntry(k, v)));
+      await Hive.box<VehicleHiveModel>('vehicleBox').put(vId.toString(), h);
+      print('✅ Hive vehicleBox updated: vehicleId=$vId, tireCount=$existingTireCount');
+
+      // ✅ FIX: Inspection cache mein bhi vehicle fields update karo
+      // Taaki vehicle_inspe_view (Edit Vehicle) mein fresh data dikhe
+      await patchInspectionCacheWithVehicleFields(vehicle);
+    } catch (e) {
+      print('⚠️ _updateHiveVehicle error: $e');
+    }
+  }
+
+  // ✅ FIX: Inspection cache mein vehicle-level fields patch karo
+  // Ye solve karta hai: vehicle inspection pe install tire ka data update ke baad
+  // Edit Vehicle screen mein vehicleNumber/axleConfig etc outdated dikhtey the
+  Future<void> patchInspectionCacheWithVehicleFields(VehicleModel vehicle) async {
+    try {
+      final vId = vehicle.vehicleId;
+      if (vId == null) return;
+
+      final cached = OfflineHiveService.getInspectionCache(vId.toString());
+      if (cached == null) {
+        print('ℹ️ No inspection cache to patch for vehicleId=$vId');
+        return;
       }
 
-      throw Exception('Server error ${response.statusCode}');
+      final jsonData = jsonDecode(cached) as Map<String, dynamic>;
+      final model = jsonData['model'] as Map<String, dynamic>?;
+      if (model == null) return;
+
+      // Update vehicle-level fields (installed tires are untouched)
+      model['vehicleNumber']      = vehicle.vehicleNumber ?? model['vehicleNumber'];
+      model['axleConfig']         = vehicle.axleConfig ?? model['axleConfig'];
+      model['vehicleType']        = vehicle.typeName ?? model['vehicleType'];
+      model['vehicleModel']       = vehicle.modelName ?? model['vehicleModel'];
+      model['vehicleManufacturer']= vehicle.manufacturer ?? model['vehicleManufacturer'];
+      model['tireSize']           = vehicle.tireSize ?? model['tireSize'];
+      model['tireSizeId']         = vehicle.tireSizeId ?? model['tireSizeId'];
+      model['lastRecordedHours']  = vehicle.currentHours ?? model['lastRecordedHours'];
+      model['lastRecordedMiles']  = vehicle.currentMiles ?? model['lastRecordedMiles'];
+      model['vehicleMileageType'] = _mileageTypeStr(vehicle.mileageType) ?? model['vehicleMileageType'];
+
+      jsonData['model'] = model;
+      await OfflineHiveService.saveInspectionCache(vId.toString(), jsonEncode(jsonData));
+      print('✅ InspectionCache vehicle fields patched: vehicleId=$vId');
     } catch (e) {
-      print("🚨 VEHICLE UPDATE EXCEPTION: $e");
-      return false;
+      print('⚠️ _patchInspectionCacheWithVehicleFields error: $e');
+    }
+  }
+
+  String? _mileageTypeStr(dynamic mt) {
+    if (mt == null) return null;
+    final v = mt.toString();
+    switch (v) {
+      case '1': return 'Hours';
+      case '2': return 'Distance';
+      case '3': return 'Both';
+      default:  return v; // already string
     }
   }
 }

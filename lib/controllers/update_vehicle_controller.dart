@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
@@ -8,22 +9,23 @@ import '../models/masterDataMobileModel/manufacturer_model.dart';
 import '../models/masterDataMobileModel/vehicle_model_item_model.dart';
 import '../models/masterDataMobileModel/vehicle_type_model.dart';
 import '../models/vehicle_model.dart';
+import '../routes/app_pages.dart';
 import '../services/master_data_service.dart';
 import '../utils/app_snackbar.dart';
 import '../inspection/vehicle_inspe_service.dart';
 import '../inspection/vehicle_inspe_model.dart';
 import '../utils/hive_prefe.dart';
+import '../l10n/app_localizations.dart'; // ✅ Added import for localization
 
 class UpdateVehicleController extends GetxController {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
-  final VehicleInspeService  _inspeService   = VehicleInspeService();
+  final VehicleInspeService _inspeService = VehicleInspeService();
 
   /* ── Installed Tires for diagram ── */
   RxList<InstalledTire> installedTires = <InstalledTire>[].obs;
   RxBool tiresLoading = false.obs;
-  RxBool isSubmitting  = false.obs;
+  RxBool isSubmitting = false.obs;
   final MasterDataService _masterService = MasterDataService();
-
 
   // Dynamic preferences
   final RxString pressureUnit = 'PSI'.obs;
@@ -31,30 +33,30 @@ class UpdateVehicleController extends GetxController {
   final RxString kmMilesLabel = 'KM'.obs;
 
   /* ── TEXT CONTROLLERS ── */
-  final manufacturerCtrl  = TextEditingController();
-  final typeCtrl          = TextEditingController();
-  final modelCtrl         = TextEditingController();
-  final tyreSizeCtrl      = TextEditingController();
-  final TextEditingController vehicleIdCtrl      = TextEditingController();
-  final TextEditingController vehicleNumberCtrl  = TextEditingController();
-  final TextEditingController removalTreadCtrl   = TextEditingController();
-  final TextEditingController commentsCtrl       = TextEditingController();
-  final TextEditingController currentHoursCtrl   = TextEditingController();
-  final TextEditingController currentKmCtrl      = TextEditingController(text: "0");
+  final manufacturerCtrl = TextEditingController();
+  final typeCtrl = TextEditingController();
+  final modelCtrl = TextEditingController();
+  final tyreSizeCtrl = TextEditingController();
+  final TextEditingController vehicleIdCtrl = TextEditingController();
+  final TextEditingController vehicleNumberCtrl = TextEditingController();
+  final TextEditingController removalTreadCtrl = TextEditingController();
+  final TextEditingController commentsCtrl = TextEditingController();
+  final TextEditingController currentHoursCtrl = TextEditingController();
+  final TextEditingController currentKmCtrl = TextEditingController(text: "0");
 
   /* ── BASIC ── */
-  RxString vehicleNumber        = ''.obs;
-  RxString trackingMethodText   = 'Hours'.obs;
-  RxString removalTread         = ''.obs;
-  RxString currentHours         = '0'.obs;
-  RxString currentKm            = '0'.obs;
-  RxString comments             = ''.obs;
+  RxString vehicleNumber = ''.obs;
+  RxString trackingMethodText = 'Hours'.obs;
+  RxString removalTread = ''.obs;
+  RxString currentHours = '0'.obs;
+  RxString currentKm = '0'.obs;
+  RxString comments = ''.obs;
 
   /* ── SELECTED VALUES ── */
   RxString selectedManufecturer = "".obs;
-  RxString selectedType         = "".obs;
-  RxString selectedModel        = "".obs;
-  RxString selectedTyreSize     = "".obs;
+  RxString selectedType = "".obs;
+  RxString selectedModel = "".obs;
+  RxString selectedTyreSize = "".obs;
 
   /* ── PRESSURE — dynamic per axle ── */
   RxInt vehicleId = 0.obs;
@@ -62,44 +64,44 @@ class UpdateVehicleController extends GetxController {
 
   /* ── IDS ── */
   RxInt manufacturerId = 0.obs;
-  RxInt typeId         = 0.obs;
-  RxInt modelId        = 0.obs;
-  RxInt tireSizeId     = 0.obs;
-  RxInt locationId     = 11711.obs;
+  RxInt typeId = 0.obs;
+  RxInt modelId = 0.obs;
+  RxInt tireSizeId = 0.obs;
+  RxInt locationId = 11711.obs;
 
   /* ── DISPLAY ── */
   RxString manufacturer = ''.obs;
-  RxString type         = ''.obs;
-  RxString model        = ''.obs;
-  RxString tyreSize     = ''.obs;
+  RxString type = ''.obs;
+  RxString model = ''.obs;
+  RxString tyreSize = ''.obs;
 
   /* ── STORED axleConfig from loaded vehicle ── */
   String _loadedAxleConfig = "22";
-  int    _loadedAxleConfigId = 0;
+  int _loadedAxleConfigId = 0;
 
   /* ── ERROR MESSAGES ── */
-  RxString vehicleNumberError   = ''.obs;
-  RxString trackingMethodError  = ''.obs;
-  RxString manufacturerError    = ''.obs;
-  RxString typeError            = ''.obs;
-  RxString modelError           = ''.obs;
-  RxString tyreSizeError        = ''.obs;
-  RxString removalTreadError    = ''.obs;
-  RxString currentHoursError    = ''.obs;
-  RxString currentKmError       = ''.obs;
-  RxString commentsError        = ''.obs;
+  RxString vehicleNumberError = ''.obs;
+  RxString trackingMethodError = ''.obs;
+  RxString manufacturerError = ''.obs;
+  RxString typeError = ''.obs;
+  RxString modelError = ''.obs;
+  RxString tyreSizeError = ''.obs;
+  RxString removalTreadError = ''.obs;
+  RxString currentHoursError = ''.obs;
+  RxString currentKmError = ''.obs;
+  RxString commentsError = ''.obs;
 
   /* ── MASTER DATA ── */
-  List<Manufacturer>         manufacturers = [];
-  List<VehicleType>          types         = [];
-  List<VehicleModelItem>     models        = [];
-  List<TireSize>             tireSizes     = [];
+  List<Manufacturer> manufacturers = [];
+  List<VehicleType> types = [];
+  List<VehicleModelItem> models = [];
+  List<TireSize> tireSizes = [];
 
   /* ── DROPDOWN LISTS ── */
   RxList<String> manufacturerList = <String>[].obs;
-  RxList<String> typeList         = <String>[].obs;
-  RxList<String> modelList        = <String>[].obs;
-  RxList<String> tyreSizeList     = <String>[].obs;
+  RxList<String> typeList = <String>[].obs;
+  RxList<String> modelList = <String>[].obs;
+  RxList<String> tyreSizeList = <String>[].obs;
 
   /* ── VISIBILITY ── */
   bool get showPressureSection => tireSizeId.value != 0;
@@ -108,9 +110,11 @@ class UpdateVehicleController extends GetxController {
 
   int get installedTyreCount => axleCount * 2;
 
-  String get axleConfigValue => _loadedAxleConfig.isNotEmpty ? _loadedAxleConfig : "22";
+  String get axleConfigValue =>
+      _loadedAxleConfig.isNotEmpty ? _loadedAxleConfig : "22";
 
-  int get axleConfigIdValue => _loadedAxleConfigId > 0 ? _loadedAxleConfigId : 1;
+  int get axleConfigIdValue =>
+      _loadedAxleConfigId > 0 ? _loadedAxleConfigId : 1;
 
   String get recommendedPressureString {
     if (axlePressures.isEmpty) return "0,0";
@@ -128,7 +132,7 @@ class UpdateVehicleController extends GetxController {
   void onInit() {
     super.onInit();
     final int argVehicleId = Get.arguments as int;
-    vehicleId.value    = argVehicleId;
+    vehicleId.value = argVehicleId;
     vehicleIdCtrl.text = argVehicleId.toString();
 
     removalTreadCtrl.text = removalTread.value;
@@ -146,9 +150,9 @@ class UpdateVehicleController extends GetxController {
     loadMasterData().then((_) => loadVehicleForEdit(argVehicleId));
 
     ever(manufacturer, (v) => manufacturerCtrl.text = v);
-    ever(type,         (v) => typeCtrl.text = v);
-    ever(model,        (v) => modelCtrl.text = v);
-    ever(tyreSize,     (v) => tyreSizeCtrl.text = v);
+    ever(type, (v) => typeCtrl.text = v);
+    ever(model, (v) => modelCtrl.text = v);
+    ever(tyreSize, (v) => tyreSizeCtrl.text = v);
     _loadPreferences();
   }
 
@@ -161,38 +165,86 @@ class UpdateVehicleController extends GetxController {
       }
 
       // 1. Basic IDs assign karein
-      vehicleId.value      = vehicle.vehicleId ?? 0;
-      vehicleIdCtrl.text   = vehicleId.value.toString();
+      vehicleId.value = vehicle.vehicleId ?? 0;
+      vehicleIdCtrl.text = vehicleId.value.toString();
       manufacturerId.value = vehicle.manufacturerId ?? 0;
-      typeId.value         = vehicle.typeId ?? 0;
-      modelId.value        = vehicle.modelId ?? 0;
-      tireSizeId.value     = vehicle.tireSizeId ?? 0;
+      typeId.value = vehicle.typeId ?? 0;
+      modelId.value = vehicle.modelId ?? 0;
+      tireSizeId.value = vehicle.tireSizeId ?? 0;
 
       // 2. Reactive Strings & TextControllers sync
-      vehicleNumber.value    = vehicle.vehicleNumber ?? '';
+      vehicleNumber.value = vehicle.vehicleNumber ?? '';
       vehicleNumberCtrl.text = vehicleNumber.value;
 
       trackingMethodText.value = _trackingTextFromValue(vehicle.mileageType);
 
-      removalTread.value    = _cleanDecimal(vehicle.removalTread);
+      removalTread.value = _cleanDecimal(vehicle.removalTread);
       removalTreadCtrl.text = removalTread.value;
 
-      comments.value    = vehicle.severityComments ?? '';
+      comments.value = vehicle.severityComments ?? '';
       commentsCtrl.text = comments.value;
 
-      currentHours.value    = _cleanDecimal(vehicle.currentHours);
+      currentHours.value = _cleanDecimal(vehicle.currentHours);
       currentHoursCtrl.text = currentHours.value;
 
-      currentKm.value    = _cleanDecimal(vehicle.currentMiles);
+      currentKm.value = _cleanDecimal(vehicle.currentMiles);
       currentKmCtrl.text = currentKm.value;
 
       // 3. Dropdown Display Names
       manufacturer.value = (vehicle.manufacturer ?? '').toUpperCase();
-      type.value         = vehicle.typeName ?? '';
-      model.value        = vehicle.modelName ?? '';
-      tyreSize.value     = vehicle.tireSize ?? '';
+      type.value = vehicle.typeName ?? '';
+      model.value = vehicle.modelName ?? '';
+      tyreSize.value = vehicle.tireSize ?? '';
 
       // 4. ✅ FILTER DROPDOWN LISTS (Isse extra models nahi dikhenge)
+
+      // ✅ FIX: Agar manufacturerId 0 hai (offline vehicle) toh name se match karo
+      if (manufacturerId.value == 0 && manufacturer.value.isNotEmpty) {
+        final matched = manufacturers
+            .where(
+              (e) =>
+          e.manufacturerName.toUpperCase() ==
+              manufacturer.value.toUpperCase(),
+        )
+            .toList();
+        if (matched.isNotEmpty) {
+          manufacturerId.value = matched.first.manufacturerId;
+        }
+      }
+
+      // ✅ FIX: Agar typeId 0 hai toh name se match karo
+      if (typeId.value == 0 && type.value.isNotEmpty) {
+        final matched = types
+            .where(
+              (t) =>
+          t.typeName == type.value &&
+              t.manufacturerId == manufacturerId.value,
+        )
+            .toList();
+        if (matched.isNotEmpty) {
+          typeId.value = matched.first.typeId;
+        }
+      }
+
+      // ✅ FIX: Agar modelId 0 hai toh name se match karo
+      if (modelId.value == 0 && model.value.isNotEmpty) {
+        final matched = models
+            .where((m) => m.modelName == model.value)
+            .toList();
+        if (matched.isNotEmpty) {
+          modelId.value = matched.first.modelId;
+        }
+      }
+
+      // ✅ FIX: Agar tireSizeId 0 hai toh name se match karo
+      if (tireSizeId.value == 0 && tyreSize.value.isNotEmpty) {
+        final matched = tireSizes
+            .where((t) => t.tireSizeName == tyreSize.value)
+            .toList();
+        if (matched.isNotEmpty) {
+          tireSizeId.value = matched.first.tireSizeId;
+        }
+      }
 
       // Filter types based on loaded manufacturer
       typeList.value = types
@@ -203,15 +255,17 @@ class UpdateVehicleController extends GetxController {
 
       // Filter models based on BOTH manufacturer and type
       modelList.value = models
-          .where((m) =>
-      m.vehicleManufacturerId == manufacturerId.value &&
-          m.vehicleTypeId == typeId.value)
+          .where(
+            (m) =>
+        m.vehicleManufacturerId == manufacturerId.value &&
+            m.vehicleTypeId == typeId.value,
+      )
           .map((e) => e.modelName)
           .toSet()
           .toList();
 
       // 5. Axle Configuration & Pressure Logic
-      _loadedAxleConfig   = vehicle.axleConfig ?? "22";
+      _loadedAxleConfig = vehicle.axleConfig ?? "22";
       _loadedAxleConfigId = vehicle.axleConfigId ?? 0;
 
       final String recPressureStr = vehicle.recommendedPressure ?? "";
@@ -227,7 +281,9 @@ class UpdateVehicleController extends GetxController {
             .length;
         final int singleVal = int.tryParse(recPressureStr.trim()) ?? 0;
         axlePressures.value = List.filled(
-            axleCountFromConfig > 0 ? axleCountFromConfig : 2, singleVal);
+          axleCountFromConfig > 0 ? axleCountFromConfig : 2,
+          singleVal,
+        );
       }
 
       // Pressure text controllers sync karein
@@ -240,7 +296,6 @@ class UpdateVehicleController extends GetxController {
       await fetchInstalledTires(vehicleId.value);
 
       update(); // UI refresh for GetBuilder/GetX
-
     } catch (e) {
       print("❌ loadVehicleForEdit error: $e");
       Get.snackbar('Error', 'Failed to load vehicle data');
@@ -257,11 +312,11 @@ class UpdateVehicleController extends GetxController {
     // Measurement: Metric → KM, Imperial → Miles
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
-      kmMilesLabel.value =
-      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
+      kmMilesLabel.value = savedMeasurement.toLowerCase() == 'metric'
+          ? 'KM'
+          : 'Miles';
     }
   }
-
 
   Future<void> fetchInstalledTires(int vId) async {
     tiresLoading.value = true;
@@ -279,10 +334,14 @@ class UpdateVehicleController extends GetxController {
 
   String _trackingTextFromValue(int? value) {
     switch (value) {
-      case 1:  return 'Hours';
-      case 2:  return 'Distance';
-      case 3:  return 'Both';
-      default: return 'Hours';
+      case 1:
+        return 'Hours';
+      case 2:
+        return 'Distance';
+      case 3:
+        return 'Both';
+      default:
+        return 'Hours';
     }
   }
 
@@ -291,26 +350,30 @@ class UpdateVehicleController extends GetxController {
     final data = await _masterService.fetchMasterData();
 
     manufacturers = (data['vehicleManufacturers'] as List)
-        .map((e) => Manufacturer.fromJson(e)).toList();
+        .map((e) => Manufacturer.fromJson(e))
+        .toList();
     types = (data['vehicleTypes'] as List)
-        .map((e) => VehicleType.fromJson(e)).toList();
+        .map((e) => VehicleType.fromJson(e))
+        .toList();
     models = (data['vehicleModels'] as List)
-        .map((e) => VehicleModelItem.fromJson(e)).toList();
+        .map((e) => VehicleModelItem.fromJson(e))
+        .toList();
     tireSizes = (data['tireSizes'] as List)
         .map((e) => TireSize.fromJson(e))
-        .where((t) => t.tireSizeName.trim().isNotEmpty).toList();
+        .where((t) => t.tireSizeName.trim().isNotEmpty)
+        .toList();
 
     manufacturerList.value = manufacturers
         .map((e) => e.manufacturerName.toUpperCase())
-        .toSet().toList();
-    tyreSizeList.value = tireSizes
-        .map((e) => e.tireSizeName)
-        .toSet().toList();
+        .toSet()
+        .toList();
+    tyreSizeList.value = tireSizes.map((e) => e.tireSizeName).toSet().toList();
 
     // Initially inko empty rakhein, loadVehicleForEdit inko fill karega
     typeList.clear();
     modelList.clear();
   }
+
   /* ── SELECTIONS ── */
   void selectManufacturer(String value) {
     manufacturer.value = value;
@@ -319,37 +382,73 @@ class UpdateVehicleController extends GetxController {
       orElse: () => manufacturers.first,
     );
     manufacturerId.value = m.manufacturerId;
+    final mfgTypeIds = models
+        .where((m) => m.vehicleManufacturerId == manufacturerId.value)
+        .map((m) => m.vehicleTypeId)
+        .toSet();
 
-    // Filter Types
     typeList.value = types
-        .where((t) => t.manufacturerId == manufacturerId.value)
-        .map((e) => e.typeName).toSet().toList();
+        .where((t) => mfgTypeIds.contains(t.typeId))
+        .map((e) => e.typeName)
+        .toSet()
+        .toList();
 
-    // Reset Dependent fields
-    type.value = ''; typeId.value = 0;
-    model.value = ''; modelId.value = 0;
+    type.value = '';
+    typeId.value = 0;
+    typeCtrl.clear();
+    model.value = '';
+    modelId.value = 0;
+    modelCtrl.clear();
     modelList.clear();
-
-    if (typeList.isEmpty) _showDialog('Type');
   }
 
   void selectType(String value) {
     type.value = value;
-    final t = types.firstWhere((e) => e.typeName == value, orElse: () => types.first);
-    typeId.value = t.typeId;
 
-    // ✅ Model list ko filter karein based on Manufacturer AND Type
+    // ✅ Models se sahi typeId nikalo — manufacturer filter ke saath
+    final matchedTypeId = models
+        .where(
+          (m) =>
+      m.vehicleManufacturerId == manufacturerId.value &&
+          _getTypeNameById(m.vehicleTypeId) == value,
+    )
+        .map((m) => m.vehicleTypeId)
+        .toSet()
+        .firstOrNull;
+
+    if (matchedTypeId == null) {
+      print('❌ TypeId not found for: $value');
+      typeId.value = 0;
+      modelList.clear();
+      model.value = '';
+      modelId.value = 0;
+      modelCtrl.clear();
+      return;
+    }
+
+    typeId.value = matchedTypeId;
+
     modelList.value = models
-        .where((m) =>
-    m.vehicleManufacturerId == manufacturerId.value &&
-        m.vehicleTypeId == typeId.value)
-        .map((e) => e.modelName).toSet().toList();
+        .where(
+          (m) =>
+      m.vehicleManufacturerId == manufacturerId.value &&
+          m.vehicleTypeId == matchedTypeId,
+    )
+        .map((e) => e.modelName)
+        .toSet()
+        .toList();
 
     model.value = '';
     modelId.value = 0;
-
-    if (modelList.isEmpty) _showDialog('Model');
+    modelCtrl.clear();
   }
+
+// ✅ Helper
+  String _getTypeNameById(int typeId) {
+    final found = types.firstWhereOrNull((t) => t.typeId == typeId);
+    return found?.typeName ?? '';
+  }
+
 
   void selectModel(String value) {
     model.value = value;
@@ -373,7 +472,7 @@ class UpdateVehicleController extends GetxController {
     tireSizeId.value = matched.first.tireSizeId;
   }
 
-/* ---------------- PRESSURE CONTROLLERS ---------------- */
+  /* ---------------- PRESSURE CONTROLLERS ---------------- */
   final List<TextEditingController> _pressureControllers = [];
 
   TextEditingController getPressureController(int index) {
@@ -418,22 +517,28 @@ class UpdateVehicleController extends GetxController {
 
   int get trackingMethodValue {
     switch (trackingMethodText.value) {
-      case 'Hours':    return 1;
-      case 'Distance': return 2;
-      case 'Both':     return 3;
-      default:         return 1;
+      case 'Hours':
+        return 1;
+      case 'Distance':
+        return 2;
+      case 'Both':
+        return 3;
+      default:
+        return 1;
     }
   }
 
   /* ── UPDATE SUBMIT ── */
-  Future<void> updateForm() async {
+// ✅ NAYA — isOnline pehle check karo, phir API call
+  Future<void> updateForm(AppLocalizations t) async {
     if (vehicleId.value == 0) {
-      Get.snackbar('Error', 'Vehicle ID missing, cannot update');
+      Get.snackbar(t.error, 'Vehicle ID missing, cannot update');
       return;
     }
-    if (!_validateForm()) return;
+    if (!_validateForm(t)) return;
 
     final String? parentAccountId = await SecureStorage.getParentAccountId();
+    final isOnline = await _isOnline(); // ✅ PEHLE check karo
 
     double parsedMiles = 0;
     if (trackingMethodValue == 2 || trackingMethodValue == 3) {
@@ -441,177 +546,199 @@ class UpdateVehicleController extends GetxController {
     }
 
     final vehicle = VehicleModel(
-      vehicleId:           vehicleId.value,
-      locationId:          locationId.value,
-      manufacturerId:      manufacturerId.value,
-      modelId:             modelId.value,
-      parentAccountId:     int.parse(parentAccountId.toString()),
-      registeredDate:      DateTime.now(),
-      tireSizeId:          tireSizeId.value,
-      typeId:              typeId.value,
-      vehicleNumber:       vehicleNumber.value,
-      mileageType:         trackingMethodValue,
-      trackingMethod:      trackingMethodValue,
-      removalTread:        double.parse(removalTread.value),
-      manufacturer:        manufacturer.value,
-      typeName:            type.value,
-      modelName:           model.value,
-      hoursDate:           DateTime.now(),
-      vehjsonFootprint:    '{}',
-      tireSize:            tyreSize.value,
-      axleConfig:          axleConfigValue,
-      axleConfigId:        axleConfigIdValue,
-      areaOfOperation:     '',
-      modifications:       '',
-      imagesLocation:      '',
-      installedTireCount:  installedTyreCount,
-      currentMiles:        parsedMiles,
-      currentHours:        double.tryParse(currentHours.value) ?? 0.0,
+      vehicleId: vehicleId.value,
+      locationId: locationId.value,
+      manufacturerId: manufacturerId.value,
+      modelId: modelId.value,
+      parentAccountId: int.parse(parentAccountId.toString()),
+      registeredDate: DateTime.now(),
+      tireSizeId: tireSizeId.value,
+      typeId: typeId.value,
+      vehicleNumber: vehicleNumber.value,
+      mileageType: trackingMethodValue,
+      trackingMethod: trackingMethodValue,
+      removalTread: double.parse(removalTread.value),
+      manufacturer: manufacturer.value,
+      typeName: type.value,
+      modelName: model.value,
+      hoursDate: DateTime.now(),
+      vehjsonFootprint: '{}',
+      tireSize: tyreSize.value,
+      axleConfig: axleConfigValue,
+      axleConfigId: axleConfigIdValue,
+      areaOfOperation: '',
+      modifications: '',
+      imagesLocation: '',
+      installedTireCount: installedTyreCount,
+      currentMiles: parsedMiles,
+      currentHours: double.tryParse(currentHours.value) ?? 0.0,
       averageLoadingReqId: 0,
-      averageLoadingReq:   '',
-      speedId:             0,
-      speed:               '',
-      cutting:             '',
-      cuttingId:           0,
-      severityComments:    comments.value,
+      averageLoadingReq: '',
+      speedId: 0,
+      speed: '',
+      cutting: '',
+      cuttingId: 0,
+      severityComments: comments.value,
       recommendedPressure: recommendedPressureString,
-      createdBy:           parentAccountId,
-      createdDate:         DateTime.now(),
-      updatedBy:           parentAccountId,
-      updatedDate:         DateTime.now(),
-      lastUpdatedDate:     DateTime.now(),
+      createdBy: parentAccountId,
+      createdDate: DateTime.now(),
+      updatedBy: parentAccountId,
+      updatedDate: DateTime.now(),
+      lastUpdatedDate: DateTime.now(),
     );
 
     print("📤 UPDATE VEHICLE PAYLOAD: ${vehicle.toJson()}");
 
     isSubmitting.value = true;
-    bool success = false;
     try {
-      success = await _vehicleService.updateVehicle(vehicle);
-
-      if (!success) {
-        Get.snackbar('Error', 'Vehicle update failed. Please try again.');
-        return;
+      if (isOnline) {
+        // ✅ ONLINE: API call
+        final success = await _vehicleService.updateVehicle(vehicle);
+        if (!success) {
+          Get.snackbar(t.error, 'Vehicle update failed. Please try again.');
+          return;
+        }
+        await _vehicleService.patchInspectionCacheWithVehicleFields(vehicle);
+      } else {
+        // ✅ OFFLINE: Local save (Hive ya pending queue)
+        print("📴 Offline — saving locally...");
+        final offlineSuccess = await _vehicleService.updateVehicle(vehicle);
+        if (!offlineSuccess) {
+          print("⚠️ Offline vehicle save unexpected false");
+        }
       }
+
+      // ✅ resetForm() se PEHLE copy karo
+      final String vehicleNoToSend = vehicleNumber.value;
+      final int vehicleIdToSend = vehicleId.value;
 
       if (Get.isRegistered<AllVehicleController>()) {
         Get.find<AllVehicleController>().refreshVehicles();
       }
 
-      AppSnackbar.success('Vehicle with ID: Vehicle $vehicleNumber update successfully.\nRedirecting to vehicle Inspection Now.',
-          title: 'Vehicle Updated Successfully');
-      resetForm();
-      Get.offAllNamed('/vehicle-inspec-view', arguments: vehicleId.value);
+      resetForm(); // ← yahan vehicle number clear ho jaata tha
+
+      Get.offAllNamed(
+        AppPages.HOME,
+        arguments: {
+          "showSuccess": true,
+          "module": "vehicle",
+          "type": "update",
+          "savedOffline": !isOnline,
+          "vehicleNo": vehicleNoToSend,  // ✅ Copy use karo
+          "vehicleId": vehicleIdToSend,  // ✅ Copy use karo
+        },
+      );
     } catch (e) {
       print("❌ Update error: $e");
-      Get.snackbar('Error', 'Something went wrong. Please try again.');
+      Get.snackbar(t.error, 'Something went wrong. Please try again.');
     } finally {
       isSubmitting.value = false;
     }
   }
-
-  /* ── VALIDATION ── */
-  bool _validateForm() {
+  /* ── VALIDATION (LOCALIZED) ── */
+  bool _validateForm(AppLocalizations t) {
+    // ✅ Localized validation messages
     _clearErrors();
     bool isValid = true;
 
     if (vehicleNumber.value.trim().isEmpty) {
-      vehicleNumberError.value = 'This field is required';
+      vehicleNumberError.value = t.requiredField;
       isValid = false;
     }
     if (trackingMethodText.value.trim().isEmpty) {
-      trackingMethodError.value = 'This field is required';
+      trackingMethodError.value = t.requiredField;
       isValid = false;
     }
 
     if (trackingMethodValue == 1 || trackingMethodValue == 3) {
       if (currentHours.value.trim().isEmpty) {
-        currentHoursError.value = 'Current hours is required.';
+        currentHoursError.value = t.currentHoursRequired;
         isValid = false;
       } else if (double.tryParse(currentHours.value) == null) {
-        currentHoursError.value = 'Only numeric value allowed.';
+        currentHoursError.value = t.numericOnly;
         isValid = false;
       }
     }
 
     if (trackingMethodValue == 2 || trackingMethodValue == 3) {
       if (currentKm.value.trim().isEmpty) {
-        currentKmError.value = 'Current KM is required.';
+        currentKmError.value = t.currentKmRequired;
         isValid = false;
       } else if (double.tryParse(currentKm.value) == null) {
-        currentKmError.value = 'Only numeric value allowed.';
+        currentKmError.value = t.numericOnly;
         isValid = false;
       }
     }
 
     if (manufacturer.value.isEmpty || manufacturerId.value == 0) {
-      manufacturerError.value = 'This field is required';
+      manufacturerError.value = t.requiredField;
       isValid = false;
     }
     if (type.value.isEmpty || typeId.value == 0) {
-      typeError.value = 'This field is required';
+      typeError.value = t.requiredField;
       isValid = false;
     }
     if (model.value.isEmpty || modelId.value == 0) {
-      modelError.value = 'This field is required';
+      modelError.value = t.requiredField;
       isValid = false;
     }
     if (tyreSize.value.isEmpty || tireSizeId.value == 0) {
-      tyreSizeError.value = 'This field is required';
+      tyreSizeError.value = t.requiredField;
       isValid = false;
     }
     if (removalTread.value.trim().isEmpty) {
-      removalTreadError.value = 'This field is required';
+      removalTreadError.value = t.requiredField;
       isValid = false;
     } else if (double.tryParse(removalTread.value) == null) {
-      removalTreadError.value = 'Must be a valid number';
+      removalTreadError.value = t.numericOnly;
       isValid = false;
     }
     return isValid;
   }
 
   void _clearErrors() {
-    vehicleNumberError.value  = '';
+    vehicleNumberError.value = '';
     trackingMethodError.value = '';
-    manufacturerError.value   = '';
-    typeError.value           = '';
-    modelError.value          = '';
-    tyreSizeError.value       = '';
-    removalTreadError.value   = '';
-    commentsError.value       = '';
-    currentHoursError.value   = '';
-    currentKmError.value      = '';
+    manufacturerError.value = '';
+    typeError.value = '';
+    modelError.value = '';
+    tyreSizeError.value = '';
+    removalTreadError.value = '';
+    commentsError.value = '';
+    currentHoursError.value = '';
+    currentKmError.value = '';
   }
 
-  void clearVehicleNumberError()  => vehicleNumberError.value  = '';
+  void clearVehicleNumberError() => vehicleNumberError.value = '';
   void clearTrackingMethodError() => trackingMethodError.value = '';
-  void clearManufacturerError()   => manufacturerError.value   = '';
-  void clearTypeError()           => typeError.value           = '';
-  void clearModelError()          => modelError.value          = '';
-  void clearTyreSizeError()       => tyreSizeError.value       = '';
-  void clearRemovalTreadError()   => removalTreadError.value   = '';
-  void clearCommentsError()       => commentsError.value       = '';
-  void clearCurrentHoursError()   => currentHoursError.value   = '';
-  void clearCurrentKmError()      => currentKmError.value      = '';
+  void clearManufacturerError() => manufacturerError.value = '';
+  void clearTypeError() => typeError.value = '';
+  void clearModelError() => modelError.value = '';
+  void clearTyreSizeError() => tyreSizeError.value = '';
+  void clearRemovalTreadError() => removalTreadError.value = '';
+  void clearCommentsError() => commentsError.value = '';
+  void clearCurrentHoursError() => currentHoursError.value = '';
+  void clearCurrentKmError() => currentKmError.value = '';
 
   /* ── RESET ── */
   void resetForm() {
-    vehicleNumber.value  = '';
-    manufacturer.value   = '';
-    type.value           = '';
-    model.value          = '';
-    tyreSize.value       = '';
-    removalTread.value   = '';
-    comments.value       = '';
-    currentHours.value   = '0';
-    currentKm.value      = '0';
+    vehicleNumber.value = '';
+    manufacturer.value = '';
+    type.value = '';
+    model.value = '';
+    tyreSize.value = '';
+    removalTread.value = '';
+    comments.value = '';
+    currentHours.value = '0';
+    currentKm.value = '0';
     manufacturerId.value = 0;
-    typeId.value         = 0;
-    modelId.value        = 0;
-    tireSizeId.value     = 0;
-    axlePressures.value  = [0, 0];
-    _loadedAxleConfig    = "22";
-    _loadedAxleConfigId  = 0;
+    typeId.value = 0;
+    modelId.value = 0;
+    tireSizeId.value = 0;
+    axlePressures.value = [0, 0];
+    _loadedAxleConfig = "22";
+    _loadedAxleConfigId = 0;
     installedTires.clear();
     currentHoursCtrl.clear();
     currentKmCtrl.clear();
@@ -631,8 +758,12 @@ class UpdateVehicleController extends GetxController {
 
   void setremoveZero(dynamic value) {
     double d = double.tryParse(value.toString()) ?? 0;
-    currentHoursCtrl.text =
-    d % 1 == 0 ? d.toInt().toString() : d.toString();
+    currentHoursCtrl.text = d % 1 == 0 ? d.toInt().toString() : d.toString();
+  }
+
+  static Future<bool> _isOnline() async {
+    final results = await Connectivity().checkConnectivity();
+    return results.any((r) => r != ConnectivityResult.none);
   }
 
   @override

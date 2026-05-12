@@ -6,14 +6,13 @@ import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/api_service.dart';
 import 'package:emtrack/services/grand_parent_account_service/grand_parent_account_service.dart';
-
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../views/grand_parent_account_view/grandparent_account_list_view.dart';
 
-class   GrandparentAccountController extends GetxController {
+class GrandparentAccountController extends GetxController {
   final service = GrandparentAccountService();
 
   /// Stepper
@@ -22,12 +21,9 @@ class   GrandparentAccountController extends GetxController {
 
   final isloading = false.obs;
 
-  // GrandparentAccountController mein add karo
   final selectedParentName = ''.obs;
   final selectedGrandparentName = ''.obs;
 
-
-  // GrandparentAccountController mein
   final accountTypeController = TextEditingController();
   final RxString accountType = ''.obs;
 
@@ -40,7 +36,6 @@ class   GrandparentAccountController extends GetxController {
   /// Validation
   final createFormKey = GlobalKey<FormState>();
 
-
   /// Step-1 fields
   RxString grandparentName = ''.obs;
 
@@ -48,14 +43,8 @@ class   GrandparentAccountController extends GetxController {
   RxInt selectedParentId = 0.obs;
   RxInt selectedGrandparentId = 0.obs;
 
-  /// Dummy dropdown data (API se ayega)
   RxList<Map<String, dynamic>> parentAccounts = <Map<String, dynamic>>[].obs;
-
-  RxList<Map<String, dynamic>> grandparentAccounts =
-      <Map<String, dynamic>>[].obs;
-  // [
-  //   {"id": 4, "name": "EMTTST_ADMIN Accounts"},
-  // ].obs;
+  RxList<Map<String, dynamic>> grandparentAccounts = <Map<String, dynamic>>[].obs;
 
   /// Navigation
   void next() {
@@ -67,7 +56,6 @@ class   GrandparentAccountController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-
     fetchParentAccounts();
     fetchGrandParentAccounts();
   }
@@ -81,7 +69,7 @@ class   GrandparentAccountController extends GetxController {
 
   /// Submit Step-1
   Future<void> createGrandparent() async {
-    isloading.value = true; // Loader start
+    isloading.value = true;
     final userName = await SecureStorage.getUserName();
 
     final model = GrandparentAccountModel(
@@ -103,22 +91,44 @@ class   GrandparentAccountController extends GetxController {
           backgroundColor: Colors.green,
           colorText: Colors.white,
         );
-        // Step-2 par jaane ke bajaye direct HOME par redirect
         await Future.delayed(const Duration(seconds: 1));
         Get.offAllNamed(AppPages.HOME);
+      } else {
+        // 🔴 isCreated == false case
+        Get.snackbar(
+          "Failed",
+          "Could not create account. Please check your network.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          icon: const Icon(Icons.wifi_off, color: Colors.white),
+          duration: const Duration(seconds: 4),
+        );
       }
     } catch (e) {
       print("Create Error: $e");
+      // 🔴 Exception case
+      Get.snackbar(
+        "Error",
+        "Failed to create grandparent account. Please check your network.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white),
+        duration: const Duration(seconds: 4),
+      );
     } finally {
-      isloading.value = false; // Loader stop
+      isloading.value = false;
     }
   }
+
   /// Submit Step-2
   Future<void> assignGrandparent() async {
-    // Basic validation
     if (selectedParentId.value == 0 || selectedGrandparentId.value == 0) {
-      Get.snackbar("Required", "Please select both Parent and Grandparent accounts",
-          backgroundColor: Colors.orange, colorText: Colors.white);
+      Get.snackbar(
+        "Required",
+        "Please select both Parent and Grandparent accounts",
+        backgroundColor: Colors.orange,
+        colorText: Colors.white,
+      );
       return;
     }
 
@@ -141,20 +151,35 @@ class   GrandparentAccountController extends GetxController {
           colorText: Colors.white,
           duration: const Duration(seconds: 2),
         );
-
-        // ✅ Sabse zaruri: Niche wali line stack clear karke Home par le jayegi
         await Future.delayed(const Duration(seconds: 1));
         Get.offAllNamed(AppPages.HOME);
       } else {
-        Get.snackbar("Failed", "Could not assign account. Try again.");
+        // 🔴 success == false case
+        Get.snackbar(
+          "Failed",
+          "Could not assign account. Please check your network.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          icon: const Icon(Icons.wifi_off, color: Colors.white),
+          duration: const Duration(seconds: 4),
+        );
       }
     } catch (e) {
       print("Assign Error: $e");
-      Get.snackbar("Error", "Something went wrong while assigning.");
+      // 🔴 Exception case
+      Get.snackbar(
+        "Error",
+        "Failed to assign grandparent. Please check your network.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white),
+        duration: const Duration(seconds: 4),
+      );
     } finally {
       isloading.value = false;
     }
   }
+
   Future<void> fetchParentAccounts() async {
     try {
       final response = await ApiService.getApi(
@@ -163,15 +188,31 @@ class   GrandparentAccountController extends GetxController {
 
       if (response['model'] != null && response['model'].length > 0) {
         final List data = response['model'];
-
         parentAccounts.value = data.map<Map<String, dynamic>>((item) {
           return {"id": item["parentAccountId"], "name": item["accountName"]};
         }).toList();
       } else {
-        print("Error: ${response.statusCode}");
+        // 🔴 Empty/null response
+        Get.snackbar(
+          "Error",
+          "Failed to load parent accounts. Please check your network.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          icon: const Icon(Icons.wifi_off, color: Colors.white),
+          duration: const Duration(seconds: 4),
+        );
       }
     } catch (e) {
       print("Exception: $e");
+      // 🔴 Exception case
+      Get.snackbar(
+        "Error",
+        "Failed to fetch parent accounts. Please check your network.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white),
+        duration: const Duration(seconds: 4),
+      );
     }
   }
 
@@ -183,7 +224,6 @@ class   GrandparentAccountController extends GetxController {
 
       if (response['model'] != null && response['model'].length > 0) {
         final List data = response['model'];
-
         grandparentAccounts.value = data.map<Map<String, dynamic>>((item) {
           return {
             "id": item["grandParentAccountId"],
@@ -191,10 +231,27 @@ class   GrandparentAccountController extends GetxController {
           };
         }).toList();
       } else {
-        print("Error: ${response.statusCode}");
+        // 🔴 Empty/null response
+        Get.snackbar(
+          "Error",
+          "Failed to load grandparent accounts. Please check your network.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+          icon: const Icon(Icons.wifi_off, color: Colors.white),
+          duration: const Duration(seconds: 4),
+        );
       }
     } catch (e) {
       print("Exception: $e");
+      // 🔴 Exception case
+      Get.snackbar(
+        "Error",
+        "Failed to fetch grandparent accounts. Please check your network.",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white),
+        duration: const Duration(seconds: 4),
+      );
     }
   }
 }

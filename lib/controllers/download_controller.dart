@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'package:emtrack/inspection/vehicle_inspe_service.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/change_account_service.dart';
 import 'package:emtrack/services/home_service.dart';
 import 'package:emtrack/services/master_data_service.dart';
+import 'package:emtrack/services/tyre_view_service.dart';
+import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -56,10 +59,15 @@ class DownloadController extends GetxController {
       // Step 5 — Tyres download + Hive save
       _update(0.78, 'Downloading tyres...');
       await _downloadAndSaveTyres();
-      _update(0.90, 'Tyres saved offline ✓');
+      _update(0.87, 'Tyres saved offline ✓');
 
-      // Step 6 — Dashboard counts cache
-      _update(0.93, 'Caching dashboard counts...');
+      // Step 6 — Vehicle + Tyre detail pre-cache (offline View/Inspect ke liye)
+      _update(0.88, 'Caching vehicle & tyre details...');
+      await _preCacheAllDetails();
+      _update(0.95, 'Details cached ✓');
+
+      // Step 7 — Dashboard counts cache
+      _update(0.96, 'Caching dashboard counts...');
       await _cacheDashboardCounts();
       _update(1.0, 'All done! ✓');
 
@@ -84,6 +92,22 @@ class DownloadController extends GetxController {
       final svc = MasterDataService();
       final data = await svc.fetchMasterDataFromApi(); // returns Map<String,dynamic>
       await OfflineHiveService.saveMasterData(data);
+      // ✅ JSON format bhi cache karo (TyreViewService offline ke liye)
+      final cookie = await SecureStorage.getCookie();
+      if (cookie != null && cookie.isNotEmpty) {
+        try {
+          final url = Uri.parse('${ApiConstants.baseUrl}/api/MasterData/GetMasterDataMobile');
+          final resp = await http.get(url, headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Cookie': cookie,
+          });
+          if (resp.statusCode == 200) {
+            await OfflineHiveService.saveMasterDataJson(resp.body);
+            print('✅ MasterData JSON also cached for TyreViewService');
+          }
+        } catch (_) {}
+      }
       print('✅ MasterData downloaded and saved to Hive');
     } catch (e) {
       print('⚠️ MasterData save error: $e');
@@ -158,6 +182,100 @@ class DownloadController extends GetxController {
     }
   }
 
+  // ─── Pre-Cache All Vehicle + Tyre Details ────────────────
+  /// Saare vehicles + tyres ka detail cache download karo
+  /// Taaki offline mein bhi View / Edit / Inspect directly kaam kare
+  /// bina pehle online khole
+  Future<void> _preCacheAllDetails() async {
+    try {
+      final parentIdStr = await SecureStorage.getParentAccountId();
+      if (parentIdStr == null || parentIdStr.isEmpty || parentIdStr == '0') return;
+      final parentId = int.tryParse(parentIdStr);
+      if (parentId == null) return;
+
+      final inspeService    = VehicleInspeService();
+      final vehicleService  = UpdateVehicleService();
+      final tyreViewService = TyreViewService();
+
+      final vehicles = OfflineHiveService.getVehicles(parentAccountId: parentId);
+      final tyres    = OfflineHiveService.getAllTyres(parentAccountId: parentId);
+      final total    = vehicles.length + tyres.length;
+      int done       = 0;
+
+      const baseProgress  = 0.88;
+      const rangeProgress = 0.07;
+      const batchSize     = 5; // ← concurrent requests limit
+
+      void tick() {
+        done++;
+        _update(
+          baseProgress + (done / (total == 0 ? 1 : total)) * rangeProgress,
+          'Caching details ($done/$total)...',
+        );
+      }
+
+      // Helper: chunks list into batches
+      List<List<T>> chunk<T>(List<T> list, int size) {
+        final result = <List<T>>[];
+        for (var i = 0; i < list.length; i += size) {
+          result.add(list.sublist(i, (i + size).clamp(0, list.length)));
+        }
+        return result;
+      }
+
+      print('📥 Pre-cache: ${vehicles.length} vehicles, ${tyres.length} tyres');
+
+      // Vehicles aur Tyres DONO ek saath chalao (Level 4)
+      await Future.wait([
+
+        // ── Vehicles: batch of 5 parallel (Level 2) ──────────
+        Future(() async {
+          for (final batch in chunk(vehicles, batchSize)) {
+            await Future.wait(batch.map((v) async {
+              if (v.vehicleId <= 0) { tick(); return; }
+              // Already cached? Skip karo (Level 3)
+              final needsVehicle = !OfflineHiveService.hasVehicleDetailCache(v.vehicleId);
+              final needsInspect = !OfflineHiveService.hasInspectionCache(v.vehicleId.toString());
+              try {
+                await Future.wait([
+                  if (needsVehicle) vehicleService.getVehicleById(v.vehicleId)
+                  else Future.value(),
+                  if (needsInspect) inspeService.getInspectionRecord(v.vehicleId.toString())
+                  else Future.value(),
+                ]);
+              } catch (e) {
+                print('  ⚠️ Vehicle ${v.vehicleId}: $e');
+              }
+              tick();
+            }));
+          }
+        }),
+
+        // ── Tyres: batch of 5 parallel (Level 2) ─────────────
+        Future(() async {
+          for (final batch in chunk(tyres, batchSize)) {
+            await Future.wait(batch.map((t) async {
+              if (t.tireId <= 0) { tick(); return; }
+              // Already cached? Skip karo (Level 3)
+              if (!OfflineHiveService.hasTireDetailCache(t.tireId)) {
+                try {
+                  await tyreViewService.fetchTyreDetailsById(t.tireId);
+                } catch (e) {
+                  print('  ⚠️ Tyre ${t.tireId}: $e');
+                }
+              }
+              tick();
+            }));
+          }
+        }),
+
+      ]);
+
+      print('✅ Pre-cache complete');
+    } catch (e) {
+      print('⚠️ _preCacheAllDetails error: $e');
+    }
+  }
   // ─── Dashboard counts ─────────────────────────────────────
   Future<void> _cacheDashboardCounts() async {
     try {
@@ -239,7 +357,18 @@ class DownloadController extends GetxController {
     if (locs.isEmpty) {
       await SecureStorage.saveLocation(id: '0', name: 'All Locations');
     } else {
-      await SecureStorage.saveLocation(id: locs.first.locationId.toString(), name: locs.first.locationName);
+      final firstLoc = locs.first;
+      await SecureStorage.saveLocation(
+          id: firstLoc.locationId.toString(), name: firstLoc.locationName);
+      // ✅ Currency bhi save karo login ke time
+      String currency = firstLoc.currency ?? '';
+      if (currency.isEmpty) {
+        final fetched = await svc.fetchLocationCurrency(firstLoc.locationId);
+        currency = fetched ?? '';
+      }
+      if (currency.isNotEmpty) {
+        await SecureStorage.saveCurrency(currency);
+      }
     }
   }
 

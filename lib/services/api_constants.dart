@@ -12,7 +12,7 @@ class ApiConstants {
   static const String getAllUserList = '/api/UserProfile/GetAllUsers';
 
   static const List<String> languages = [
-    'English (US/Canada)', 'English(uk/Australia)', 'Hindi',
+    'English (US/Canada)', 'English(uk/Australia)',
     'Español', 'Deutsche', 'Italiano', 'français',
     '中文', 'русский', 'português', 'polski', 'Arabic', 'serbian'
   ];

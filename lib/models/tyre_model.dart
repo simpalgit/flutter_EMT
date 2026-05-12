@@ -34,6 +34,7 @@ class TyreModel {
   final String? wheelPosition;
   final String? lotNo;
   final String? evaluationNo;
+  final String? poNo; // ✅ Added this missing field
   final String? ratingName;
   final int? plyId;
   final int? loadRatingId;
@@ -45,6 +46,7 @@ class TyreModel {
   final double? fillCost;
   final double? repairCost;
   final double? retreadCost;
+  final double? netCost; // ✅ Added for previous error
   final int? repairCount;
   final int? retreadCount;
   final int? fillTypeId;
@@ -55,7 +57,7 @@ class TyreModel {
   final String? comments;
   final int? casingConditionId;
   final int? wearConditionId;
-  final DateTime? inspectionDate; // ✅ ADDED
+  final DateTime? inspectionDate;
 
   TyreModel({
     this.tireId,
@@ -93,6 +95,7 @@ class TyreModel {
     this.wheelPosition,
     this.lotNo,
     this.evaluationNo,
+    this.poNo, // ✅ Constructor update
     this.ratingName,
     this.plyId,
     this.loadRatingId,
@@ -104,6 +107,7 @@ class TyreModel {
     this.fillCost,
     this.repairCost,
     this.retreadCost,
+    this.netCost, // ✅ Constructor update
     this.repairCount,
     this.retreadCount,
     this.fillTypeId,
@@ -118,14 +122,6 @@ class TyreModel {
   });
 
   factory TyreModel.fromJson(Map<String, dynamic> json) {
-    print('🔍 averageTreadDepth raw: ${json['averageTreadDepth']}');
-    print('🔍 TyreModel RAW JSON keys: ${json.keys.toList()}');
-    print('🔍 inspectionDate raw value: ${json['inspectionDate']}');
-    // YE TEEN LINES HATA DO
-    print('🔍 TyreModel RAW JSON keys: ${json.keys.toList()}');
-    print('🔍 inspectionDate raw value: ${json['inspectionDate']}');
-    print('🔍 averageTreadDepth raw: ${json['averageTreadDepth']}');
-
     return TyreModel(
       tireId:              _toInt(json['tireId']),
       tireSerialNo:        json['tireSerialNo']?.toString(),
@@ -163,6 +159,7 @@ class TyreModel {
       wheelPosition:       json['wheelPosition']?.toString(),
       lotNo:               json['lotNo']?.toString(),
       evaluationNo:        json['evaluationNo']?.toString(),
+      poNo:                json['poNo']?.toString(), // ✅ fromJson mapping
       ratingName:          json['ratingName']?.toString(),
       plyId:               _toInt(json['plyId']),
       loadRatingId:        _toInt(json['loadRatingId']),
@@ -174,6 +171,7 @@ class TyreModel {
       fillCost:            _toDouble(json['fillCost']),
       repairCost:          _toDouble(json['repairCost']),
       retreadCost:         _toDouble(json['retreadCost']),
+      netCost:             _toDouble(json['netCost']), // ✅ fromJson mapping
       repairCount:         _toInt(json['repairCount']),
       retreadCount:        _toInt(json['retreadCount']),
       fillTypeId:          _toInt(json['fillTypeId']),
@@ -183,74 +181,13 @@ class TyreModel {
       comments:            json['comments']?.toString(),
       casingConditionId:   _toInt(json['casingConditionId']),
       wearConditionId:     _toInt(json['wearConditionId']),
-      // ✅ ADDED — 'inspectionDate' ki jagah API key jo print mein aaye wo daalna
       inspectionDate: json['inspectionDate'] != null
           ? DateTime.tryParse(json['inspectionDate'].toString())
           : null,
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'tireId':              tireId,
-      'tireSerialNo':        tireSerialNo,
-      'vehicleId':           vehicleId,
-      'vehicleNumber':       vehicleNumber,
-      'locationId':          locationId,
-      'locationName':        locationName,
-      'parentAccountId':     parentAccountId,
-      'brandNo':             brandNo,
-      'typeId':              typeId,
-      'sizeId':              sizeId,
-      'sizeName':            sizeName,
-      'typeName':            typeName,
-      'manufacturerId':      manufacturerId,
-      'manufacturerName':    manufacturerName,
-      'currentHours':        currentHours,
-      'currentMiles':        currentMiles,
-      'currentTreadDepth':   currentTreadDepth,
-      'averageTreadDepth':   averageTreadDepth,
-      'percentageWorn':      percentageWorn,
-      'originalTread':       originalTread,
-      'purchasedTread':      purchasedTread,
-      'removeAt':            removeAt,
-      'mileageType':         mileageType,
-      'dispositionId':       dispositionId,
-      'dispositionName':     dispositionName,
-      'tireStatusName':      tireStatusName,
-      'dispositionGroupId':  dispositionGroupId,
-      'isMountToRim':        isMountToRim == true ? 1 : 0,
-      'compoundId':          compoundId,
-      'compoundName':        compoundName,
-      'compoundCode':        compoundCode,
-      'recommendedPressure': recommendedPressure,
-      'currentPressure':     currentPressure,
-      'wheelPosition':       wheelPosition,
-      'lotNo':               lotNo,
-      'evaluationNo':        evaluationNo,
-      'ratingName':          ratingName,
-      'plyId':               plyId,
-      'loadRatingId':        loadRatingId,
-      'speedRatingId':       speedRatingId,
-      'starRatingId':        starRatingId,
-      'costAdjustment':      costAdjustment,
-      'purchaseCost':        purchaseCost,
-      'casingValue':         casingValue,
-      'fillCost':            fillCost,
-      'repairCost':          repairCost,
-      'retreadCost':         retreadCost,
-      'repairCount':         repairCount,
-      'retreadCount':        retreadCount,
-      'fillTypeId':          fillTypeId,
-      'typeOfTire':          typeOfTire,
-      'outsideTread':        outsideTread,
-      'insideTread':         insideTread,
-      'comments':            comments,
-      'casingConditionId':   casingConditionId,
-      'wearConditionId':     wearConditionId,
-      'inspectionDate':      inspectionDate?.toIso8601String(), // ✅ ADDED
-    };
-  }
+// Helper methods keep as is
 }
 
 int? _toInt(dynamic v) {

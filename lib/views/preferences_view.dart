@@ -3,6 +3,7 @@ import 'package:emtrack/controllers/preferences_controller.dart';
 import 'package:emtrack/utils/app_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../l10n/app_localizations.dart'; // ✅ Added
 
 class PreferencesView extends GetView<PreferencesController> {
   PreferencesView({super.key});
@@ -12,48 +13,52 @@ class PreferencesView extends GetView<PreferencesController> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context)!; // ✅ Added
+
     return Scaffold(
       appBar: AppBar(
         iconTheme: const IconThemeData(color: Colors.white),
         backgroundColor: AppColors.primary,
         centerTitle: true,
-        title: const Text(
-          "Preferences",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          t.preferences, // ✅ Localized
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
       body: Obx(() {
         return Stack(
           children: [
-            // ✅ Content hamesha peeche
             SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 8),
-                  _buildSectionLabel("Language"),
+                  _buildSectionLabel(t.language), // ✅ Localized
                   const SizedBox(height: 6),
                   _selector(
-                    title: "Language",
+                    t: t, // ✅ Passed t
+                    title: t.language,
                     value: controller.selectedLanguage,
                     items: controller.languages,
                     onSelect: controller.updateLanguage,
                   ),
                   const SizedBox(height: 16),
-                  _buildSectionLabel("Measurement System"),
+                  _buildSectionLabel(t.measurementSystem), // ✅ Localized
                   const SizedBox(height: 6),
                   _selector(
-                    title: "Measurement System",
+                    t: t, // ✅ Passed t
+                    title: t.measurementSystem,
                     value: controller.selectedMeasurement,
                     items: controller.measurementSystems,
                     onSelect: controller.updateMeasurement,
                   ),
                   const SizedBox(height: 16),
-                  _buildSectionLabel("Pressure Unit"),
+                  _buildSectionLabel(t.pressureUnit), // ✅ Localized
                   const SizedBox(height: 6),
                   _selector(
-                    title: "Pressure Unit",
+                    t: t, // ✅ Passed t
+                    title: t.pressureUnit,
                     value: controller.selectedPressure,
                     items: controller.pressureUnits,
                     onSelect: controller.updatePressure,
@@ -63,14 +68,14 @@ class PreferencesView extends GetView<PreferencesController> {
                     children: [
                       Expanded(
                         child: _secondaryButton(
-                          text: "Cancel",
+                          text: t.cancel, // ✅ Localized
                           onTap: controller.cancelPreferences,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _primaryButton(
-                          text: "Update",
+                          text: t.updateBtn, // ✅ Localized
                           onTap: controller.updatePre,
                         ),
                       ),
@@ -80,8 +85,6 @@ class PreferencesView extends GetView<PreferencesController> {
                 ],
               ),
             ),
-
-            // ✅ Loader upar overlay
             if (controller.isLoading.value)
               AppLoader1(isLoading: true)
           ],
@@ -102,6 +105,7 @@ class PreferencesView extends GetView<PreferencesController> {
   }
 
   Widget _selector({
+    required AppLocalizations t, // ✅ Added
     required String title,
     required RxString value,
     required List<String> items,
@@ -110,6 +114,7 @@ class PreferencesView extends GetView<PreferencesController> {
     return Obx(
           () => GestureDetector(
         onTap: () => _showSelectionDialog(
+          t: t, // ✅ Passed t
           title: title,
           items: items,
           currentValue: value.value,
@@ -134,7 +139,7 @@ class PreferencesView extends GetView<PreferencesController> {
             children: [
               Expanded(
                 child: Text(
-                  value.value.isEmpty ? 'Select $title' : value.value,
+                  value.value.isEmpty ? '${t.selectPrefix} $title' : value.value, // ✅ Localized
                   style: TextStyle(
                     fontSize: 15,
                     color: value.value.isEmpty
@@ -153,12 +158,22 @@ class PreferencesView extends GetView<PreferencesController> {
   }
 
   void _showSelectionDialog({
+    required AppLocalizations t,
     required String title,
     required List<String> items,
     required String currentValue,
     required Function(String) onSelect,
   }) {
-    final RxString tempValue = currentValue.obs;
+    final RxString tempValue = currentValue.obs; // ✅ Pehle se selected
+    final ScrollController scrollCtrl = ScrollController();
+
+    // ✅ Dialog open hone ke baad selected item tak scroll karo
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final selectedIndex = items.indexOf(currentValue);
+      if (selectedIndex != -1 && scrollCtrl.hasClients) {
+        scrollCtrl.jumpTo(selectedIndex * 52.0); // item height ~52
+      }
+    });
 
     Get.dialog(
       AlertDialog(
@@ -173,53 +188,54 @@ class PreferencesView extends GetView<PreferencesController> {
           width: Get.width * 0.8,
           child: Obx(
                 () => ListView.builder(
+              controller: scrollCtrl,
               itemCount: items.length,
               itemBuilder: (_, i) {
                 final e = items[i];
-                final isSelected = tempValue.value == e;
-                return InkWell(
-                  onTap: () {
-                    tempValue.value = e;
-                    onSelect(e);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? Colors.red.withOpacity(0.08)
-                          : Colors.transparent,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          e,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: isSelected ? Colors.red : Colors.black87,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
+                return Obx(() {                          // ✅ Har item ka apna Obx
+                  final isSelected = tempValue.value == e;
+                  return InkWell(
+                    onTap: () {
+                      tempValue.value = e;
+                      onSelect(e);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? Colors.red.withOpacity(0.08)
+                            : Colors.transparent,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            e,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: isSelected ? Colors.red : Colors.black87,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
                           ),
-                        ),
-                        // ✅ Right side tick — only selected pe
-                        if (isSelected)
-                          const Icon(
-                            Icons.check,
-                            color: Colors.red,
-                            size: 20,
-                          ),
-                      ],
+                          if (isSelected)
+                            const Icon(
+                              Icons.check,
+                              color: Colors.red,
+                              size: 20,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                );
+                  );
+                });
               },
             ),
-          ),
-        ),
+          ),        ),
         actionsPadding: EdgeInsets.zero,
         actions: [
           const Divider(height: 1, thickness: 1),
@@ -237,9 +253,9 @@ class PreferencesView extends GetView<PreferencesController> {
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: const Text(
-                    "Cancel",
-                    style: TextStyle(fontSize: 15),
+                  child: Text(
+                    t.cancel,
+                    style: const TextStyle(fontSize: 15),
                   ),
                 ),
               ),
@@ -256,9 +272,9 @@ class PreferencesView extends GetView<PreferencesController> {
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: const Text(
-                    "OK",
-                    style: TextStyle(
+                  child: Text(
+                    t.okBtn,
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                     ),

@@ -29,6 +29,9 @@ class RemoveTyreModel {
   String comments;
   int removalReasonId;
   int dispositionId;
+  // ✅ FIX Bug 3: dispositionName field add kiya taaki offline remove mein
+  // sahi disposition (Scrap/Repair etc) TyreHive mein save ho
+  String dispositionName;
   int rimDispositionId;
 
   String wheelPosition;
@@ -68,6 +71,7 @@ class RemoveTyreModel {
     this.comments = "",
     required this.removalReasonId,
     required this.dispositionId,
+    this.dispositionName = "",
     this.rimDispositionId = 0,
     required this.wheelPosition,
     this.mountedRimId = 0,
@@ -104,6 +108,7 @@ class RemoveTyreModel {
     "comments": comments,
     "removalReasonId": removalReasonId,
     "dispositionId": dispositionId,
+    "dispositionName": dispositionName,
     "rimDispositionId": rimDispositionId,
     "wheelPosition": wheelPosition,
     "mountedRimId": mountedRimId,
