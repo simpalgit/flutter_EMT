@@ -85,6 +85,8 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     _loadUserRole();
   }
 
+
+
   Future<void> _loadUserRole() async {
     final role = await SecureStorage.getUserProfileRole();
     if (mounted) setState(() => _userRole = role ?? '');
@@ -145,7 +147,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
           .map((c) => int.tryParse(c) ?? 2)
           .toList();
 
-      final int axleCount = axleDigits.length.clamp(1, 6);
+      final int axleCount = axleDigits.length.clamp(1, 10);
 
       double totalBarHeight = 0;
       for (int i = 0; i < axleCount; i++) {
