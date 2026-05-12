@@ -32,6 +32,14 @@ class VehicleController extends GetxController {
   RxBool isSubmitting = false.obs;
 
 
+  final RxString _selectedAxleConfigNameRx = "".obs;
+  String get axleConfigValue =>
+      _selectedAxleConfigNameRx.value.isNotEmpty
+          ? _selectedAxleConfigNameRx.value
+          : "22";
+
+
+
 
   // Dynamic preferences
   final RxString pressureUnit = 'PSI'.obs;
@@ -319,7 +327,9 @@ class VehicleController extends GetxController {
   String _getTypeNameById(int typeId) {
     final found = types.firstWhereOrNull((t) => t.typeId == typeId);
     return found?.typeName ?? '';
-  }  void selectModel(String value) {
+  }
+
+  void selectModel(String value) {
     model.value = value;
     final matched = models
         .where(
@@ -346,7 +356,7 @@ class VehicleController extends GetxController {
       final cfg = axleConfigs.firstWhereOrNull(
             (c) => (c['configurationId'] as int?) == _selectedConfigurationId,
       );
-      _selectedAxleConfigName = cfg?['configurationName'] ?? "22";
+      _selectedAxleConfigNameRx.value = cfg?['configurationName'] ?? "22";
     } else {
       _selectedAxleConfigName = "22";
     }
@@ -383,8 +393,7 @@ class VehicleController extends GetxController {
     }
   }
 
-  String get axleConfigValue =>
-      _selectedAxleConfigName.isNotEmpty ? _selectedAxleConfigName : "22";
+
 
   int get axleConfigIdValue =>
       _selectedConfigurationId > 0 ? _selectedConfigurationId : 1;
@@ -646,7 +655,7 @@ class VehicleController extends GetxController {
     modelId.value = 0;
     tireSizeId.value = 0;
     _selectedConfigurationId = 0;
-    _selectedAxleConfigName = "";
+    _selectedAxleConfigNameRx.value = "";
     axlePressures.value = [0, 0];
     currentHoursCtrl.clear();
     currentKmCtrl.clear();

@@ -40,17 +40,28 @@ class MasterDataHiveModelAdapter extends TypeAdapter<MasterDataHiveModel> {
   void write(BinaryWriter writer, MasterDataHiveModel obj) {
     writer
       ..writeByte(11)
-      ..writeByte(0)..write(obj.savedAt)
-      ..writeByte(1)..write(obj.axleConfigs)
-      ..writeByte(2)..write(obj.starRatings)
-      ..writeByte(3)..write(obj.plyRatings)
-      ..writeByte(4)..write(obj.casingConditions)
-      ..writeByte(5)..write(obj.tireDispositions)
-      ..writeByte(6)..write(obj.tireManufacturers)
-      ..writeByte(7)..write(obj.tireRemovalReasons)
-      ..writeByte(8)..write(obj.tireSizes)
-      ..writeByte(9)..write(obj.tireTypes)
-      ..writeByte(10)..write(obj.wearConditions);
+      ..writeByte(0)
+      ..write(obj.savedAt)
+      ..writeByte(1)
+      ..write(obj.axleConfigs)
+      ..writeByte(2)
+      ..write(obj.starRatings)
+      ..writeByte(3)
+      ..write(obj.plyRatings)
+      ..writeByte(4)
+      ..write(obj.casingConditions)
+      ..writeByte(5)
+      ..write(obj.tireDispositions)
+      ..writeByte(6)
+      ..write(obj.tireManufacturers)
+      ..writeByte(7)
+      ..write(obj.tireRemovalReasons)
+      ..writeByte(8)
+      ..write(obj.tireSizes)
+      ..writeByte(9)
+      ..write(obj.tireTypes)
+      ..writeByte(10)
+      ..write(obj.wearConditions);
   }
 }
 
@@ -80,9 +91,15 @@ class VehicleHiveModelAdapter extends TypeAdapter<VehicleHiveModel> {
       // ✅ FIX: int? → String? (backward-compat: purana int bhi String mein convert)
       recommendedPressure: f[11]?.toString(),
       // ✅ FIX: int? → double? (decimal support)
-      removalTread: f[12] == null ? null : (f[12] is double ? f[12] as double : (f[12] as num).toDouble()),
-      currentHours: f[13] == null ? null : (f[13] is double ? f[13] as double : (f[13] as num).toDouble()),
-      currentMiles: f[14] == null ? null : (f[14] is double ? f[14] as double : (f[14] as num).toDouble()),
+      removalTread: f[12] == null
+          ? null
+          : (f[12] is double ? f[12] as double : (f[12] as num).toDouble()),
+      currentHours: f[13] == null
+          ? null
+          : (f[13] is double ? f[13] as double : (f[13] as num).toDouble()),
+      currentMiles: f[14] == null
+          ? null
+          : (f[14] is double ? f[14] as double : (f[14] as num).toDouble()),
       mileageType: f[15] as String?,
       tireCount: (f[16] as int?) ?? 0,
       savedAt: (f[17] as String?) ?? DateTime.now().toIso8601String(),
@@ -92,7 +109,9 @@ class VehicleHiveModelAdapter extends TypeAdapter<VehicleHiveModel> {
       tireSizeName: f[20] as String?,
       severityComments: f[21] as String?,
       trackingMethod: f[22] as int?,
-      removalTreadDouble: f[23] == null ? null : (f[23] is double ? f[23] as double : (f[23] as num).toDouble()),
+      removalTreadDouble: f[23] == null
+          ? null
+          : (f[23] is double ? f[23] as double : (f[23] as num).toDouble()),
     );
   }
 
@@ -100,30 +119,54 @@ class VehicleHiveModelAdapter extends TypeAdapter<VehicleHiveModel> {
   void write(BinaryWriter writer, VehicleHiveModel obj) {
     writer
       ..writeByte(24) // ✅ Updated: 24 fields
-      ..writeByte(0)..write(obj.vehicleId)
-      ..writeByte(1)..write(obj.vehicleNumber)
-      ..writeByte(2)..write(obj.parentAccountId)
-      ..writeByte(3)..write(obj.locationId)
-      ..writeByte(4)..write(obj.manufacturerName)
-      ..writeByte(5)..write(obj.manufacturerId)
-      ..writeByte(6)..write(obj.modelName)
-      ..writeByte(7)..write(obj.modelId)
-      ..writeByte(8)..write(obj.axleConfig)
-      ..writeByte(9)..write(obj.axleConfigId)
-      ..writeByte(10)..write(obj.tireSizeId)
-      ..writeByte(11)..write(obj.recommendedPressure) // String now
-      ..writeByte(12)..write(obj.removalTread)        // double now
-      ..writeByte(13)..write(obj.currentHours)
-      ..writeByte(14)..write(obj.currentMiles)
-      ..writeByte(15)..write(obj.mileageType)
-      ..writeByte(16)..write(obj.tireCount)
-      ..writeByte(17)..write(obj.savedAt)
-      ..writeByte(18)..write(obj.isPendingSync)
-      ..writeByte(19)..write(obj.typeName)
-      ..writeByte(20)..write(obj.tireSizeName)
-      ..writeByte(21)..write(obj.severityComments)
-      ..writeByte(22)..write(obj.trackingMethod)
-      ..writeByte(23)..write(obj.removalTreadDouble);
+      ..writeByte(0)
+      ..write(obj.vehicleId)
+      ..writeByte(1)
+      ..write(obj.vehicleNumber)
+      ..writeByte(2)
+      ..write(obj.parentAccountId)
+      ..writeByte(3)
+      ..write(obj.locationId)
+      ..writeByte(4)
+      ..write(obj.manufacturerName)
+      ..writeByte(5)
+      ..write(obj.manufacturerId)
+      ..writeByte(6)
+      ..write(obj.modelName)
+      ..writeByte(7)
+      ..write(obj.modelId)
+      ..writeByte(8)
+      ..write(obj.axleConfig)
+      ..writeByte(9)
+      ..write(obj.axleConfigId)
+      ..writeByte(10)
+      ..write(obj.tireSizeId)
+      ..writeByte(11)
+      ..write(obj.recommendedPressure) // String now
+      ..writeByte(12)
+      ..write(obj.removalTread) // double now
+      ..writeByte(13)
+      ..write(obj.currentHours)
+      ..writeByte(14)
+      ..write(obj.currentMiles)
+      ..writeByte(15)
+      ..write(obj.mileageType)
+      ..writeByte(16)
+      ..write(obj.tireCount)
+      ..writeByte(17)
+      ..write(obj.savedAt)
+      ..writeByte(18)
+      ..write(obj.isPendingSync)
+      ..writeByte(19)
+      ..write(obj.typeName)
+      ..writeByte(20)
+      ..write(obj.tireSizeName)
+      ..writeByte(21)
+      ..write(obj.severityComments)
+      ..writeByte(22)
+      ..write(obj.trackingMethod)
+      ..writeByte(23)
+      ..write(obj.removalTreadDouble);
   }
 }
 
@@ -162,18 +205,18 @@ class TyreHiveModelAdapter extends TypeAdapter<TyreHiveModel> {
       currentPressure: f[20] == null ? null : (f[20] as num).toDouble(),
       currentTreadDepth: f[21] == null ? null : (f[21] as num).toDouble(),
       // ✅ NEW fields — safely null for old records
-      currentHours:     f[22] == null ? null : (f[22] as num).toDouble(),
-      currentMiles:     f[23] == null ? null : (f[23] as num).toDouble(),
-      originalTread:    f[24] == null ? null : (f[24] as num).toDouble(),
-      removeAt:         f[25] == null ? null : (f[25] as num).toDouble(),
-      purchasedTread:   f[26] == null ? null : (f[26] as num).toDouble(),
-      brandNo:          f[27] as String?,
-      tireStatusId:     f[28] as int?,
-      tireStatusName:   f[29] as String?,
-      mileageType:      f[30] as String?,
-      starRatingId:     f[31] as int?,
-      purchaseCost:     f[32] == null ? null : (f[32] as num).toDouble(),
-      percentageWorn:   f[33] == null ? null : (f[33] as num).toDouble(),
+      currentHours: f[22] == null ? null : (f[22] as num).toDouble(),
+      currentMiles: f[23] == null ? null : (f[23] as num).toDouble(),
+      originalTread: f[24] == null ? null : (f[24] as num).toDouble(),
+      removeAt: f[25] == null ? null : (f[25] as num).toDouble(),
+      purchasedTread: f[26] == null ? null : (f[26] as num).toDouble(),
+      brandNo: f[27] as String?,
+      tireStatusId: f[28] as int?,
+      tireStatusName: f[29] as String?,
+      mileageType: f[30] as String?,
+      starRatingId: f[31] as int?,
+      purchaseCost: f[32] == null ? null : (f[32] as num).toDouble(),
+      percentageWorn: f[33] == null ? null : (f[33] as num).toDouble(),
       averageTreadDepth: f[34] == null ? null : (f[34] as num).toDouble(),
     );
   }
@@ -182,41 +225,76 @@ class TyreHiveModelAdapter extends TypeAdapter<TyreHiveModel> {
   void write(BinaryWriter writer, TyreHiveModel obj) {
     writer
       ..writeByte(35) // ✅ updated total field count
-      ..writeByte(0)..write(obj.tireId)
-      ..writeByte(1)..write(obj.parentAccountId)
-      ..writeByte(2)..write(obj.locationId)
-      ..writeByte(3)..write(obj.serialNumber)
-      ..writeByte(4)..write(obj.manufacturerId)
-      ..writeByte(5)..write(obj.manufacturerName)
-      ..writeByte(6)..write(obj.tireSizeId)
-      ..writeByte(7)..write(obj.tireSizeName)
-      ..writeByte(8)..write(obj.tireTypeId)
-      ..writeByte(9)..write(obj.tireTypeName)
-      ..writeByte(10)..write(obj.dispositionId)
-      ..writeByte(11)..write(obj.dispositionName)
-      ..writeByte(12)..write(obj.vehicleId)
-      ..writeByte(13)..write(obj.wheelPosition)
-      ..writeByte(14)..write(obj.savedAt)
-      ..writeByte(15)..write(obj.isPendingSync)
-      ..writeByte(16)..write(obj.dispositionGroupId)
-      ..writeByte(17)..write(obj.typeName)
-      ..writeByte(18)..write(obj.outsideTread)
-      ..writeByte(19)..write(obj.insideTread)
-      ..writeByte(20)..write(obj.currentPressure)
-      ..writeByte(21)..write(obj.currentTreadDepth)
-      ..writeByte(22)..write(obj.currentHours)
-      ..writeByte(23)..write(obj.currentMiles)
-      ..writeByte(24)..write(obj.originalTread)
-      ..writeByte(25)..write(obj.removeAt)
-      ..writeByte(26)..write(obj.purchasedTread)
-      ..writeByte(27)..write(obj.brandNo)
-      ..writeByte(28)..write(obj.tireStatusId)
-      ..writeByte(29)..write(obj.tireStatusName)
-      ..writeByte(30)..write(obj.mileageType)
-      ..writeByte(31)..write(obj.starRatingId)
-      ..writeByte(32)..write(obj.purchaseCost)
-      ..writeByte(33)..write(obj.percentageWorn)
-      ..writeByte(34)..write(obj.averageTreadDepth);
+      ..writeByte(0)
+      ..write(obj.tireId)
+      ..writeByte(1)
+      ..write(obj.parentAccountId)
+      ..writeByte(2)
+      ..write(obj.locationId)
+      ..writeByte(3)
+      ..write(obj.serialNumber)
+      ..writeByte(4)
+      ..write(obj.manufacturerId)
+      ..writeByte(5)
+      ..write(obj.manufacturerName)
+      ..writeByte(6)
+      ..write(obj.tireSizeId)
+      ..writeByte(7)
+      ..write(obj.tireSizeName)
+      ..writeByte(8)
+      ..write(obj.tireTypeId)
+      ..writeByte(9)
+      ..write(obj.tireTypeName)
+      ..writeByte(10)
+      ..write(obj.dispositionId)
+      ..writeByte(11)
+      ..write(obj.dispositionName)
+      ..writeByte(12)
+      ..write(obj.vehicleId)
+      ..writeByte(13)
+      ..write(obj.wheelPosition)
+      ..writeByte(14)
+      ..write(obj.savedAt)
+      ..writeByte(15)
+      ..write(obj.isPendingSync)
+      ..writeByte(16)
+      ..write(obj.dispositionGroupId)
+      ..writeByte(17)
+      ..write(obj.typeName)
+      ..writeByte(18)
+      ..write(obj.outsideTread)
+      ..writeByte(19)
+      ..write(obj.insideTread)
+      ..writeByte(20)
+      ..write(obj.currentPressure)
+      ..writeByte(21)
+      ..write(obj.currentTreadDepth)
+      ..writeByte(22)
+      ..write(obj.currentHours)
+      ..writeByte(23)
+      ..write(obj.currentMiles)
+      ..writeByte(24)
+      ..write(obj.originalTread)
+      ..writeByte(25)
+      ..write(obj.removeAt)
+      ..writeByte(26)
+      ..write(obj.purchasedTread)
+      ..writeByte(27)
+      ..write(obj.brandNo)
+      ..writeByte(28)
+      ..write(obj.tireStatusId)
+      ..writeByte(29)
+      ..write(obj.tireStatusName)
+      ..writeByte(30)
+      ..write(obj.mileageType)
+      ..writeByte(31)
+      ..write(obj.starRatingId)
+      ..writeByte(32)
+      ..write(obj.purchaseCost)
+      ..writeByte(33)
+      ..write(obj.percentageWorn)
+      ..writeByte(34)
+      ..write(obj.averageTreadDepth);
   }
 }
 
@@ -242,9 +320,12 @@ class AccountHiveModelAdapter extends TypeAdapter<AccountHiveModel> {
   void write(BinaryWriter writer, AccountHiveModel obj) {
     writer
       ..writeByte(3)
-      ..writeByte(0)..write(obj.parentAccountId)
-      ..writeByte(1)..write(obj.accountName)
-      ..writeByte(2)..write(obj.savedAt);
+      ..writeByte(0)
+      ..write(obj.parentAccountId)
+      ..writeByte(1)
+      ..write(obj.accountName)
+      ..writeByte(2)
+      ..write(obj.savedAt);
   }
 }
 
@@ -271,10 +352,14 @@ class LocationHiveModelAdapter extends TypeAdapter<LocationHiveModel> {
   void write(BinaryWriter writer, LocationHiveModel obj) {
     writer
       ..writeByte(4)
-      ..writeByte(0)..write(obj.locationId)
-      ..writeByte(1)..write(obj.locationName)
-      ..writeByte(2)..write(obj.parentAccountId)
-      ..writeByte(3)..write(obj.savedAt);
+      ..writeByte(0)
+      ..write(obj.locationId)
+      ..writeByte(1)
+      ..write(obj.locationName)
+      ..writeByte(2)
+      ..write(obj.parentAccountId)
+      ..writeByte(3)
+      ..write(obj.savedAt);
   }
 }
 
@@ -308,15 +393,25 @@ class PendingOperationHiveModelAdapter
   void write(BinaryWriter writer, PendingOperationHiveModel obj) {
     writer
       ..writeByte(10)
-      ..writeByte(0)..write(obj.id)
-      ..writeByte(1)..write(obj.opType)
-      ..writeByte(2)..write(obj.payload)
-      ..writeByte(3)..write(obj.endpoint)
-      ..writeByte(4)..write(obj.httpMethod)
-      ..writeByte(5)..write(obj.createdAt)
-      ..writeByte(6)..write(obj.retryCount)
-      ..writeByte(7)..write(obj.isSynced)
-      ..writeByte(8)..write(obj.syncedAt)
-      ..writeByte(9)..write(obj.lastError);
+      ..writeByte(0)
+      ..write(obj.id)
+      ..writeByte(1)
+      ..write(obj.opType)
+      ..writeByte(2)
+      ..write(obj.payload)
+      ..writeByte(3)
+      ..write(obj.endpoint)
+      ..writeByte(4)
+      ..write(obj.httpMethod)
+      ..writeByte(5)
+      ..write(obj.createdAt)
+      ..writeByte(6)
+      ..write(obj.retryCount)
+      ..writeByte(7)
+      ..write(obj.isSynced)
+      ..writeByte(8)
+      ..write(obj.syncedAt)
+      ..writeByte(9)
+      ..write(obj.lastError);
   }
 }

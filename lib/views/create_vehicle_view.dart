@@ -952,54 +952,88 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
 class AxleTyreLayout extends StatelessWidget {
   const AxleTyreLayout({super.key});
 
+  static List<int> parseTiresPerAxle(String config) {
+    final digits = config.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return [2, 2];
+    return digits.split('').map((c) => int.tryParse(c) ?? 2).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final vc = Get.find<VehicleController>();
     final w = MediaQuery.of(context).size.width;
-    return Center(
-      child: SizedBox(
-        width: w * 0.6,
-        height: 420,
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [
-                Text(
-                  "L",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue,
-                  ),
-                ),
-                Text(
-                  "R",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Column(children: [_circle("1"), _line(), _circle("2")]),
-                  const Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [_AxleRow(), _AxleRow()],
-                  ),
+
+    return Obx(() {
+      final config = vc.axleConfigValue;
+      final tiresPerAxle = parseTiresPerAxle(config);
+      final axleCount = tiresPerAxle.length;
+
+      // ✅ Height same formula — 420 was for 2 axles, scale karo
+      final double height = axleCount <= 2 ? 420 : 420 + ((axleCount - 2) * 160.0);
+
+      return Center(
+        child: SizedBox(
+          width: w * 0.6,
+          height: height,
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              // ── L / R header ──
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: const [
+                  Text("L",
+                      style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue)),
+                  Text("R",
+                      style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue)),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+
+              // ── Main diagram ──
+              Expanded(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // ── Centre shaft: circles + lines ──
+                    Column(
+                      children: _buildShaft(axleCount),
+                    ),
+
+                    // ── Axle rows ──
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: List.generate(
+                        axleCount,
+                            (i) => _AxleRow(tireCount: tiresPerAxle[i]),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
+  }
+
+  /// Shaft banao: circle → line → circle → line → ... → circle
+  static List<Widget> _buildShaft(int axleCount) {
+    final List<Widget> items = [];
+    for (int i = 0; i < axleCount; i++) {
+      items.add(_circle("${i + 1}"));
+      if (i < axleCount - 1) {
+        items.add(_line());
+      }
+    }
+    return items;
   }
 
   static Widget _circle(String text) => Container(
@@ -1013,7 +1047,8 @@ class AxleTyreLayout extends StatelessWidget {
     alignment: Alignment.center,
     child: Text(
       text,
-      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      style: const TextStyle(
+          color: Colors.white, fontWeight: FontWeight.bold),
     ),
   );
 
@@ -1029,31 +1064,70 @@ class AxleTyreLayout extends StatelessWidget {
   );
 }
 
+// ── One axle row — tireCount ke hisaab se L/R split ─────────────────────────
 class _AxleRow extends StatelessWidget {
-  const _AxleRow();
+  final int tireCount;
+  const _AxleRow({this.tireCount = 2});
+
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [const _TyreBox(), const _TyreBox()],
-  );
+  Widget build(BuildContext context) {
+    // L/R split:
+    // tireCount=2 → 1L 1R
+    // tireCount=4 → 2L 2R (dual)
+    // tireCount=6 → 3L 3R
+    final int rightCount = tireCount ~/ 2;
+    final int leftCount = tireCount - rightCount;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        // ── Left tyres ──
+        Row(
+          children: List.generate(
+            leftCount,
+                (i) => _TyreBox(
+              label: leftCount > 1 ? (i == 0 ? "O" : "I") : null,
+            ),
+          ),
+        ),
+
+        // ── Right tyres ──
+        Row(
+          children: List.generate(
+            rightCount,
+                (i) => _TyreBox(
+              label: rightCount > 1 ? (i == 0 ? "I" : "O") : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
+// ── Single tyre box — bilkul pehle jaisa ─────────────────────────────────────
 class _TyreBox extends StatelessWidget {
-  const _TyreBox();
+  final String? label;
+  const _TyreBox({this.label});
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: 90,
-    height: 150,
-    decoration: BoxDecoration(
-      color: Colors.grey.shade300,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: Colors.grey),
-    ),
-    alignment: Alignment.center,
-    child: Text(
-      AppLocalizations.of(context)!.noTireInstalled,
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontWeight: FontWeight.w500),
-    ),
-  );
+  Widget build(BuildContext context) {
+    return Container(
+      width: 90,
+      height: 150,
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade300,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        label ?? AppLocalizations.of(context)!.noTireInstalled,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontWeight: FontWeight.w500),
+      ),
+    );
+  }
 }
+
