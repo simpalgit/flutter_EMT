@@ -374,14 +374,11 @@ class InspectTyreController extends GetxController {
   // loadTireData
   // =========================================================
   Future<void> loadTireData() async {
-    // ✅ FIX: Controller dispose ho gaya toh async work mat karo
     if (_isDisposed) return;
 
     if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
       lastInspectionDateStr.value = _parseDateStr(tire.inspectionDate!);
     } else {
-      // ✅ FIX: tire.inspectionDate nahi hai toh SecureStorage se last date try karo
-      // Yeh SearchVehicleTyre screen se aane pe bhi sahi dikhe (online + offline dono)
       final savedDate = await SecureStorage.getLastInspectionDate();
       if (savedDate != null && savedDate.isNotEmpty) {
         lastInspectionDateStr.value = _parseDateStr(savedDate);
@@ -394,34 +391,34 @@ class InspectTyreController extends GetxController {
       final saved = await _loadConditionIds(tire.tireId!);
       print('📦 SP conditions: wear=$saved wear=${saved['wearId']}');
 
+      // ✅ FIX: Tire argument ke values "floor" hain —
+      // API sirf tab override kare jab uski values STRICTLY GREATER hain
+      // Reason: install ke time user ne jo values set kiye woh fresh hain
+      // API mein abhi bhi purane (pre-install) values ho sakte hain
+      // kyunki server async update hota hai ya cache stale hai
+      final argOutside  = tire.outsideTread    ?? 0.0;
+      final argInside   = tire.insideTread     ?? 0.0;
+      final argPressure = tire.currentPressure ?? 0.0;
+
       try {
         final data = await service.getTireById(tire.tireId!);
-        // Controller might have been disposed during await
         if (_isDisposed) return;
         final apiModel = InspectTyreModel.fromJson(data);
 
         model.update((m) {
-          // ✅ FIX Bug 1: Priority order — API/Cache > Argument
-          // Reason: cache ab submit ke baad updated hai, isliye cache values fresh hain
-          // Argument (tire) mein stale values ho sakti hain (SearchVehicleTyreView se)
-          // Sirf tab argument use karo jab API/cache mein koi value na ho (0 ya null)
-          final apiOutside = apiModel.outsideTread ?? 0.0;
-          final apiInside = apiModel.insideTread ?? 0.0;
-          final apiPressure =
-              apiModel.airPressure ?? apiModel.currentPressure ?? 0.0;
+          final apiOutside  = apiModel.outsideTread ?? 0.0;
+          final apiInside   = apiModel.insideTread  ?? 0.0;
+          final apiPressure = apiModel.airPressure  ?? apiModel.currentPressure ?? 0.0;
 
-          m!.outsideTread = apiOutside > 0
-              ? apiOutside
-              : (tire.outsideTread ?? 0.0);
-
-          m.insideTread = apiInside > 0 ? apiInside : (tire.insideTread ?? 0.0);
-
-          m.airPressure = apiPressure > 0
-              ? apiPressure
-              : (tire.currentPressure ?? 0.0);
+          // ✅ KEY FIX: API value sirf tab use karo jab woh arg se GREATER ho
+          // Agar API ne 6000 diya aur install ne 6005 set kiya → 6005 rakho
+          // Agar API ne 6010 diya aur install ne 6005 set kiya → 6010 use karo (genuinely newer)
+          m!.outsideTread  = apiOutside  > argOutside  ? apiOutside  : argOutside;
+          m.insideTread    = apiInside   > argInside   ? apiInside   : argInside;
+          m.airPressure    = apiPressure > argPressure ? apiPressure : argPressure;
           m.currentPressure = m.airPressure!;
 
-          // Priority: SP > API > Argument
+          // ✅ Condition IDs: SP > API > Arg (unchanged)
           selectedWearConditionsId.value = saved['wearId']! > 0
               ? saved['wearId']!
               : (apiModel.wearConditionId ?? tire.wearConditionId ?? 0);
@@ -432,50 +429,46 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        // airPressureController sync karo
         airPressureController.text = clean(model.value.airPressure);
       } catch (e) {
-        // ✅ FIX Bug 1: Offline — API nahi chali, Hive se fresh data lo
-        // Taaki pichli baar inspect ke baad update hua outsideTread/insideTread
-        // /currentPressure sahi dikhein, aur increment bhi sahi jagah se shuru ho
-        print('❌ API load failed — Hive se fresh values load kar rahe hain');
+        print('❌ API load failed — arg/Hive se values use kar rahe hain');
         final hiveTyre = (tire.tireId != null && tire.tireId! > 0)
             ? OfflineHiveService.getTyreById(tire.tireId!)
             : null;
 
         model.update((m) {
           if (hiveTyre != null) {
-            // Hive mein updated values hain (agar pehle inspection hua tha)
-            m!.outsideTread =
-                (hiveTyre.outsideTread != null && hiveTyre.outsideTread! > 0)
-                ? hiveTyre.outsideTread!
-                : (tire.outsideTread ?? 0.0);
-            m.insideTread =
-                (hiveTyre.insideTread != null && hiveTyre.insideTread! > 0)
-                ? hiveTyre.insideTread!
-                : (tire.insideTread ?? 0.0);
-            m.airPressure =
-                hiveTyre.currentPressure ?? tire.currentPressure ?? 0.0;
+            final hiveOutside  = hiveTyre.outsideTread   ?? 0.0;
+            final hiveInside   = hiveTyre.insideTread    ?? 0.0;
+            final hivePressure = hiveTyre.currentPressure ?? 0.0;
+
+            // ✅ Same fix for offline path: max of hive vs arg
+            m!.outsideTread   = hiveOutside  > argOutside  ? hiveOutside  : argOutside;
+            m.insideTread     = hiveInside   > argInside   ? hiveInside   : argInside;
+            m.airPressure     = hivePressure > argPressure ? hivePressure : argPressure;
             m.currentPressure = m.airPressure!;
+
             print(
-              '📦 Hive se tread loaded: outside=${m.outsideTread} inside=${m.insideTread} pressure=${m.airPressure}',
+              '📦 Values after Hive/arg merge: '
+                  'outside=${m.outsideTread} inside=${m.insideTread} pressure=${m.airPressure}',
             );
           } else {
-            m!.outsideTread = tire.outsideTread ?? 0.0;
-            m.insideTread = tire.insideTread ?? 0.0;
+            // No Hive data — arg values already set in _setInitialValuesFromTire, keep them
+            m!.outsideTread   = argOutside;
+            m.insideTread     = argInside;
+            m.airPressure     = argPressure;
+            m.currentPressure = argPressure;
           }
           _calcAverage(m);
         });
 
-        // airPressureController bhi sync karo
-        if (hiveTyre?.currentPressure != null) {
-          airPressureController.text = clean(hiveTyre!.currentPressure);
+        if (model.value.airPressure != null && model.value.airPressure! > 0) {
+          airPressureController.text = clean(model.value.airPressure);
         }
       }
     }
     _preselectConditions();
   }
-
   // =========================================================
   // IMAGE helpers
   // =========================================================

@@ -99,23 +99,75 @@ class TyreViewController extends GetxController
   }
 
   Future<void> fetchData(int tireId) async {
-    isLoading.value = true;
+    final hiveTyre = OfflineHiveService.getTyreById(tireId);
+    if (hiveTyre != null) {
+      tyre.value = TyreViewModel(
+        tireId: hiveTyre.tireId,
+        tireSerialNo: hiveTyre.serialNumber ?? '-',
+        manufacturerName: hiveTyre.manufacturerName,
+        manufacturerId: hiveTyre.manufacturerId,
+        sizeName: hiveTyre.tireSizeName,
+        sizeId: hiveTyre.tireSizeId,
+        typeName: hiveTyre.tireTypeName ?? hiveTyre.typeName,
+        typeId: hiveTyre.tireTypeId,
+        dispositionId: hiveTyre.dispositionId,
+        dispositionName: hiveTyre.dispositionName,
+        vehicleId: hiveTyre.vehicleId,
+        wheelPosition: hiveTyre.wheelPosition,
+        outsideTread: hiveTyre.outsideTread,
+        insideTread: hiveTyre.insideTread,
+        currentTreadDepth: hiveTyre.currentTreadDepth,
+        currentPressure: hiveTyre.currentPressure,
+        currentHours: hiveTyre.currentHours,
+        currentMiles: hiveTyre.currentMiles,
+        brandNo: hiveTyre.brandNo,
+        registeredDate: hiveTyre.registeredDate != null
+            ? DateTime.tryParse(hiveTyre.registeredDate!)
+            : null,
+        mileageType: hiveTyre.mileageType,
+        tireStatusId: hiveTyre.tireStatusId,
+        originalTread: hiveTyre.originalTread,
+        purchasedTread: hiveTyre.purchasedTread,
+        removeAt: hiveTyre.removeAt,
+        starRatingId: hiveTyre.starRatingId,
+        indCodeId: hiveTyre.indCodeId,
+        compoundId: hiveTyre.compoundId,
+        loadRatingId: hiveTyre.loadRatingId,
+        speedRatingId: hiveTyre.speedRatingId,
+        purchaseCost: hiveTyre.purchaseCost,
+        casingValue: hiveTyre.casingValue,
+        fillTypeId: hiveTyre.fillTypeId,
+        fillCost: hiveTyre.fillCost,
+        repairCost: hiveTyre.repairCost,
+        retreadCost: hiveTyre.retreadCost,
+        warrantyAdjustment: hiveTyre.warrantyAdjustment,
+        costAdjustment: hiveTyre.costAdjustment,
+        soldAmount: hiveTyre.soldAmount,
+        netCost: hiveTyre.netCost,
+        evaluationNo: hiveTyre.evaluationNo,
+        lotNo: hiveTyre.lotNo,
+        poNo: hiveTyre.poNo,
+        percentageWorn: hiveTyre.percentageWorn,
+        averageTreadDepth: hiveTyre.averageTreadDepth,
+      );
+      isLoading.value = false; // ✅ Turant screen dikhao
+    }
+
+    // ✅ STEP 2: Background mein API se fresh data fetch karo (silently)
     try {
       final results = await Future.wait([
         _service.fetchTyreDetailsById(tireId),
         _service.fetchMasterData(),
       ]);
-      tyre.value = results[0] as TyreViewModel;
-      masterData.value = results[1] as MasterModel;
+      if (results[0] != null) tyre.value = results[0] as TyreViewModel;
+      if (results[1] != null) masterData.value = results[1] as MasterModel;
     } catch (e) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Get.snackbar('Error', e.toString());
-      });
+      print('⚠️ Background fetch error: $e');
     } finally {
+      // ✅ Agar hive data nahi tha toh yahan loader band hoga
       isLoading.value = false;
     }
   }
-
   void _loadOfflineTyre(int tireId) {
     isLoading.value = true;
     try {

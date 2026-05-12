@@ -786,8 +786,16 @@ class UpdateVehicleView extends StatelessWidget {
   }) {
     final RxList<String> filteredList = items.obs;
     final TextEditingController searchCtrl = TextEditingController();
-    final RxString tempSelected = selectedValue.value.obs; // ✅ Pehle se selected value
     final ScrollController scrollCtrl = ScrollController();
+
+    // ✅ FIX: selectedValue (UPPERCASE) ko list ke actual item se match karo
+    // vc.manufacturerCtrl.text ya selectedValue dono UPPERCASE ho sakte hain
+    // lekin list mein mixed case hai — isliye case-insensitive match karo
+    final String matchedInitial = items.firstWhere(
+          (item) => item.toUpperCase() == selectedValue.value.toUpperCase(),
+      orElse: () => selectedValue.value,
+    );
+    final RxString tempSelected = matchedInitial.obs;
 
     showDialog(
       context: context,
@@ -834,9 +842,11 @@ class UpdateVehicleView extends StatelessWidget {
                   return Center(child: Text(t.noDataAvailable));
                 }
 
-                // ✅ Selected item tak auto-scroll
+                // ✅ FIX: filteredList mein bhi case-insensitive match karo scroll ke liye
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  final selectedIndex = filteredList.indexOf(tempSelected.value);
+                  final selectedIndex = filteredList.indexWhere(
+                        (item) => item.toUpperCase() == tempSelected.value.toUpperCase(),
+                  );
                   if (selectedIndex != -1 && scrollCtrl.hasClients) {
                     scrollCtrl.jumpTo(selectedIndex * 56.0);
                   }
@@ -848,7 +858,8 @@ class UpdateVehicleView extends StatelessWidget {
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
                     return Obx(() {
-                      final isSelected = tempSelected.value == item;
+                      // ✅ FIX: isSelected bhi case-insensitive check karo
+                      final isSelected = item.toUpperCase() == tempSelected.value.toUpperCase();
                       return ListTile(
                         tileColor: isSelected
                             ? Colors.red.withOpacity(0.08)
@@ -919,4 +930,5 @@ class UpdateVehicleView extends StatelessWidget {
         ),
       ),
     );
-  }}
+  }
+}

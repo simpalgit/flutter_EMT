@@ -290,17 +290,19 @@ class UpdateVehicleService {
       final model = jsonData['model'] as Map<String, dynamic>?;
       if (model == null) return;
 
-      // Update vehicle-level fields (installed tires are untouched)
-      model['vehicleNumber']      = vehicle.vehicleNumber ?? model['vehicleNumber'];
-      model['axleConfig']         = vehicle.axleConfig ?? model['axleConfig'];
-      model['vehicleType']        = vehicle.typeName ?? model['vehicleType'];
-      model['vehicleModel']       = vehicle.modelName ?? model['vehicleModel'];
-      model['vehicleManufacturer']= vehicle.manufacturer ?? model['vehicleManufacturer'];
-      model['tireSize']           = vehicle.tireSize ?? model['tireSize'];
-      model['tireSizeId']         = vehicle.tireSizeId ?? model['tireSizeId'];
-      model['lastRecordedHours']  = vehicle.currentHours ?? model['lastRecordedHours'];
-      model['lastRecordedMiles']  = vehicle.currentMiles ?? model['lastRecordedMiles'];
-      model['vehicleMileageType'] = _mileageTypeStr(vehicle.mileageType) ?? model['vehicleMileageType'];
+      model['vehicleNumber']       = vehicle.vehicleNumber ?? model['vehicleNumber'];
+      model['axleConfig']          = vehicle.axleConfig ?? model['axleConfig'];
+      model['vehicleType']         = vehicle.typeName ?? model['vehicleType'];
+      model['vehicleModel']        = vehicle.modelName ?? model['vehicleModel'];
+      model['vehicleManufacturer'] = vehicle.manufacturer ?? model['vehicleManufacturer'];
+      model['tireSize']            = vehicle.tireSize ?? model['tireSize'];
+      model['tireSizeId']          = vehicle.tireSizeId ?? model['tireSizeId'];
+      model['lastRecordedHours']   = vehicle.currentHours ?? model['lastRecordedHours'];
+      model['lastRecordedMiles']   = vehicle.currentMiles ?? model['lastRecordedMiles'];
+      model['vehicleMileageType']  = _mileageTypeStr(vehicle.mileageType) ?? model['vehicleMileageType'];
+
+      // ✅ FIX: comments bhi patch karo
+      model['comments'] = vehicle.severityComments ?? model['comments'];
 
       jsonData['model'] = model;
       await OfflineHiveService.saveInspectionCache(vId.toString(), jsonEncode(jsonData));
@@ -309,7 +311,6 @@ class UpdateVehicleService {
       print('⚠️ _patchInspectionCacheWithVehicleFields error: $e');
     }
   }
-
   String? _mileageTypeStr(dynamic mt) {
     if (mt == null) return null;
     final v = mt.toString();

@@ -43,7 +43,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         final String title = args["title"] ?? "";
         final String message = args["message"] ?? "";
 
-        // Navigation animation ke baad snackbar dikhane ke liye delay
         Future.delayed(const Duration(milliseconds: 600), () {
           if (!Get.isSnackbarOpen) {
             if (isOffline) {
@@ -54,12 +53,11 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           }
         });
 
-        // Data refresh
         ctrl.refreshCounts();
         if (!isOffline) {
           try { await ctrl.fetchHome(); } catch (_) {}
         }
-        return; // Agar naya logic handle ho gaya toh niche ka legacy code nahi chalega
+        return;
       }
 
       // ── 2. Purana Logic (For Vehicle Redirects & Legacy Support) ────
@@ -72,19 +70,39 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         final String vehicleIdStr = (args["vehicleId"] ?? '').toString();
 
         String title = isTyre
-            ? (isUpdate ? "${LocaleHelper.tyreName(context)} Updated" : "New ${LocaleHelper.tyreName(context)} Created")
+            ? (isUpdate
+            ? "${LocaleHelper.tyreName(context)} Updated"
+            : "New ${LocaleHelper.tyreName(context)} Created")
             : (isUpdate ? "Vehicle Updated" : "New Vehicle Created");
 
         String message = "";
         if (isTyre) {
-          message = "${LocaleHelper.tyreName(context)} with Serial No: $serialNo ${isUpdate ? 'updated' : 'created'} successfully.";
+          message = "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
+              "${isUpdate ? 'updated' : 'created'} successfully.";
+          if (savedOffline) {
+            message += "\nWill be synced when you are back online.";
+          }
         } else {
-          message = isUpdate ? "Vehicle: $vehicleNo updated successfully." : "Vehicle: $vehicleNo created successfully.";
+          // ✅ Vehicle message — online aur offline dono mein redirect text add karo
+          message = isUpdate
+              ? "Vehicle: $vehicleNo updated successfully."
+              : "Vehicle: $vehicleNo created successfully.";
+
+          if (savedOffline) {
+            message += "\nWill be synced when you are back online.";
+          }
+
+          // ✅ Redirect text — sirf vehicle ke liye, online aur offline dono mein
+          final int? vehicleId = args["vehicleId"] is int
+              ? args["vehicleId"] as int
+              : int.tryParse(args["vehicleId"]?.toString() ?? '');
+
+          if (vehicleId != null) {
+            message += "\nRedirecting on Vehicle Inspection.";
+          }
         }
 
-        if (savedOffline) message += "\nWill be synced when you are back online.";
-
-        // Snackbar for legacy/vehicle
+        // ✅ Snackbar — online aur offline dono ke liye
         WidgetsBinding.instance.addPostFrameCallback((_) {
           Future.delayed(const Duration(milliseconds: 600), () {
             if (!Get.isSnackbarOpen) {
@@ -97,10 +115,13 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           });
         });
 
-        // Vehicle Redirect Logic (Sirf Create ke liye)
-        final int? vehicleId = isTyre ? null : (args["vehicleId"] is int ? args["vehicleId"] as int : int.tryParse(args["vehicleId"].toString()));
+        final int? vehicleId = isTyre
+            ? null
+            : (args["vehicleId"] is int
+            ? args["vehicleId"] as int
+            : int.tryParse(args["vehicleId"]?.toString() ?? ''));
 
-        if (!isTyre && !isUpdate && vehicleId != null) {
+        if (!isTyre && vehicleId != null) {
           Future.delayed(const Duration(seconds: 3), () {
             if (Get.currentRoute.contains('home') || Get.currentRoute == '/') {
               Get.offAll(() => const VehicleInspeView(), arguments: vehicleId);
@@ -112,6 +133,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
     });
   }
+
 
 
   String _formatLastInspection(String? raw, AppLocalizations t) { // ✅ Added t

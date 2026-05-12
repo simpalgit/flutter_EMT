@@ -346,11 +346,9 @@ class VehicleInspeController extends GetxController {
               }
               vehicleNumberCtrl.text = model!.vehicleNumber.toString();
               final savedComment = await _loadVehicleComment();
-              if (savedComment.isNotEmpty) {
-                commentsCtrl.text = savedComment;
-              } else {
-                commentsCtrl.text = model?.comments ?? '';
-              }
+              commentsCtrl.text = savedComment.isNotEmpty
+                  ? savedComment
+                  : (model?.comments ?? "");
             }
 
             final rawTires = model?.installedTires ?? [];

@@ -9,11 +9,13 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class RemoveTyreService {
+  // ✅ Memory cache — ek baar load ho toh dobara API nahi maaro
+  static MasterModel? _cachedMaster;
+
   // ==========================================================
   // ✅ SUBMIT REMOVE TYRE — Online + Offline Support
   // ==========================================================
   Future<bool> submitRemoveTyre(Map<String, dynamic> data) async {
-    // ── 1. Connectivity check ─────────────────────────────────
     final results = await Connectivity().checkConnectivity();
     final isOnline = results.any((r) => r != ConnectivityResult.none);
 
@@ -21,7 +23,6 @@ class RemoveTyreService {
       try {
         final ok = await _callApi(data);
         if (ok) {
-          // ✅ Online success: TyreBox + VehicleBox update karo
           await _updateLocalOnRemove(data);
           return true;
         }
@@ -30,20 +31,17 @@ class RemoveTyreService {
       }
     }
 
-    // ── 2. Offline: pending queue mein save karo ─────────────
     await OfflineHiveService.addPendingOperation(
       opType: 'removeTyre',
       payload: data,
       endpoint: '/api/Inspection/RemoveTire',
       httpMethod: 'PUT',
     );
-    // ✅ Offline bhi: local data update karo
     await _updateLocalOnRemove(data);
     print('📦 RemoveTyre saved offline (will sync later)');
     throw _OfflineSavedException('Saved offline');
   }
 
-  /// TyreBox disposition update + VehicleBox tireCount -1
   Future<void> _updateLocalOnRemove(Map<String, dynamic> data) async {
     final tireId = data['tireId'];
     final vehicleId = data['vehicleId'];
@@ -51,14 +49,11 @@ class RemoveTyreService {
     final rawDispName = (data['dispositionName']?.toString() ?? '').trim();
     final rawDispId = data['dispositionId'];
 
-    // ✅ FIX: Name se id resolve karo — dispositionId payload mein wrong ho sakti hai
-    // agar TireDisposition.fromJson mein field name mismatch hai.
-    // Name priority: agar dispositionName payload mein hai toh usi se correct id nikalo.
     final dispId = rawDispName.isNotEmpty
         ? _dispositionNameToId(rawDispName)
         : (rawDispId is int
-              ? rawDispId
-              : (int.tryParse(rawDispId.toString()) ?? 8));
+        ? rawDispId
+        : (int.tryParse(rawDispId.toString()) ?? 8));
 
     final dispName = rawDispName.isNotEmpty
         ? rawDispName
@@ -89,7 +84,6 @@ class RemoveTyreService {
     }
   }
 
-  /// ✅ DispositionName → Id (reliable — name se resolve karo)
   int _dispositionNameToId(String name) {
     switch (name.toLowerCase().trim()) {
       case 'installed':
@@ -109,7 +103,6 @@ class RemoveTyreService {
     }
   }
 
-  /// DispositionId → Name (fallback jab payload mein name nahi)
   String _dispositionIdToName(int id) {
     switch (id) {
       case 7:
@@ -135,13 +128,13 @@ class RemoveTyreService {
 
     final response = await http
         .put(
-          url,
-          headers: {
-            "Content-Type": "application/json",
-            if (cookies != null && cookies.isNotEmpty) "Cookie": cookies,
-          },
-          body: jsonEncode([data]),
-        )
+      url,
+      headers: {
+        "Content-Type": "application/json",
+        if (cookies != null && cookies.isNotEmpty) "Cookie": cookies,
+      },
+      body: jsonEncode([data]),
+    )
         .timeout(const Duration(seconds: 20));
 
     print("📦 REMOVE TYRE PAYLOAD => $data");
@@ -155,10 +148,31 @@ class RemoveTyreService {
   }
 
   // ==========================================================
-  // ✅ GET MASTER DATA — Online + Offline Cache Support
+  // ✅ GET MASTER DATA — Memory Cache + Hive Cache + API
   // ==========================================================
   Future<MasterModel?> getMasterData() async {
-    // ── Try online ────────────────────────────────────────────
+    // ✅ Step 1: Memory cache mein hai toh instantly return karo
+    if (_cachedMaster != null) {
+      print('⚡ RemoveTyre: MasterData from memory cache');
+      return _cachedMaster;
+    }
+
+    // ✅ Step 2: Hive JSON cache se try karo (offline ke liye bhi fast)
+    final cachedJson = OfflineHiveService.getMasterDataJson();
+    if (cachedJson != null) {
+      try {
+        final jsonMap = json.decode(cachedJson);
+        if (jsonMap["model"] != null) {
+          _cachedMaster = MasterModel.fromJson(jsonMap["model"]);
+          print('📦 RemoveTyre: MasterData from Hive JSON cache');
+          return _cachedMaster;
+        }
+      } catch (e) {
+        print('❌ RemoveTyre MasterData cache parse error: $e');
+      }
+    }
+
+    // ✅ Step 3: Online API call karo
     try {
       final results = await Connectivity().checkConnectivity();
       final isOnline = results.any((r) => r != ConnectivityResult.none);
@@ -170,43 +184,28 @@ class RemoveTyreService {
         final cookies = await SecureStorage.getCookie();
         if (cookies == null || cookies.isEmpty) throw Exception("No cookie");
 
-        final headers = {"Content-Type": "application/json", "Cookie": cookies};
         final response = await http
-            .get(url, headers: headers)
+            .get(
+          url,
+          headers: {
+            "Content-Type": "application/json",
+            "Cookie": cookies,
+          },
+        )
             .timeout(const Duration(seconds: 15));
 
         if (response.statusCode == 200) {
           final data = json.decode(response.body);
           if (data is Map<String, dynamic> && data["model"] != null) {
-            // Cache karo offline ke liye
             await OfflineHiveService.saveMasterDataJson(response.body);
-            return MasterModel.fromJson(data["model"]);
+            _cachedMaster = MasterModel.fromJson(data["model"]);
+            print('✅ RemoveTyre: MasterData fetched from API');
+            return _cachedMaster;
           }
         }
       }
     } catch (e) {
-      print("⚠️ RemoveTyre getMasterData online failed: $e — trying cache");
-    }
-
-    // ── Offline: JSON cache se ────────────────────────────────
-    final cachedJson = OfflineHiveService.getMasterDataJson();
-    if (cachedJson != null) {
-      try {
-        print('📦 RemoveTyre: MasterData from JSON cache');
-        final jsonMap = json.decode(cachedJson);
-        if (jsonMap["model"] != null) {
-          return MasterModel.fromJson(jsonMap["model"]);
-        }
-      } catch (e) {
-        print('❌ RemoveTyre MasterData cache parse error: $e');
-      }
-    }
-
-    // ── Hive master box se ───────────────────────────────────
-    final hiveMaster = OfflineHiveService.getMasterData();
-    if (hiveMaster != null) {
-      print('📦 RemoveTyre: MasterData from Hive master box');
-      return null; // caller handles null gracefully
+      print("⚠️ RemoveTyre getMasterData online failed: $e");
     }
 
     print("❌ RemoveTyre: No master data available");
@@ -217,14 +216,13 @@ class RemoveTyreService {
   // ✅ GET REMOVAL REASONS
   // ==========================================================
   Future<List<TireRemovalReason>> getRemovalReason() async {
-    // ── Try from Hive directly first (fast) ──────────────────
     final hiveReasons = OfflineHiveService.getTireRemovalReasons();
     if (hiveReasons.isNotEmpty) {
       try {
         return hiveReasons
             .map(
               (e) => TireRemovalReason.fromJson(Map<String, dynamic>.from(e)),
-            )
+        )
             .toList();
       } catch (_) {}
     }
@@ -237,7 +235,6 @@ class RemoveTyreService {
   // ✅ GET DISPOSITIONS
   // ==========================================================
   Future<List<TireDisposition>> getDispositions() async {
-    // ── Try from Hive directly first (fast) ──────────────────
     final hiveDisp = OfflineHiveService.getTireDispositions();
     if (hiveDisp.isNotEmpty) {
       try {
@@ -258,3 +255,4 @@ class _OfflineSavedException implements Exception {
   @override
   String toString() => message;
 }
+

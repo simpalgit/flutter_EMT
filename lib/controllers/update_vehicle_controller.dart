@@ -4,6 +4,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/masterDataMobileModel/tire_size_model.dart';
 import '../models/masterDataMobileModel/manufacturer_model.dart';
 import '../models/masterDataMobileModel/vehicle_model_item_model.dart';
@@ -644,7 +645,8 @@ class UpdateVehicleController extends GetxController {
       if (Get.isRegistered<AllVehicleController>()) {
         Get.find<AllVehicleController>().refreshVehicles();
       }
-
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('vehicle_comment_${vehicleId.value}');
       resetForm();
 
       Get.offAllNamed(

@@ -261,7 +261,7 @@ class RemoveTyreController extends GetxController {
         Get.back();
         Get.back();
         AppSnackbar.offlineSuccess(
-          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}\nWill be synced when you are back online.',
+          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}\n\nVehicle with ID: Vehicle ${vehicleNo.value} Inspected successfully\nWill be synced when you are back online.',
           title: 'Tire Removed Successfully',
         );
         return;
@@ -277,6 +277,7 @@ class RemoveTyreController extends GetxController {
 
         try {
           if (Get.isRegistered<AllTyreController>()) {
+
             Get.find<AllTyreController>().refresh();
           }
         } catch (e) {
@@ -286,7 +287,7 @@ class RemoveTyreController extends GetxController {
         Get.back();
         Get.back();
         AppSnackbar.success(
-          'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleId\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
+          'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleNumber\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
           title: 'Tire Removed Successfully',
         );
       } else {
@@ -297,6 +298,7 @@ class RemoveTyreController extends GetxController {
           'accountName': parentAccountName ?? '',
           'locationName': locationName,
           'parentAccountId': model.value.parentAccountId,
+
           'locationId': model.value.locationId,
           'inspectionDate': DateTime.now().toIso8601String(),
           'approverName': '',

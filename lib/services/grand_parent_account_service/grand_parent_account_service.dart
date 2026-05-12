@@ -13,7 +13,6 @@ class GrandparentAccountService {
       );
 
       if (response['httpStatusCode'] == 200) {
-        Get.snackbar("Success", "Grandparent account created successfully");
       }
       return true;
     } catch (e) {
