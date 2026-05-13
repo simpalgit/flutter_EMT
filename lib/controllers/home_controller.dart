@@ -453,9 +453,16 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadVehicleCountByAccount() async {
+    // ✅ Dashboard API use karo — yeh locationId filter ke saath sahi count deta hai
+    // AllVehicle screen bhi ab same locationId filter lagata hai — dono match karenge
     final dash = await HomeService.fetchReportDashboardHomeData();
     if (dash != null) {
       vehicleCount.value = dash.vehicleCount ?? vehicleCount.value;
+      await SecureStorage.saveDashboardCounts(
+        vehicleCount: vehicleCount.value,
+        tyreCount: tyreCount.value,
+      );
+      _updateHomeDataCounts();
     }
   }
 
