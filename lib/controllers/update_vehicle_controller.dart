@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
@@ -12,6 +14,7 @@ import '../models/masterDataMobileModel/vehicle_type_model.dart';
 import '../models/vehicle_model.dart';
 import '../routes/app_pages.dart';
 import '../services/master_data_service.dart';
+import '../services/offline_hive_service.dart';
 import '../utils/app_snackbar.dart';
 import '../inspection/vehicle_inspe_service.dart';
 import '../inspection/vehicle_inspe_model.dart';
@@ -315,17 +318,49 @@ class UpdateVehicleController extends GetxController {
   Future<void> fetchInstalledTires(int vId) async {
     tiresLoading.value = true;
     try {
-      final response = await _inspeService.getInspectionRecord(vId.toString());
-      if (response != null && response.didError == false) {
-        installedTires.assignAll(response.model?.installedTires ?? []);
+      // ✅ Connectivity check karein
+      final results = await Connectivity().checkConnectivity();
+      final isOnline = results.any((r) => r != ConnectivityResult.none);
+
+      if (isOnline) {
+        // ── ONLINE MODE ──────────────────────────────────────────
+        final response = await _inspeService.getInspectionRecord(vId.toString());
+        if (response != null && response.didError == false) {
+          installedTires.assignAll(response.model?.installedTires ?? []);
+          print('📡 Online: Installed tires loaded from API');
+        }
+      } else {
+        // ── OFFLINE MODE ──────────────────────────────────────────
+        // ✅ Hive cache se data uthao taaki offline me diagram refresh ho sake
+        final cachedJson = OfflineHiveService.getInspectionCache(vId.toString());
+        if (cachedJson != null) {
+          final decoded = jsonDecode(cachedJson);
+          final modelData = decoded['model'];
+
+          if (modelData != null && modelData['installedTires'] != null) {
+            final List<dynamic> tiresJson = modelData['installedTires'];
+
+            // JSON list ko InstalledTire objects me convert karein
+            final List<InstalledTire> offlineTires = tiresJson
+                .map((t) => InstalledTire.fromJson(t as Map<String, dynamic>))
+                .toList();
+
+            installedTires.assignAll(offlineTires);
+            print('📦 Offline: Loaded ${installedTires.length} tires from Hive Cache');
+          }
+        } else {
+          print('⚠️ Offline: No inspection cache found for vehicle $vId');
+          installedTires.clear();
+        }
       }
     } catch (e) {
       print('⚠️ UpdateVehicle fetchInstalledTires error: $e');
     } finally {
       tiresLoading.value = false;
+      // UI force update taaki diagram redraw ho jaye
+      update();
     }
   }
-
   String _trackingTextFromValue(int? value) {
     switch (value) {
       case 1:
@@ -463,53 +498,76 @@ class UpdateVehicleController extends GetxController {
     _refreshAxleFromModel(matched.first);
   }
 
-  void _refreshAxleFromModel(VehicleModelItem selectedModel) {
+  Future<void> _refreshAxleFromModel(VehicleModelItem selectedModel) async {
     try {
-      // ✅ configurationId se axleConfig resolve karo
+      // 1. New Config Save karein
       _loadedAxleConfig = selectedModel.axleConfig;
       _loadedAxleConfigId = selectedModel.axleConfigId;
-
-      // ✅ Reactive update — VehicleDiagram automatically redraw hoga
       rxAxleConfig.value = _loadedAxleConfig;
       rxAxleConfigId.value = _loadedAxleConfigId;
 
+      // 2. Pressure List Handle karein
       final newAxleCount = selectedModel.axleCount;
-
-      // ✅ Pressure list resize karo
       if (axlePressures.length < newAxleCount) {
-        axlePressures.addAll(
-          List.filled(newAxleCount - axlePressures.length, 0),
-        );
+        axlePressures.addAll(List.filled(newAxleCount - axlePressures.length, 0));
       } else if (axlePressures.length > newAxleCount) {
         axlePressures.removeRange(newAxleCount, axlePressures.length);
       }
       axlePressures.refresh();
 
-      // ✅ Pressure controllers sync
+      // 3. Data Load karein (Hive Cache ya API se)
+      if (vehicleId.value != 0) {
+        await fetchInstalledTires(vehicleId.value);
+      }
+
+      // 4. ✅ POSITION REMAPPER (Sabse Important)
+      // Agar config change hone pe L/R dual (LO/LI) ban gaya hai, toh tire ko auto-shift karein
+      if (installedTires.isNotEmpty) {
+        List<InstalledTire> updatedList = [];
+
+        for (var tire in installedTires) {
+          String pos = tire.wheelPosition ?? "";
+
+          // Agar purana position "2L" hai aur naya config wahan 4 tires (dual) mang raha hai
+          // Toh "2L" ko "2LO" (Left Outer) bana do taaki wo gayab na ho
+          if (pos.endsWith("L") && !pos.contains("I") && !pos.contains("O")) {
+            String axleNum = pos.replaceAll("L", "");
+            int axleIdx = int.tryParse(axleNum) != null ? int.parse(axleNum) - 1 : -1;
+
+            if (axleIdx != -1 && axleIdx < selectedModel.axleConfig.length) {
+              if (selectedModel.axleConfig[axleIdx] == "4") {
+                tire.wheelPosition = "${axleNum}LO"; // Auto shift to Outer
+              }
+            }
+          }
+          // Same for Right side
+          else if (pos.endsWith("R") && !pos.contains("I") && !pos.contains("O")) {
+            String axleNum = pos.replaceAll("R", "");
+            int axleIdx = int.tryParse(axleNum) != null ? int.parse(axleNum) - 1 : -1;
+
+            if (axleIdx != -1 && axleIdx < selectedModel.axleConfig.length) {
+              if (selectedModel.axleConfig[axleIdx] == "4") {
+                tire.wheelPosition = "${axleNum}RO"; // Auto shift to Outer
+              }
+            }
+          }
+          updatedList.add(tire);
+        }
+        installedTires.assignAll(updatedList);
+      }
+
+      // 5. Sync Controllers
       for (int i = 0; i < axlePressures.length; i++) {
         final ctrl = getPressureController(i);
         ctrl.text = axlePressures[i].toString();
       }
 
-      // ✅ Installed tires refresh (diagram ke liye)
-      if (vehicleId.value > 0) {
-        fetchInstalledTires(vehicleId.value);
-      }
-
       update();
-      print(
-        '✅ Axle refreshed: '
-            'model=${selectedModel.modelName} '
-            'configId=${selectedModel.configurationId} '
-            'axleConfig=${selectedModel.axleConfig} '
-            'axleCount=${selectedModel.axleCount} '
-            'totalTyres=${selectedModel.totalTyreCount}',
-      );
+      print('✅ Axle Refreshed & Positions Remapped: $rxAxleConfig');
     } catch (e) {
       print('⚠️ _refreshAxleFromModel error: $e');
     }
   }
-
   void selectTyreSize(String value) {
     tyreSize.value = value;
     final matched = tireSizes.where((e) => e.tireSizeName == value).toList();
@@ -583,6 +641,27 @@ class UpdateVehicleController extends GetxController {
     }
     if (!_validateForm(t)) return;
 
+    // ✅ CRITICAL FIX: Submit se pehle remapped tires ko save karein
+    // Isse Axle change hone ke baad positions (L -> LO) permanent ho jayengi
+    if (installedTires.isNotEmpty) {
+      final cachedJson = OfflineHiveService.getInspectionCache(vehicleId.value.toString());
+      if (cachedJson != null) {
+        try {
+          final decoded = jsonDecode(cachedJson);
+          // Hamare controller ki remapped list ko JSON me convert karke cache me dalein
+          decoded['model']['installedTires'] = installedTires.map((e) => e.toJson()).toList();
+
+          await OfflineHiveService.saveInspectionCache(
+              vehicleId.value.toString(),
+              jsonEncode(decoded)
+          );
+          print('💾 Pre-submit: Re-mapped tires saved to Inspection Cache');
+        } catch (e) {
+          print('⚠️ Error updating pre-submit cache: $e');
+        }
+      }
+    }
+
     final String? parentAccountId = await SecureStorage.getParentAccountId();
     final isOnline = await _isOnline();
 
@@ -612,23 +691,11 @@ class UpdateVehicleController extends GetxController {
       tireSize: tyreSize.value,
       axleConfig: axleConfigValue,
       axleConfigId: axleConfigIdValue,
-      areaOfOperation: '',
-      modifications: '',
-      imagesLocation: '',
-      installedTireCount: installedTyreCount,
+      installedTireCount: installedTires.length, // ✅ Dynamic count use karein
       currentMiles: parsedMiles,
       currentHours: double.tryParse(currentHours.value) ?? 0.0,
-      averageLoadingReqId: 0,
-      averageLoadingReq: '',
-      speedId: 0,
-      speed: '',
-      cutting: '',
-      cuttingId: 0,
       severityComments: comments.value,
       recommendedPressure: recommendedPressureString,
-      createdBy: parentAccountId,
-      createdDate: DateTime.now(),
-      updatedBy: parentAccountId,
       updatedDate: DateTime.now(),
       lastUpdatedDate: DateTime.now(),
     );
@@ -643,21 +710,16 @@ class UpdateVehicleController extends GetxController {
           Get.snackbar(t.error, 'Vehicle update failed. Please try again.');
           return;
         }
-        await _vehicleService.patchInspectionCacheWithVehicleFields(vehicle);
       } else {
         print("📴 Offline — saving locally...");
-        final offlineSuccess = await _vehicleService.updateVehicle(vehicle);
-        if (!offlineSuccess) {
-          print("⚠️ Offline vehicle save unexpected false");
-        }
+        // Service update logic internally Hive aur pending queue sambhal lega
+        await _vehicleService.updateVehicle(vehicle);
       }
-
-      final String vehicleNoToSend = vehicleNumber.value;
-      final int vehicleIdToSend = vehicleId.value;
 
       if (Get.isRegistered<AllVehicleController>()) {
         Get.find<AllVehicleController>().refreshVehicles();
       }
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('vehicle_comment_${vehicleId.value}');
       resetForm();
@@ -669,8 +731,8 @@ class UpdateVehicleController extends GetxController {
           "module": "vehicle",
           "type": "update",
           "savedOffline": !isOnline,
-          "vehicleNo": vehicleNoToSend,
-          "vehicleId": vehicleIdToSend,
+          "vehicleNo": vehicle.vehicleNumber,
+          "vehicleId": vehicle.vehicleId,
         },
       );
     } catch (e) {
@@ -680,7 +742,6 @@ class UpdateVehicleController extends GetxController {
       isSubmitting.value = false;
     }
   }
-
   bool _validateForm(AppLocalizations t) {
     _clearErrors();
     bool isValid = true;

@@ -24,6 +24,17 @@ class VehicleInspectionResponse {
           : null,
     );
   }
+
+  // ✅ Added toJson
+  Map<String, dynamic> toJson() {
+    return {
+      'message': message,
+      'didError': didError,
+      'errorMessage': errorMessage,
+      'httpStatusCode': httpStatusCode,
+      'model': model?.toJson(),
+    };
+  }
 }
 
 class VehicleInspectionModel {
@@ -42,10 +53,8 @@ class VehicleInspectionModel {
   double? lastRecordedMiles;
   String? lastRecordedDate;
   String? comments;
-
   List<InstalledTire>? installedTires;
   List<dynamic>? installedRims;
-
   String? lastUpdatedDate;
   bool? hasMultipleTireSizes;
   dynamic multipleTireSizeIds;
@@ -106,6 +115,33 @@ class VehicleInspectionModel {
       multipleTireSizeNames: json['multipleTireSizeNames'],
     );
   }
+
+  // ✅ Added toJson
+  Map<String, dynamic> toJson() {
+    return {
+      'vehicleId': vehicleId,
+      'locationId': locationId,
+      'vehicleNumber': vehicleNumber,
+      'vehicleManufacturer': vehicleManufacturer,
+      'vehicleType': vehicleType,
+      'vehicleModel': vehicleModel,
+      'vehicleMileageType': vehicleMileageType,
+      'axleConfig': axleConfig,
+      'axleConfigId': axleConfigId,
+      'tireSize': tireSize,
+      'tireSizeId': tireSizeId,
+      'lastRecordedHours': lastRecordedHours,
+      'lastRecordedMiles': lastRecordedMiles,
+      'lastRecordedDate': lastRecordedDate,
+      'comments': comments,
+      'installedTires': installedTires?.map((x) => x.toJson()).toList(),
+      'installedRims': installedRims,
+      'lastUpdatedDate': lastUpdatedDate,
+      'hasMultipleTireSizes': hasMultipleTireSizes,
+      'multipleTireSizeIds': multipleTireSizeIds,
+      'multipleTireSizeNames': multipleTireSizeNames,
+    };
+  }
 }
 
 class InstalledTire {
@@ -144,7 +180,7 @@ class InstalledTire {
   String? manufacturerName;
   dynamic pressureType;
   int? vehicleId;
-  String? vehicleNumber; // ✅ NEW
+  String? vehicleNumber;
   dynamic removalReasonId;
 
   InstalledTire({
@@ -183,7 +219,7 @@ class InstalledTire {
     this.manufacturerName,
     this.pressureType,
     this.vehicleId,
-    this.vehicleNumber, // ✅ NEW
+    this.vehicleNumber,
     this.removalReasonId,
   });
 
@@ -224,8 +260,51 @@ class InstalledTire {
       manufacturerName: json['manufacturerName'],
       pressureType: json['pressureType'],
       vehicleId: json['vehicleId'],
-      vehicleNumber: json['vehicleNumber'], // ✅ NEW
+      vehicleNumber: json['vehicleNumber'],
       removalReasonId: json['removalReasonId'],
     );
+  }
+
+  // ✅ Full toJson method for InstalledTire
+  Map<String, dynamic> toJson() {
+    return {
+      'tireId': tireId,
+      'locationId': locationId,
+      'parentAccountId': parentAccountId,
+      'tireSerialNo': tireSerialNo,
+      'registeredDate': registeredDate,
+      'manufacturerId': manufacturerId,
+      'typeId': typeId,
+      'sizeId': sizeId,
+      'sizeName': sizeName,
+      'typeName': typeName,
+      'currentHours': currentHours,
+      'currentMiles': currentMiles,
+      'wheelPosition': wheelPosition,
+      'percentageWorn': percentageWorn,
+      'wearNonSkid': wearNonSkid,
+      'currentTreadDepth': currentTreadDepth,
+      'currentPressure': currentPressure,
+      'wearConditionId': wearConditionId,
+      'casingConditionId': casingConditionId,
+      'mountedRimId': mountedRimId,
+      'outsideTread': outsideTread,
+      'middleTread': middleTread,
+      'insideTread': insideTread,
+      'originalTread': originalTread,
+      'removeAt': removeAt,
+      'comments': comments,
+      'inspectionDate': inspectionDate,
+      'mileageType': mileageType,
+      'imagesLocation': imagesLocation,
+      'brandNo': brandNo,
+      'dispositionId': dispositionId,
+      'createdBy': createdBy,
+      'manufacturerName': manufacturerName,
+      'pressureType': pressureType,
+      'vehicleId': vehicleId,
+      'vehicleNumber': vehicleNumber,
+      'removalReasonId': removalReasonId,
+    };
   }
 }
