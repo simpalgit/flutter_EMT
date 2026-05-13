@@ -14,7 +14,6 @@ import '../models/masterDataMobileModel/vehicle_type_model.dart';
 import '../models/vehicle_model.dart';
 import '../services/master_data_service.dart';
 import '../services/create_vehicle_service.dart';
-import '../services/update_vehicle_service.dart'; // ✅ FIX: comments cache ke liye
 
 class VehicleController extends GetxController {
   final VehicleService _vehicleService = VehicleService();
@@ -363,15 +362,8 @@ class VehicleController extends GetxController {
     }
 
     _resetPressures();
-
-    // ✅ Pressure controllers bhi sync karo
-    for (int i = 0; i < axlePressures.length; i++) {
-      final ctrl = getPressureController(i);
-      ctrl.text = axlePressures[i].toString();
-    }
-
     print(
-      "🔧 Axle config: $_selectedAxleConfigName → ${axlePressures.length} axles | pressures=${axlePressures.toList()}",
+      "🔧 Axle config: $_selectedAxleConfigName → ${axlePressures.length} axles",
     );
   }
 
@@ -425,22 +417,14 @@ class VehicleController extends GetxController {
   }
 
   /* ──────────────────────────────────────────────────────────
-     Axle count adjust karo — existing pressure values PRESERVE karo
-     axleConfig "22" → 2 axles → existing [80, 75, 70] → [80, 75]
-     axleConfig "222" → 3 axles → existing [80, 75] → [80, 75, 0]
+     Reset pressures to match axle count from config
+     axleConfig "22" → 2 axles → [0, 0]
+     axleConfig "222" → 3 axles → [0, 0, 0]
      ────────────────────────────────────────────────────────── */
   void _resetPressures() {
     final config = axleConfigValue;
-    final int newAxleCount = config.replaceAll(RegExp(r'[^0-9]'), '').length;
-    final int count = newAxleCount > 0 ? newAxleCount : 2;
-
-    // ✅ FIX: Existing values preserve karo — sirf count adjust karo
-    final oldPressures = List<int>.from(axlePressures);
-    axlePressures.value = List.generate(count, (i) {
-      if (i < oldPressures.length) return oldPressures[i]; // purani value
-      return 0; // naya axle
-    });
-    axlePressures.refresh();
+    final int axleCount = config.replaceAll(RegExp(r'[^0-9]'), '').length;
+    axlePressures.value = List.filled(axleCount > 0 ? axleCount : 2, 0);
   }
 
   /* ---------------- SUBMIT ---------------- */
@@ -513,57 +497,6 @@ class VehicleController extends GetxController {
       }
 
       final bool savedOffline = vehicleId < 0;
-
-      // ✅ FIX: Vehicle create ke baad inspection cache mein comments aur vehicle data save karo
-      // Ye ensure karta hai ki VehicleInspeView mein comments dikhe (online aur offline dono mein)
-      try {
-        // vehicle object mein vehicleId already set hai create ke baad (from service return)
-        // Hum ek naya VehicleModel banate hain sirf vehicleId update karke
-        final vehicleForCache = VehicleModel(
-          vehicleId: vehicleId,
-          locationId: vehicle.locationId,
-          manufacturerId: vehicle.manufacturerId,
-          modelId: vehicle.modelId,
-          parentAccountId: vehicle.parentAccountId,
-          registeredDate: vehicle.registeredDate,
-          tireSizeId: vehicle.tireSizeId,
-          typeId: vehicle.typeId,
-          vehicleNumber: vehicle.vehicleNumber,
-          mileageType: vehicle.mileageType,
-          trackingMethod: vehicle.trackingMethod,
-          removalTread: vehicle.removalTread,
-          manufacturer: vehicle.manufacturer,
-          typeName: vehicle.typeName,
-          modelName: vehicle.modelName,
-          hoursDate: vehicle.hoursDate,
-          vehjsonFootprint: vehicle.vehjsonFootprint,
-          tireSize: vehicle.tireSize,
-          axleConfig: vehicle.axleConfig,
-          axleConfigId: vehicle.axleConfigId,
-          areaOfOperation: vehicle.areaOfOperation,
-          modifications: vehicle.modifications,
-          imagesLocation: vehicle.imagesLocation,
-          installedTireCount: vehicle.installedTireCount,
-          currentMiles: vehicle.currentMiles,
-          currentHours: vehicle.currentHours,
-          averageLoadingReqId: vehicle.averageLoadingReqId,
-          averageLoadingReq: vehicle.averageLoadingReq,
-          speedId: vehicle.speedId,
-          speed: vehicle.speed,
-          cutting: vehicle.cutting,
-          cuttingId: vehicle.cuttingId,
-          severityComments: vehicle.severityComments,
-          recommendedPressure: vehicle.recommendedPressure,
-          createdBy: vehicle.createdBy,
-          createdDate: vehicle.createdDate,
-          updatedBy: vehicle.updatedBy,
-          updatedDate: vehicle.updatedDate,
-          lastUpdatedDate: vehicle.lastUpdatedDate,
-        );
-        await UpdateVehicleService().patchInspectionCacheWithVehicleFields(vehicleForCache);
-      } catch (e) {
-        print('⚠️ Create vehicle: inspection cache setup error: $e');
-      }
 
       if (Get.isRegistered<HomeController>()) {
         Get.find<HomeController>().incrementVehicleCount();

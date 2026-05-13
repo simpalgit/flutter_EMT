@@ -302,40 +302,12 @@ class UpdateVehicleService {
       if (vId == null) return;
 
       final cached = OfflineHiveService.getInspectionCache(vId.toString());
-
-      Map<String, dynamic> jsonData;
-
       if (cached == null) {
-        // ✅ FIX: Cache exist nahi karta — naya fresh cache banao vehicle data se
-        // Ye tab hota hai jab:
-        // 1. Create vehicle offline kiya aur phir update kiya (koi tire install nahi hua)
-        // 2. Vehicle ka inspection cache expire ho gaya
-        print('ℹ️ No inspection cache for vehicleId=$vId — creating fresh cache from vehicle data');
-        jsonData = {
-          'didError': false,
-          'message': 'Vehicle cache',
-          'model': {
-            'vehicleId': vId,
-            'vehicleNumber': vehicle.vehicleNumber ?? '',
-            'vehicleType': vehicle.typeName ?? '',
-            'vehicleModel': vehicle.modelName ?? '',
-            'axleConfig': vehicle.axleConfig ?? '22',
-            'vehicleManufacturer': vehicle.manufacturer ?? '',
-            'tireSize': vehicle.tireSize ?? '',
-            'tireSizeId': vehicle.tireSizeId ?? 0,
-            'lastRecordedHours': vehicle.currentHours ?? 0,
-            'lastRecordedMiles': vehicle.currentMiles ?? 0,
-            'comments': vehicle.severityComments ?? '',
-            'vehicleMileageType': _mileageTypeStr(vehicle.mileageType) ?? 'Hours',
-            'installedTires': <dynamic>[],
-          },
-        };
-        await OfflineHiveService.saveInspectionCache(vId.toString(), jsonEncode(jsonData));
-        print('✅ Fresh InspectionCache created: vehicleId=$vId');
+        print('ℹ️ No inspection cache to patch for vehicleId=$vId');
         return;
       }
 
-      jsonData = jsonDecode(cached) as Map<String, dynamic>;
+      final jsonData = jsonDecode(cached) as Map<String, dynamic>;
       final model = jsonData['model'] as Map<String, dynamic>?;
       if (model == null) return;
 

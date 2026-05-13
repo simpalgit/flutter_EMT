@@ -187,9 +187,9 @@ class UpdateVehicleController extends GetxController {
         final matched = manufacturers
             .where(
               (e) =>
-                  e.manufacturerName.toUpperCase() ==
-                  manufacturer.value.toUpperCase(),
-            )
+          e.manufacturerName.toUpperCase() ==
+              manufacturer.value.toUpperCase(),
+        )
             .toList();
         if (matched.isNotEmpty) {
           manufacturerId.value = matched.first.manufacturerId;
@@ -200,9 +200,9 @@ class UpdateVehicleController extends GetxController {
         final matched = types
             .where(
               (t) =>
-                  t.typeName == type.value &&
-                  t.manufacturerId == manufacturerId.value,
-            )
+          t.typeName == type.value &&
+              t.manufacturerId == manufacturerId.value,
+        )
             .toList();
         if (matched.isNotEmpty) {
           typeId.value = matched.first.typeId;
@@ -236,9 +236,9 @@ class UpdateVehicleController extends GetxController {
       modelList.value = models
           .where(
             (m) =>
-                m.vehicleManufacturerId == manufacturerId.value &&
-                m.vehicleTypeId == typeId.value,
-          )
+        m.vehicleManufacturerId == manufacturerId.value &&
+            m.vehicleTypeId == typeId.value,
+      )
           .map((e) => e.modelName)
           .toSet()
           .toList();
@@ -356,7 +356,7 @@ class UpdateVehicleController extends GetxController {
   void selectManufacturer(String value) {
     manufacturer.value = value;
     final m = manufacturers.firstWhere(
-      (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
+          (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
       orElse: () => manufacturers.first,
     );
     manufacturerId.value = m.manufacturerId;
@@ -380,18 +380,13 @@ class UpdateVehicleController extends GetxController {
     modelCtrl.clear();
     modelList.clear();
 
-    // ✅ Manufacturer change pe diagram reset karo lekin axlePressures values preserve karo
-    // Jab model baad mein select hoga, tab axle count adjust hoga existing values ke saath
+    // ✅ Manufacturer change pe diagram + axle reset
     installedTires.clear();
     _loadedAxleConfig = "22";
     _loadedAxleConfigId = 1;
     rxAxleConfig.value = "22";
     rxAxleConfigId.value = 1;
-    // ✅ FIX: axlePressures hard reset mat karo — existing values preserve karo
-    // Agar current list empty hai to 2 zeros dalo, warna existing values rakho
-    if (axlePressures.isEmpty) {
-      axlePressures.value = [0, 0];
-    }
+    axlePressures.value = [0, 0];
     axlePressures.refresh();
     update();
   }
@@ -402,9 +397,9 @@ class UpdateVehicleController extends GetxController {
     final matchedTypeId = models
         .where(
           (m) =>
-              m.vehicleManufacturerId == manufacturerId.value &&
-              _getTypeNameById(m.vehicleTypeId) == value,
-        )
+      m.vehicleManufacturerId == manufacturerId.value &&
+          _getTypeNameById(m.vehicleTypeId) == value,
+    )
         .map((m) => m.vehicleTypeId)
         .toSet()
         .firstOrNull;
@@ -424,9 +419,9 @@ class UpdateVehicleController extends GetxController {
     modelList.value = models
         .where(
           (m) =>
-              m.vehicleManufacturerId == manufacturerId.value &&
-              m.vehicleTypeId == matchedTypeId,
-        )
+      m.vehicleManufacturerId == manufacturerId.value &&
+          m.vehicleTypeId == matchedTypeId,
+    )
         .map((e) => e.modelName)
         .toSet()
         .toList();
@@ -467,27 +462,14 @@ class UpdateVehicleController extends GetxController {
 
       final newAxleCount = selectedModel.axleCount;
 
-      // ✅ FIX: Existing pressure values HAMESHA preserve karo
-      // Chahe axle count badhे ya ghate — purani values nahi khooni chahiye
-      //
-      // Example:
-      //   Pehle 3 axle the: [80, 75, 70]
-      //   Model change → 2 axle: list [80, 75] rakho (70 drop karo — position hi nahi hai)
-      //   Model change → 4 axle: list [80, 75, 70, 0] — naye position pe 0
-      //
-      // Iska matlab: user ne jo values bhari hain woh kabhi reset nahi hongi
-      final oldPressures = List<int>.from(
-        axlePressures,
-      ); // existing values copy karo
-
-      final List<int> newPressures = List.generate(newAxleCount, (i) {
-        if (i < oldPressures.length) {
-          return oldPressures[i]; // purani value preserve
-        }
-        return 0; // naya axle — 0 se start
-      });
-
-      axlePressures.value = newPressures;
+      // ✅ Pressure list resize karo
+      if (axlePressures.length < newAxleCount) {
+        axlePressures.addAll(
+          List.filled(newAxleCount - axlePressures.length, 0),
+        );
+      } else if (axlePressures.length > newAxleCount) {
+        axlePressures.removeRange(newAxleCount, axlePressures.length);
+      }
       axlePressures.refresh();
 
       // ✅ Pressure controllers sync
@@ -504,11 +486,11 @@ class UpdateVehicleController extends GetxController {
       update();
       print(
         '✅ Axle refreshed: '
-        'model=${selectedModel.modelName} '
-        'configId=${selectedModel.configurationId} '
-        'axleConfig=${selectedModel.axleConfig} '
-        'axleCount=${selectedModel.axleCount} '
-        'totalTyres=${selectedModel.totalTyreCount}',
+            'model=${selectedModel.modelName} '
+            'configId=${selectedModel.configurationId} '
+            'axleConfig=${selectedModel.axleConfig} '
+            'axleCount=${selectedModel.axleCount} '
+            'totalTyres=${selectedModel.totalTyreCount}',
       );
     } catch (e) {
       print('⚠️ _refreshAxleFromModel error: $e');

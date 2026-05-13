@@ -1,7 +1,7 @@
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../l10n/app_localizations.dart'; // ✅ Added localization import
+import '../l10n/app_localizations.dart';
 
 class Step2View extends StatefulWidget {
   const Step2View({super.key});
@@ -13,7 +13,7 @@ class Step2View extends StatefulWidget {
 class _Step2ViewState extends State<Step2View> {
   final EditTyreController c = Get.find<EditTyreController>();
 
-  // ✅ Common red focused border
+  // Common red focused border
   static InputDecoration _dec({String? hint, Widget? prefix, Widget? suffix}) {
     return InputDecoration(
       hintText: hint,
@@ -39,31 +39,35 @@ class _Step2ViewState extends State<Step2View> {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+    final t = AppLocalizations.of(context)!;
 
     return Column(
       children: [
         Row(
           children: [
-            Text(t.description, style: const TextStyle(fontWeight: FontWeight.bold)), // ✅ Localized
+            Text(
+              t.description,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         const SizedBox(height: 20),
 
+        // ── Manufacturer ─────────────────────────────────────────
         Row(
           children: [
-            Text(t.manufacture), // ✅ Localized
+            Text(t.manufacture),
             const Text(" *", style: TextStyle(color: Colors.red)),
           ],
         ),
         _searchDropdownDialog(
-          hintText: t.manufacture, // ✅ Localized
+          hintText: t.manufacture,
           controller: c.manufacturerId,
           listGetter: () => c.manufacturerList.toList(),
           context: context,
           selectedId: c.selectedManufacturerId,
           idListGetter: () => c.manufacturerIdList.toList(),
-          t: t, // Pass localization
+          t: t,
           onChanged: (id, name) {
             c.filterTireSizesByManufacturer(id);
             c.sizeId.clear();
@@ -75,14 +79,15 @@ class _Step2ViewState extends State<Step2View> {
           },
         ),
 
+        // ── Tire Size ─────────────────────────────────────────────
         Row(
           children: [
-            Text(t.tireSize), // ✅ Localized
+            Text(t.tireSize),
             const Text(" *", style: TextStyle(color: Colors.red)),
           ],
         ),
         _searchDropdownDialog(
-          hintText: t.tireSize, // ✅ Localized
+          hintText: t.tireSize,
           controller: c.sizeId,
           listGetter: () => c.tireSizeList.toList(),
           context: context,
@@ -90,24 +95,55 @@ class _Step2ViewState extends State<Step2View> {
           idListGetter: () => c.tireSizeIdList.toList(),
           t: t,
           onChanged: (id, name) async {
+            // getTireTypes internally calls _updateRatingVisibility
             await c.getTireTypes(id);
             c.typeId.clear();
             c.selectedTypeId.value = 0;
           },
         ),
 
-        Row(children: [Text(t.starRating)]), // ✅ Localized
-        starRatingField(context, t),
-        const SizedBox(height: 14),
+        // ── Star Rating OR Ply Rating (toggle based on size name) ─
+        Obx(() {
+          if (c.showStarRating.value) {
+            // ── Star Rating ───────────────────────────────────────
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [Text(t.starRating)]),
+                starRatingField(context, t),
+                const SizedBox(height: 14),
+              ],
+            );
+          } else {
+            // ── Ply Rating ────────────────────────────────────────
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(children: [Text("Ply Rating")]),
+                _searchDropdownDialog(
+                  hintText: "Ply Rating",
+                  controller: c.plyId,
+                  listGetter: () => c.plyRatingList.toList(),
+                  idListGetter: () => c.plyRatingIdList.toList(),
+                  selectedId: c.selectedPlyId,
+                  context: context,
+                  t: t,
+                ),
+                const SizedBox(height: 14),
+              ],
+            );
+          }
+        }),
 
+        // ── Type ─────────────────────────────────────────────────
         Row(
           children: [
-            Text(t.vehicleType), // ✅ Localized "Type"
+            Text(t.vehicleType),
             const Text(" *", style: TextStyle(color: Colors.red)),
           ],
         ),
         _searchDropdownDialog(
-          hintText: t.vehicleType, // ✅ Localized
+          hintText: t.vehicleType,
           controller: c.typeId,
           listGetter: () => c.typeList.toList(),
           context: context,
@@ -116,9 +152,10 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        Row(children: [Text(t.indCode)]), // ✅ Localized
+        // ── Ind Code ─────────────────────────────────────────────
+        Row(children: [Text(t.indCode)]),
         _searchDropdownDialog(
-          hintText: t.indCode, // ✅ Localized
+          hintText: t.indCode,
           controller: c.indCodeId,
           listGetter: () => c.indCodeList.toList(),
           context: context,
@@ -127,9 +164,10 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        Row(children: [Text(t.compound)]), // ✅ Localized
+        // ── Compound ─────────────────────────────────────────────
+        Row(children: [Text(t.compound)]),
         _searchDropdownDialog(
-          hintText: t.compound, // ✅ Localized
+          hintText: t.compound,
           controller: c.compoundId,
           listGetter: () => c.compoundList.toList(),
           context: context,
@@ -138,9 +176,10 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        Row(children: [Text(t.loadRating)]), // ✅ Localized
+        // ── Load Rating ───────────────────────────────────────────
+        Row(children: [Text(t.loadRating)]),
         _searchDropdownDialog(
-          hintText: t.loadRating, // ✅ Localized
+          hintText: t.loadRating,
           controller: c.loadRatingId,
           listGetter: () => c.loadRatingList.toList(),
           context: context,
@@ -149,9 +188,10 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        Row(children: [Text(t.speedRating)]), // ✅ Localized
+        // ── Speed Rating ──────────────────────────────────────────
+        Row(children: [Text(t.speedRating)]),
         _searchDropdownDialog(
-          hintText: t.speedRating, // ✅ Localized
+          hintText: t.speedRating,
           controller: c.speedRatingId,
           listGetter: () => c.speedRatingList.toList(),
           context: context,
@@ -161,23 +201,24 @@ class _Step2ViewState extends State<Step2View> {
         ),
 
         const SizedBox(height: 24),
-        _primaryBtn(t.nextBtn, () { // ✅ Localized button text
+        _primaryBtn(t.nextBtn, () {
           if (c.formKey.currentState!.validate()) c.nextStep();
         }),
         const SizedBox(height: 12),
-        _outlineBtn(t.previousBtn, c.previousStep), // ✅ Localized
+        _outlineBtn(t.previousBtn, c.previousStep),
         const SizedBox(height: 12),
-        _outlineBtn(t.cancelBtn, c.cancelDialog), // ✅ Localized
+        _outlineBtn(t.cancelBtn, c.cancelDialog),
       ],
     );
   }
 
+  // ── Generic search dropdown dialog ────────────────────────────
   Widget _searchDropdownDialog({
     required String hintText,
     required TextEditingController controller,
     required List<String> Function() listGetter,
     required BuildContext context,
-    required AppLocalizations t, // ✅ Added t
+    required AppLocalizations t,
     RxInt? selectedId,
     List<int> Function()? idListGetter,
     void Function(int id, String name)? onChanged,
@@ -189,10 +230,7 @@ class _Step2ViewState extends State<Step2View> {
           return TextFormField(
             controller: controller,
             readOnly: true,
-            decoration: _dec(
-              hint: hintText,
-              prefix: const Icon(Icons.search),
-            ),
+            decoration: _dec(hint: hintText, prefix: const Icon(Icons.search)),
             onTap: () async {
               c.checkStarEnable();
               final list = listGetter();
@@ -204,8 +242,9 @@ class _Step2ViewState extends State<Step2View> {
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   final searchController = TextEditingController();
-                  String? selectedValue =
-                  controller.text.isEmpty ? null : controller.text;
+                  String? selectedValue = controller.text.isEmpty
+                      ? null
+                      : controller.text;
 
                   return StatefulBuilder(
                     builder: (context, setState) {
@@ -215,7 +254,7 @@ class _Step2ViewState extends State<Step2View> {
                             icon: const Icon(Icons.arrow_back),
                             onPressed: () => Navigator.pop(context),
                           ),
-                          title: Text("${t.selectPrefix}$hintText"), // ✅ Localized "Select "
+                          title: Text("${t.selectPrefix}$hintText"),
                           elevation: 1,
                         ),
                         body: Column(
@@ -225,7 +264,7 @@ class _Step2ViewState extends State<Step2View> {
                               child: TextField(
                                 controller: searchController,
                                 decoration: _dec(
-                                  hint: "${t.searchHint}...", // ✅ Localized
+                                  hint: "${t.searchHint}...",
                                   prefix: const Icon(Icons.search),
                                 ),
                                 onChanged: (value) {
@@ -233,49 +272,49 @@ class _Step2ViewState extends State<Step2View> {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                        .where(
-                                          (item) => item
-                                          .toLowerCase()
-                                          .contains(
-                                          value.toLowerCase()),
-                                    )
-                                        .toList();
+                                              .where(
+                                                (item) =>
+                                                    item.toLowerCase().contains(
+                                                      value.toLowerCase(),
+                                                    ),
+                                              )
+                                              .toList();
                                   });
                                 },
                               ),
                             ),
                             Expanded(
                               child: filteredList.isEmpty
-                                  ? Center(child: Text(t.noDataAvailable)) // ✅ Localized
+                                  ? Center(child: Text(t.noDataAvailable))
                                   : ListView.separated(
-                                itemCount: filteredList.length,
-                                separatorBuilder: (_, __) =>
-                                const Divider(height: 1),
-                                itemBuilder: (context, index) {
-                                  final item = filteredList[index];
-                                  final isSelected =
-                                      selectedValue == item;
-                                  return ListTile(
-                                    title: Text(
-                                      item,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? Colors.red
-                                            : Colors.black,
-                                      ),
+                                      itemCount: filteredList.length,
+                                      separatorBuilder: (_, __) =>
+                                          const Divider(height: 1),
+                                      itemBuilder: (context, index) {
+                                        final item = filteredList[index];
+                                        final isSelected =
+                                            selectedValue == item;
+                                        return ListTile(
+                                          title: Text(
+                                            item,
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.red
+                                                  : Colors.black,
+                                            ),
+                                          ),
+                                          trailing: isSelected
+                                              ? const Icon(
+                                                  Icons.check,
+                                                  color: Colors.red,
+                                                )
+                                              : null,
+                                          onTap: () => setState(
+                                            () => selectedValue = item,
+                                          ),
+                                        );
+                                      },
                                     ),
-                                    trailing: isSelected
-                                        ? const Icon(
-                                      Icons.check,
-                                      color: Colors.red,
-                                    )
-                                        : null,
-                                    onTap: () => setState(
-                                          () => selectedValue = item,
-                                    ),
-                                  );
-                                },
-                              ),
                             ),
                             Container(
                               height: 56,
@@ -291,7 +330,7 @@ class _Step2ViewState extends State<Step2View> {
                                       onTap: () => Navigator.pop(context),
                                       child: Center(
                                         child: Text(
-                                          t.cancel, // ✅ Localized
+                                          t.cancel,
                                           style: const TextStyle(
                                             color: Colors.red,
                                             fontSize: 16,
@@ -305,8 +344,9 @@ class _Step2ViewState extends State<Step2View> {
                                     child: InkWell(
                                       onTap: () {
                                         if (selectedValue != null) {
-                                          final index =
-                                          list.indexOf(selectedValue!);
+                                          final index = list.indexOf(
+                                            selectedValue!,
+                                          );
                                           controller.text = selectedValue!;
                                           if (selectedId != null &&
                                               index >= 0 &&
@@ -322,7 +362,7 @@ class _Step2ViewState extends State<Step2View> {
                                       },
                                       child: Center(
                                         child: Text(
-                                          t.okBtn, // ✅ Localized
+                                          t.okBtn,
                                           style: const TextStyle(
                                             color: Colors.red,
                                             fontSize: 16,
@@ -349,7 +389,8 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
-  Widget starRatingField(BuildContext context, AppLocalizations t) { // ✅ Added t
+  // ── Star Rating field ──────────────────────────────────────────
+  Widget starRatingField(BuildContext context, AppLocalizations t) {
     return Obx(() {
       final currentVal = c.starRating.value;
       final List<String> starOptions = [
@@ -361,7 +402,7 @@ class _Step2ViewState extends State<Step2View> {
       ];
       String displayText = (currentVal > 0 && currentVal <= 5)
           ? starOptions[currentVal - 1]
-          : t.selectItem; // ✅ Localized "Select"
+          : t.selectItem;
 
       return InkWell(
         onTap: () => _starDialog(context, t),
@@ -393,7 +434,7 @@ class _Step2ViewState extends State<Step2View> {
     });
   }
 
-  void _starDialog(BuildContext context, AppLocalizations t) { // ✅ Added t
+  void _starDialog(BuildContext context, AppLocalizations t) {
     final List<String> starOptions = ["**", "***", "****", "*/**", "***/****"];
     int tempIndex = (c.starRating.value > 0 ? c.starRating.value - 1 : -1);
 
@@ -409,7 +450,7 @@ class _Step2ViewState extends State<Step2View> {
             contentPadding: EdgeInsets.zero,
             titlePadding: const EdgeInsets.symmetric(vertical: 20),
             title: Text(
-              t.starRating, // ✅ Localized
+              t.starRating,
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
@@ -426,8 +467,7 @@ class _Step2ViewState extends State<Step2View> {
                       final item = starOptions[index];
                       final isSelected = tempIndex == index;
                       return InkWell(
-                        onTap: () =>
-                            setDialogState(() => tempIndex = index),
+                        onTap: () => setDialogState(() => tempIndex = index),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -461,7 +501,7 @@ class _Step2ViewState extends State<Step2View> {
                     child: TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        t.cancel, // ✅ Localized
+                        t.cancel,
                         style: const TextStyle(
                           color: Colors.red,
                           fontWeight: FontWeight.bold,
@@ -477,7 +517,7 @@ class _Step2ViewState extends State<Step2View> {
                         Navigator.pop(ctx);
                       },
                       child: Text(
-                        t.okBtn, // ✅ Localized
+                        t.okBtn,
                         style: const TextStyle(
                           color: Colors.red,
                           fontWeight: FontWeight.bold,
@@ -501,8 +541,7 @@ class _Step2ViewState extends State<Step2View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -520,14 +559,12 @@ class _Step2ViewState extends State<Step2View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style:
-        const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );
