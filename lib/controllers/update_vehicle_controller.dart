@@ -121,9 +121,22 @@ class UpdateVehicleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+
     final int argVehicleId = Get.arguments as int;
     vehicleId.value = argVehicleId;
     vehicleIdCtrl.text = argVehicleId.toString();
+
+    // ✅ FIX: User ka selected locationId load karo
+    SecureStorage.getLocationId().then((locId) {
+      if (locId != null && locId.isNotEmpty) {
+        final parsed = int.tryParse(locId);
+        if (parsed != null && parsed != 0) {
+          locationId.value = parsed;
+          print('✅ UpdateVehicle locationId set from SecureStorage: $parsed');
+        }
+      }
+    });
+
 
     removalTreadCtrl.text = removalTread.value;
     ever(removalTread, (v) => removalTreadCtrl.text = v);

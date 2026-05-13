@@ -119,7 +119,9 @@ class _Step2ViewState extends State<Step2View> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(children: [Text("Ply Rating")]),
+                const Row(
+                  children: [Text("Ply Rating")],
+                ),
                 _searchDropdownDialog(
                   hintText: "Ply Rating",
                   controller: c.plyId,
@@ -242,9 +244,8 @@ class _Step2ViewState extends State<Step2View> {
                 builder: (ctx) {
                   List<String> filteredList = List.from(list);
                   final searchController = TextEditingController();
-                  String? selectedValue = controller.text.isEmpty
-                      ? null
-                      : controller.text;
+                  String? selectedValue =
+                  controller.text.isEmpty ? null : controller.text;
 
                   return StatefulBuilder(
                     builder: (context, setState) {
@@ -272,13 +273,14 @@ class _Step2ViewState extends State<Step2View> {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                              .where(
-                                                (item) =>
-                                                    item.toLowerCase().contains(
-                                                      value.toLowerCase(),
-                                                    ),
-                                              )
-                                              .toList();
+                                        .where(
+                                          (item) => item
+                                          .toLowerCase()
+                                          .contains(
+                                        value.toLowerCase(),
+                                      ),
+                                    )
+                                        .toList();
                                   });
                                 },
                               ),
@@ -287,34 +289,34 @@ class _Step2ViewState extends State<Step2View> {
                               child: filteredList.isEmpty
                                   ? Center(child: Text(t.noDataAvailable))
                                   : ListView.separated(
-                                      itemCount: filteredList.length,
-                                      separatorBuilder: (_, __) =>
-                                          const Divider(height: 1),
-                                      itemBuilder: (context, index) {
-                                        final item = filteredList[index];
-                                        final isSelected =
-                                            selectedValue == item;
-                                        return ListTile(
-                                          title: Text(
-                                            item,
-                                            style: TextStyle(
-                                              color: isSelected
-                                                  ? Colors.red
-                                                  : Colors.black,
-                                            ),
-                                          ),
-                                          trailing: isSelected
-                                              ? const Icon(
-                                                  Icons.check,
-                                                  color: Colors.red,
-                                                )
-                                              : null,
-                                          onTap: () => setState(
-                                            () => selectedValue = item,
-                                          ),
-                                        );
-                                      },
+                                itemCount: filteredList.length,
+                                separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = filteredList[index];
+                                  final isSelected =
+                                      selectedValue == item;
+                                  return ListTile(
+                                    title: Text(
+                                      item,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? Colors.red
+                                            : Colors.black,
+                                      ),
                                     ),
+                                    trailing: isSelected
+                                        ? const Icon(
+                                      Icons.check,
+                                      color: Colors.red,
+                                    )
+                                        : null,
+                                    onTap: () => setState(
+                                          () => selectedValue = item,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                             Container(
                               height: 56,
@@ -339,7 +341,10 @@ class _Step2ViewState extends State<Step2View> {
                                       ),
                                     ),
                                   ),
-                                  Container(width: 0.5, color: Colors.grey),
+                                  Container(
+                                    width: 0.5,
+                                    color: Colors.grey,
+                                  ),
                                   Expanded(
                                     child: InkWell(
                                       onTap: () {
@@ -400,7 +405,8 @@ class _Step2ViewState extends State<Step2View> {
         "*/**",
         "***/****",
       ];
-      String displayText = (currentVal > 0 && currentVal <= 5)
+      String displayText =
+      (currentVal > 0 && currentVal <= 5)
           ? starOptions[currentVal - 1]
           : t.selectItem;
 
@@ -435,7 +441,13 @@ class _Step2ViewState extends State<Step2View> {
   }
 
   void _starDialog(BuildContext context, AppLocalizations t) {
-    final List<String> starOptions = ["**", "***", "****", "*/**", "***/****"];
+    final List<String> starOptions = [
+      "**",
+      "***",
+      "****",
+      "*/**",
+      "***/****",
+    ];
     int tempIndex = (c.starRating.value > 0 ? c.starRating.value - 1 : -1);
 
     showDialog(
@@ -467,7 +479,8 @@ class _Step2ViewState extends State<Step2View> {
                       final item = starOptions[index];
                       final isSelected = tempIndex == index;
                       return InkWell(
-                        onTap: () => setDialogState(() => tempIndex = index),
+                        onTap: () =>
+                            setDialogState(() => tempIndex = index),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -509,7 +522,11 @@ class _Step2ViewState extends State<Step2View> {
                       ),
                     ),
                   ),
-                  Container(width: 1, height: 40, color: Colors.grey.shade300),
+                  Container(
+                    width: 1,
+                    height: 40,
+                    color: Colors.grey.shade300,
+                  ),
                   Expanded(
                     child: TextButton(
                       onPressed: () {
@@ -541,7 +558,9 @@ class _Step2ViewState extends State<Step2View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
       child: Text(
         text,
@@ -559,12 +578,17 @@ class _Step2ViewState extends State<Step2View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          color: Colors.red,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     ),
   );

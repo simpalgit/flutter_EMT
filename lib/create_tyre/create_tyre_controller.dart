@@ -167,8 +167,8 @@ class CreateTyreController extends GetxController {
   void checkStarEnable() {
     isStarEnabled.value =
         manufacturerId.text.trim().isNotEmpty &&
-        sizeId.text.trim().isNotEmpty &&
-        selectedSizeId.value > 0;
+            sizeId.text.trim().isNotEmpty &&
+            selectedSizeId.value > 0;
     update();
   }
 
@@ -227,7 +227,7 @@ class CreateTyreController extends GetxController {
               typeName: hiveModel.tireTypeName ?? hiveModel.typeName,
               typeId: hiveModel.tireTypeId,
               tireStatusName:
-                  hiveModel.tireStatusName ?? hiveModel.dispositionName,
+              hiveModel.tireStatusName ?? hiveModel.dispositionName,
               manufacturerName: hiveModel.manufacturerName,
               manufacturerId: hiveModel.manufacturerId,
               dispositionId: hiveModel.dispositionId,
@@ -347,7 +347,7 @@ class CreateTyreController extends GetxController {
     final now = DateTime.now();
     registeredDate.text = LocaleHelper.formatDate(now);
     registeredDateApi =
-        "${now.year}-${now.month.toString().padLeft(2, '0')}"
+    "${now.year}-${now.month.toString().padLeft(2, '0')}"
         "-${now.day.toString().padLeft(2, '0')}T00:00:00";
 
     model.dispositionId = 8;
@@ -384,11 +384,11 @@ class CreateTyreController extends GetxController {
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
       registeredDate.text =
-          "${now.day.toString().padLeft(2, '0')}/"
+      "${now.day.toString().padLeft(2, '0')}/"
           "${now.month.toString().padLeft(2, '0')}/"
           "${now.year}";
       registeredDateApi =
-          "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
+      "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
     }
     if (trackingMethodText.value.isEmpty) trackingMethodText.value = "Hours";
   }
@@ -576,11 +576,15 @@ class CreateTyreController extends GetxController {
         manufacturerName: manufacturerId.text.trim().isNotEmpty
             ? manufacturerId.text.trim()
             : null,
-        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty
+            ? sizeId.text.trim()
+            : null,
         tireStatusName: selectedstatus.value.isNotEmpty
             ? selectedstatus.value
             : null,
-        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
+        tireTypeName: typeId.text.trim().isNotEmpty
+            ? typeId.text.trim()
+            : null,
       );
 
       final bool savedOffline = !savedOnline;
@@ -595,7 +599,7 @@ class CreateTyreController extends GetxController {
       }
 
       Get.offAll(
-        () => const HomeView(),
+            () => const HomeView(),
         arguments: {
           "triggerSnackbar": true,
           "isOffline": savedOffline,
@@ -606,7 +610,7 @@ class CreateTyreController extends GetxController {
               ? "${LocaleHelper.tyreName(Get.context!)} Saved Offline"
               : "${LocaleHelper.tyreName(Get.context!)} Created Successfully",
           "message":
-              "${LocaleHelper.tyreName(Get.context!)} with serial no: $serial created successfully.",
+          "${LocaleHelper.tyreName(Get.context!)} with serial no: $serial created successfully.",
         },
       );
     } catch (e) {
@@ -618,8 +622,7 @@ class CreateTyreController extends GetxController {
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
-      message:
-          'Are you sure you want to cancel? You will \n lose unsaved data.',
+      message: 'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -730,30 +733,14 @@ class CreateTyreController extends GetxController {
       final rawPly = data['plyRatings'] as List? ?? [];
       if (rawPly.isNotEmpty) {
         plyRatingList.assignAll(
-          rawPly
-              .map(
-                (e) => e['plyName']?.toString() ?? e['name']?.toString() ?? '',
-              )
-              .toSet()
-              .toList(),
+          rawPly.map((e) => e['plyName']?.toString() ?? e['name']?.toString() ?? '').toSet().toList(),
         );
         plyRatingIdList.assignAll(
-          rawPly
-              .map((e) => (e['plyId'] ?? e['id'] ?? 0) as int)
-              .toSet()
-              .toList(),
+          rawPly.map((e) => (e['plyId'] ?? e['id'] ?? 0) as int).toSet().toList(),
         );
       } else {
         // Fallback static list if API does not return ply ratings
-        plyRatingList.assignAll([
-          "4PR",
-          "6PR",
-          "8PR",
-          "10PR",
-          "12PR",
-          "14PR",
-          "16PR",
-        ]);
+        plyRatingList.assignAll(["4PR", "6PR", "8PR", "10PR", "12PR", "14PR", "16PR"]);
         plyRatingIdList.assignAll([1, 2, 3, 4, 5, 6, 7]);
       }
     } catch (e) {
@@ -795,15 +782,12 @@ class CreateTyreController extends GetxController {
 
     if (tireSizeId == 0) return;
 
-    // ✅ FIX: orElse ko sahi Map return karna chahiye ya null handle karna chahiye
+    // ✅ NEW: Find size name and update Star/Ply visibility
     final matchedSize = allTireSizes.firstWhere(
           (e) => e['tireSizeId'] == tireSizeId,
-      orElse: () => <String, dynamic>{}, // Empty map return karein Null ki jagah
+      orElse: () => null,
     );
-
-    if (matchedSize.isNotEmpty) {
-      _updateRatingVisibility(matchedSize['tireSizeName']?.toString());
-    }
+    _updateRatingVisibility(matchedSize?['tireSizeName']?.toString());
 
     final filtered = allTypeList
         .where((e) => e["tireSizeId"] == tireSizeId)
@@ -811,7 +795,12 @@ class CreateTyreController extends GetxController {
 
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
+
+    print(
+      '✅ getTireTypes: sizeId=$tireSizeId → ${typeList.length} types: $typeList',
+    );
   }
+
   void setStarRating(int value) {
     starRating.value = value;
     starRatingId.text = value.toString();
@@ -856,11 +845,15 @@ class CreateTyreController extends GetxController {
         manufacturerName: manufacturerId.text.trim().isNotEmpty
             ? manufacturerId.text.trim()
             : null,
-        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty
+            ? sizeId.text.trim()
+            : null,
         tireStatusName: selectedstatus.value.isNotEmpty
             ? selectedstatus.value
             : null,
-        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
+        tireTypeName: typeId.text.trim().isNotEmpty
+            ? typeId.text.trim()
+            : null,
       );
 
       final bool savedOffline = !savedOnline;
@@ -961,7 +954,7 @@ class CreateTyreController extends GetxController {
       if (parsedDate != null) {
         registeredDate.text = LocaleHelper.formatDate(parsedDate);
         registeredDateApi =
-            "${parsedDate.year}-${parsedDate.month.toString().padLeft(2, '0')}"
+        "${parsedDate.year}-${parsedDate.month.toString().padLeft(2, '0')}"
             "-${parsedDate.day.toString().padLeft(2, '0')}T00:00:00";
       } else {
         throw Exception("Date parse failed");
@@ -970,7 +963,7 @@ class CreateTyreController extends GetxController {
       final now = DateTime.now();
       registeredDate.text = LocaleHelper.formatDate(now);
       registeredDateApi =
-          "${now.year}-${now.month.toString().padLeft(2, '0')}"
+      "${now.year}-${now.month.toString().padLeft(2, '0')}"
           "-${now.day.toString().padLeft(2, '0')}T00:00:00";
     }
 
@@ -1118,7 +1111,7 @@ class CreateTyreController extends GetxController {
       final mfgName = (tyre.manufacturerName ?? '').toUpperCase().trim();
       if (mfgName.isNotEmpty) {
         final mfgIndex = manufacturerList.indexWhere(
-          (m) => m.toUpperCase().trim() == mfgName,
+              (m) => m.toUpperCase().trim() == mfgName,
         );
         if (mfgIndex != -1) {
           manufacturerId.text = manufacturerList[mfgIndex];
@@ -1134,7 +1127,7 @@ class CreateTyreController extends GetxController {
       final sizeName = (tyre.sizeName ?? '').trim();
       if (sizeName.isNotEmpty) {
         final sizeIndex = tireSizeList.indexWhere(
-          (s) => s.trim().toLowerCase() == sizeName.toLowerCase(),
+              (s) => s.trim().toLowerCase() == sizeName.toLowerCase(),
         );
         if (sizeIndex != -1) {
           sizeId.text = tireSizeList[sizeIndex];
@@ -1153,7 +1146,7 @@ class CreateTyreController extends GetxController {
       final typeName = (tyre.typeName ?? '').trim();
       if (typeName.isNotEmpty) {
         final typeIndex = typeList.indexWhere(
-          (tp) => tp.trim().toLowerCase() == typeName.toLowerCase(),
+              (tp) => tp.trim().toLowerCase() == typeName.toLowerCase(),
         );
         if (typeIndex != -1) {
           typeId.text = typeList[typeIndex];
@@ -1168,7 +1161,7 @@ class CreateTyreController extends GetxController {
       final statusName = (tyre.tireStatusName ?? '').trim();
       if (statusName.isNotEmpty) {
         final statusIndex = statusList.indexWhere(
-          (s) => s.trim().toLowerCase() == statusName.toLowerCase(),
+              (s) => s.trim().toLowerCase() == statusName.toLowerCase(),
         );
         if (statusIndex != -1) {
           tireStatusId.text = statusList[statusIndex];
@@ -1292,7 +1285,7 @@ class CreateTyreController extends GetxController {
       final now = DateTime.now();
       registeredDate.text = LocaleHelper.formatDate(now);
       registeredDateApi =
-          "${now.year}-${now.month.toString().padLeft(2, '0')}"
+      "${now.year}-${now.month.toString().padLeft(2, '0')}"
           "-${now.day.toString().padLeft(2, '0')}T00:00:00";
 
       checkStarEnable();

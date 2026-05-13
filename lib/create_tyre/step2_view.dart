@@ -22,6 +22,7 @@ class _Step2ViewState extends State<Step2View> {
     "***/****",
   ];
 
+  // Red focused border decoration
   static InputDecoration _dec({String? hint, Widget? prefix, Widget? suffix}) {
     return InputDecoration(
       hintText: hint,
@@ -55,15 +56,17 @@ class _Step2ViewState extends State<Step2View> {
         ),
         const SizedBox(height: 20),
 
+        // ── Manufacturer ─────────────────────────────────────────
         _label(t.manufacture, required: true),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.searchTireManufacturer,
             controller: c.manufacturerId,
             nameList: c.manufacturerList.toList(),
             idList: c.manufacturerIdList.toList(),
             selectedId: c.selectedManufacturerId,
-            validator: (v) => (v == null || v.trim().isEmpty)
+            validator: (v) =>
+            (v == null || v.trim().isEmpty)
                 ? "⚠️ ${t.enterValidDetails}"
                 : null,
             context: context,
@@ -73,60 +76,75 @@ class _Step2ViewState extends State<Step2View> {
           ),
         ),
 
+        // ── Tire Size ─────────────────────────────────────────────
         _label(t.tireSize, required: true),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.chooseManufacturerFirst,
             controller: c.sizeId,
             nameList: c.tireSizeList.toList(),
             idList: c.tireSizeIdList.toList(),
             selectedId: c.selectedSizeId,
-            validator: (v) => (v == null || v.trim().isEmpty)
+            validator: (v) =>
+            (v == null || v.trim().isEmpty)
                 ? "⚠️ ${t.enterValidDetails}"
                 : null,
             context: context,
             toUpperCase: true,
             onChanged: (id, name) async {
+              // getTireTypes internally calls _updateRatingVisibility
               await c.getTireTypes(id);
             },
           ),
         ),
 
-        // ✅ Star Rating vs Ply Rating Dynamic Switch
+        // ── Star Rating OR Ply Rating (toggle based on size name) ─
         Obx(() {
           if (c.selectedSizeId.value == 0) return const SizedBox.shrink();
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (c.showStarRating.value) ...[
+          if (c.showStarRating.value) {
+            // ── Star Rating ───────────────────────────────────────
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 _label(t.starRating),
                 _starRatingField(context, t),
-              ] else ...[
-                _label("Ply Rating"),
-                _searchDropdown(
-                  hintText: "Select Ply Rating",
-                  controller: c.plyId,
-                  nameList: c.plyRatingList.toList(),
-                  idList: c.plyRatingIdList.toList(),
-                  selectedId: c.selectedPlyId,
-                  context: context,
-                ),
+                const SizedBox(height: 14),
               ],
-              const SizedBox(height: 14),
-            ],
-          );
+            );
+          } else {
+            // ── Ply Rating ────────────────────────────────────────
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label("Ply Rating"),
+                Obx(
+                      () => _searchDropdown(
+                    hintText: "Search Ply Rating",
+                    controller: c.plyId,
+                    nameList: c.plyRatingList.toList(),
+                    idList: c.plyRatingIdList.toList(),
+                    selectedId: c.selectedPlyId,
+                    context: context,
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+            );
+          }
         }),
 
+        // ── Type ─────────────────────────────────────────────────
         _label(t.selectType, required: true),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.chooseSizeFirst,
             controller: c.typeId,
             nameList: c.typeList.toList(),
             idList: c.typeIdList.toList(),
             selectedId: c.selectedTypeId,
-            validator: (v) => (v == null || v.trim().isEmpty)
+            validator: (v) =>
+            (v == null || v.trim().isEmpty)
                 ? "⚠️ ${t.enterValidDetails}"
                 : null,
             context: context,
@@ -134,9 +152,10 @@ class _Step2ViewState extends State<Step2View> {
           ),
         ),
 
+        // ── Ind Code ─────────────────────────────────────────────
         _label(t.indCode),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.searchIndCode,
             controller: c.indCodeId,
             nameList: c.indCodeList.toList(),
@@ -146,9 +165,10 @@ class _Step2ViewState extends State<Step2View> {
           ),
         ),
 
+        // ── Compound ─────────────────────────────────────────────
         _label(t.compound),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.searchCompound,
             controller: c.compoundId,
             nameList: c.compoundList.toList(),
@@ -158,9 +178,10 @@ class _Step2ViewState extends State<Step2View> {
           ),
         ),
 
+        // ── Load Rating ───────────────────────────────────────────
         _label(t.loadRating),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.searchLoadRating,
             controller: c.loadRatingId,
             nameList: c.loadRatingList.toList(),
@@ -170,9 +191,10 @@ class _Step2ViewState extends State<Step2View> {
           ),
         ),
 
+        // ── Speed Rating ──────────────────────────────────────────
         _label(t.speedRating),
         Obx(
-          () => _searchDropdown(
+              () => _searchDropdown(
             hintText: t.searchSpeedRating,
             controller: c.speedRatingId,
             nameList: c.speedRatingList.toList(),
@@ -195,12 +217,13 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
-  // --- Widgets ---
+  // ── Star Rating field ──────────────────────────────────────────
   Widget _starRatingField(BuildContext context, AppLocalizations t) {
     return Obx(() {
       final enabled = c.isStarEnabled.value;
       final currentVal = c.starRating.value;
-      final String displayText = (currentVal >= 1 && currentVal <= 5)
+      final String displayText =
+      (currentVal >= 1 && currentVal <= 5)
           ? _starOptions[currentVal - 1]
           : t.starRatingSelect;
 
@@ -236,7 +259,8 @@ class _Step2ViewState extends State<Step2View> {
   }
 
   void _starDialog(BuildContext context, AppLocalizations t) {
-    int tempIndex = (c.starRating.value >= 1 && c.starRating.value <= 5)
+    int tempIndex =
+    (c.starRating.value >= 1 && c.starRating.value <= 5)
         ? c.starRating.value - 1
         : -1;
 
@@ -269,7 +293,8 @@ class _Step2ViewState extends State<Step2View> {
                       final item = _starOptions[index];
                       final isSelected = tempIndex == index;
                       return InkWell(
-                        onTap: () => setDialogState(() => tempIndex = index),
+                        onTap: () =>
+                            setDialogState(() => tempIndex = index),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -285,7 +310,9 @@ class _Step2ViewState extends State<Step2View> {
                                 item,
                                 style: TextStyle(
                                   fontSize: 18,
-                                  color: isSelected ? Colors.red : Colors.black,
+                                  color: isSelected
+                                      ? Colors.red
+                                      : Colors.black,
                                   fontWeight: isSelected
                                       ? FontWeight.bold
                                       : FontWeight.normal,
@@ -322,7 +349,11 @@ class _Step2ViewState extends State<Step2View> {
                       ),
                     ),
                   ),
-                  Container(width: 1, height: 40, color: Colors.grey.shade300),
+                  Container(
+                    width: 1,
+                    height: 40,
+                    color: Colors.grey.shade300,
+                  ),
                   Expanded(
                     child: TextButton(
                       onPressed: () {
@@ -347,6 +378,7 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
+  // ── Generic search dropdown ────────────────────────────────────
   Widget _searchDropdown({
     required String hintText,
     required TextEditingController controller,
@@ -406,8 +438,11 @@ class _Step2ViewState extends State<Step2View> {
         return StatefulBuilder(
           builder: (ctx, ss) {
             final filtered = displayList
-                .where((e) => e.toLowerCase().contains(query.toLowerCase()))
+                .where(
+                  (e) => e.toLowerCase().contains(query.toLowerCase()),
+            )
                 .toList();
+
             return Scaffold(
               appBar: AppBar(
                 title: Text("${t.selectPrefix}$hintText"),
@@ -447,8 +482,9 @@ class _Step2ViewState extends State<Step2View> {
                           onTap: () => ss(() {
                             tempName = item;
                             final origIdx = displayList.indexOf(item);
-                            if (origIdx != -1 && origIdx < idList.length)
+                            if (origIdx != -1 && origIdx < idList.length) {
                               tempId = idList[origIdx];
+                            }
                           }),
                         );
                       },
@@ -488,9 +524,9 @@ class _Step2ViewState extends State<Step2View> {
                                 );
                               }
                               Navigator.pop(ctx);
-                              WidgetsBinding.instance.addPostFrameCallback(
-                                (_) => c.formKey.currentState?.validate(),
-                              );
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                c.formKey.currentState?.validate();
+                              });
                             },
                             child: Center(
                               child: Text(
@@ -533,7 +569,9 @@ class _Step2ViewState extends State<Step2View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
       ),
       child: Text(
         text,
@@ -551,12 +589,17 @@ class _Step2ViewState extends State<Step2View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          color: Colors.red,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     ),
   );
