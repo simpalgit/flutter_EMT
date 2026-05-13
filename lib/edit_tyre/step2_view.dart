@@ -1,7 +1,7 @@
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart'; // ✅ Added localization import
 
 class Step2View extends StatefulWidget {
   const Step2View({super.key});
@@ -13,7 +13,7 @@ class Step2View extends StatefulWidget {
 class _Step2ViewState extends State<Step2View> {
   final EditTyreController c = Get.find<EditTyreController>();
 
-  // Common red focused border
+  // ✅ Common red focused border
   static InputDecoration _dec({String? hint, Widget? prefix, Widget? suffix}) {
     return InputDecoration(
       hintText: hint,
@@ -39,35 +39,31 @@ class _Step2ViewState extends State<Step2View> {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
+    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
 
     return Column(
       children: [
         Row(
           children: [
-            Text(
-              t.description,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            Text(t.description, style: const TextStyle(fontWeight: FontWeight.bold)), // ✅ Localized
           ],
         ),
         const SizedBox(height: 20),
 
-        // ── Manufacturer ─────────────────────────────────────────
         Row(
           children: [
-            Text(t.manufacture),
+            Text(t.manufacture), // ✅ Localized
             const Text(" *", style: TextStyle(color: Colors.red)),
           ],
         ),
         _searchDropdownDialog(
-          hintText: t.manufacture,
+          hintText: t.manufacture, // ✅ Localized
           controller: c.manufacturerId,
           listGetter: () => c.manufacturerList.toList(),
           context: context,
           selectedId: c.selectedManufacturerId,
           idListGetter: () => c.manufacturerIdList.toList(),
-          t: t,
+          t: t, // Pass localization
           onChanged: (id, name) {
             c.filterTireSizesByManufacturer(id);
             c.sizeId.clear();
@@ -79,15 +75,14 @@ class _Step2ViewState extends State<Step2View> {
           },
         ),
 
-        // ── Tire Size ─────────────────────────────────────────────
         Row(
           children: [
-            Text(t.tireSize),
+            Text(t.tireSize), // ✅ Localized
             const Text(" *", style: TextStyle(color: Colors.red)),
           ],
         ),
         _searchDropdownDialog(
-          hintText: t.tireSize,
+          hintText: t.tireSize, // ✅ Localized
           controller: c.sizeId,
           listGetter: () => c.tireSizeList.toList(),
           context: context,
@@ -95,57 +90,24 @@ class _Step2ViewState extends State<Step2View> {
           idListGetter: () => c.tireSizeIdList.toList(),
           t: t,
           onChanged: (id, name) async {
-            // getTireTypes internally calls _updateRatingVisibility
             await c.getTireTypes(id);
             c.typeId.clear();
             c.selectedTypeId.value = 0;
           },
         ),
 
-        // ── Star Rating OR Ply Rating (toggle based on size name) ─
-        Obx(() {
-          if (c.showStarRating.value) {
-            // ── Star Rating ───────────────────────────────────────
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [Text(t.starRating)]),
-                starRatingField(context, t),
-                const SizedBox(height: 14),
-              ],
-            );
-          } else {
-            // ── Ply Rating ────────────────────────────────────────
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [Text("Ply Rating")],
-                ),
-                _searchDropdownDialog(
-                  hintText: "Ply Rating",
-                  controller: c.plyId,
-                  listGetter: () => c.plyRatingList.toList(),
-                  idListGetter: () => c.plyRatingIdList.toList(),
-                  selectedId: c.selectedPlyId,
-                  context: context,
-                  t: t,
-                ),
-                const SizedBox(height: 14),
-              ],
-            );
-          }
-        }),
+        Row(children: [Text(t.starRating)]), // ✅ Localized
+        starRatingField(context, t),
+        const SizedBox(height: 14),
 
-        // ── Type ─────────────────────────────────────────────────
         Row(
           children: [
-            Text(t.vehicleType),
+            Text(t.vehicleType), // ✅ Localized "Type"
             const Text(" *", style: TextStyle(color: Colors.red)),
           ],
         ),
         _searchDropdownDialog(
-          hintText: t.vehicleType,
+          hintText: t.vehicleType, // ✅ Localized
           controller: c.typeId,
           listGetter: () => c.typeList.toList(),
           context: context,
@@ -154,10 +116,9 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        // ── Ind Code ─────────────────────────────────────────────
-        Row(children: [Text(t.indCode)]),
+        Row(children: [Text(t.indCode)]), // ✅ Localized
         _searchDropdownDialog(
-          hintText: t.indCode,
+          hintText: t.indCode, // ✅ Localized
           controller: c.indCodeId,
           listGetter: () => c.indCodeList.toList(),
           context: context,
@@ -166,10 +127,9 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        // ── Compound ─────────────────────────────────────────────
-        Row(children: [Text(t.compound)]),
+        Row(children: [Text(t.compound)]), // ✅ Localized
         _searchDropdownDialog(
-          hintText: t.compound,
+          hintText: t.compound, // ✅ Localized
           controller: c.compoundId,
           listGetter: () => c.compoundList.toList(),
           context: context,
@@ -178,10 +138,9 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        // ── Load Rating ───────────────────────────────────────────
-        Row(children: [Text(t.loadRating)]),
+        Row(children: [Text(t.loadRating)]), // ✅ Localized
         _searchDropdownDialog(
-          hintText: t.loadRating,
+          hintText: t.loadRating, // ✅ Localized
           controller: c.loadRatingId,
           listGetter: () => c.loadRatingList.toList(),
           context: context,
@@ -190,10 +149,9 @@ class _Step2ViewState extends State<Step2View> {
           t: t,
         ),
 
-        // ── Speed Rating ──────────────────────────────────────────
-        Row(children: [Text(t.speedRating)]),
+        Row(children: [Text(t.speedRating)]), // ✅ Localized
         _searchDropdownDialog(
-          hintText: t.speedRating,
+          hintText: t.speedRating, // ✅ Localized
           controller: c.speedRatingId,
           listGetter: () => c.speedRatingList.toList(),
           context: context,
@@ -203,24 +161,23 @@ class _Step2ViewState extends State<Step2View> {
         ),
 
         const SizedBox(height: 24),
-        _primaryBtn(t.nextBtn, () {
+        _primaryBtn(t.nextBtn, () { // ✅ Localized button text
           if (c.formKey.currentState!.validate()) c.nextStep();
         }),
         const SizedBox(height: 12),
-        _outlineBtn(t.previousBtn, c.previousStep),
+        _outlineBtn(t.previousBtn, c.previousStep), // ✅ Localized
         const SizedBox(height: 12),
-        _outlineBtn(t.cancelBtn, c.cancelDialog),
+        _outlineBtn(t.cancelBtn, c.cancelDialog), // ✅ Localized
       ],
     );
   }
 
-  // ── Generic search dropdown dialog ────────────────────────────
   Widget _searchDropdownDialog({
     required String hintText,
     required TextEditingController controller,
     required List<String> Function() listGetter,
     required BuildContext context,
-    required AppLocalizations t,
+    required AppLocalizations t, // ✅ Added t
     RxInt? selectedId,
     List<int> Function()? idListGetter,
     void Function(int id, String name)? onChanged,
@@ -232,7 +189,10 @@ class _Step2ViewState extends State<Step2View> {
           return TextFormField(
             controller: controller,
             readOnly: true,
-            decoration: _dec(hint: hintText, prefix: const Icon(Icons.search)),
+            decoration: _dec(
+              hint: hintText,
+              prefix: const Icon(Icons.search),
+            ),
             onTap: () async {
               c.checkStarEnable();
               final list = listGetter();
@@ -255,7 +215,7 @@ class _Step2ViewState extends State<Step2View> {
                             icon: const Icon(Icons.arrow_back),
                             onPressed: () => Navigator.pop(context),
                           ),
-                          title: Text("${t.selectPrefix}$hintText"),
+                          title: Text("${t.selectPrefix}$hintText"), // ✅ Localized "Select "
                           elevation: 1,
                         ),
                         body: Column(
@@ -265,7 +225,7 @@ class _Step2ViewState extends State<Step2View> {
                               child: TextField(
                                 controller: searchController,
                                 decoration: _dec(
-                                  hint: "${t.searchHint}...",
+                                  hint: "${t.searchHint}...", // ✅ Localized
                                   prefix: const Icon(Icons.search),
                                 ),
                                 onChanged: (value) {
@@ -277,8 +237,7 @@ class _Step2ViewState extends State<Step2View> {
                                           (item) => item
                                           .toLowerCase()
                                           .contains(
-                                        value.toLowerCase(),
-                                      ),
+                                          value.toLowerCase()),
                                     )
                                         .toList();
                                   });
@@ -287,7 +246,7 @@ class _Step2ViewState extends State<Step2View> {
                             ),
                             Expanded(
                               child: filteredList.isEmpty
-                                  ? Center(child: Text(t.noDataAvailable))
+                                  ? Center(child: Text(t.noDataAvailable)) // ✅ Localized
                                   : ListView.separated(
                                 itemCount: filteredList.length,
                                 separatorBuilder: (_, __) =>
@@ -332,7 +291,7 @@ class _Step2ViewState extends State<Step2View> {
                                       onTap: () => Navigator.pop(context),
                                       child: Center(
                                         child: Text(
-                                          t.cancel,
+                                          t.cancel, // ✅ Localized
                                           style: const TextStyle(
                                             color: Colors.red,
                                             fontSize: 16,
@@ -341,17 +300,13 @@ class _Step2ViewState extends State<Step2View> {
                                       ),
                                     ),
                                   ),
-                                  Container(
-                                    width: 0.5,
-                                    color: Colors.grey,
-                                  ),
+                                  Container(width: 0.5, color: Colors.grey),
                                   Expanded(
                                     child: InkWell(
                                       onTap: () {
                                         if (selectedValue != null) {
-                                          final index = list.indexOf(
-                                            selectedValue!,
-                                          );
+                                          final index =
+                                          list.indexOf(selectedValue!);
                                           controller.text = selectedValue!;
                                           if (selectedId != null &&
                                               index >= 0 &&
@@ -367,7 +322,7 @@ class _Step2ViewState extends State<Step2View> {
                                       },
                                       child: Center(
                                         child: Text(
-                                          t.okBtn,
+                                          t.okBtn, // ✅ Localized
                                           style: const TextStyle(
                                             color: Colors.red,
                                             fontSize: 16,
@@ -394,8 +349,7 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
-  // ── Star Rating field ──────────────────────────────────────────
-  Widget starRatingField(BuildContext context, AppLocalizations t) {
+  Widget starRatingField(BuildContext context, AppLocalizations t) { // ✅ Added t
     return Obx(() {
       final currentVal = c.starRating.value;
       final List<String> starOptions = [
@@ -405,10 +359,9 @@ class _Step2ViewState extends State<Step2View> {
         "*/**",
         "***/****",
       ];
-      String displayText =
-      (currentVal > 0 && currentVal <= 5)
+      String displayText = (currentVal > 0 && currentVal <= 5)
           ? starOptions[currentVal - 1]
-          : t.selectItem;
+          : t.selectItem; // ✅ Localized "Select"
 
       return InkWell(
         onTap: () => _starDialog(context, t),
@@ -440,14 +393,8 @@ class _Step2ViewState extends State<Step2View> {
     });
   }
 
-  void _starDialog(BuildContext context, AppLocalizations t) {
-    final List<String> starOptions = [
-      "**",
-      "***",
-      "****",
-      "*/**",
-      "***/****",
-    ];
+  void _starDialog(BuildContext context, AppLocalizations t) { // ✅ Added t
+    final List<String> starOptions = ["**", "***", "****", "*/**", "***/****"];
     int tempIndex = (c.starRating.value > 0 ? c.starRating.value - 1 : -1);
 
     showDialog(
@@ -462,7 +409,7 @@ class _Step2ViewState extends State<Step2View> {
             contentPadding: EdgeInsets.zero,
             titlePadding: const EdgeInsets.symmetric(vertical: 20),
             title: Text(
-              t.starRating,
+              t.starRating, // ✅ Localized
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
@@ -514,7 +461,7 @@ class _Step2ViewState extends State<Step2View> {
                     child: TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: Text(
-                        t.cancel,
+                        t.cancel, // ✅ Localized
                         style: const TextStyle(
                           color: Colors.red,
                           fontWeight: FontWeight.bold,
@@ -522,11 +469,7 @@ class _Step2ViewState extends State<Step2View> {
                       ),
                     ),
                   ),
-                  Container(
-                    width: 1,
-                    height: 40,
-                    color: Colors.grey.shade300,
-                  ),
+                  Container(width: 1, height: 40, color: Colors.grey.shade300),
                   Expanded(
                     child: TextButton(
                       onPressed: () {
@@ -534,7 +477,7 @@ class _Step2ViewState extends State<Step2View> {
                         Navigator.pop(ctx);
                       },
                       child: Text(
-                        t.okBtn,
+                        t.okBtn, // ✅ Localized
                         style: const TextStyle(
                           color: Colors.red,
                           fontWeight: FontWeight.bold,
@@ -559,8 +502,7 @@ class _Step2ViewState extends State<Step2View> {
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+            borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -579,16 +521,13 @@ class _Step2ViewState extends State<Step2View> {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+            borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(
-          color: Colors.red,
-          fontWeight: FontWeight.bold,
-        ),
+        style:
+        const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );

@@ -44,10 +44,6 @@ class CreateTyreController extends GetxController {
   final speedRatingIdList = <int>[].obs;
   final fillTypeIdList = <int>[].obs;
 
-  // ✅ NEW: Ply Rating lists
-  final plyRatingList = <String>[].obs;
-  final plyRatingIdList = <int>[].obs;
-
   final RxInt selectedStatusId = 0.obs;
   final RxInt selectedManufacturerId = 0.obs;
   final RxInt selectedSizeId = 0.obs;
@@ -57,9 +53,6 @@ class CreateTyreController extends GetxController {
   final RxInt selectedLoadRatingId = 0.obs;
   final RxInt selectedSpeedRatingId = 0.obs;
   final RxInt selectedFillTypeId = 0.obs;
-
-  // ✅ NEW: Ply Rating selected id
-  final RxInt selectedPlyId = 0.obs;
 
   final tireStatusId = TextEditingController();
 
@@ -84,11 +77,6 @@ class CreateTyreController extends GetxController {
 
   // STEP 4
   final fillTypeList = <String>[].obs;
-
-  // ✅ NEW: Controls whether Star Rating or Ply Rating is shown
-  // true  → size name contains "R" → show Star Rating
-  // false → size name has no "R"   → show Ply Rating
-  final RxBool showStarRating = true.obs;
 
   String formatNum(num? v) {
     if (v == null) return "0";
@@ -124,6 +112,7 @@ class CreateTyreController extends GetxController {
   final dispositionText = "Inventory".obs;
   final trackingMethodText = "Hours".obs;
   final currentHours = TextEditingController();
+  // ✅ NEW: Current KM field
   final currentKm = TextEditingController();
 
   // ================= STEP 2 =================
@@ -136,9 +125,6 @@ class CreateTyreController extends GetxController {
   final compoundId = TextEditingController();
   final loadRatingId = TextEditingController();
   final speedRatingId = TextEditingController();
-
-  // ✅ NEW: Ply Rating controller
-  final plyId = TextEditingController();
 
   // ================= STEP 3 =================
   final originalTread = TextEditingController();
@@ -172,27 +158,6 @@ class CreateTyreController extends GetxController {
     update();
   }
 
-  // ✅ NEW: Core logic — tire size name contains "R" → Star Rating, else Ply Rating
-  void _updateRatingVisibility(String? sizeName) {
-    if (sizeName == null || sizeName.trim().isEmpty) {
-      showStarRating.value = true;
-      return;
-    }
-    final hasR = sizeName.toUpperCase().contains('R');
-    showStarRating.value = hasR;
-
-    if (!hasR) {
-      // Switching to Ply → clear Star Rating
-      starRating.value = 0;
-      starRatingId.text = '';
-    } else {
-      // Switching to Star → clear Ply Rating
-      plyId.clear();
-      selectedPlyId.value = 0;
-    }
-    print('📐 Size "$sizeName" → showStarRating=$hasR');
-  }
-
   @override
   void onInit() {
     super.onInit();
@@ -208,16 +173,25 @@ class CreateTyreController extends GetxController {
       print("📦 CREATE_TYRE arguments: $arg");
 
       if (arg is Map) {
+        // ✅ Clone with TyreModel (new format)
         final id = arg['tireId'];
         final cloneModel = arg['cloneModel'];
 
+        // ✅ FIX: Offline created tires ka tireId NEGATIVE hota hai
+        // id > 0 check fail hoti thi → _setDefaultValues() → blank form
+        // Ab negative id (offline tire) ke liye seedha cloneModel use karo
         if (id is int && id < 0 && cloneModel != null) {
+          // ── OFFLINE-CREATED TIRE CLONE ──────────────────────────
+          // Negative tireId = offline me create hua, server pe nahi gaya
+          // API ya detail cache kuch bhi nahi hoga — sirf cloneModel se prefill
           print(
             "📦 Offline tire clone (negative id=$id): cloneModel se prefill",
           );
 
+          // TyreHiveBox se bhi try karo — zyada fields hote hain
           final hiveModel = OfflineHiveService.getTyreById(id);
           if (hiveModel != null) {
+            // Hive se TyreModel banao (full fields) aur prefill karo
             final fullModel = TyreModel(
               tireId: hiveModel.tireId,
               tireSerialNo: hiveModel.serialNumber,
@@ -261,6 +235,7 @@ class CreateTyreController extends GetxController {
             );
             await _assignCloneFromTyreModel(fullModel);
           } else {
+            // Hive mein nahi mila — cloneModel se jo bhi hai
             await _assignCloneFromTyreModel(cloneModel);
           }
           _setDefaultsAfterClone();
@@ -272,6 +247,8 @@ class CreateTyreController extends GetxController {
           if (online) {
             await loadTyreForClone(tireId!);
           } else {
+            // ✅ Offline: Pehle detail cache check karo (full data)
+            // _preCacheAllTyres ne online mein sab cache kar diya hoga
             final detailJson = OfflineHiveService.getTireDetailCache(id);
             if (detailJson != null) {
               try {
@@ -293,6 +270,7 @@ class CreateTyreController extends GetxController {
                 }
               }
             } else if (cloneModel != null) {
+              // Detail cache nahi hai — TyreModel se jo bhi mil sake
               print(
                 "⚠️ Offline clone: no detail cache, using TyreModel fallback",
               );
@@ -307,12 +285,14 @@ class CreateTyreController extends GetxController {
           _setDefaultValues();
         }
       } else if (arg is int && arg > 0) {
+        // ✅ Old format support (backward compatible)
         tireId = arg;
         final online = await NetworkHelper.hasInternet();
 
         if (online) {
           await loadTyreForClone(tireId!);
         } else {
+          // ✅ Old format offline: detail cache check karo
           final detailJson = OfflineHiveService.getTireDetailCache(arg);
           if (detailJson != null) {
             try {
@@ -360,11 +340,9 @@ class CreateTyreController extends GetxController {
     model.isMountToRim = false;
     model.numberOfRetreads = 0;
     numberOfRetreadsVal.value = 0;
+    // ✅ Default values
     currentHours.text = "0";
     currentKm.text = "0";
-
-    // ✅ Default: show Star Rating until a size without "R" is selected
-    showStarRating.value = true;
   }
 
   void _setDefaultsAfterClone() {
@@ -394,18 +372,25 @@ class CreateTyreController extends GetxController {
   }
 
   void calculateNetCost() {
-    double a = double.tryParse(purchaseCost.text) ?? 0;
-    double b = double.tryParse(casingValue.text) ?? 0;
-    double c = double.tryParse(fillCost.text) ?? 0;
-    double d = double.tryParse(repairCost.text) ?? 0;
-    double e = double.tryParse(retreadCost.text) ?? 0;
-    double f = double.tryParse(warrantyAdjustment.text) ?? 0;
-    double g = double.tryParse(costAdjustment.text) ?? 0;
-    double h = double.tryParse(soldAmount.text) ?? 0;
+    // Inputs (Numeric values)
+    double a = double.tryParse(purchaseCost.text) ?? 0; // Purchase Cost
+    double b = double.tryParse(casingValue.text) ?? 0; // Casing Value
+    double c = double.tryParse(fillCost.text) ?? 0; // Fill Cost
+    double d = double.tryParse(repairCost.text) ?? 0; // Repair Cost
+    double e = double.tryParse(retreadCost.text) ?? 0; // Retread Cost
+    double f =
+        double.tryParse(warrantyAdjustment.text) ?? 0; // Warranty Adjustment
+    double g = double.tryParse(costAdjustment.text) ?? 0; // Cost Adjustment
+    double h = double.tryParse(soldAmount.text) ?? 0; // Sold Amount
 
+    // Formula Implementation:
+    // (a + d + c + e) - (b + g + h + f)
     double totalAdded = a + d + c + e;
     double totalSubtracted = b + g + h + f;
+
     double result = totalAdded - totalSubtracted;
+
+    // UI Update
     netCost.text = formatNum(result);
   }
 
@@ -445,16 +430,8 @@ class CreateTyreController extends GetxController {
     // ================= MASTER DATA =================
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId = selectedSizeId.value;
-
-    // ✅ Star Rating vs Ply Rating
-    if (showStarRating.value) {
-      model.starRatingId = starRating.value;
-      model.plyId = 0;
-    } else {
-      model.starRatingId = 0;
-      model.plyId = selectedPlyId.value;
-    }
-
+    model.starRatingId = starRating.value;
+    model.plyId = 1123;
     model.typeId = selectedTypeId.value;
     model.indCodeId = selectedIndCodeId.value;
     model.compoundId = selectedCompoundId.value;
@@ -475,13 +452,25 @@ class CreateTyreController extends GetxController {
     model.middleTread = 0.0;
     model.insideTread = inside;
 
+    // ================= 🔥 ICONIC LOGIC =================
+
+    // ✅ Average tread
     final avgTread = (outside + inside) / 2;
+
+    // ✅ Safe denominator
     final denom = (original - removeAtValue);
+
+    // ✅ % worn calculation
     double percent = 0;
+
     if (denom > 0) {
       percent = (1 - (avgTread - removeAtValue) / denom) * 100;
     }
+
+    // ✅ Clamp (MOST IMPORTANT)
     percent = percent.clamp(0, 100);
+
+    // ✅ FINAL SAVE
     model.averageTreadDepth = avgTread;
     model.currentTreadDepth = avgTread;
     model.percentageWorn = percent;
@@ -499,6 +488,8 @@ class CreateTyreController extends GetxController {
     model.soldAmount = double.tryParse(soldAmount.text) ?? 0;
     model.netCost = double.tryParse(netCost.text) ?? 0;
 
+    // ================= DEFAULT =================
+    // BAAD (fix)
     switch (selectedTrackingMethod.value) {
       case "Hours":
         model.mileageType = "1";
@@ -573,24 +564,17 @@ class CreateTyreController extends GetxController {
 
       final bool savedOnline = await CreateTyreService.saveTyre(
         model,
-        manufacturerName: manufacturerId.text.trim().isNotEmpty
-            ? manufacturerId.text.trim()
-            : null,
-        tireSizeName: sizeId.text.trim().isNotEmpty
-            ? sizeId.text.trim()
-            : null,
-        tireStatusName: selectedstatus.value.isNotEmpty
-            ? selectedstatus.value
-            : null,
-        tireTypeName: typeId.text.trim().isNotEmpty
-            ? typeId.text.trim()
-            : null,
+        manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireStatusName: selectedstatus.value.isNotEmpty ? selectedstatus.value : null,
+        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
       );
 
       final bool savedOffline = !savedOnline;
       final String serial = tireSerialNo.text;
       AppLoader.hide();
 
+      // Counts update karein
       if (Get.isRegistered<HomeController>()) {
         Get.find<HomeController>().incrementTyreCount();
       }
@@ -598,10 +582,11 @@ class CreateTyreController extends GetxController {
         await Get.find<AllTyreController>().refresh();
       }
 
+      // 🔥 Navigation with delayed snackbar trigger for HomeView
       Get.offAll(
             () => const HomeView(),
         arguments: {
-          "triggerSnackbar": true,
+          "triggerSnackbar": true, // HomeView isse check karega
           "isOffline": savedOffline,
           "serialNo": serial,
           "module": "tyre",
@@ -609,8 +594,7 @@ class CreateTyreController extends GetxController {
           "title": savedOffline
               ? "${LocaleHelper.tyreName(Get.context!)} Saved Offline"
               : "${LocaleHelper.tyreName(Get.context!)} Created Successfully",
-          "message":
-          "${LocaleHelper.tyreName(Get.context!)} with serial no: $serial created successfully.",
+          "message": "${LocaleHelper.tyreName(Get.context!)} with serial no: $serial created successfully.",
         },
       );
     } catch (e) {
@@ -618,11 +602,11 @@ class CreateTyreController extends GetxController {
       Get.snackbar("Error", e.toString(), snackPosition: SnackPosition.BOTTOM);
     }
   }
-
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
-      message: 'Are you sure you want to cancel? You will \n lose unsaved data.',
+      message:
+      'Are you sure you want to cancel? You will \n lose unsaved data.',
       onOk: () {
         Get.back();
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -728,21 +712,6 @@ class CreateTyreController extends GetxController {
             .toSet()
             .toList(),
       );
-
-      // ✅ NEW: Load Ply Ratings from master data
-      final rawPly = data['plyRatings'] as List? ?? [];
-      if (rawPly.isNotEmpty) {
-        plyRatingList.assignAll(
-          rawPly.map((e) => e['plyName']?.toString() ?? e['name']?.toString() ?? '').toSet().toList(),
-        );
-        plyRatingIdList.assignAll(
-          rawPly.map((e) => (e['plyId'] ?? e['id'] ?? 0) as int).toSet().toList(),
-        );
-      } else {
-        // Fallback static list if API does not return ply ratings
-        plyRatingList.assignAll(["4PR", "6PR", "8PR", "10PR", "12PR", "14PR", "16PR"]);
-        plyRatingIdList.assignAll([1, 2, 3, 4, 5, 6, 7]);
-      }
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }
@@ -759,6 +728,7 @@ class CreateTyreController extends GetxController {
       filtered.map((e) => e['tireSizeId'] as int).toList(),
     );
 
+    // ✅ Manufacturer change pe size aur type dono reset
     sizeId.clear();
     selectedSizeId.value = 0;
     typeList.clear();
@@ -767,27 +737,16 @@ class CreateTyreController extends GetxController {
     selectedTypeId.value = 0;
     starRating.value = 0;
     isStarEnabled.value = false;
-
-    // ✅ Reset rating fields on manufacturer change
-    plyId.clear();
-    selectedPlyId.value = 0;
-    showStarRating.value = true; // default until a size is picked
   }
 
   Future<void> getTireTypes(int tireSizeId) async {
+    // ✅ Pehle clear karo
     typeList.clear();
     typeIdList.clear();
     typeId.clear();
     selectedTypeId.value = 0;
 
     if (tireSizeId == 0) return;
-
-    // ✅ NEW: Find size name and update Star/Ply visibility
-    final matchedSize = allTireSizes.firstWhere(
-          (e) => e['tireSizeId'] == tireSizeId,
-      orElse: () => null,
-    );
-    _updateRatingVisibility(matchedSize?['tireSizeName']?.toString());
 
     final filtered = allTypeList
         .where((e) => e["tireSizeId"] == tireSizeId)
@@ -813,8 +772,8 @@ class CreateTyreController extends GetxController {
     sizeId.dispose();
     starRatingId.dispose();
     currentHours.dispose();
+    // ✅ Dispose currentKm
     currentKm.dispose();
-    plyId.dispose(); // ✅ NEW
     super.onClose();
   }
 
@@ -842,18 +801,10 @@ class CreateTyreController extends GetxController {
 
       final bool savedOnline = await CreateTyreService.saveTyre(
         model,
-        manufacturerName: manufacturerId.text.trim().isNotEmpty
-            ? manufacturerId.text.trim()
-            : null,
-        tireSizeName: sizeId.text.trim().isNotEmpty
-            ? sizeId.text.trim()
-            : null,
-        tireStatusName: selectedstatus.value.isNotEmpty
-            ? selectedstatus.value
-            : null,
-        tireTypeName: typeId.text.trim().isNotEmpty
-            ? typeId.text.trim()
-            : null,
+        manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireStatusName: selectedstatus.value.isNotEmpty ? selectedstatus.value : null,
+        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
       );
 
       final bool savedOffline = !savedOnline;
@@ -867,12 +818,14 @@ class CreateTyreController extends GetxController {
         await Get.find<AllTyreController>().refresh();
       }
 
+      // UI Reset logic
       tireSerialNo.clear();
       brandNo.clear();
       autoValidateFields.value = true;
       tireSerialNoError.value = 'Tire serial number is required.';
       currentStep.value = 0;
 
+      // Scroll to Top animation
       if (pageScrollController.hasClients) {
         pageScrollController.animateTo(
           0,
@@ -881,11 +834,10 @@ class CreateTyreController extends GetxController {
         );
       }
 
+      // 🔥 Delay Snackbar to show after UI is reset
       Future.delayed(const Duration(milliseconds: 600), () {
-        String title =
-            "${LocaleHelper.tyreName(Get.context!)} Cloned Successfully";
-        String message =
-            "Serial no: $serial created and fields reset for next tyre.";
+        String title = "${LocaleHelper.tyreName(Get.context!)} Cloned Successfully";
+        String message = "Serial no: $serial created and fields reset for next tyre.";
 
         if (savedOffline) {
           AppSnackbar.offlineSuccess(
@@ -896,17 +848,12 @@ class CreateTyreController extends GetxController {
           AppSnackbar.success(message, title: title);
         }
       });
+
     } catch (e) {
       AppLoader.hide();
-      Get.snackbar(
-        "Error",
-        e.toString(),
-        backgroundColor: Colors.red.withOpacity(0.8),
-        colorText: Colors.white,
-      );
+      Get.snackbar("Error", e.toString(), backgroundColor: Colors.red.withOpacity(0.8), colorText: Colors.white);
     }
   }
-
   // ========================== CLONE LOAD ==========================
   Future<void> loadTyreForClone(int tyreId) async {
     try {
@@ -920,10 +867,10 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> _assignCloneData(viewtyre.ViewModel tyre) async {
-    // Step 1: Manufacturer filter
+    // ✅ Step 1: Manufacturer filter pehle
     filterTireSizesByManufacturer(tyre.manufacturerId ?? 0);
 
-    // Step 2: Size ke basis pe types load (also triggers _updateRatingVisibility)
+    // ✅ Step 2: Size ke basis pe types load karo
     await getTireTypes(tyre.sizeId ?? 0);
 
     model.vehicleId = tyre.vehicleId;
@@ -935,7 +882,7 @@ class CreateTyreController extends GetxController {
     selectedCompoundId.value = tyre.compoundId ?? 0;
     selectedStatusId.value = tyre.tireStatusId ?? 0;
 
-    // Clone: Serial No. aur Brand No. blank
+    // ✅ Clone mein Serial No. aur Brand No. blank rakho
     tireSerialNo.clear();
     brandNo.clear();
 
@@ -1003,6 +950,7 @@ class CreateTyreController extends GetxController {
       selectedId: selectedManufacturerId,
     );
 
+    // ✅ FIX: tireSizeList ab ready hai (filterTireSizesByManufacturer upar call ho chuki)
     setDropdownById(
       id: tyre.sizeId,
       idList: tireSizeIdList.toList(),
@@ -1012,22 +960,9 @@ class CreateTyreController extends GetxController {
     );
 
     checkStarEnable();
-
-    // ✅ Star Rating or Ply Rating based on showStarRating
-    if (showStarRating.value) {
-      isStarEnabled.value = true;
-      starRatingId.text = (tyre.starRatingId ?? 0).toString();
-      starRating.value = tyre.starRatingId ?? 0;
-    } else {
-      // Restore ply rating if available
-      setDropdownById(
-        id: tyre.plyId,
-        idList: plyRatingIdList.toList(),
-        nameList: plyRatingList.toList(),
-        controller: plyId,
-        selectedId: selectedPlyId,
-      );
-    }
+    isStarEnabled.value = true;
+    starRatingId.text = (tyre.starRatingId ?? 0).toString();
+    starRating.value = tyre.starRatingId ?? 0;
 
     setDropdownById(
       id: tyre.indCodeId,
@@ -1061,6 +996,7 @@ class CreateTyreController extends GetxController {
       selectedId: selectedSpeedRatingId,
     );
 
+    // ✅ FIX: typeList ab ready hai (getTireTypes upar await ho chuka)
     setDropdownById(
       id: tyre.typeId,
       idList: typeIdList.toList(),
@@ -1099,11 +1035,12 @@ class CreateTyreController extends GetxController {
     update();
   }
 
-  /// Offline clone — TyreModel se directly prefill
+  /// ✅ Offline clone — TyreModel se directly prefill karo
   Future<void> _assignCloneFromTyreModel(TyreModel tyre) async {
     try {
       print("✅ Offline clone prefill start: ${tyre.tireSerialNo}");
 
+      // ✅ Serial No. aur Brand No. blank (clone mein unique chahiye)
       tireSerialNo.clear();
       brandNo.clear();
 
@@ -1133,9 +1070,6 @@ class CreateTyreController extends GetxController {
           sizeId.text = tireSizeList[sizeIndex];
           selectedSizeId.value = tireSizeIdList[sizeIndex];
           await getTireTypes(tireSizeIdList[sizeIndex]);
-          // ✅ _updateRatingVisibility is called inside getTireTypes
-          // but also call explicitly with sizeName for safety
-          _updateRatingVisibility(sizeName);
           print("✅ Size set: ${tireSizeList[sizeIndex]}");
         } else {
           print("⚠️ Size not found: $sizeName in ${tireSizeList}");
@@ -1193,29 +1127,10 @@ class CreateTyreController extends GetxController {
       currentHours.text = formatNum(tyre.currentHours);
       currentKm.text = formatNum(tyre.currentMiles);
 
-      // ── Star Rating OR Ply Rating ─────────────────────────────
-      if (showStarRating.value) {
-        // Star Rating
-        starRating.value = tyre.starRatingId ?? 0;
-        starRatingId.text = (tyre.starRatingId ?? 0).toString();
-        plyId.clear();
-        selectedPlyId.value = 0;
-      } else {
-        // Ply Rating
-        starRating.value = 0;
-        starRatingId.text = '0';
-        setDropdownById(
-          id: tyre.plyId,
-          idList: plyRatingIdList.toList(),
-          nameList: plyRatingList.toList(),
-          controller: plyId,
-          selectedId: selectedPlyId,
-        );
-      }
-
       // ── Ind Code ──────────────────────────────────────────────
       setDropdownById(
-        id: tyre.indCodeId,
+        id: tyre
+            .compoundId, // indCodeId stored in compoundId slot from saveTyres
         idList: indCodeIdList.toList(),
         nameList: indCodeList.toList(),
         controller: indCodeId,
@@ -1276,9 +1191,11 @@ class CreateTyreController extends GetxController {
       fillCost.text = formatNum(tyre.fillCost);
       repairCost.text = formatNum(tyre.repairCost);
       retreadCost.text = formatNum(tyre.retreadCost);
-      warrantyAdjustment.text = '0';
+      warrantyAdjustment.text =
+      '0'; // TyreModel mein warrantyAdjustment nahi — API list mein nahi aata
       costAdjustment.text = formatNum(tyre.costAdjustment);
-      soldAmount.text = '0';
+      soldAmount.text =
+      '0'; // TyreModel mein soldAmount nahi — API list mein nahi aata
       netCost.text = formatNum(tyre.netCost);
 
       // ── Date — aaj ki ─────────────────────────────────────────

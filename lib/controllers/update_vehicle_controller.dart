@@ -361,6 +361,7 @@ class UpdateVehicleController extends GetxController {
       update();
     }
   }
+
   String _trackingTextFromValue(int? value) {
     switch (value) {
       case 1:
@@ -500,7 +501,7 @@ class UpdateVehicleController extends GetxController {
 
   Future<void> _refreshAxleFromModel(VehicleModelItem selectedModel) async {
     try {
-      // 1. New Config Save karein
+      // 1. New Config Save karein (Reactive update for diagram)
       _loadedAxleConfig = selectedModel.axleConfig;
       _loadedAxleConfigId = selectedModel.axleConfigId;
       rxAxleConfig.value = _loadedAxleConfig;
@@ -515,59 +516,26 @@ class UpdateVehicleController extends GetxController {
       }
       axlePressures.refresh();
 
-      // 3. Data Load karein (Hive Cache ya API se)
+      // 3. Data Load karein (Offline Hive Cache ya Online API se)
+      // Note: Positions original hi rahengi (e.g. "2L").
+      // Agar diagram "2LO" dhoond raha hai, toh "2L" wala tire automatically hide ho jayega.
       if (vehicleId.value != 0) {
         await fetchInstalledTires(vehicleId.value);
       }
 
-      // 4. ✅ POSITION REMAPPER (Sabse Important)
-      // Agar config change hone pe L/R dual (LO/LI) ban gaya hai, toh tire ko auto-shift karein
-      if (installedTires.isNotEmpty) {
-        List<InstalledTire> updatedList = [];
-
-        for (var tire in installedTires) {
-          String pos = tire.wheelPosition ?? "";
-
-          // Agar purana position "2L" hai aur naya config wahan 4 tires (dual) mang raha hai
-          // Toh "2L" ko "2LO" (Left Outer) bana do taaki wo gayab na ho
-          if (pos.endsWith("L") && !pos.contains("I") && !pos.contains("O")) {
-            String axleNum = pos.replaceAll("L", "");
-            int axleIdx = int.tryParse(axleNum) != null ? int.parse(axleNum) - 1 : -1;
-
-            if (axleIdx != -1 && axleIdx < selectedModel.axleConfig.length) {
-              if (selectedModel.axleConfig[axleIdx] == "4") {
-                tire.wheelPosition = "${axleNum}LO"; // Auto shift to Outer
-              }
-            }
-          }
-          // Same for Right side
-          else if (pos.endsWith("R") && !pos.contains("I") && !pos.contains("O")) {
-            String axleNum = pos.replaceAll("R", "");
-            int axleIdx = int.tryParse(axleNum) != null ? int.parse(axleNum) - 1 : -1;
-
-            if (axleIdx != -1 && axleIdx < selectedModel.axleConfig.length) {
-              if (selectedModel.axleConfig[axleIdx] == "4") {
-                tire.wheelPosition = "${axleNum}RO"; // Auto shift to Outer
-              }
-            }
-          }
-          updatedList.add(tire);
-        }
-        installedTires.assignAll(updatedList);
-      }
-
-      // 5. Sync Controllers
+      // 4. Sync Pressure Controllers
       for (int i = 0; i < axlePressures.length; i++) {
         final ctrl = getPressureController(i);
         ctrl.text = axlePressures[i].toString();
       }
 
-      update();
-      print('✅ Axle Refreshed & Positions Remapped: $rxAxleConfig');
+      update(); // UI Refresh
+      print('✅ Axle Refreshed: $rxAxleConfig. Tires preserved in original positions.');
     } catch (e) {
       print('⚠️ _refreshAxleFromModel error: $e');
     }
   }
+
   void selectTyreSize(String value) {
     tyreSize.value = value;
     final matched = tireSizes.where((e) => e.tireSizeName == value).toList();
@@ -641,21 +609,21 @@ class UpdateVehicleController extends GetxController {
     }
     if (!_validateForm(t)) return;
 
-    // ✅ CRITICAL FIX: Submit se pehle remapped tires ko save karein
-    // Isse Axle change hone ke baad positions (L -> LO) permanent ho jayengi
+    // ✅ CRITICAL: Submit se pehle saare installed tires ko cache mein save karein
+    // Isse data hide toh hoga (agar config match nahi ki), lekin delete nahi hoga.
     if (installedTires.isNotEmpty) {
       final cachedJson = OfflineHiveService.getInspectionCache(vehicleId.value.toString());
       if (cachedJson != null) {
         try {
           final decoded = jsonDecode(cachedJson);
-          // Hamare controller ki remapped list ko JSON me convert karke cache me dalein
+          // Pure list ko save karein, diagram filter widget level pe handle hoga
           decoded['model']['installedTires'] = installedTires.map((e) => e.toJson()).toList();
 
           await OfflineHiveService.saveInspectionCache(
               vehicleId.value.toString(),
               jsonEncode(decoded)
           );
-          print('💾 Pre-submit: Re-mapped tires saved to Inspection Cache');
+          print('💾 Pre-submit: All installed tires preserved in cache.');
         } catch (e) {
           print('⚠️ Error updating pre-submit cache: $e');
         }
@@ -691,7 +659,7 @@ class UpdateVehicleController extends GetxController {
       tireSize: tyreSize.value,
       axleConfig: axleConfigValue,
       axleConfigId: axleConfigIdValue,
-      installedTireCount: installedTires.length, // ✅ Dynamic count use karein
+      installedTireCount: installedTires.length, // ✅ Sare tires count karein
       currentMiles: parsedMiles,
       currentHours: double.tryParse(currentHours.value) ?? 0.0,
       severityComments: comments.value,
@@ -699,8 +667,6 @@ class UpdateVehicleController extends GetxController {
       updatedDate: DateTime.now(),
       lastUpdatedDate: DateTime.now(),
     );
-
-    print("📤 UPDATE VEHICLE PAYLOAD: ${vehicle.toJson()}");
 
     isSubmitting.value = true;
     try {
@@ -712,7 +678,6 @@ class UpdateVehicleController extends GetxController {
         }
       } else {
         print("📴 Offline — saving locally...");
-        // Service update logic internally Hive aur pending queue sambhal lega
         await _vehicleService.updateVehicle(vehicle);
       }
 
@@ -741,8 +706,7 @@ class UpdateVehicleController extends GetxController {
     } finally {
       isSubmitting.value = false;
     }
-  }
-  bool _validateForm(AppLocalizations t) {
+  }  bool _validateForm(AppLocalizations t) {
     _clearErrors();
     bool isValid = true;
 
