@@ -122,31 +122,25 @@ class RemoveTyreService {
     }
   }
 
+// remove_tyre_service.dart
+
   Future<bool> _callApi(Map<String, dynamic> data) async {
     final url = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/RemoveTire");
     final cookies = await SecureStorage.getCookie();
 
-    final response = await http
-        .put(
+    // ⚠️ DHAYAN DEIN: Agar server List mang raha hai toh [data] rakhein,
+    // agar single Object mang raha hai toh sirf data bhejein.
+    final response = await http.put(
       url,
       headers: {
         "Content-Type": "application/json",
-        if (cookies != null && cookies.isNotEmpty) "Cookie": cookies,
+        if (cookies != null) "Cookie": cookies,
       },
-      body: jsonEncode([data]),
-    )
-        .timeout(const Duration(seconds: 20));
+      body: jsonEncode(data), // List hatakar try karein agar 400 error aa raha hai
+    ).timeout(const Duration(seconds: 20));
 
-    print("📦 REMOVE TYRE PAYLOAD => $data");
-    print("📡 RESPONSE => ${response.body}");
-
-    if (response.statusCode == 200) return true;
-
-    throw Exception(
-      "Failed to remove tyre. StatusCode: ${response.statusCode}",
-    );
+    return response.statusCode == 200;
   }
-
   // ==========================================================
   // ✅ GET MASTER DATA — Memory Cache + Hive Cache + API
   // ==========================================================

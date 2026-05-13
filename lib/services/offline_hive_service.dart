@@ -166,13 +166,40 @@ class OfflineHiveService {
   static Future<void> saveVehicles(List<Map<String, dynamic>> list) async {
     final box = Hive.box<VehicleHiveModel>(_vehicleBox);
 
+    // ✅ Server se aaye IDs collect karo
+    final serverIds = list
+        .map((e) => e['vehicleId'])
+        .where((id) => id != null)
+        .toSet();
+
+    // ✅ Pending vehicles bachao — LEKIN sirf woh jo server list mein NAHI aaye
+    // (agar server ne realId return kar diya toh uski tempId entry restore mat karo)
+    final pendingVehicles = box.toMap().entries.where((e) {
+      final v = e.value;
+      if (v.isPendingSync != true) return false;
+      // ✅ KEY FIX: Agar is vehicle ka koi mapping already hai server IDs mein
+      // toh restore mat karo (sync ho chuka hai)
+      if (serverIds.contains(v.vehicleId)) return false;
+      return true;
+    }).toList();
+
     await box.clear();
 
     final items = list.map((e) => VehicleHiveModel.fromMap(e)).toList();
-
     await box.addAll(items);
-  }
 
+    // Pending restore (sirf genuine unsync wale)
+    for (final entry in pendingVehicles) {
+      final pending = entry.value;
+      final alreadyExists = box.values.any(
+            (v) => v.vehicleId == pending.vehicleId,
+      );
+      if (!alreadyExists) {
+        await box.put(entry.key, pending);
+        print('📦 Restored pending vehicle: vehicleId=${pending.vehicleId}');
+      }
+    }
+  }
   /// Saari vehicles (by account/location filter)
   static List<VehicleHiveModel> getVehicles({
     int? parentAccountId,
@@ -227,6 +254,7 @@ class OfflineHiveService {
     final existing = _vehicles.get(tempId.toString());
     if (existing == null) return;
 
+
     final updatedMap = <String, dynamic>{
       'vehicleId': realId,
       'vehicleNumber': existing.vehicleNumber,
@@ -245,9 +273,16 @@ class OfflineHiveService {
       'locationId': existing.locationId,
       'isPendingSync': false,
       'savedAt': DateTime.now().toIso8601String(),
-    };
 
-    final updated = VehicleHiveModel.fromMap(updatedMap);
+
+    };
+    final updated = VehicleHiveModel.fromMap({
+      ...updatedMap,
+      'isPendingSync': false,  // ✅ Explicitly false
+    });
+    await _vehicles.delete(tempId.toString());
+    await _vehicles.put(realId.toString(), updated);
+
     await _vehicles.delete(tempId.toString());
     await _vehicles.put(realId.toString(), updated);
     print('🔄 VehicleBox: tempId=$tempId replaced with realId=$realId');

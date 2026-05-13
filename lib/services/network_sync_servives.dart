@@ -9,6 +9,9 @@ import '../utils/sync_service.dart';
 import 'master_data_service.dart';
 import 'offline_hive_service.dart';
 import '../inspection/vehicle_inspe_service.dart';
+// ✅ FIX: removeTyre sync ke baad AllTyreController live update ke liye
+import '../controllers/all_tyre_controller.dart';
+import '../models/tyre_model.dart';
 
 class ManualSyncService {
   static String? _baseUrl;
@@ -32,8 +35,8 @@ class ManualSyncService {
     _connectivitySub?.cancel();
     bool _wasOffline = false;
     _connectivitySub = Connectivity().onConnectivityChanged.listen((
-      results,
-    ) async {
+        results,
+        ) async {
       final online = results.any((r) => r != ConnectivityResult.none);
       if (!online) {
         _wasOffline = true;
@@ -117,7 +120,7 @@ class ManualSyncService {
     final otherOps = allOps
         .where(
           (op) => op.opType != 'createVehicle' && op.opType != 'createTyre',
-        )
+    )
         .toList();
 
     // ── tempId → realId maps (built as we sync) ───────────
@@ -324,7 +327,7 @@ class ManualSyncService {
               await OfflineHiveService.incrementRetryCount(
                 op.id,
                 error:
-                    'Waiting for createVehicle to sync (tempVehicleId=$vIdStr)',
+                'Waiting for createVehicle to sync (tempVehicleId=$vIdStr)',
               );
               result.failCount++;
               result.failedOps.add('${op.opType}(vehicleId not resolved)');
@@ -364,14 +367,14 @@ class ManualSyncService {
                     if (cached == null) continue;
                     final jsonData = jsonDecode(cached) as Map<String, dynamic>;
                     final innerModel =
-                        jsonData['model'] as Map<String, dynamic>?;
+                    jsonData['model'] as Map<String, dynamic>?;
                     if (innerModel == null) continue;
                     final tires =
-                        innerModel['installedTires'] as List<dynamic>?;
+                    innerModel['installedTires'] as List<dynamic>?;
                     if (tires == null) continue;
                     final found = tires.any(
-                      (t) =>
-                          t is Map &&
+                          (t) =>
+                      t is Map &&
                           t['tireId']?.toString() == tireIdInt.toString(),
                     );
                     if (found) {
@@ -432,7 +435,7 @@ class ManualSyncService {
         // Server error: "Cannot deserialize JSON object into List"
         // Online _callApi mein jsonEncode([data]) hota hai, sync mein bhi same karo
         final apiBody =
-            (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
+        (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
             ? jsonEncode([payload])
             : jsonEncode(payload);
 
@@ -451,6 +454,72 @@ class ManualSyncService {
           final vId = payload['vehicleId'].toString();
           await prefs.setInt('cache_protected_$vId', DateTime.now().millisecondsSinceEpoch);
 
+          // ✅ FIX: removeTyre sync success ke baad AllTyreController mein live update karo
+          // Warna tire "Installed" tab mein dikha rehta tha jab tak user manually refresh na kare
+          if (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove') {
+            try {
+              final tireId = payload['tireId'];
+              final dispId = payload['dispositionId'] ?? 8;
+              final dispName = payload['dispositionName'] ?? 'Inventory';
+              if (Get.isRegistered<AllTyreController>()) {
+                final allTyreCtrl = Get.find<AllTyreController>();
+                final tIdInt = tireId is int ? tireId : (int.tryParse(tireId.toString()) ?? 0);
+                final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tIdInt);
+                if (idx != -1) {
+                  final old = allTyreCtrl.allTyres[idx];
+                  allTyreCtrl.allTyres[idx] = TyreModel(
+                    tireId: old.tireId,
+                    tireSerialNo: old.tireSerialNo,
+                    brandNo: old.brandNo,
+                    sizeName: old.sizeName,
+                    sizeId: old.sizeId,
+                    typeName: old.typeName,
+                    typeId: old.typeId,
+                    tireStatusName: dispName.toString(),
+                    vehicleId: null,
+                    vehicleNumber: null,
+                    wheelPosition: null,
+                    dispositionId: dispId is int ? dispId : (int.tryParse(dispId.toString()) ?? 8),
+                    dispositionName: dispName.toString(),
+                    dispositionGroupId: old.dispositionGroupId,
+                    manufacturerName: old.manufacturerName,
+                    manufacturerId: old.manufacturerId,
+                    currentTreadDepth: old.currentTreadDepth,
+                    outsideTread: old.outsideTread,
+                    insideTread: old.insideTread,
+                    currentPressure: old.currentPressure,
+                    inspectionDate: old.inspectionDate,
+                    evaluationNo: old.evaluationNo,
+                    lotNo: old.lotNo,
+                    poNo: old.poNo,
+                    mileageType: old.mileageType,
+                    currentHours: old.currentHours,
+                    currentMiles: old.currentMiles,
+                    originalTread: old.originalTread,
+                    purchasedTread: old.purchasedTread,
+                    removeAt: old.removeAt,
+                    starRatingId: old.starRatingId,
+                    compoundId: old.compoundId,
+                    loadRatingId: old.loadRatingId,
+                    speedRatingId: old.speedRatingId,
+                    fillTypeId: old.fillTypeId,
+                    purchaseCost: old.purchaseCost,
+                    casingValue: old.casingValue,
+                    fillCost: old.fillCost,
+                    repairCost: old.repairCost,
+                    retreadCost: old.retreadCost,
+                    costAdjustment: old.costAdjustment,
+                    netCost: old.netCost,
+                  );
+                  allTyreCtrl.allTyres.refresh();
+                  allTyreCtrl.reapplyFilters();
+                  print('🔄 Sync: AllTyreController updated for tireId=$tIdInt → $dispName');
+                }
+              }
+            } catch (e) {
+              print('⚠️ Sync AllTyre update error: $e');
+            }
+          }
 
           if (op.opType == 'installTyre' ||
               op.opType == 'vehicleInspect' ||
@@ -465,15 +534,15 @@ class ManualSyncService {
                 inspeService
                     .getInspectionRecord(vehicleIdStr)
                     .then((response) {
-                      if (response != null) {
-                        print(
-                          '🔄 Inspection cache refreshed post-sync: vehicleId=$vehicleIdStr',
-                        );
-                      }
-                    })
+                  if (response != null) {
+                    print(
+                      '🔄 Inspection cache refreshed post-sync: vehicleId=$vehicleIdStr',
+                    );
+                  }
+                })
                     .catchError((e) {
-                      print('⚠️ Post-sync inspection cache refresh failed: $e');
-                    });
+                  print('⚠️ Post-sync inspection cache refresh failed: $e');
+                });
               }
             } catch (e) {
               print('⚠️ Post-sync cache refresh error: $e');
@@ -546,8 +615,8 @@ class ManualSyncService {
         if (vehicleIdStr.startsWith('-') || tireIdStr.startsWith('-')) {
           print(
             '⏳ Skipped SyncHive inspection — negative IDs not resolved yet '
-            '(vehicleId=$vehicleIdStr, tireId=$tireIdStr). '
-            'Run sync again after createVehicle/createTyre completes.',
+                '(vehicleId=$vehicleIdStr, tireId=$tireIdStr). '
+                'Run sync again after createVehicle/createTyre completes.',
           );
           result.failCount++;
           result.failedOps.add(
@@ -611,11 +680,11 @@ class ManualSyncService {
 
     final resp = method.toUpperCase() == 'PUT'
         ? await http
-              .put(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30))
+        .put(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30))
         : await http
-              .post(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30));
+        .post(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30));
 
     print('📡 [$method] $endpoint → ${resp.statusCode}');
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -642,11 +711,11 @@ class ManualSyncService {
 
     final resp = method.toUpperCase() == 'PUT'
         ? await http
-              .put(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30))
+        .put(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30))
         : await http
-              .post(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30));
+        .post(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30));
 
     print('📡 [$method] $endpoint → ${resp.statusCode}');
     print('📥 Response: ${resp.body}');
@@ -773,7 +842,7 @@ class ManualSyncService {
 
   static int pendingCount() =>
       OfflineHiveService.pendingOperationsCount() +
-      SyncHiveService.unsyncedCount();
+          SyncHiveService.unsyncedCount();
 
   static bool get isSyncing => _isSyncing;
 }

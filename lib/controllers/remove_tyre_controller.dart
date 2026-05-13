@@ -70,7 +70,7 @@ class RemoveTyreController extends GetxController {
         // 'Inventory' (8) ko dhundho, nahi toh pehla wala set kar do
         final defaultDisp =
             dispositions.firstWhereOrNull((d) => d.dispositionId == 8) ??
-            dispositions.first;
+                dispositions.first;
         selectDisposition(defaultDisp);
       }
     });
@@ -79,9 +79,9 @@ class RemoveTyreController extends GetxController {
 
     vehicleNo.value =
         args['vehicleNo']?.toString() ??
-        args['vehicleNumber']?.toString() ??
-        args['vehicleId']?.toString() ??
-        '';
+            args['vehicleNumber']?.toString() ??
+            args['vehicleId']?.toString() ??
+            '';
 
     model.update((m) {
       m!.vehicleId = args['vehicleId'] ?? 0;
@@ -274,10 +274,21 @@ class RemoveTyreController extends GetxController {
         final vehicleNumber = vehicleNo.value;
 
         _removeFromVehicleController();
+        _removeFromInspectionCache(vehicleId);
+
+        // ✅ FIX: Online remove ke baad bhi AllVehicleController tireCount -1 karo
+        _refreshAllVehicleTireCount(vehicleId);
+
+        // ✅ FIX: Online remove ke baad AllTyreController mein disposition update karo
+        // (sirf refresh() call karna naafi tha — list mein tyre installed hi rehta tha)
+        _refreshAllTyreDisposition(
+          tireId: model.value.tireId,
+          dispositionId: model.value.dispositionId,
+          dispositionName: model.value.dispositionName,
+        );
 
         try {
           if (Get.isRegistered<AllTyreController>()) {
-
             Get.find<AllTyreController>().refresh();
           }
         } catch (e) {
@@ -346,7 +357,7 @@ class RemoveTyreController extends GetxController {
         vehicleCtrl.tires.removeWhere((t) => t.tireId == model.value.tireId);
         vehicleCtrl.inspectionResponse.update((val) {
           val?.model?.installedTires?.removeWhere(
-            (t) => t.tireId == model.value.tireId,
+                (t) => t.tireId == model.value.tireId,
           );
         });
         vehicleCtrl.tires.refresh();
@@ -371,8 +382,8 @@ class RemoveTyreController extends GetxController {
       if (installedTires == null) return;
 
       installedTires.removeWhere(
-        (t) =>
-            t is Map &&
+            (t) =>
+        t is Map &&
             t['tireId']?.toString() == model.value.tireId.toString(),
       );
       innerModel['installedTires'] = installedTires;
@@ -397,7 +408,7 @@ class RemoveTyreController extends GetxController {
         final allVehicleCtrl = Get.find<AllVehicleController>();
         // vehicleList mein uss vehicle ka tireCount -1 karo
         final idx = allVehicleCtrl.vehicleList.indexWhere(
-          (v) => v.vehicleId == vehicleId,
+              (v) => v.vehicleId == vehicleId,
         );
         if (idx != -1) {
           final v = allVehicleCtrl.vehicleList[idx];
@@ -420,7 +431,7 @@ class RemoveTyreController extends GetxController {
           allVehicleCtrl.vehicleList.refresh();
           // filteredList bhi update karo
           final fidx = allVehicleCtrl.filteredList.indexWhere(
-            (v) => v.vehicleId == vehicleId,
+                (v) => v.vehicleId == vehicleId,
           );
           if (fidx != -1) {
             allVehicleCtrl.filteredList[fidx] = allVehicleCtrl.vehicleList[idx];

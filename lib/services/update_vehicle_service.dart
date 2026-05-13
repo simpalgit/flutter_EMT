@@ -281,9 +281,13 @@ class UpdateVehicleService {
         await box.put(existingKey, h);
         print('✅ Hive vehicleBox updated (key=$existingKey): vehicleId=$vId, tireCount=$existingTireCount');
       } else {
-        // Naya entry — string key se add karo (offline-created vehicle)
-        await box.put(vId.toString(), h);
-        print('✅ Hive vehicleBox new entry (key=$vId): vehicleId=$vId, tireCount=$existingTireCount');
+        // ✅ FIX: Duplicate prevention — string key se nayi entry mat banao.
+        // saveVehicles() addAll() integer keys use karta hai; agar yahan
+        // box.put(vId.toString(), h) kiya toh list mein duplicate entry aa jaati hai.
+        // Agar vehicle Hive mein nahi mila toh sirf log karo — naya entry skip karo.
+        // (Offline-created vehicles ke liye tempId negative hoga aur woh already
+        // saveOfflineVehicle() se string-key pe stored hain — woh existingKey se milenge.)
+        print('⚠️ Hive vehicleBox: vehicleId=$vId not found — skipping new entry to prevent duplicate');
       }
 
       // ✅ FIX: Inspection cache mein bhi vehicle fields update karo
