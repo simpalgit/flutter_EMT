@@ -87,8 +87,60 @@ class _VehicleDiagramRotateTyresState
 
     final data = controller.tyres[index];
 
+    // ✅ OLD APP LOGIC: Pending install check
+    // Old app: approvalStatus === 'approved' toh drag allow, warna block
+    // Flutter: isTirePendingApproval(index) toh block
+    final isPending = controller.isTirePendingApproval(index);
+
     return DragTarget<TyreDragData>(
-      onWillAccept: (drag) => drag != null && drag.slotIndex != index,
+      onWillAccept: (drag) {
+        if (drag == null) return false;
+
+        // ✅ OLD APP LOGIC: Jo tire drag ho raha hai, kya uski Install pending hai?
+        // Old app: event.previousContainer.data[event.previousIndex].approvalStatus === 'approved'
+        // Flutter: isTirePendingApproval(drag.slotIndex)
+        final isDraggedTirePending = drag.slotIndex != -1 &&
+            controller.isTirePendingApproval(drag.slotIndex);
+
+        if (isDraggedTirePending) {
+          // ❌ ROTATE BLOCKED — same message as old app
+          ScaffoldMessenger.of(context).clearSnackBars();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: Colors.orange.shade700,
+              duration: const Duration(seconds: 3),
+              content: const Row(
+                children: [
+                  Icon(Icons.lock_outline, color: Colors.white),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tire Rotation Not Possible',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          'Since Approval for this tire is still pending, so it can\'t move.',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+          return false; // ❌ DRAG BLOCKED
+        }
+
+        return drag.slotIndex != index; // ✅ Normal rotate allow
+      },
       onAccept: (drag) {
         setState(() {
           final c = TyreRotationController.instance;
@@ -110,31 +162,61 @@ class _VehicleDiagramRotateTyresState
       builder: (context, candidateData, rejectedData) {
         if (data == null) return _emptyTyre();
 
+        // ✅ Pending tire ko lock icon aur orange border se dikhao
         return Draggable<TyreDragData>(
           data: TyreDragData(diagramIndex: 0, slotIndex: index),
+          // ✅ Pending tire drag start hi nahi hona chahiye - canDrag = !isPending
+          maxSimultaneousDrags: isPending ? 0 : 1,
           feedback: Material(
             color: Colors.transparent,
-            child: _tyreUI(data, dragging: true),
+            child: _tyreUI(data, dragging: true, isPending: false),
           ),
           childWhenDragging: _emptyTyre(),
-          child: _tyreUI(data),
+          child: _tyreUI(data, isPending: isPending),
         );
       },
     );
   }
 
-  Widget _tyreUI(d, {bool dragging = false}) {
+  Widget _tyreUI(d, {bool dragging = false, bool isPending = false}) {
+    // ✅ OLD APP LOGIC: Pending tire ko visually alag dikhao
+    // Old app mein pending tire drag nahi ho sakta tha
+    // Flutter: isPending = true → orange border + lock icon
+    final borderColor = isPending ? Colors.orange.shade600 : d.borderColor;
+    final bgColor     = dragging ? Colors.blue : Colors.black;
+
     return Column(
       children: [
+        // ✅ Pending indicator - serial ke upar lock badge
+        if (isPending)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            margin: const EdgeInsets.only(bottom: 4),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade700,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline, color: Colors.white, size: 12),
+                SizedBox(width: 4),
+                Text(
+                  'Pending',
+                  style: TextStyle(color: Colors.white, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
         _serial(d.serial),
         const SizedBox(height: 8),
         Container(
           width: 95,
           height: 160,
           decoration: BoxDecoration(
-            color: dragging ? Colors.blue : Colors.black,
+            color: bgColor,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: d.borderColor, width: 4),
+            border: Border.all(color: borderColor, width: isPending ? 3 : 4),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),

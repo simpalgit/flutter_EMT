@@ -1210,7 +1210,15 @@ class CreateTyreController extends GetxController {
       tireSerialNoError.value = "Tire serial number is required.";
       update();
 
+      print("✅ Offline clone prefill complete");
 
+      Get.snackbar(
+        "Offline Mode",
+        "Data prefilled. Serial No. aur Brand No. enter karein.",
+        backgroundColor: Colors.orange.shade700,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+      );
     } catch (e) {
       print("❌ _assignCloneFromTyreModel error: $e");
     }
