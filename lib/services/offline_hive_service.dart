@@ -448,6 +448,16 @@ class OfflineHiveService {
     );
   }
 
+  /// ✅ Helper: trackingMethod int ko string mein convert karo
+  static String _mileageTypeToStr(int trackingMethod) {
+    switch (trackingMethod) {
+      case 1: return 'Hours';
+      case 2: return 'Distance';
+      case 3: return 'Both';
+      default: return 'Hours';
+    }
+  }
+
   /// ✅ Inspection cache mein installed tire add/update karo
   /// (offline install ke baad diagram aur view screen sahi dikhe)
   static Future<void> addTireToInspectionCache(
@@ -484,6 +494,9 @@ class OfflineHiveService {
           'tireSizeId': h.tireSizeId ?? 0,
           'lastRecordedHours': h.currentHours,
           'lastRecordedMiles': h.currentMiles,
+          // ✅ FIX: comments field add karo taaki VehicleInspeView mein dikhe
+          'comments': h.severityComments ?? '',
+          'vehicleMileageType': _mileageTypeToStr(h.trackingMethod ?? 1),
           'installedTires': <dynamic>[],
         },
       };

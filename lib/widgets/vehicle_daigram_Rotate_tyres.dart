@@ -162,10 +162,8 @@ class _VehicleDiagramRotateTyresState
       builder: (context, candidateData, rejectedData) {
         if (data == null) return _emptyTyre();
 
-        // ✅ Pending tire ko lock icon aur orange border se dikhao
         return Draggable<TyreDragData>(
           data: TyreDragData(diagramIndex: 0, slotIndex: index),
-          // ✅ Pending tire drag start hi nahi hona chahiye - canDrag = !isPending
           maxSimultaneousDrags: isPending ? 0 : 1,
           feedback: Material(
             color: Colors.transparent,

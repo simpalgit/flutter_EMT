@@ -380,13 +380,18 @@ class UpdateVehicleController extends GetxController {
     modelCtrl.clear();
     modelList.clear();
 
-    // ✅ Manufacturer change pe diagram + axle reset
+    // ✅ Manufacturer change pe diagram reset karo lekin axlePressures values preserve karo
+    // Jab model baad mein select hoga, tab axle count adjust hoga existing values ke saath
     installedTires.clear();
     _loadedAxleConfig = "22";
     _loadedAxleConfigId = 1;
     rxAxleConfig.value = "22";
     rxAxleConfigId.value = 1;
-    axlePressures.value = [0, 0];
+    // ✅ FIX: axlePressures hard reset mat karo — existing values preserve karo
+    // Agar current list empty hai to 2 zeros dalo, warna existing values rakho
+    if (axlePressures.isEmpty) {
+      axlePressures.value = [0, 0];
+    }
     axlePressures.refresh();
     update();
   }
@@ -462,14 +467,27 @@ class UpdateVehicleController extends GetxController {
 
       final newAxleCount = selectedModel.axleCount;
 
-      // ✅ Pressure list resize karo
-      if (axlePressures.length < newAxleCount) {
-        axlePressures.addAll(
-          List.filled(newAxleCount - axlePressures.length, 0),
-        );
-      } else if (axlePressures.length > newAxleCount) {
-        axlePressures.removeRange(newAxleCount, axlePressures.length);
-      }
+      // ✅ FIX: Existing pressure values HAMESHA preserve karo
+      // Chahe axle count badhे ya ghate — purani values nahi khooni chahiye
+      //
+      // Example:
+      //   Pehle 3 axle the: [80, 75, 70]
+      //   Model change → 2 axle: list [80, 75] rakho (70 drop karo — position hi nahi hai)
+      //   Model change → 4 axle: list [80, 75, 70, 0] — naye position pe 0
+      //
+      // Iska matlab: user ne jo values bhari hain woh kabhi reset nahi hongi
+      final oldPressures = List<int>.from(
+        axlePressures,
+      ); // existing values copy karo
+
+      final List<int> newPressures = List.generate(newAxleCount, (i) {
+        if (i < oldPressures.length) {
+          return oldPressures[i]; // purani value preserve
+        }
+        return 0; // naya axle — 0 se start
+      });
+
+      axlePressures.value = newPressures;
       axlePressures.refresh();
 
       // ✅ Pressure controllers sync
