@@ -566,24 +566,23 @@ class InspectTyreView extends StatelessWidget {
                       TextButton(
                         onPressed: () {
                           DialogHelper.showConfirm(
-                            title: t.cancelRequestTitle, // ✅ Localized
-                            message: t.cancelRequestMessage, // ✅ Localized
-
+                            title: t.cancelRequestTitle,
+                            message: t.cancelRequestMessage,
                             onConfirm: () {
-                              Get.back(closeOverlays: true);
-                              Future.delayed(
-                                const Duration(milliseconds: 200),
-                                () => Get.back(),
-                              );
+                              // 1. Dialog ko band karega
+                              Get.back();
+
+                              // 2. Turant Current Screen (UpdateVehicleView) ko band karke
+                              // Previous Screen par le jayega
+                              Get.back();
                             },
                           );
                         },
                         child: Text(
-                          t.cancel, // ✅ Localized
+                          t.cancel,
                           style: const TextStyle(color: Colors.red),
                         ),
-                      ),
-                    ],
+                      ),                    ],
                   ),
                 ),
               ],
@@ -919,42 +918,56 @@ class InspectTyreView extends StatelessWidget {
   }
 
   void _showImageSourceDialog(
-    BuildContext context,
-    InspectTyreController c,
-    AppLocalizations t,
-  ) {
-    // ✅ Added t
-    showModalBottomSheet(
-      context: context,
+      BuildContext context,
+      InspectTyreController c,
+      AppLocalizations t,
+      ) {
+    // ✅ Get.bottomSheet use kar rahe hain consistent look ke liye
+    Get.bottomSheet(
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (_) => Wrap(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.camera_alt, color: Colors.red),
-            title: Text(t.takePhoto), // ✅ Localized
-            onTap: () {
-              Navigator.pop(context);
-              c.pickImage(ImageSource.camera);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library, color: Colors.red),
-            title: Text(t.chooseFromGallery), // ✅ Localized
-            onTap: () {
-              Navigator.pop(context);
-              c.pickImage(ImageSource.gallery);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.cancel, color: Colors.grey),
-            title: Text(t.cancel), // ✅ Localized
-            onTap: () => Navigator.pop(context),
-          ),
-        ],
+      Container(
+        padding: const EdgeInsets.all(16),
+        child: Wrap(
+          children: [
+            ListTile(
+              // ✅ Text ko center kiya gaya hai niche wale design ki tarah
+              title: Center(
+                child: Text(
+                  t.takePhoto,
+                  style: const TextStyle(color: Colors.black),
+                ),
+              ),
+              onTap: () {
+                Get.back(); // Navigator.pop ki jagah Get.back()
+                c.pickImage(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              title: Center(
+                child: Text(
+                  t.chooseFromGallery,
+                  style: const TextStyle(color: Colors.black),
+                ),
+              ),
+              onTap: () {
+                Get.back();
+                c.pickImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              title: Center(
+                child: Text(
+                  t.cancel,
+                  style: const TextStyle(color: Colors.black),
+                ),
+              ),
+              onTap: () => Get.back(),
+            ),
+          ],
+        ),
       ),
     );
-  }
-}
+  }}
