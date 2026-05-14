@@ -15,8 +15,10 @@ class _Step3ViewState extends State<Step3View> {
   final CreateTyreController c = Get.find<CreateTyreController>();
 
   double? outsidePercen;
+  double? middlePercent; // ✅ NEW
   double? insidePercent;
   bool outsideWarn = false;
+  bool middleWarn = false; // ✅ NEW
   bool insideWarn = false;
 
   final FocusNode _removeAtFocusNode = FocusNode();
@@ -26,6 +28,7 @@ class _Step3ViewState extends State<Step3View> {
   void initState() {
     super.initState();
     if (c.removeAt.text.isEmpty) c.removeAt.text = "0";
+    if (c.middleTread.text.isEmpty) c.middleTread.text = "0"; // ✅ NEW
     _removeAtText = c.removeAt.text;
     c.removeAt.addListener(_onRemoveAtChanged);
     _calculate();
@@ -48,6 +51,7 @@ class _Step3ViewState extends State<Step3View> {
     final original = double.tryParse(c.originalTread.text);
     final removeAt = double.tryParse(c.removeAt.text);
     final outside  = double.tryParse(c.outsideTread.text);
+    final middle   = double.tryParse(c.middleTread.text); // ✅ NEW
     final inside   = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
@@ -55,6 +59,7 @@ class _Step3ViewState extends State<Step3View> {
     if (denominator == 0) return;
 
     setState(() {
+      // Outside
       if (outside != null) {
         outsidePercen = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
         outsideWarn = outsidePercen! > 100 || outsidePercen! < 0;
@@ -63,6 +68,16 @@ class _Step3ViewState extends State<Step3View> {
         outsideWarn = false;
       }
 
+      // ✅ Middle
+      if (middle != null) {
+        middlePercent = ((1 - (middle - removeAt) / denominator) * 100).roundToDouble();
+        middleWarn = middlePercent! > 100 || middlePercent! < 0;
+      } else {
+        middlePercent = 0;
+        middleWarn = false;
+      }
+
+      // Inside
       if (inside != null) {
         insidePercent = ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
         insideWarn = insidePercent! > 100 || insidePercent! < 0;
@@ -73,7 +88,7 @@ class _Step3ViewState extends State<Step3View> {
     });
   }
 
-  String? _requiredWithWorn(String? v, double percent, AppLocalizations t) {
+  String? _requiredWithWorn(String? v, AppLocalizations t) {
     if (v == null || v.trim().isEmpty) return null;
     if (num.tryParse(v) == null) return t.onlyNumeric;
     return null;
@@ -110,23 +125,27 @@ class _Step3ViewState extends State<Step3View> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
     return Obx(() {
-      // ✅ Dynamic unit — Imperial = /32, Metric = mm
-      final unit = c. measurementUnit.value;
+      final unit = c.measurementUnit.value;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
 
-          // ✅ Heading with dynamic unit + average
+          // ✅ Heading with dynamic unit + average (outside + middle + inside / 3)
           Builder(
             builder: (_) {
               final outside = double.tryParse(c.outsideTread.text);
+              final middle  = double.tryParse(c.middleTread.text);
               final inside  = double.tryParse(c.insideTread.text);
               String depthText = "${t.treadDepthUnit}($unit)";
               if (outside != null && inside != null) {
-                final avg = (outside + inside) / 2;
+                final double avg;
+                if (middle != null && middle > 0) {
+                  avg = (outside + middle + inside) / 3; // ✅ 3 fields se average
+                } else {
+                  avg = (outside + inside) / 2;
+                }
                 final avgStr = avg == avg.truncateToDouble()
-
                     ? avg.toInt().toString()
                     : avg.toStringAsFixed(1);
                 depthText = "${t.treadDepthUnit}: $avgStr $unit";
@@ -193,7 +212,7 @@ class _Step3ViewState extends State<Step3View> {
           ),
 
           // ✅ Outside (a)
-          _label("${t.outsideUnit} ($unit)", required: true),
+          _label("${t.outsideUnit} ($unit) (a)", required: true),
           _suffixTF(
             controller: c.outsideTread,
             percent: outsidePercen ?? 0,
@@ -201,12 +220,26 @@ class _Step3ViewState extends State<Step3View> {
             wornLabel: t.wornPercent,
             warningMsg: t.wornWarning,
             validDetails: t.enterValidDetails,
-            validator: (v) => _requiredWithWorn(v, outsidePercen ?? 0, t),
+            validator: (v) => _requiredWithWorn(v, t),
+            onChanged: (_) => _calculate(),
+          ),
+
+          // ✅ NEW: Middle Tread (b)
+          _label("Middle Tread ($unit) (b)"),
+          _suffixTF(
+            controller: c.middleTread,
+            percent: middlePercent ?? 0,
+            warn: middleWarn,
+            wornLabel: t.wornPercent,
+            warningMsg: t.wornWarning,
+            validDetails: t.enterValidDetails,
+            isRequired: false, // optional field
+            validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
           ),
 
           // ✅ Inside (c)
-          _label("${t.insideUnit} ($unit)", required: true),
+          _label("${t.insideUnit} ($unit) (c)", required: true),
           _suffixTF(
             controller: c.insideTread,
             percent: insidePercent ?? 0,
@@ -214,7 +247,7 @@ class _Step3ViewState extends State<Step3View> {
             wornLabel: t.wornPercent,
             warningMsg: t.wornWarning,
             validDetails: t.enterValidDetails,
-            validator: (v) => _requiredWithWorn(v, insidePercent ?? 0, t),
+            validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
           ),
 
@@ -260,10 +293,11 @@ class _Step3ViewState extends State<Step3View> {
     required String wornLabel,
     required String warningMsg,
     required String validDetails,
+    bool isRequired = true, // ✅ NEW optional param
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
-    final isEmpty = controller.text.trim().isEmpty;
+    final isEmpty = controller.text.trim().isEmpty || controller.text.trim() == '0';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -278,8 +312,10 @@ class _Step3ViewState extends State<Step3View> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             inputFormatters: [_decimalOnlyFormatter()],
             decoration: _inputDecoration(
-              warn: warn || isEmpty,
-              suffixText: (warn || isEmpty) ? null : "${percent.toStringAsFixed(0)}$wornLabel",
+              warn: isRequired && (warn || isEmpty),
+              suffixText: (!isRequired || !(warn || isEmpty))
+                  ? "${percent.toStringAsFixed(0)}$wornLabel"
+                  : null,
               suffixStyle: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -287,13 +323,12 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ),
 
-          if (warn || isEmpty)
+          // Warn text — sirf required fields ke liye ya agar value warn zone mein ho
+          if (warn)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                isEmpty
-                    ? "0$wornLabel - $warningMsg"
-                    : "${percent.toInt()}$wornLabel - $warningMsg",
+                "${percent.toInt()}$wornLabel - $warningMsg",
                 style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -302,7 +337,8 @@ class _Step3ViewState extends State<Step3View> {
               ),
             ),
 
-          if (isEmpty)
+          // Required validation text
+          if (isRequired && isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
@@ -340,12 +376,6 @@ class _Step3ViewState extends State<Step3View> {
         ],
       ),
     );
-  }
-
-  String? _required(String? v) {
-    if (v == null || v.trim().isEmpty) return "⚠️ Enter valid details.";
-    if (num.tryParse(v) == null) return "Only numeric values are allowed.";
-    return null;
   }
 
   Widget _primaryBtn(String text, VoidCallback onTap) {

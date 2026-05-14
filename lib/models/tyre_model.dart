@@ -54,6 +54,7 @@ class TyreModel {
   final int? typeOfTire;
   final String? compoundCode;
   final double? outsideTread;
+  final double? middleTread; // ✅ ADDED
   final double? insideTread;
   final String? comments;
   final int? casingConditionId;
@@ -116,6 +117,7 @@ class TyreModel {
     this.typeOfTire,
     this.compoundCode,
     this.outsideTread,
+    this.middleTread, // ✅ ADDED
     this.insideTread,
     this.comments,
     this.casingConditionId,
@@ -180,6 +182,7 @@ class TyreModel {
       fillTypeId:          _toInt(json['fillTypeId']),
       typeOfTire:          _toInt(json['typeOfTire']),
       outsideTread:        _toDouble(json['outsideTread']),
+      middleTread:         _toDouble(json['middleTread']), // ✅ ADDED
       insideTread:         _toDouble(json['insideTread']),
       comments:            json['comments']?.toString(),
       casingConditionId:   _toInt(json['casingConditionId']),
@@ -191,7 +194,6 @@ class TyreModel {
   }
 }
 
-// Helpers (_toInt, _toDouble) keep as you have them.
 int? _toInt(dynamic v) {
   if (v == null) return null;
   if (v is int) return v;

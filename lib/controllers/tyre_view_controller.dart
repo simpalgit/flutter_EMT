@@ -40,6 +40,7 @@ class TyreViewController extends GetxController
     }
 
     if (tireId != null && tireId! < 0) {
+
       _loadOfflineTyre(tireId!);
       return;
     }
@@ -58,50 +59,62 @@ class TyreViewController extends GetxController
     print("❌ Error: Tire ID is null or invalid");
   }
 
+// ============================================================
+// tyre_view_controller.dart mein sirf _loadInstantFromModel
+// method replace karo — baaki sab same rehne do
+// ============================================================
+
   void _loadInstantFromModel(TyreModel m) {
-    // ✅ PEHLE data set karo — screen turant data ke saath open hogi
-// _loadInstantFromModel mein TyreViewModel constructor mein yeh add karo:
     tyre.value = TyreViewModel(
-      tireId:           m.tireId,
-      tireSerialNo:     m.tireSerialNo ?? '-',
-      brandNo:          m.brandNo,
-      manufacturerName: m.manufacturerName,
-      manufacturerId:   m.manufacturerId,
-      sizeName:         m.sizeName,
-      sizeId:           m.sizeId,
-      typeName:         m.typeName,
-      typeId:           m.typeId,
-      tireStatusName:   m.tireStatusName,
-      vehicleId:        m.vehicleId,
-      vehicleNumber:    m.vehicleNumber,
-      wheelPosition:    m.wheelPosition,
-      outsideTread:     m.outsideTread,
-      insideTread:      m.insideTread,
-      currentTreadDepth:m.currentTreadDepth,
-      currentPressure:  m.currentPressure,
-      currentHours:     m.currentHours,
-      currentMiles:     m.currentMiles,
-      dispositionId:    m.dispositionId,
-      dispositionName:  m.dispositionName,
-      // ✅ FIX: starRatingId aur plyId add karo
-      starRatingId:     m.starRatingId,
-      // plyId TyreModel mein nahi hota — AllTyre list se aata hai
-      // background fetch ke baad update hoga
+      tireId:            m.tireId,
+      tireSerialNo:      m.tireSerialNo ?? '-',
+      brandNo:           m.brandNo,
+      manufacturerName:  m.manufacturerName,
+      manufacturerId:    m.manufacturerId,
+      sizeName:          m.sizeName,
+      sizeId:            m.sizeId,
+      typeName:          m.typeName,
+      typeId:            m.typeId,
+      tireStatusName:    m.tireStatusName,
+      vehicleId:         m.vehicleId,
+      vehicleNumber:     m.vehicleNumber,
+      wheelPosition:     m.wheelPosition,
+      outsideTread:      m.outsideTread,
+      middleTread:       m.middleTread,   // ✅ FIX: yeh missing tha
+      insideTread:       m.insideTread,
+      currentTreadDepth: m.currentTreadDepth,
+      currentPressure:   m.currentPressure,
+      currentHours:      m.currentHours,
+      currentMiles:      m.currentMiles,
+      dispositionId:     m.dispositionId,
+      dispositionName:   m.dispositionName,
+      starRatingId:      m.starRatingId,
+      plyId:             m.plyId,         // ✅ FIX: yeh missing tha
+      ratingName:        m.ratingName,    // ✅ FIX: fallback ke liye
+      compoundId:        m.compoundId,
+      compoundName:      m.compoundName,
+      indCodeId:         m.indCodeId,
+      loadRatingId:      m.loadRatingId,
+      speedRatingId:     m.speedRatingId,
+      originalTread:     m.originalTread,
+      purchasedTread:    m.purchasedTread,
+      removeAt:          m.removeAt,
+      percentageWorn:    m.percentageWorn,
+      averageTreadDepth: m.averageTreadDepth,
     );
-    isLoading.value = false; // ✅ Loader band — screen data ke saath dikhegi
+    isLoading.value = false;
 
     // Background mein full detail + master data fetch (silently)
     if (m.tireId != null && m.tireId! > 0) {
       _service.fetchTyreDetailsById(m.tireId!).then((fullDetail) {
-        if (fullDetail != null) tyre.value = fullDetail; // ✅ Silently update
-      }).catchError((_) {}); // error pe kuch mat karo
+        if (fullDetail != null) tyre.value = fullDetail;
+      }).catchError((_) {});
 
       _service.fetchMasterData().then((md) {
         masterData.value = md;
       }).catchError((_) {});
     }
   }
-
   Future<void> fetchData(int tireId) async {
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {

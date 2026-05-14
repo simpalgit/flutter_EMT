@@ -44,6 +44,9 @@ class CreateTyreController extends GetxController {
   final speedRatingIdList = <int>[].obs;
   final fillTypeIdList = <int>[].obs;
 
+  // ================= STEP 3 ================= ke under
+  final middleTread = TextEditingController(text: "0"); // ✅ NEW
+
   final RxInt selectedStatusId = 0.obs;
   final RxInt selectedManufacturerId = 0.obs;
   final RxInt selectedSizeId = 0.obs;
@@ -461,7 +464,7 @@ class CreateTyreController extends GetxController {
     model.removeAt = removeAtValue;
     model.purchasedTread = double.tryParse(purchasedTread.text) ?? 0;
     model.outsideTread = outside;
-    model.middleTread = 0.0;
+    model.middleTread = double.tryParse(middleTread.text) ?? 0;
     model.insideTread = inside;
 
     // ================= 🔥 ICONIC LOGIC =================
@@ -827,8 +830,8 @@ class CreateTyreController extends GetxController {
     starRatingId.dispose();
     plyRatingId.dispose();
     currentHours.dispose();
-    // ✅ Dispose currentKm
     currentKm.dispose();
+    middleTread.dispose();
     super.onClose();
   }
 
@@ -944,6 +947,11 @@ class CreateTyreController extends GetxController {
 
     currentHours.text = formatNum(tyre.currentHours);
     currentKm.text = formatNum(tyre.currentMiles);
+
+    // ── Tread ke section mein ──
+    outsideTread.text = formatNum(tyre.outsideTread);
+    middleTread.text = formatNum(tyre.middleTread); // ✅ NEW
+    insideTread.text = formatNum(tyre.insideTread);
 
     // ── Date ─────────────────────────────────────────────────────
     try {
@@ -1290,7 +1298,9 @@ class CreateTyreController extends GetxController {
       );
 
       // ── Tread ─────────────────────────────────────────────────
+      // Tread section mein outsideTread ke baad
       outsideTread.text = formatNum(tyre.outsideTread);
+      middleTread.text = '0'; // TyreModel list mein middleTread nahi aata
       insideTread.text = formatNum(tyre.insideTread);
       final avg = ((tyre.outsideTread ?? 0) + (tyre.insideTread ?? 0)) / 2;
       originalTread.text = formatNum(
