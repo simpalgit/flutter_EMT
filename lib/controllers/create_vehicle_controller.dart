@@ -41,6 +41,7 @@ class VehicleController extends GetxController {
 
 
 
+
   // Dynamic preferences
   final RxString pressureUnit = 'PSI'.obs;
   final RxString measurementUnit = '/32nds'.obs;
