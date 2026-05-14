@@ -232,6 +232,9 @@ class CreateTyreController extends GetxController {
               currentMiles: hiveModel.currentMiles,
               mileageType: hiveModel.mileageType,
               starRatingId: hiveModel.starRatingId,
+              // ✅ FIX: plyId aur middleTread offline clone mein add kiye
+              plyId: hiveModel.plyId,
+              middleTread: hiveModel.middleTread,
               compoundId: hiveModel.compoundId,
               loadRatingId: hiveModel.loadRatingId,
               speedRatingId: hiveModel.speedRatingId,
@@ -1187,8 +1190,10 @@ class CreateTyreController extends GetxController {
         selectedPlyRatingId.value = 0;
       } else {
         // Size name mein "R" nahi → Ply Rating
+        // ✅ FIX: plyId pehle try karo, fallback mein starRatingId use karo
+        final resolvedPlyId = (tyre.plyId != null && tyre.plyId! > 0) ? tyre.plyId : tyre.starRatingId;
         setDropdownById(
-          id: tyre.starRatingId, // TyreModel mein ply slot = starRatingId
+          id: resolvedPlyId,
           idList: plyRatingIdList.toList(),
           nameList: plyRatingList.toList(),
           controller: plyRatingId,
@@ -1197,7 +1202,7 @@ class CreateTyreController extends GetxController {
         // Star clear karo
         starRating.value = 0;
         starRatingId.clear();
-        print("✅ Ply Rating set from starRatingId: ${tyre.starRatingId}");
+        print("✅ Ply Rating set from plyId=$resolvedPlyId");
       }
 
       // ── Type ──────────────────────────────────────────────────
@@ -1300,9 +1305,10 @@ class CreateTyreController extends GetxController {
       // ── Tread ─────────────────────────────────────────────────
       // Tread section mein outsideTread ke baad
       outsideTread.text = formatNum(tyre.outsideTread);
-      middleTread.text = '0'; // TyreModel list mein middleTread nahi aata
+      // ✅ FIX: middleTread TyreModel se fill karo (0 hardcoded nahi)
+      middleTread.text = formatNum(tyre.middleTread ?? 0);
       insideTread.text = formatNum(tyre.insideTread);
-      final avg = ((tyre.outsideTread ?? 0) + (tyre.insideTread ?? 0)) / 2;
+      final avg = ((tyre.outsideTread ?? 0) + (tyre.middleTread ?? 0) + (tyre.insideTread ?? 0)) / 3;
       originalTread.text = formatNum(
         tyre.originalTread ?? tyre.currentTreadDepth ?? avg,
       );
@@ -1336,13 +1342,6 @@ class CreateTyreController extends GetxController {
 
       print("✅ Offline clone prefill complete");
 
-      Get.snackbar(
-        "Offline Mode",
-        "Data prefilled. Serial No. aur Brand No. enter karein.",
-        backgroundColor: Colors.orange.shade700,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 3),
-      );
     } catch (e) {
       print("❌ _assignCloneFromTyreModel error: $e");
     }

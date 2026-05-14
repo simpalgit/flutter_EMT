@@ -490,6 +490,13 @@ class TyreHiveModel extends HiveObject {
   @HiveField(53)
   int? casingConditionId;
 
+  // ✅ FIX: plyId aur middleTread add kiye — offline create/edit ke baad show hoga
+  @HiveField(54)
+  int? plyId;
+
+  @HiveField(55)
+  double? middleTread;
+
   TyreHiveModel({
     required this.tireId,
     required this.parentAccountId,
@@ -545,6 +552,8 @@ class TyreHiveModel extends HiveObject {
     this.registeredDate,
     this.wearConditionId,
     this.casingConditionId,
+    this.plyId,
+    this.middleTread,
   });
 
   factory TyreHiveModel.fromMap(Map<String, dynamic> m) {
@@ -651,6 +660,9 @@ class TyreHiveModel extends HiveObject {
       casingConditionId: m['casingConditionId'] != null
           ? _toInt(m['casingConditionId'])
           : null,
+      // ✅ FIX: plyId aur middleTread fromMap
+      plyId: m['plyId'] != null ? _toInt(m['plyId']) : null,
+      middleTread: m['middleTread'] != null ? _toDouble(m['middleTread']) : null,
     );
   }
 
@@ -708,6 +720,9 @@ class TyreHiveModel extends HiveObject {
     'registeredDate': registeredDate,
     'wearConditionId': wearConditionId,
     'casingConditionId': casingConditionId,
+    // ✅ FIX: plyId aur middleTread toMap
+    'plyId': plyId,
+    'middleTread': middleTread,
   };
 }
 

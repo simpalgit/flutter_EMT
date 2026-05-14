@@ -66,13 +66,6 @@ class SearchVehicleTyreController extends GetxController {
         // ── OFFLINE: Hive se load ────────────────────────
         print("🔌 Offline — Hive se vehicles/tyres load kar rahe hain...");
         _loadFromHive(accountId);
-        Get.snackbar(
-          'Offline Mode',
-          'Showing cached data',
-          backgroundColor: Colors.orange.shade700,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 2),
-        );
       }
 
       updateVisibleList();

@@ -16,8 +16,10 @@ class _Step3ViewState extends State<Step3View> {
 
   double? outsidePercen;
   double? insidePercent;
+  double? middlePercent;
   bool outsideWarn = false;
   bool insideWarn = false;
+  bool middleWarn = false;
 
   final FocusNode _removeAtFocusNode = FocusNode();
   String _removeAtText = "";
@@ -184,17 +186,17 @@ class _Step3ViewState extends State<Step3View> {
             controller: c.purchasedTread,
             onChanged: (_) => _calculate(),
           ),
-
           // ✅ Outside (a)
-          _label("${t.outside} ($unit) (a)", required: true), // ✅ Localized
+          _label("${t.middleTread} ($unit) (a)", required: true), // ✅ Localized
           _suffixTF(
-            controller: c.outsideTread,
-            percent: outsidePercen ?? 0,
-            warn: outsideWarn,
+            controller: c.middleTread,
+            percent: middlePercent ?? 0,
+            warn: middleWarn,
             validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
             t: t,
-          ),// ✅ Outside (a)
+          ),
+
           _label("${t.outside} ($unit) (a)", required: true), // ✅ Localized
           _suffixTF(
             controller: c.outsideTread,
@@ -204,6 +206,8 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
             t: t,
           ),
+
+
 
           // ✅ Inside (c)
           _label("${t.inside} ($unit) (c)", required: true), // ✅ Localized

@@ -430,14 +430,14 @@ class UpdateVehicleController extends GetxController {
     modelList.clear();
 
     // ✅ Manufacturer change pe diagram + axle reset
-    installedTires.clear();
-    _loadedAxleConfig = "22";
-    _loadedAxleConfigId = 1;
-    rxAxleConfig.value = "22";
-    rxAxleConfigId.value = 1;
-    axlePressures.value = [0, 0];
-    axlePressures.refresh();
-    update();
+    // installedTires.clear();
+    // _loadedAxleConfig = "22";
+    // _loadedAxleConfigId = 1;
+    // rxAxleConfig.value = "22";
+    // rxAxleConfigId.value = 1;
+    // axlePressures.value = [0, 0];
+    // axlePressures.refresh();
+    // update();
   }
 
   void selectType(String value) {
@@ -501,11 +501,11 @@ class UpdateVehicleController extends GetxController {
 
   Future<void> _refreshAxleFromModel(VehicleModelItem selectedModel) async {
     try {
-      // 1. New Config Save karein (Reactive update for diagram)
-      _loadedAxleConfig = selectedModel.axleConfig;
-      _loadedAxleConfigId = selectedModel.axleConfigId;
-      rxAxleConfig.value = _loadedAxleConfig;
-      rxAxleConfigId.value = _loadedAxleConfigId;
+      // // 1. New Config Save karein (Reactive update for diagram)
+      // _loadedAxleConfig = selectedModel.axleConfig;
+      // _loadedAxleConfigId = selectedModel.axleConfigId;
+      // rxAxleConfig.value = _loadedAxleConfig;
+      // rxAxleConfigId.value = _loadedAxleConfigId;
 
       // 2. Pressure List Handle karein
       final newAxleCount = selectedModel.axleCount;

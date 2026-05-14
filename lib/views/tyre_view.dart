@@ -277,7 +277,10 @@ class _TyreViewState extends State<TyreView> {
               ? ((tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5)
               ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1]
               : (tyre.ratingName ?? "-"))
-              : controller.getPlyRatingName(tyre.plyId),
+              // ✅ FIX: plyId se name fetch karo, fallback mein ratingName
+              : (controller.getPlyRatingName(tyre.plyId).isNotEmpty && controller.getPlyRatingName(tyre.plyId) != "-"
+                  ? controller.getPlyRatingName(tyre.plyId)
+                  : (tyre.ratingName ?? "-")),
         ),
         _row(t.indCode, controller.getIndCodeName(tyre.indCodeId ?? 0)),
         _row(t.compound, controller.getCompoundName(tyre.compoundId ?? 0, fallbackName: tyre.compoundName)),

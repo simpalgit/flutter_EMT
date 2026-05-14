@@ -891,6 +891,11 @@ class OfflineHiveService {
       t.evaluationNo = payload['evaluationNo'].toString();
     if (payload['registeredDate'] != null)
       t.registeredDate = payload['registeredDate'].toString();
+    // ✅ FIX: plyId aur middleTread bhi update karo offline edit ke baad
+    if (payload['plyId'] != null)
+      t.plyId = _toIntSafe(payload['plyId']);
+    if (payload['middleTread'] != null)
+      t.middleTread = _toDoubleSafe(payload['middleTread']);
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();

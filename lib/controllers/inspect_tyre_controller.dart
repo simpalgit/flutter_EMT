@@ -637,8 +637,11 @@ class InspectTyreController extends GetxController {
 
       final outside = model.value.outsideTread ?? 0;
       final inside = model.value.insideTread ?? 0;
+      // ✅ FIX: middle tread actual value use karo
+      final middle = model.value.middleTread ?? 0;
       final pressure = model.value.airPressure ?? 0.0;
-      final avgTread = (outside + inside) / 2;
+      // ✅ FIX: avgTread mein middle bhi include karo (outside+middle+inside / 3)
+      final avgTread = (outside + middle + inside) / 3;
 
       await _saveHotColdPref();
 
@@ -730,7 +733,7 @@ class InspectTyreController extends GetxController {
         'tireSerialNo': tire.tireSerialNo ?? '',
         'brandNo': tire.brandNo ?? '',
         'outsideTread': outside.toDouble(),
-        'middleTread': 0.0,
+        'middleTread': middle.toDouble(),
         'insideTread': inside.toDouble(),
         'currentTreadDepth': avgTread.toDouble(),
         'currentPressure': pressure,
@@ -758,6 +761,7 @@ class InspectTyreController extends GetxController {
         // Taaki agli baar inspect karne pe fresh values start hon (0 se nahi)
         await OfflineHiveService.updateTyreInBox(resolvedTireId, {
           'outsideTread': outside.toDouble(),
+          'middleTread': middle.toDouble(), // ✅ FIX: middleTread save
           'insideTread': inside.toDouble(),
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
@@ -769,6 +773,7 @@ class InspectTyreController extends GetxController {
         await _updateTireDetailCache(
           tireId: resolvedTireId,
           outsideTread: outside.toDouble(),
+          middleTread: middle.toDouble(), // ✅ FIX: middleTread cache update
           insideTread: inside.toDouble(),
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
@@ -828,6 +833,7 @@ class InspectTyreController extends GetxController {
         // ✅ FIX Bug 1: Offline submit ke baad bhi TyreHive update karo
         await OfflineHiveService.updateTyreInBox(resolvedTireId, {
           'outsideTread': outside.toDouble(),
+          'middleTread': middle.toDouble(), // ✅ FIX: middleTread offline bhi save
           'insideTread': inside.toDouble(),
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
@@ -838,6 +844,7 @@ class InspectTyreController extends GetxController {
         await _updateTireDetailCache(
           tireId: resolvedTireId,
           outsideTread: outside.toDouble(),
+          middleTread: middle.toDouble(), // ✅ FIX: middleTread cache update
           insideTread: inside.toDouble(),
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
@@ -1005,6 +1012,7 @@ class InspectTyreController extends GetxController {
     required double currentPressure,
     required int wearConditionId,
     required int casingConditionId,
+    double middleTread = 0.0, // ✅ FIX: middleTread param added
   }) async {
     try {
       final cached = OfflineHiveService.getTireDetailCache(tireId);
@@ -1015,6 +1023,8 @@ class InspectTyreController extends GetxController {
       if (innerModel == null) return;
 
       innerModel['outsideTread'] = outsideTread;
+      // ✅ FIX: middleTread bhi cache mein update karo
+      innerModel['middleTread'] = middleTread;
       innerModel['insideTread'] = insideTread;
       innerModel['airPressure'] = currentPressure;
       innerModel['currentPressure'] = currentPressure;
@@ -1024,7 +1034,7 @@ class InspectTyreController extends GetxController {
 
       await OfflineHiveService.saveTireDetailCache(tireId, jsonEncode(decoded));
       print(
-        '💾 TireDetailCache updated: tireId=$tireId outside=$outsideTread inside=$insideTread pressure=$currentPressure',
+        '💾 TireDetailCache updated: tireId=$tireId outside=$outsideTread middle=$middleTread inside=$insideTread pressure=$currentPressure',
       );
     } catch (e) {
       print('⚠️ _updateTireDetailCache error: $e');

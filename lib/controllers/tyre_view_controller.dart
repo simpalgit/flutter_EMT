@@ -149,6 +149,9 @@ class TyreViewController extends GetxController
         purchasedTread: hiveTyre.purchasedTread,
         removeAt: hiveTyre.removeAt,
         starRatingId: hiveTyre.starRatingId,
+        // ✅ FIX: fetchData mein bhi plyId aur middleTread add kiye
+        plyId: hiveTyre.plyId,
+        middleTread: hiveTyre.middleTread,
         indCodeId: hiveTyre.indCodeId,
         compoundId: hiveTyre.compoundId,
         loadRatingId: hiveTyre.loadRatingId,
@@ -240,6 +243,9 @@ class TyreViewController extends GetxController
           poNo: hiveTyre.poNo,
           percentageWorn: hiveTyre.percentageWorn,
           averageTreadDepth: hiveTyre.averageTreadDepth,
+          // ✅ FIX: plyId aur middleTread offline view mein show hoga
+          plyId: hiveTyre.plyId,
+          middleTread: hiveTyre.middleTread,
         );
         _loadMasterDataOffline();
       }
