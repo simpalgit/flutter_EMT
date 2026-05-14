@@ -115,6 +115,8 @@ class TyreViewController extends GetxController
       }).catchError((_) {});
     }
   }
+
+
   Future<void> fetchData(int tireId) async {
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {

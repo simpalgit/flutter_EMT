@@ -2,7 +2,7 @@ import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import '../l10n/app_localizations.dart';
+import '../l10n/app_localizations.dart'; // ✅ Added localization import
 
 class Step3View extends StatefulWidget {
   const Step3View({super.key});
@@ -15,10 +15,8 @@ class _Step3ViewState extends State<Step3View> {
   final EditTyreController c = Get.find<EditTyreController>();
 
   double? outsidePercen;
-  double? middlePercent; // ✅ NEW
   double? insidePercent;
   bool outsideWarn = false;
-  bool middleWarn = false; // ✅ NEW
   bool insideWarn = false;
 
   final FocusNode _removeAtFocusNode = FocusNode();
@@ -28,7 +26,6 @@ class _Step3ViewState extends State<Step3View> {
   void initState() {
     super.initState();
     if (c.removeAt.text.isEmpty) c.removeAt.text = "0";
-    if (c.middleTread.text.isEmpty) c.middleTread.text = "0"; // ✅ NEW
     _removeAtText = c.removeAt.text;
     c.removeAt.addListener(_onRemoveAtChanged);
     _calculate();
@@ -51,7 +48,6 @@ class _Step3ViewState extends State<Step3View> {
     final original = double.tryParse(c.originalTread.text);
     final removeAt = double.tryParse(c.removeAt.text);
     final outside  = double.tryParse(c.outsideTread.text);
-    final middle   = double.tryParse(c.middleTread.text); // ✅ NEW
     final inside   = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
@@ -63,26 +59,21 @@ class _Step3ViewState extends State<Step3View> {
         outsidePercen = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
         outsideWarn = outsidePercen! > 100 || outsidePercen! < 0;
       } else {
-        outsidePercen = 0; outsideWarn = false;
-      }
-
-      // ✅ NEW: Middle
-      if (middle != null && middle > 0) {
-        middlePercent = ((1 - (middle - removeAt) / denominator) * 100).roundToDouble();
-        middleWarn = middlePercent! > 100 || middlePercent! < 0;
-      } else {
-        middlePercent = 0; middleWarn = false;
+        outsidePercen = 0;
+        outsideWarn = false;
       }
 
       if (inside != null) {
         insidePercent = ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
         insideWarn = insidePercent! > 100 || insidePercent! < 0;
       } else {
-        insidePercent = 0; insideWarn = false;
+        insidePercent = 0;
+        insideWarn = false;
       }
     });
   }
 
+  // ✅ Localized Required Validator
   String? _requiredWithWorn(String? v, AppLocalizations t) {
     if (v == null || v.trim().isEmpty) return null;
     if (num.tryParse(v) == null) return t.onlyNumeric;
@@ -118,50 +109,48 @@ class _Step3ViewState extends State<Step3View> {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
+    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
 
     return Obx(() {
+      // ✅ Dynamic unit — Imperial = /32, Metric = mm
       final unit = c.measurementUnit.value;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
 
-          // ✅ Heading — average of outside + middle + inside
+          // ✅ Heading with dynamic unit + average
           Builder(
             builder: (_) {
               final outside = double.tryParse(c.outsideTread.text);
-              final middle  = double.tryParse(c.middleTread.text);
               final inside  = double.tryParse(c.insideTread.text);
-              String depthText = "${t.treadDepth}($unit)";
+              String depthText = "${t.treadDepth}($unit)"; // ✅ Localized
               if (outside != null && inside != null) {
-                final double avg;
-                if (middle != null && middle > 0) {
-                  avg = (outside + middle + inside) / 3;
-                } else {
-                  avg = (outside + inside) / 2;
-                }
+                final avg = (outside + inside) / 2;
                 final avgStr = avg == avg.truncateToDouble()
                     ? avg.toInt().toString()
                     : avg.toStringAsFixed(1);
-                depthText = "${t.treadDepth}: $avgStr $unit";
+                depthText = "${t.treadDepth}: $avgStr $unit"; // ✅ Localized
               }
-              return Text(depthText, style: const TextStyle(fontWeight: FontWeight.bold));
+              return Text(
+                depthText,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              );
             },
           ),
           const SizedBox(height: 11),
 
-          // Original Tread
-          _label("${t.originalTread} ($unit)", required: true),
+          // ✅ Original Tread
+          _label("${t.originalTread} ($unit)", required: true), // ✅ Localized
           _tf(
-            hint: "${t.enter} ${t.originalTread}",
+            hint: "${t.enter} ${t.originalTread}", // ✅ Localized
             controller: c.originalTread,
             validator: (v) => _required(v, t),
             onChanged: (_) => _calculate(),
           ),
 
-          // Remove At
-          _label("${t.removeAt} ($unit)", required: true),
+          // ✅ Remove At
+          _label("${t.removeAt} ($unit)", required: true), // ✅ Localized
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: TextFormField(
@@ -173,7 +162,7 @@ class _Step3ViewState extends State<Step3View> {
               inputFormatters: [_decimalOnlyFormatter()],
               onChanged: (_) => _calculate(),
               decoration: _inputDecoration(
-                hint: t.removeAt,
+                hint: t.removeAt, // ✅ Localized
                 suffixIcon: _removeAtText.isNotEmpty
                     ? IconButton(
                   icon: const Icon(Icons.close, color: Colors.black),
@@ -188,45 +177,40 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ),
 
-          // Purchase Tread
-          _label("${t.purchaseTread} ($unit)"),
+          // ✅ Purchase Tread
+          _label("${t.purchaseTread} ($unit)"), // ✅ Localized
           _tf(
-            hint: "${t.enter} ${t.purchaseTread}",
+            hint: "${t.enter} ${t.purchaseTread}", // ✅ Localized
             controller: c.purchasedTread,
             onChanged: (_) => _calculate(),
           ),
 
-          // Outside (a)
-          _label("${t.outside} ($unit) (a)", required: true),
+          // ✅ Outside (a)
+          _label("${t.outside} ($unit) (a)", required: true), // ✅ Localized
           _suffixTF(
             controller: c.outsideTread,
             percent: outsidePercen ?? 0,
             warn: outsideWarn,
-            isRequired: true,
             validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
             t: t,
-          ),
-
-          // ✅ NEW: Middle Tread (b)
-          _label("Middle Tread ($unit) (b)"),
+          ),// ✅ Outside (a)
+          _label("${t.outside} ($unit) (a)", required: true), // ✅ Localized
           _suffixTF(
-            controller: c.middleTread,
-            percent: middlePercent ?? 0,
-            warn: middleWarn,
-            isRequired: false, // optional
+            controller: c.outsideTread,
+            percent: outsidePercen ?? 0,
+            warn: outsideWarn,
             validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
             t: t,
           ),
 
-          // Inside (c)
-          _label("${t.inside} ($unit) (c)", required: true),
+          // ✅ Inside (c)
+          _label("${t.inside} ($unit) (c)", required: true), // ✅ Localized
           _suffixTF(
             controller: c.insideTread,
             percent: insidePercent ?? 0,
             warn: insideWarn,
-            isRequired: true,
             validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
             t: t,
@@ -234,14 +218,14 @@ class _Step3ViewState extends State<Step3View> {
 
           const SizedBox(height: 24),
 
-          _primaryBtn(t.nextBtn, () {
+          _primaryBtn(t.nextBtn, () { // ✅ Localized
             final valid = c.formKey.currentState?.validate() ?? false;
             if (valid) c.nextStep();
           }),
           const SizedBox(height: 12),
-          _outlineBtn(t.previousBtn, c.previousStep),
+          _outlineBtn(t.previousBtn, c.previousStep), // ✅ Localized
           const SizedBox(height: 12),
-          _outlineBtn(t.cancelBtn, c.cancelDialog),
+          _outlineBtn(t.cancelBtn, c.cancelDialog), // ✅ Localized
         ],
       );
     });
@@ -271,13 +255,11 @@ class _Step3ViewState extends State<Step3View> {
     required TextEditingController controller,
     required double percent,
     required bool warn,
-    required AppLocalizations t,
-    required bool isRequired, // ✅ NEW
+    required AppLocalizations t, // ✅ Added t
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
-    final isEmpty = controller.text.trim().isEmpty ||
-        controller.text.trim() == '0';
+    final isEmpty = controller.text.trim().isEmpty;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -292,10 +274,8 @@ class _Step3ViewState extends State<Step3View> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             inputFormatters: [_decimalOnlyFormatter()],
             decoration: _inputDecoration(
-              warn: isRequired && (warn || isEmpty),
-              suffixText: (!isRequired || !(warn || isEmpty))
-                  ? "${percent.toStringAsFixed(0)}${t.wornPercent}"
-                  : null,
+              warn: warn || isEmpty,
+              suffixText: (warn || isEmpty) ? null : "${percent.toStringAsFixed(0)}${t.wornPercent}", // ✅ Localized
               suffixStyle: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -303,11 +283,13 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ),
 
-          if (warn)
+          if (warn || isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                "${percent.toInt()}${t.wornPercent} - ${t.wornWarning}",
+                isEmpty
+                    ? "0${t.wornPercent} - ${t.wornWarning}" // ✅ Localized
+                    : "${percent.toInt()}${t.wornPercent} - ${t.wornWarning}", // ✅ Localized
                 style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -316,11 +298,11 @@ class _Step3ViewState extends State<Step3View> {
               ),
             ),
 
-          if (isRequired && isEmpty)
+          if (isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                "⚠️ ${t.enterValidDetails}",
+                "⚠️ ${t.enterValidDetails}", // ✅ Localized
                 style: const TextStyle(
                   color: Colors.red,
                   fontSize: 12,
@@ -356,7 +338,7 @@ class _Step3ViewState extends State<Step3View> {
     );
   }
 
-  String? _required(String? v, AppLocalizations t) {
+  String? _required(String? v, AppLocalizations t) { // ✅ Added t
     if (v == null || v.trim().isEmpty) return "⚠️ ${t.enterValidDetails}";
     if (num.tryParse(v) == null) return t.onlyNumeric;
     return null;
@@ -374,9 +356,10 @@ class _Step3ViewState extends State<Step3View> {
             color: Colors.red,
           ),
           child: Center(
-            child: Text(text,
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
           ),
         ),
       ),
@@ -395,9 +378,10 @@ class _Step3ViewState extends State<Step3View> {
             border: Border.all(color: Colors.grey, width: 1),
           ),
           child: Center(
-            child: Text(text,
-                style: const TextStyle(
-                    color: Colors.red, fontWeight: FontWeight.bold)),
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
           ),
         ),
       ),
