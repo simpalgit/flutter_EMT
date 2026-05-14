@@ -226,17 +226,26 @@ class RemoveTyreController extends GetxController {
       print('📦 REMOVE TYRE PAYLOAD => $payload');
 
       // ─── API call try karo ────────────────────────────────────────────────
+      // NAYA:
       bool apiSuccess = false;
       bool savedOffline = false;
       try {
         apiSuccess = await service.submitRemoveTyre(payload);
+        print('✅ submitRemoveTyre result: $apiSuccess');
       } catch (e) {
         final msg = e.toString();
+        print('⚠️ submitRemoveTyre exception: $msg');
         if (msg.contains('Saved offline') || msg.contains('offline')) {
           savedOffline = true;
-          print('📦 RemoveTyre saved offline via service');
         } else {
-          print('⚠️ Remove API failed: $e — saving to Hive offline');
+          if (Get.isDialogOpen ?? false) Get.back();
+          Get.snackbar(
+            'Error',
+            'Remove failed: $e',
+            backgroundColor: Colors.red,
+            colorText: Colors.white,
+          );
+          return;
         }
       }
 
