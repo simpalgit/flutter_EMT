@@ -463,7 +463,8 @@ class AllTyreController extends GetxController
                   Get.back();
                   Get.toNamed(
                     AppPages.CREATE_TYRE,
-                    arguments: {'tireId': tyre.tireId, 'cloneModel': tyre},
+                    arguments: {'tireId': tyre.tireId, 'cloneModel': tyre,    'ratingName': tyre.ratingName,
+                    },
                   );
                 },
               ),

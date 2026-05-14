@@ -227,10 +227,11 @@ class _TyreViewState extends State<TyreView> {
       }
     }
 
+    // NAYA ✅
     String brandNoDisplay = "-";
     if (tyre.brandNo != null) {
       String val = tyre.brandNo.toString().trim();
-      if (val != "" && val != "0" && val != "null") {
+      if (val.isNotEmpty && val != "0" && val != "null" && val != "0.0") {
         brandNoDisplay = val;
       }
     }
@@ -270,7 +271,14 @@ class _TyreViewState extends State<TyreView> {
         _row(t.manufacturer, controller.getManufacturerName(tyre.manufacturerId ?? 0, fallbackName: tyre.manufacturerName)),
         _row(t.tyreSize, controller.getMultiTireSizeNames(tyre.sizeId, fallbackName: tyre.sizeName)),
         _row(t.vehicleType, controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName)),
-        _row(t.starRating, (tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5) ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1] : (tyre.ratingName ?? "-")),
+        _row(
+          (tyre.sizeName ?? '').toUpperCase().contains("R") ? t.starRating : "Ply Rating",
+          (tyre.sizeName ?? '').toUpperCase().contains("R")
+              ? ((tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5)
+              ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1]
+              : (tyre.ratingName ?? "-"))
+              : controller.getPlyRatingName(tyre.plyId),
+        ),
         _row(t.indCode, controller.getIndCodeName(tyre.indCodeId ?? 0)),
         _row(t.compound, controller.getCompoundName(tyre.compoundId ?? 0, fallbackName: tyre.compoundName)),
         _row(t.loadRating, controller.getLoadRatingName(tyre.loadRatingId ?? 0)),

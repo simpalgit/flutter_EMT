@@ -96,8 +96,16 @@ class _Step2ViewState extends State<Step2View> {
           },
         ),
 
-        Row(children: [Text(t.starRating)]), // ✅ Localized
-        starRatingField(context, t),
+        Obx(() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [Text(c.ratingLabel.value)]),
+            c.showStarRating.value
+                ? starRatingField(context, t)
+                : _plyRatingDropdown(context, t),
+            const SizedBox(height: 8),
+          ],
+        )),
         const SizedBox(height: 14),
 
         Row(
@@ -346,6 +354,18 @@ class _Step2ViewState extends State<Step2View> {
           );
         },
       ),
+    );
+  }
+
+  Widget _plyRatingDropdown(BuildContext context, AppLocalizations t) {
+    return _searchDropdownDialog(
+      hintText: "Select Ply Rating",
+      controller: c.plyRatingId,
+      listGetter: () => c.plyRatingList.toList(),
+      context: context,
+      selectedId: c.selectedPlyRatingId,
+      idListGetter: () => c.plyRatingIdList.toList(),
+      t: t,
     );
   }
 

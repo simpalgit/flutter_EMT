@@ -60,6 +60,7 @@ class TyreViewController extends GetxController
 
   void _loadInstantFromModel(TyreModel m) {
     // ✅ PEHLE data set karo — screen turant data ke saath open hogi
+// _loadInstantFromModel mein TyreViewModel constructor mein yeh add karo:
     tyre.value = TyreViewModel(
       tireId:           m.tireId,
       tireSerialNo:     m.tireSerialNo ?? '-',
@@ -82,8 +83,11 @@ class TyreViewController extends GetxController
       currentMiles:     m.currentMiles,
       dispositionId:    m.dispositionId,
       dispositionName:  m.dispositionName,
+      // ✅ FIX: starRatingId aur plyId add karo
+      starRatingId:     m.starRatingId,
+      // plyId TyreModel mein nahi hota — AllTyre list se aata hai
+      // background fetch ke baad update hoga
     );
-
     isLoading.value = false; // ✅ Loader band — screen data ke saath dikhegi
 
     // Background mein full detail + master data fetch (silently)
@@ -280,6 +284,15 @@ class TyreViewController extends GetxController
   String getStarRatingName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
       final match = masterData.value!.starRating.where((e) => e.ratingId == id);
+      if (match.isNotEmpty) return match.first.ratingName;
+    }
+    if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
+    return "-";
+  }
+
+  String getPlyRatingName(int? id, {String? fallbackName}) {
+    if (masterData.value != null && id != null && id != 0) {
+      final match = masterData.value!.plyRating.where((e) => e.ratingId == id);
       if (match.isNotEmpty) return match.first.ratingName;
     }
     if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;

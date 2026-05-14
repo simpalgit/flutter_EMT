@@ -96,8 +96,10 @@ class _Step2ViewState extends State<Step2View> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _label(t.starRating),
-              _starRatingField(context, t),
+              _label(c.ratingLabel.value),
+              c.showStarRating.value
+                  ? _starRatingField(context, t)
+                  : _plyRatingDropdown(context, t),
               const SizedBox(height: 14),
             ],
           );
@@ -329,6 +331,22 @@ class _Step2ViewState extends State<Step2View> {
     );
   }
 
+  Widget _plyRatingDropdown(BuildContext context, AppLocalizations t) {
+    return Obx(() {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: _searchDropdown(
+          hintText: "Select Ply Rating",
+          controller: c.plyRatingId,
+          nameList: c.plyRatingList.toList(),
+          idList: c.plyRatingIdList.toList(),
+          selectedId: c.selectedPlyRatingId,
+          context: context,
+        ),
+      );
+    });
+  }
+
   Widget _searchDropdown({
     required String hintText,
     required TextEditingController controller,
@@ -544,5 +562,3 @@ class _Step2ViewState extends State<Step2View> {
     ),
   );
 }
-
-

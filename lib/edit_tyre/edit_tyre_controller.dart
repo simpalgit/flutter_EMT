@@ -6,7 +6,9 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../controllers/all_tyre_controller.dart';
 import '../controllers/preferences_controller.dart';
+import '../models/tyre_model.dart';
 import '../utils/app_dialog.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
@@ -107,6 +109,15 @@ class EditTyreController extends GetxController {
   final compoundId = TextEditingController(text: '');
   final loadRatingId = TextEditingController(text: '');
   final speedRatingId = TextEditingController(text: '');
+
+  // ── Star vs Ply Rating toggle ──────────────────────────────
+  final RxBool showStarRating = true.obs;
+  final RxString ratingLabel = "Star Rating".obs;
+
+  final plyRatingList = <String>[].obs;
+  final plyRatingIdList = <int>[].obs;
+  final RxInt selectedPlyRatingId = 0.obs;
+  final plyRatingId = TextEditingController();
 
   // STEP 3
   final originalTread = TextEditingController();
@@ -255,7 +266,8 @@ class EditTyreController extends GetxController {
 
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId = selectedSizeId.value;
-    model.starRatingId = starRating.value;
+    model.starRatingId = showStarRating.value ? starRating.value : 0;
+    model.plyId = showStarRating.value ? null : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : null);
     model.typeId = selectedTypeId.value;
     model.indCodeId = selectedIndCodeId.value;
     model.compoundId = selectedCompoundId.value;
@@ -327,9 +339,71 @@ class EditTyreController extends GetxController {
       model.isEditable = true;
       model.tireId = tireId;
 
-      // ✅ savedOnline = true means online, false means offline
       final bool savedOnline = await EditTyreService.updateTyre(model);
       final bool savedOffline = !savedOnline;
+
+// ✅ FIX 1: AllTyreController mein local update — tire gayab nahi hoga
+      try {
+        if (Get.isRegistered<AllTyreController>()) {
+          final allTyreCtrl = Get.find<AllTyreController>();
+          final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
+          if (idx != -1) {
+            final old = allTyreCtrl.allTyres[idx];
+            allTyreCtrl.allTyres[idx] = TyreModel(
+              tireId: old.tireId,
+              tireSerialNo: tireSerialNo.text,
+              brandNo: brandNo.text.isEmpty ? old.brandNo : brandNo.text,
+              sizeName: sizeId.text.isEmpty ? old.sizeName : sizeId.text,
+              sizeId: selectedSizeId.value > 0 ? selectedSizeId.value : old.sizeId,
+              typeName: typeId.text.isEmpty ? old.typeName : typeId.text,
+              typeId: selectedTypeId.value > 0 ? selectedTypeId.value : old.typeId,
+              tireStatusName: tireStatusId.text.isEmpty ? old.tireStatusName : tireStatusId.text,
+              vehicleId: old.vehicleId,
+              vehicleNumber: old.vehicleNumber,
+              wheelPosition: old.wheelPosition,
+              dispositionId: selectedDispositionId.value > 0 ? selectedDispositionId.value : old.dispositionId,
+              dispositionName: old.dispositionName,
+              dispositionGroupId: old.dispositionGroupId,
+              manufacturerName: manufacturerId.text.isEmpty ? old.manufacturerName : manufacturerId.text,
+              manufacturerId: selectedManufacturerId.value > 0 ? selectedManufacturerId.value : old.manufacturerId,
+              currentTreadDepth: old.currentTreadDepth,
+              outsideTread: double.tryParse(outsideTread.text) ?? old.outsideTread,
+              insideTread: double.tryParse(insideTread.text) ?? old.insideTread,
+              currentPressure: old.currentPressure,
+              inspectionDate: old.inspectionDate,
+              evaluationNo: evaluationNo.text.isEmpty ? old.evaluationNo : evaluationNo.text,
+              lotNo: lotNo.text.isEmpty ? old.lotNo : lotNo.text,
+              poNo: poNo.text.isEmpty ? old.poNo : poNo.text,
+              mileageType: old.mileageType,
+              currentHours: double.tryParse(currentHours.text) ?? old.currentHours,
+              currentMiles: double.tryParse(currentKm.text) ?? old.currentMiles,
+              originalTread: double.tryParse(originalTread.text) ?? old.originalTread,
+              purchasedTread: double.tryParse(purchasedTread.text) ?? old.purchasedTread,
+              removeAt: double.tryParse(removeAt.text) ?? old.removeAt,
+              starRatingId: showStarRating.value
+                  ? (starRating.value > 0 ? starRating.value : old.starRatingId)
+                  : old.starRatingId,              compoundId: selectedCompoundId.value > 0 ? selectedCompoundId.value : old.compoundId,
+              loadRatingId: selectedLoadRatingId.value > 0 ? selectedLoadRatingId.value : old.loadRatingId,
+              speedRatingId: selectedSpeedRatingId.value > 0 ? selectedSpeedRatingId.value : old.speedRatingId,
+              fillTypeId: selectedFillTypeId.value > 0 ? selectedFillTypeId.value : old.fillTypeId,
+              purchaseCost: double.tryParse(purchaseCost.text) ?? old.purchaseCost,
+              casingValue: double.tryParse(casingValue.text) ?? old.casingValue,
+              fillCost: double.tryParse(fillCost.text) ?? old.fillCost,
+              repairCost: double.tryParse(repairCost.text) ?? old.repairCost,
+              retreadCost: double.tryParse(retreadCost.text) ?? old.retreadCost,
+              costAdjustment: double.tryParse(costAdjustment.text) ?? old.costAdjustment,
+              netCost: double.tryParse(netCost.text) ?? old.netCost,
+            );
+            allTyreCtrl.allTyres.refresh();
+            allTyreCtrl.reapplyFilters();
+            print('🔄 AllTyreController updated after edit: tireId=$tireId');
+          }
+        }
+      } catch (e) {
+        print('⚠️ AllTyre local update error: $e');
+      }
+
+      isSubmitting.value = false;
 
       isSubmitting.value = false;
 
@@ -440,9 +514,34 @@ class EditTyreController extends GetxController {
       fillTypeList.assignAll(fillRaw.map((e) => e['fillTypeName'].toString()));
       fillTypeIdList
           .assignAll(fillRaw.map((e) => (e['fillTypeId'] as num).toInt()));
+
+      // ── Ply Rating ──────────────────────────────────────────
+      final plyRaw = (data['plyRating'] as List? ?? []);
+      plyRatingList.assignAll(
+        plyRaw.map((e) => e['ratingName'].toString()).toList(),
+      );
+      plyRatingIdList.assignAll(
+        plyRaw.map((e) => (e['ratingId'] as num).toInt()).toList(),
+      );
     } catch (e) {
       Get.snackbar("Error", e.toString());
     }
+  }
+
+  /// Tire size name check karke Star Rating ya Ply Rating dikhao
+  void _applyStarPlyToggle(String? sizeName) {
+    if (sizeName != null && sizeName.toUpperCase().contains("R")) {
+      showStarRating.value = true;
+      ratingLabel.value = "Star Rating";
+      plyRatingId.clear();
+      selectedPlyRatingId.value = 0;
+    } else {
+      showStarRating.value = false;
+      ratingLabel.value = "Ply Rating";
+      starRating.value = 0;
+      starRatingId.clear();
+    }
+    update();
   }
 
   void filterTireSizesByManufacturer(int mfgId) {
@@ -455,6 +554,7 @@ class EditTyreController extends GetxController {
 
     typeList.clear();
     typeIdList.clear();
+    _applyStarPlyToggle(null);
     update();
   }
 
@@ -465,9 +565,19 @@ class EditTyreController extends GetxController {
     typeList.assignAll(filtered.map((e) => e['typeName'].toString()).toList());
     typeIdList.assignAll(filtered.map((e) => e['typeId'] as int).toList());
 
+    // ✅ FIX: orElse null nahi de sakta — try/catch use karo
+    Map<String, dynamic>? sizeEntry;
+    try {
+      sizeEntry = allTireSizes.firstWhere(
+            (e) => e['tireSizeId'] == tireSizeId,
+      ) as Map<String, dynamic>?;
+    } catch (_) {
+      sizeEntry = null;
+    }
+    _applyStarPlyToggle(sizeEntry?['tireSizeName']?.toString());
+
     update();
   }
-
   void setStarRating(int value) {
     starRating.value = value;
     starRatingId.text = value.toString();
@@ -592,8 +702,29 @@ class EditTyreController extends GetxController {
         selectedId: selectedSizeId,
       );
 
+      // ✅ FIX
+      Map<String, dynamic>? sizeEntry;
+      try {
+        sizeEntry = allTireSizes.firstWhere(
+              (e) => e['tireSizeId'] == (tyre.sizeId ?? 0),
+        ) as Map<String, dynamic>?;
+      } catch (_) {
+        sizeEntry = null;
+      }
+      _applyStarPlyToggle(sizeEntry?['tireSizeName']?.toString());
+
       starRatingId.text = tyre.starRatingId?.toString() ?? '0';
       starRating.value = tyre.starRatingId ?? 0;
+      // Ply rating prefill if applicable
+      if (!(showStarRating.value)) {
+        setDropdownById(
+          id: tyre.plyId,
+          idList: plyRatingIdList.toList(),
+          nameList: plyRatingList.toList(),
+          controller: plyRatingId,
+          selectedId: selectedPlyRatingId,
+        );
+      }
 
       setDropdownById(
         id: tyre.indCodeId,
@@ -689,6 +820,7 @@ class EditTyreController extends GetxController {
     manufacturerId.dispose();
     sizeId.dispose();
     starRatingId.dispose();
+    plyRatingId.dispose();
     currentHours.dispose();
     currentKm.dispose();
     super.onClose();
