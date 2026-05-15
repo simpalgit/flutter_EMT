@@ -263,7 +263,7 @@ class EditTyreController extends GetxController {
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId         = selectedSizeId.value;
     model.starRatingId   = showStarRating.value ? starRating.value : 0;
-    model.plyId          = showStarRating.value ? null : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : null);
+    model.plyId          = showStarRating.value ? 0 : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : 0);
     model.typeId         = selectedTypeId.value;
     model.indCodeId      = selectedIndCodeId.value;
     model.compoundId     = selectedCompoundId.value;
@@ -390,10 +390,10 @@ class EditTyreController extends GetxController {
               removeAt:         double.tryParse(removeAt.text) ?? old.removeAt,
               starRatingId:     showStarRating.value
                   ? (starRating.value > 0 ? starRating.value : old.starRatingId)
-                  : old.starRatingId,
+                  : 0,
               plyId:            showStarRating.value
-                  ? old.plyId
-                  : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : old.plyId), // ✅ plyId update
+                  ? 0
+                  : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : old.plyId),
               compoundId:       selectedCompoundId.value > 0 ? selectedCompoundId.value : old.compoundId,
               loadRatingId:     selectedLoadRatingId.value > 0 ? selectedLoadRatingId.value : old.loadRatingId,
               speedRatingId:    selectedSpeedRatingId.value > 0 ? selectedSpeedRatingId.value : old.speedRatingId,
@@ -657,11 +657,30 @@ class EditTyreController extends GetxController {
       setDropdownById(id: tyre.manufacturerId, idList: manufacturerIdList.toList(), nameList: manufacturerList.toList(), controller: manufacturerId, selectedId: selectedManufacturerId);
       setDropdownById(id: tyre.sizeId,         idList: tireSizeIdList.toList(),     nameList: tireSizeList.toList(),     controller: sizeId,         selectedId: selectedSizeId);
 
-      Map<String, dynamic>? sizeEntry;
-      try {
-        sizeEntry = allTireSizes.firstWhere((e) => e['tireSizeId'] == (tyre.sizeId ?? 0)) as Map<String, dynamic>?;
-      } catch (_) { sizeEntry = null; }
-      _applyStarPlyToggle(sizeEntry?['tireSizeName']?.toString());
+      // ✅ FIX: starRatingId/plyId se decide karo toggle — sizeName "R" check unreliable hai
+      // starRatingId > 0 → Star Rating
+      // plyId > 0 aur 1123 nahi → Ply Rating
+      // fallback: sizeName mein "R" check
+      final hasStar = (tyre.starRatingId ?? 0) > 0;
+      final hasPly  = (tyre.plyId ?? 0) > 0 && (tyre.plyId ?? 0) != 1123;
+      if (hasStar) {
+        showStarRating.value = true;
+        ratingLabel.value = "Star Rating";
+        plyRatingId.clear();
+        selectedPlyRatingId.value = 0;
+      } else if (hasPly) {
+        showStarRating.value = false;
+        ratingLabel.value = "Ply Rating";
+        starRating.value = 0;
+        starRatingId.clear();
+      } else {
+        // fallback: sizeName check
+        Map<String, dynamic>? sizeEntry;
+        try {
+          sizeEntry = allTireSizes.firstWhere((e) => e['tireSizeId'] == (tyre.sizeId ?? 0)) as Map<String, dynamic>?;
+        } catch (_) { sizeEntry = null; }
+        _applyStarPlyToggle(sizeEntry?['tireSizeName']?.toString());
+      }
 
       starRatingId.text  = tyre.starRatingId?.toString() ?? '0';
       starRating.value   = tyre.starRatingId ?? 0;

@@ -312,7 +312,12 @@ class TyreViewController extends GetxController
   }
 
   String getPlyRatingName(int? id, {String? fallbackName}) {
-    if (masterData.value != null && id != null && id != 0) {
+    // 1123 ek dummy/placeholder value thi — isko ignore karo
+    if (id == null || id == 0 || id == 1123) {
+      if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
+      return "-";
+    }
+    if (masterData.value != null) {
       final match = masterData.value!.plyRating.where((e) => e.ratingId == id);
       if (match.isNotEmpty) return match.first.ratingName;
     }

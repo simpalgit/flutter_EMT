@@ -449,7 +449,7 @@ class CreateTyreController extends GetxController {
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId = selectedSizeId.value;
     model.starRatingId = showStarRating.value ? starRating.value : 0;
-    model.plyId = showStarRating.value ? 1123 : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : 1123);
+    model.plyId = showStarRating.value ? 0 : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : 0);
     model.typeId = selectedTypeId.value;
     model.indCodeId = selectedIndCodeId.value;
     model.compoundId = selectedCompoundId.value;
@@ -1025,22 +1025,47 @@ class CreateTyreController extends GetxController {
     );
 
     // ── ✅ MAIN FIX: Star Rating / Ply Rating ─────────────────────
-    // getTireTypes ne _applyStarPlyToggle call ki — showStarRating ab correct hai
+    // starRatingId/plyId se decide karo toggle — sizeName unreliable hai
     checkStarEnable();
     isStarEnabled.value =
         manufacturerId.text.trim().isNotEmpty && sizeId.text.trim().isNotEmpty;
 
-    if (showStarRating.value) {
-      // ── Star Rating (size mein "R" hai) ──────────────────────────
+    final cloneHasStar = (tyre.starRatingId ?? 0) > 0;
+    final cloneHasPly  = (tyre.plyId ?? 0) > 0 && (tyre.plyId ?? 0) != 1123;
+
+    if (cloneHasStar) {
+      // ── Star Rating ──────────────────────────────────────────────
+      showStarRating.value = true;
+      ratingLabel.value = "Star Rating";
       final resolvedStarId = tyre.starRatingId ?? 0;
       starRating.value = resolvedStarId;
       starRatingId.text = resolvedStarId > 0 ? resolvedStarId.toString() : '';
-      // Ply clear karo
       plyRatingId.clear();
       selectedPlyRatingId.value = 0;
-      print('✅ Star Rating set: $resolvedStarId');
+      print('✅ Clone Star Rating set: $resolvedStarId');
+    } else if (cloneHasPly) {
+      // ── Ply Rating ───────────────────────────────────────────────
+      showStarRating.value = false;
+      ratingLabel.value = "Ply Rating";
+      final resolvedPlyId = tyre.plyId ?? 0;
+      setDropdownById(
+        id: resolvedPlyId,
+        idList: plyRatingIdList.toList(),
+        nameList: plyRatingList.toList(),
+        controller: plyRatingId,
+        selectedId: selectedPlyRatingId,
+      );
+      starRating.value = 0;
+      starRatingId.clear();
+      print('✅ Clone Ply Rating set: $resolvedPlyId → ${plyRatingId.text}');
+    } else if (showStarRating.value) {
+      // fallback: size toggle decide kar chuka hai
+      final resolvedStarId = tyre.starRatingId ?? 0;
+      starRating.value = resolvedStarId;
+      starRatingId.text = resolvedStarId > 0 ? resolvedStarId.toString() : '';
+      plyRatingId.clear();
+      selectedPlyRatingId.value = 0;
     } else {
-      // ── Ply Rating (size mein "R" nahi) ──────────────────────────
       final resolvedPlyId = tyre.plyId ?? 0;
       setDropdownById(
         id: resolvedPlyId > 0 ? resolvedPlyId : null,
@@ -1049,10 +1074,8 @@ class CreateTyreController extends GetxController {
         controller: plyRatingId,
         selectedId: selectedPlyRatingId,
       );
-      // Star clear karo
       starRating.value = 0;
       starRatingId.clear();
-      print('✅ Ply Rating set: $resolvedPlyId → ${plyRatingId.text}');
     }
 
     // ── Ind Code ──────────────────────────────────────────────────
