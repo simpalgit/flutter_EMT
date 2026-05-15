@@ -548,18 +548,18 @@ class UpdateVehicleView extends StatelessWidget {
   }
 
   Widget _pressureRow(
-    BuildContext context,
-    String label,
-    int index,
-    AppLocalizations t,
-  ) {
+      BuildContext context,
+      String label,
+      int index,
+      AppLocalizations t,
+      ) {
     final ctrl = vc.getPressureController(index);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 14),
-        Text(t.recommendedPressureFor(label)), // ✅ Localized dynamic method
+        Text(t.recommendedPressureFor(label)),
         const SizedBox(height: 4),
         Container(
           height: 55,
@@ -575,47 +575,41 @@ class UpdateVehicleView extends StatelessWidget {
                   child: Container(
                     color: AppColors.buttonDanger,
                     alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.remove,
-                      color: Colors.white,
-                      size: 30,
-                    ),
+                    child: const Icon(Icons.remove, color: Colors.white, size: 30),
                   ),
                 ),
               ),
               Expanded(
                 flex: 2,
                 child: Center(
-                  child: IntrinsicWidth(
-                    child: TextField(
-                      controller: ctrl,
-                      textAlign: TextAlign.left,
-                      keyboardType: TextInputType.number,
-                      cursorColor: Colors.red,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.zero,
-                        isDense: true,
-                        hintText: '0',
-                        suffix: Text(
-                          ' ${vc.pressureUnit.value}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                  // ✅ Obx ensures UI reflects the value set in loadVehicleForEdit
+                  child: Obx(() {
+                    // Link it to a reactive variable
+                    final dummy = vc.axlePressures.length;
+                    return IntrinsicWidth(
+                      child: TextField(
+                        controller: ctrl,
+                        textAlign: TextAlign.left,
+                        keyboardType: TextInputType.number,
+                        cursorColor: Colors.red,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                          suffix: Text(
+                            ' ${vc.pressureUnit.value}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                           ),
                         ),
+                        onChanged: (v) {
+                          final val = int.tryParse(v) ?? 0;
+                          vc.setPressure(index, val);
+                        },
                       ),
-                      onChanged: (v) {
-                        final val = int.tryParse(v) ?? 0;
-                        vc.setPressure(index, val);
-                      },
-                    ),
-                  ),
+                    );
+                  }),
                 ),
               ),
               Expanded(
@@ -635,7 +629,6 @@ class UpdateVehicleView extends StatelessWidget {
       ],
     );
   }
-
   void _showTrackingDialog(AppLocalizations t) {
     Get.defaultDialog(
       title: t.trackingMethodTitle, // ✅ Localized

@@ -413,43 +413,36 @@ class CreateTyreController extends GetxController {
   }
 
   Future<void> bindToModel() async {
-    // ================= BASIC =================
-    model.tireStatusId = selectedStatusId.value > 0
-        ? selectedStatusId.value
-        : 7;
-
+    // 1. Basic Info
+    model.tireStatusId = selectedStatusId.value > 0 ? selectedStatusId.value : 7;
     model.tireSerialNo = tireSerialNo.text.trim();
     model.brandNo = brandNo.text.trim().isEmpty ? null : brandNo.text.trim();
-
-    model.registeredDate = registeredDateApi != null
-        ? DateTime.parse(registeredDateApi!)
-        : DateTime.now();
-
-    model.evaluationNo = evaluationNo.text.trim().isEmpty
-        ? null
-        : evaluationNo.text.trim();
+    model.registeredDate = registeredDateApi != null ? DateTime.parse(registeredDateApi!) : DateTime.now();
+    model.evaluationNo = evaluationNo.text.trim().isEmpty ? null : evaluationNo.text.trim();
     model.lotNo = lotNo.text.trim().isEmpty ? null : lotNo.text.trim();
     model.poNo = poNo.text.trim().isEmpty ? null : poNo.text.trim();
 
-    // ================= TRACKING =================
+    // 2. Tracking Method & Values
     final method = selectedTrackingMethod.value;
-
     if (method == "Hours") {
       model.currentHours = double.tryParse(currentHours.text) ?? 0;
       model.currentMiles = 0;
+      model.mileageType = "1";
     } else if (method == "Distance") {
       model.currentHours = 0;
       model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+      model.mileageType = "2";
     } else {
       model.currentHours = double.tryParse(currentHours.text) ?? 0;
       model.currentMiles = double.tryParse(currentKm.text) ?? 0;
+      model.mileageType = "3";
     }
 
-    // ================= MASTER DATA =================
+    // 3. Master Data IDs
     model.manufacturerId = selectedManufacturerId.value;
     model.sizeId = selectedSizeId.value;
     model.starRatingId = showStarRating.value ? starRating.value : 0;
-    model.plyId = showStarRating.value ? 0 : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : 0);
+    model.plyId = showStarRating.value ? 1123 : (selectedPlyRatingId.value > 0 ? selectedPlyRatingId.value : 1123);
     model.typeId = selectedTypeId.value;
     model.indCodeId = selectedIndCodeId.value;
     model.compoundId = selectedCompoundId.value;
@@ -457,107 +450,47 @@ class CreateTyreController extends GetxController {
     model.speedRatingId = selectedSpeedRatingId.value;
     model.fillTypeId = selectedFillTypeId.value;
 
-    // ================= TREAD INPUT =================
-    final original = double.tryParse(originalTread.text) ?? 0;
-    final removeAtValue = double.tryParse(removeAt.text) ?? 0;
-    final outside = double.tryParse(outsideTread.text) ?? 0;
-    final inside = double.tryParse(insideTread.text) ?? 0;
+    // 4. TREAD DATA (FORCE CAPTURE ALL 6 FIELDS)
+    final double original = double.tryParse(originalTread.text) ?? 0;
+    final double purchased = double.tryParse(purchasedTread.text) ?? 0; // ✅ PURCHASED TREAD
+    final double rAt = double.tryParse(removeAt.text) ?? 0;             // ✅ REMOVE AT
+    final double outside = double.tryParse(outsideTread.text) ?? 0;
+    final double middle = double.tryParse(middleTread.text) ?? 0;
+    final double inside = double.tryParse(insideTread.text) ?? 0;
 
     model.originalTread = original;
-    model.removeAt = removeAtValue;
-    model.purchasedTread = double.tryParse(purchasedTread.text) ?? 0;
+    model.purchasedTread = purchased; // ✅ Assignment Check
+    model.removeAt = rAt;             // ✅ Assignment Check
     model.outsideTread = outside;
-    model.middleTread = double.tryParse(middleTread.text) ?? 0;
+    model.middleTread = middle;
     model.insideTread = inside;
 
-    // ================= 🔥 ICONIC LOGIC =================
-
-    // ✅ Average tread
-    final avgTread = (outside + inside) / 2;
-
-    // ✅ Safe denominator
-    final denom = (original - removeAtValue);
-
-    // ✅ % worn calculation
+    // 5. % WORN & AVERAGE
+    final double avgTread = (outside + middle + inside) / 3;
+    final double denom = (original - rAt);
     double percent = 0;
-
     if (denom > 0) {
-      percent = (1 - (avgTread - removeAtValue) / denom) * 100;
+      percent = (1 - (avgTread - rAt) / denom) * 100;
     }
 
-    // ✅ Clamp (MOST IMPORTANT)
-    percent = percent.clamp(0, 100);
-
-    // ✅ FINAL SAVE
     model.averageTreadDepth = avgTread;
     model.currentTreadDepth = avgTread;
-    model.percentageWorn = percent;
+    model.percentageWorn = percent.clamp(0, 100);
 
-    // ================= COST =================
+    // 6. Costs & Storage
     model.purchaseCost = double.tryParse(purchaseCost.text) ?? 0;
     model.casingValue = double.tryParse(casingValue.text) ?? 0;
     model.fillCost = double.tryParse(fillCost.text) ?? 0;
-    model.repairCount = 0;
     model.repairCost = double.tryParse(repairCost.text) ?? 0;
-    model.retreadCount = 0;
     model.retreadCost = double.tryParse(retreadCost.text) ?? 0;
-    model.warrantyAdjustment = double.tryParse(warrantyAdjustment.text) ?? 0;
-    model.costAdjustment = double.tryParse(costAdjustment.text) ?? 0;
-    model.soldAmount = double.tryParse(soldAmount.text) ?? 0;
     model.netCost = double.tryParse(netCost.text) ?? 0;
 
-    // ================= DEFAULT =================
-    // BAAD (fix)
-    switch (selectedTrackingMethod.value) {
-      case "Hours":
-        model.mileageType = "1";
-        break;
-      case "Distance":
-        model.mileageType = "2";
-        break;
-      case "Both":
-        model.mileageType = "3";
-        break;
-      default:
-        model.mileageType = "1";
-    }
-
-    model.dispositionId = 8;
-    model.mountedRimId = 0;
-    model.isMountToRim = false;
-    model.isEditable = false;
-    model.tireId = 0;
-    model.vehicleId = 0;
-    model.recommendedPressure = 0;
-    model.currentPressure = 0;
-
-    model.mountStatus = "Not Mounted";
-    model.wheelPosition = "N/A";
-    model.mountedRimSerialNo = "N/A";
-
-    model.createdBy = "Sachin";
-
-    model.tireGraphData = TireGraphData(
-      treadDepthList: [],
-      pressureList: [],
-      costPerHourList: [],
-      hoursPerTreadDepthList: [],
-      milesPerTreadDepthList: [],
-    );
-
-    model.vehicleNumber = "";
-    model.tireHistory = [];
-    model.tireHistory1 = [];
-    model.imagesLocation = "";
-
-    // ================= STORAGE =================
     final parentId = await SecureStorage.getParentAccountId();
     model.parentAccountId = int.tryParse(parentId ?? "0") ?? 0;
-
     final storedLocation = await SecureStorage.getLocationId();
-    model.locationId = int.tryParse(storedLocation!) ?? 0;
+    model.locationId = int.tryParse(storedLocation ?? "0") ?? 0;
+    model.createdBy = await SecureStorage.getUserName() ?? "User";
   }
-
   Future<void> submitTyre() async {
     if (!formKey.currentState!.validate()) {
       Get.snackbar(
@@ -1025,47 +958,22 @@ class CreateTyreController extends GetxController {
     );
 
     // ── ✅ MAIN FIX: Star Rating / Ply Rating ─────────────────────
-    // starRatingId/plyId se decide karo toggle — sizeName unreliable hai
+    // getTireTypes ne _applyStarPlyToggle call ki — showStarRating ab correct hai
     checkStarEnable();
     isStarEnabled.value =
         manufacturerId.text.trim().isNotEmpty && sizeId.text.trim().isNotEmpty;
 
-    final cloneHasStar = (tyre.starRatingId ?? 0) > 0;
-    final cloneHasPly  = (tyre.plyId ?? 0) > 0 && (tyre.plyId ?? 0) != 1123;
-
-    if (cloneHasStar) {
-      // ── Star Rating ──────────────────────────────────────────────
-      showStarRating.value = true;
-      ratingLabel.value = "Star Rating";
+    if (showStarRating.value) {
+      // ── Star Rating (size mein "R" hai) ──────────────────────────
       final resolvedStarId = tyre.starRatingId ?? 0;
       starRating.value = resolvedStarId;
       starRatingId.text = resolvedStarId > 0 ? resolvedStarId.toString() : '';
+      // Ply clear karo
       plyRatingId.clear();
       selectedPlyRatingId.value = 0;
-      print('✅ Clone Star Rating set: $resolvedStarId');
-    } else if (cloneHasPly) {
-      // ── Ply Rating ───────────────────────────────────────────────
-      showStarRating.value = false;
-      ratingLabel.value = "Ply Rating";
-      final resolvedPlyId = tyre.plyId ?? 0;
-      setDropdownById(
-        id: resolvedPlyId,
-        idList: plyRatingIdList.toList(),
-        nameList: plyRatingList.toList(),
-        controller: plyRatingId,
-        selectedId: selectedPlyRatingId,
-      );
-      starRating.value = 0;
-      starRatingId.clear();
-      print('✅ Clone Ply Rating set: $resolvedPlyId → ${plyRatingId.text}');
-    } else if (showStarRating.value) {
-      // fallback: size toggle decide kar chuka hai
-      final resolvedStarId = tyre.starRatingId ?? 0;
-      starRating.value = resolvedStarId;
-      starRatingId.text = resolvedStarId > 0 ? resolvedStarId.toString() : '';
-      plyRatingId.clear();
-      selectedPlyRatingId.value = 0;
+      print('✅ Star Rating set: $resolvedStarId');
     } else {
+      // ── Ply Rating (size mein "R" nahi) ──────────────────────────
       final resolvedPlyId = tyre.plyId ?? 0;
       setDropdownById(
         id: resolvedPlyId > 0 ? resolvedPlyId : null,
@@ -1074,8 +982,10 @@ class CreateTyreController extends GetxController {
         controller: plyRatingId,
         selectedId: selectedPlyRatingId,
       );
+      // Star clear karo
       starRating.value = 0;
       starRatingId.clear();
+      print('✅ Ply Rating set: $resolvedPlyId → ${plyRatingId.text}');
     }
 
     // ── Ind Code ──────────────────────────────────────────────────

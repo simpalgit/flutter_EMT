@@ -212,7 +212,7 @@ class _Step3ViewState extends State<Step3View> {
           ),
 
           // ✅ Outside (a)
-          _label("${t.outsideUnit} ($unit) (a)", required: true),
+          _label("${t.outsideUnit} ($unit)", required: true),
           _suffixTF(
             controller: c.outsideTread,
             percent: outsidePercen ?? 0,
@@ -224,8 +224,11 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
           ),
 
-          // ✅ NEW: Middle Tread (b)
-          _label("Middle Tread ($unit) (b)"),
+
+
+
+// ✅ Middle Tread (b) - Ab asterisk (*) ke saath
+          _label("Middle Tread ($unit)", required: true),
           _suffixTF(
             controller: c.middleTread,
             percent: middlePercent ?? 0,
@@ -233,13 +236,14 @@ class _Step3ViewState extends State<Step3View> {
             wornLabel: t.wornPercent,
             warningMsg: t.wornWarning,
             validDetails: t.enterValidDetails,
-            isRequired: false, // optional field
+            isRequired: true, // ✅ Required kar diya
             validator: (v) => _requiredWithWorn(v, t),
             onChanged: (_) => _calculate(),
           ),
 
+// ...
           // ✅ Inside (c)
-          _label("${t.insideUnit} ($unit) (c)", required: true),
+          _label("${t.insideUnit} ($unit)", required: true),
           _suffixTF(
             controller: c.insideTread,
             percent: insidePercent ?? 0,
@@ -286,6 +290,8 @@ class _Step3ViewState extends State<Step3View> {
     );
   }
 
+// Step3View.dart ke andar ye changes karein
+
   Widget _suffixTF({
     required TextEditingController controller,
     required double percent,
@@ -293,11 +299,12 @@ class _Step3ViewState extends State<Step3View> {
     required String wornLabel,
     required String warningMsg,
     required String validDetails,
-    bool isRequired = true, // ✅ NEW optional param
+    bool isRequired = true,
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
-    final isEmpty = controller.text.trim().isEmpty || controller.text.trim() == '0';
+    final text = controller.text.trim();
+    final isEmpty = text.isEmpty;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -308,14 +315,26 @@ class _Step3ViewState extends State<Step3View> {
             controller: controller,
             keyboardType: TextInputType.number,
             validator: validator,
-            onChanged: onChanged,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
+            onChanged: (val) {
+              onChanged?.call(val);
+              // Force calculation refresh even on empty
+              _calculate();
+            },
+            autovalidateMode: AutovalidateMode.always, // ✅ Always taaki turant error aaye
             inputFormatters: [_decimalOnlyFormatter()],
-            decoration: _inputDecoration(
-              warn: isRequired && (warn || isEmpty),
-              suffixText: (!isRequired || !(warn || isEmpty))
-                  ? "${percent.toStringAsFixed(0)}$wornLabel"
-                  : null,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              // ✅ Border color logic: Empty par red dikhao
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(
+                  color: (isRequired && isEmpty) ? Colors.red : Colors.grey,
+                ),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: Colors.red, width: 2),
+              ),
+              // Suffix tabhi dikhega jab user ne kuch likha ho
+              suffixText: !isEmpty ? "${percent.toStringAsFixed(0)}$wornLabel" : null,
               suffixStyle: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -323,38 +342,47 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ),
 
-          // Warn text — sirf required fields ke liye ya agar value warn zone mein ho
-          if (warn)
+          // ✅ FORCE SHOW VALIDATIONS WHEN EMPTY
+          // Agar field Required hai aur Empty hai, toh dono messages dikhayenge
+          if ((isRequired && isEmpty) || (!isEmpty && warn))
             Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                "${percent.toInt()}$wornLabel - $warningMsg",
-                style: const TextStyle(
-                  color: Colors.red,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Worn Warning Message (Ab ye upar dikhega)
+                  // ✅ Jab empty hota hai toh default warning dikhayega
+                  if (warn || (isEmpty && isRequired))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2), // Dono ke beech thoda gap
+                      child: Text(
+                        isEmpty
+                            ? "500$wornLabel - $warningMsg" // Default warning jab khali ho
+                            : "${percent.toInt()}$wornLabel - $warningMsg",
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
 
-          // Required validation text
-          if (isRequired && isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                "⚠️ $validDetails",
-                style: const TextStyle(
-                  color: Colors.red,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+                  // 2. Required Details Message (Ab ye niche dikhega)
+                  if (isEmpty && isRequired)
+                    Text(
+                      "⚠️ $validDetails",
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                ],              ),
             ),
         ],
       ),
     );
   }
-
   TextInputFormatter _decimalOnlyFormatter() {
     return TextInputFormatter.withFunction((oldValue, newValue) {
       final text = newValue.text;

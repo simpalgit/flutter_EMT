@@ -8,10 +8,8 @@ class SecureStorage {
   static Map<String, String?> _cache = {};
   static bool _cacheLoaded = false;
 
-  // Purane loadAll ko isse replace karein
   static Future<void> loadAll() async {
     try {
-      // Kill hone ke baad cache hamesha khali hota hai, isliye readAll zaroori hai
       final all = await _storage.readAll();
       _cache = Map<String, String?>.from(all);
       _cacheLoaded = true;
@@ -19,6 +17,18 @@ class SecureStorage {
     } catch (e) {
       print('⚠️ SecureStorage Load Error: $e');
     }
+  }
+
+  static String? _get(String key) => _cache[key];
+
+  static Future<void> _write(String key, String value) async {
+    _cache[key] = value;
+    await _storage.write(key: key, value: value);
+  }
+
+  static Future<void> _delete(String key) async {
+    _cache.remove(key);
+    await _storage.delete(key: key);
   }
 
   // ─── USER-SPECIFIC LOCATION ───
@@ -39,23 +49,27 @@ class SecureStorage {
   static Future<String?> getLocationNameForUser(String username) async =>
       _get('location_name_$username');
 
-  static String? _get(String key) {
-    return _cache[key];
+  // ─── USER-SPECIFIC PARENT ACCOUNT ───  ✅ NEW
+  static Future<void> saveParentAccountForUser({
+    required String username,
+    required String id,
+    required String name,
+  }) async {
+    await Future.wait([
+      _write('parent_account_id_$username',   id),
+      _write('parent_account_name_$username', name),
+    ]);
   }
 
-  static Future<void> _write(String key, String value) async {
-    _cache[key] = value;
-    await _storage.write(key: key, value: value);
-  }
+  static Future<String?> getParentAccountIdForUser(String username) async =>
+      _get('parent_account_id_$username');
 
-  static Future<void> _delete(String key) async {
-    _cache.remove(key);
-    await _storage.delete(key: key);
-  }
+  static Future<String?> getParentAccountNameForUser(String username) async =>
+      _get('parent_account_name_$username');
 
   // ─── TOKEN ───
-  static const _tokenKey      = 'auth_token';
-  static const _cookieKey     = 'auth_cookie';
+  static const _tokenKey       = 'auth_token';
+  static const _cookieKey      = 'auth_cookie';
   static const _accountTypeKey = 'account_type';
 
   static Future<void> saveToken(String token) => _write(_tokenKey, token);
@@ -77,7 +91,7 @@ class SecureStorage {
   static Future<String?> getUserName() async => _get('username');
   static Future<void> clearUserName() => _delete('username');
 
-  // ─── PASSWORD (Silent login ke liye) ───
+  // ─── PASSWORD ───
   static const _passwordKey = 'auth_password';
 
   static Future<void> savePassword(String password) => _write(_passwordKey, password);
@@ -99,7 +113,6 @@ class SecureStorage {
   static Future<String?> getLastInspectionDate() async =>
       _get('last_inspection_date');
 
-
   // ─── ACCOUNT TYPE ───
   static Future<void> saveAccountType(String type) =>
       _write(_accountTypeKey, type);
@@ -107,7 +120,7 @@ class SecureStorage {
       _get(_accountTypeKey) ?? 'own';
   static Future<void> clearAccountType() => _delete(_accountTypeKey);
 
-  // ─── PARENT ACCOUNT ───
+  // ─── PARENT ACCOUNT (global — current session) ───
   static Future<void> saveParentAccount({
     required String id,
     required String name,
@@ -123,7 +136,7 @@ class SecureStorage {
   static Future<String?> getParentAccountId() async =>
       _get('parent_account_id');
 
-  // ─── LOCATION ───
+  // ─── LOCATION (global — current session) ───
   static Future<void> saveLocation({
     required String id,
     required String name,
@@ -137,11 +150,19 @@ class SecureStorage {
   static Future<String?> getLocationName() async => _get('location_name');
   static Future<String?> getLocationId()   async => _get('location_id');
 
-  // ─── CLEAR LOCATION (logout pe call karo) ───
+  // ─── CLEAR LOCATION ───
   static Future<void> clearLocation() async {
     await Future.wait([
       _delete('location_id'),
       _delete('location_name'),
+    ]);
+  }
+
+  // ─── CLEAR PARENT ACCOUNT ───  ✅ NEW
+  static Future<void> clearParentAccount() async {
+    await Future.wait([
+      _delete('parent_account_id'),
+      _delete('parent_account_name'),
     ]);
   }
 
@@ -193,7 +214,7 @@ class SecureStorage {
 
   static String getCurrency() => _get('pref_currency') ?? '';
 
-  // ─── PREFERENCES (persistent — flutter_secure_storage mein save hoti hain) ───
+  // ─── PREFERENCES ───
   static Future<void> savePreference(String key, String value) =>
       _write('pref_$key', value);
 
@@ -229,9 +250,6 @@ class SecureStorage {
     final v = _get('dashboard_tyre_count');
     return v != null ? int.tryParse(v) : null;
   }
-
-
-
 
   // ─── CLEAR ALL ───
   static Future<void> clearAll() async {

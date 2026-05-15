@@ -15,7 +15,7 @@ class CreateTyreService {
         String? manufacturerName,
         String? tireSizeName,
         String? tireStatusName,
-        String? tireTypeName, // ✅ NEW
+        String? tireTypeName,
       }) async {
     final results = await Connectivity().checkConnectivity();
     final isOnline = results.any((r) => r != ConnectivityResult.none);
@@ -25,24 +25,23 @@ class CreateTyreService {
         final success = await _callApi(model);
         return success;
       } catch (e) {
-        print('⚠️ CreateTyreService: Online call failed ($e) — saving offline');
+        print('⚠️ Online call failed — saving offline');
         await _saveOffline(
           model,
           manufacturerName: manufacturerName,
-          tireSizeName:     tireSizeName,
-          tireStatusName:   tireStatusName,
-          tireTypeName:     tireTypeName, // ✅ NEW
+          tireSizeName: tireSizeName,
+          tireStatusName: tireStatusName,
+          tireTypeName: tireTypeName,
         );
         return false;
       }
     } else {
-      print('📴 CreateTyreService: Offline — saving to Hive');
       await _saveOffline(
         model,
         manufacturerName: manufacturerName,
-        tireSizeName:     tireSizeName,
-        tireStatusName:   tireStatusName,
-        tireTypeName:     tireTypeName, // ✅ NEW
+        tireSizeName: tireSizeName,
+        tireStatusName: tireStatusName,
+        tireTypeName: tireTypeName,
       );
       return false;
     }
@@ -54,14 +53,17 @@ class CreateTyreService {
       throw Exception("Session expired. Please login again.");
     }
 
+    // ✅ Sanitize calling here
     final body = _sanitizeTyreJson(model.toJson());
+
+    // Server doesn't need these for NEW tyre
     body.remove("tireId");
     body.remove("vehicleId");
     body.remove("mountedRimId");
-    log(jsonEncode(body));
 
-    final response = await http
-        .post(
+    log("SENDING TO SERVER: ${jsonEncode(body)}");
+
+    final response = await http.post(
       Uri.parse(_url),
       headers: {
         "Content-Type": "application/json",
@@ -69,32 +71,11 @@ class CreateTyreService {
         "Cookie": cookie,
       },
       body: jsonEncode(body),
-    )
-        .timeout(const Duration(seconds: 20));
+    ).timeout(const Duration(seconds: 20));
 
-    print("STATUS => ${response.statusCode}");
-    print("BODY => ${response.body}");
+    if (response.statusCode == 200 || response.statusCode == 201) return true;
 
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return true;
-    }
-
-    if (response.statusCode == 401) {
-      await SecureStorage.clearCookie();
-      throw Exception("Session expired. Please login again.");
-    }
-
-    if (response.statusCode == 400) {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded.isNotEmpty) {
-        final firstValue = decoded.values.first;
-        if (firstValue is List && firstValue.isNotEmpty) {
-          throw Exception(firstValue.first.toString());
-        }
-      }
-      throw Exception("Bad request: ${response.body}");
-    }
-
+    // Error handling...
     throw Exception("API failed: ${response.statusCode}");
   }
 
@@ -103,57 +84,47 @@ class CreateTyreService {
         String? manufacturerName,
         String? tireSizeName,
         String? tireStatusName,
-        String? tireTypeName, // ✅ NEW
+        String? tireTypeName,
       }) async {
     final payload = _sanitizeTyreJson(model.toJson());
     payload.remove("vehicleId");
     payload.remove("mountedRimId");
 
-    payload['serialNumber']      = payload['tireSerialNo'];
-    payload['tireSizeId']        = payload['sizeId'];
-    payload['tireTypeId']        = payload['typeId'];
-    payload['dispositionName']   = 'Inventory';
-    payload['dispositionId']     = 8;
-    payload['dispositionGroupId'] = 1;
-    payload['isPendingSync']     = true;
-
-    // ✅ FIX: null ki jagah actual type name save karo
+    payload['serialNumber'] = payload['tireSerialNo'];
+    payload['tireSizeId'] = payload['sizeId'];
+    payload['tireTypeId'] = payload['typeId'];
+    payload['dispositionName'] = 'Inventory';
+    payload['dispositionId'] = 8;
+    payload['isPendingSync'] = true;
     payload['tireTypeName'] = tireTypeName ?? '';
-    payload['typeName']     = tireTypeName ?? '';
 
-    if (manufacturerName != null && manufacturerName.isNotEmpty) {
-      payload['manufacturerName'] = manufacturerName;
-    }
-    if (tireSizeName != null && tireSizeName.isNotEmpty) {
-      payload['tireSizeName'] = tireSizeName;
-    }
-    if (tireStatusName != null && tireStatusName.isNotEmpty) {
-      payload['tireStatusName'] = tireStatusName;
-    }
+    if (manufacturerName != null) payload['manufacturerName'] = manufacturerName;
+    if (tireSizeName != null) payload['tireSizeName'] = tireSizeName;
+    if (tireStatusName != null) payload['tireStatusName'] = tireStatusName;
 
     await OfflineHiveService.saveOfflineTyre(payload);
-
     await OfflineHiveService.addPendingOperation(
       opType: 'createTyre',
       payload: payload,
       endpoint: ApiConstants.createTyre,
       httpMethod: 'POST',
     );
-
-    print('📦 Tyre saved offline | typeName=$tireTypeName | size=$tireSizeName | manufacturer=$manufacturerName');
   }
 
+  // 🔥 FIX YAHAN HAI 🔥
   static Map<String, dynamic> _sanitizeTyreJson(Map<String, dynamic> json) {
     final sanitized = <String, dynamic>{};
     json.forEach((key, value) {
       if (value == null) {
-        sanitized[key] =
-        key.contains("Id") ||
+        // ✅ "removeAt" aur "purchasedTread" ko explicitly check karo
+        sanitized[key] = (key.contains("Id") ||
             key.contains("Miles") ||
             key.contains("Tread") ||
             key.contains("Cost") ||
-            key.contains("Adjustment")
-            ? 0
+            key.contains("Adjustment") ||
+            key == "removeAt" ||  // <--- Added specifically
+            key == "purchasedTread") // <--- Added specifically
+            ? 0.0
             : null;
       } else {
         sanitized[key] = value;

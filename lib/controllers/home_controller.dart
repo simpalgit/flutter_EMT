@@ -172,6 +172,8 @@ class HomeController extends GetxController {
     }
   }
 
+// HomeController.dart snippet (Aapke existing controller mein ye part replace karein)
+
   Future<void> _loadFromSecureStorage() async {
     final name         = await SecureStorage.getUserProfileName();
     final parentName   = await SecureStorage.getParentAccountName();
@@ -179,9 +181,10 @@ class HomeController extends GetxController {
     final role         = await SecureStorage.getUserProfileRole() ?? '';
     final lastInspe    = await SecureStorage.getLastInspectionDate();
 
+    // ✅ Sync reactive variables immediately
     if (name != null && name.isNotEmpty) username.value = name;
-    if (parentName   != null) selectedParentAccountName.value = parentName;
-    if (locationName != null) selectedLocationName.value      = locationName;
+    selectedParentAccountName.value = parentName ?? 'Select Account';
+    selectedLocationName.value      = locationName ?? 'Select Location';
 
     if (lastInspe != null && lastInspe.isNotEmpty) {
       lastInspectionDate.value = lastInspe;
@@ -193,11 +196,11 @@ class HomeController extends GetxController {
     vehicleCount.value = cachedVehicle;
     tyreCount.value    = cachedTyre;
 
-    // ✅ Use already-computed counts from _refreshInspectionCounts
+    // ✅ Re-map HomeModel with current storage values
     homeData.value = HomeModel(
       username:             name ?? 'User',
-      parentAccount:        parentName ?? '',
-      location:             locationName ?? '',
+      parentAccount:        selectedParentAccountName.value,
+      location:             selectedLocationName.value,
       role:                 role,
       lastInspection:       lastInspe ?? '--',
       unsyncedInspections:  unsyncedInspectionCount.value,
@@ -208,9 +211,8 @@ class HomeController extends GetxController {
       imageUrl:             '',
     );
 
-    print('🏠 HomeController loaded — Last Inspection: $lastInspe');
+    homeData.refresh();
   }
-
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
