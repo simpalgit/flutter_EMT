@@ -83,8 +83,35 @@ class RemoveTyreController extends GetxController {
             args['vehicleId']?.toString() ??
             '';
 
+    // ✅ FIX: vehicleId args se aaye, ya VehicleInspeController se resolve karo
+    // tire.vehicleId API mein null hoti hai (redundant field) —
+    // isliye VehicleInspeController ka vehicleId use karo as fallback
+    int resolvedVehicleId = args['vehicleId'] ?? 0;
+    if (resolvedVehicleId == 0) {
+      try {
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final vic = Get.find<VehicleInspeController>();
+          resolvedVehicleId = int.tryParse(vic.vehicleId.value) ?? 0;
+          print('🔧 RemoveTyre: vehicleId resolved from VehicleInspeController → $resolvedVehicleId');
+        }
+      } catch (e) {
+        print('⚠️ RemoveTyre: vehicleId resolve error: $e');
+      }
+    }
+
+    // vehicleNo bhi properly set karo
+    if (vehicleNo.value.isEmpty || vehicleNo.value == '0') {
+      try {
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final vic = Get.find<VehicleInspeController>();
+          final vNum = vic.vehicleNumberCtrl.text;
+          if (vNum.isNotEmpty) vehicleNo.value = vNum;
+        }
+      } catch (_) {}
+    }
+
     model.update((m) {
-      m!.vehicleId = args['vehicleId'] ?? 0;
+      m!.vehicleId = resolvedVehicleId;
       m.tireId = args['tireId'] ?? 0;
       m.wheelPosition = args['wheelPosition'] ?? '';
       m.tireSerialNo = args['tireSerialNo'] ?? '';
@@ -156,12 +183,38 @@ class RemoveTyreController extends GetxController {
   // SUBMIT — API success → navigate | API fail → Hive save
   // =========================================================
   Future<void> submit() async {
+    // ✅ FIX: Disposition check
     if (model.value.dispositionId == 0 && model.value.dispositionName.isEmpty) {
       Get.snackbar(
         'Validation Error',
         'Please select a disposition before submitting.',
         backgroundColor: Colors.orange,
         colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    // ✅ FIX: Removal Reason check — removalReasonId 0 se submit nahi hona chahiye
+    if (model.value.removalReasonId == 0) {
+      Get.snackbar(
+        'Validation Error',
+        'Please select a removal reason before submitting.',
+        backgroundColor: Colors.orange,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    // ✅ tireId zero check — yeh genuinely invalid hai
+    if (model.value.tireId == 0) {
+      Get.snackbar(
+        'Error',
+        'Invalid tire data. Please go back and try again.',
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.BOTTOM,
       );
       return;
     }
@@ -178,49 +231,53 @@ class RemoveTyreController extends GetxController {
       final locationName = await SecureStorage.getLocationName() ?? '';
       final requestorName = await SecureStorage.getUserProfileName() ?? '';
 
-      model.update((m) {
-        m!.parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
-        m.locationId = int.tryParse(locationIdStr ?? '') ?? 0;
-        m.action = 'Remove';
-        m.inspectionDate = DateTime.now().toIso8601String();
-        m.isMobInstall = true;
-        m.createdBy = parentAccountName ?? 'mobile';
+      // ✅ FIX: model.update() ke bahar direct assignment use karo
+      // GetX ka Rx.update() internally exceptions swallow karta hai — isliye
+      // koi error nahi dikhta tha aur dialog silently band ho jaata tha.
+      final m = model.value;
+      m.parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
+      m.locationId = int.tryParse(locationIdStr ?? '') ?? 0;
+      m.action = 'Remove';
+      m.inspectionDate = DateTime.now().toIso8601String();
+      m.isMobInstall = true;
+      m.createdBy = parentAccountName ?? 'mobile';
 
-        // ✅ FIX: dispositionName se id re-resolve karo.
-        // TireDisposition.fromJson mein agar field name server se alag hai
-        // toh dispositionId = 1 (ya koi galat value) aa sakti hai.
-        // Name reliable hai — usi se correct id set karo.
-        if (m.dispositionName.isNotEmpty) {
-          final resolvedId = _resolveDispositionId(m.dispositionName);
-          if (resolvedId != m.dispositionId) {
-            print(
-              '⚠️ dispositionId corrected: ${m.dispositionId} → $resolvedId (${m.dispositionName})',
-            );
-            m.dispositionId = resolvedId;
+      // dispositionName se id re-resolve karo
+      if (m.dispositionName.isNotEmpty) {
+        final resolvedId = _resolveDispositionId(m.dispositionName);
+        if (resolvedId != m.dispositionId) {
+          print('⚠️ dispositionId corrected: ${m.dispositionId} → $resolvedId (${m.dispositionName})');
+          m.dispositionId = resolvedId;
+        }
+      }
+      if (m.dispositionId == 0) {
+        m.dispositionId = 8;
+        print('⚠️ dispositionId was 0 — defaulting to 8 (Inventory)');
+      }
+
+      // ✅ FIX: vehicleId last-resort — agar abhi bhi 0 hai toh VehicleInspeController se lo
+      if (m.vehicleId == 0) {
+        try {
+          if (Get.isRegistered<VehicleInspeController>()) {
+            final vic = Get.find<VehicleInspeController>();
+            final vId = int.tryParse(vic.vehicleId.value) ?? 0;
+            if (vId > 0) {
+              m.vehicleId = vId;
+              print('🔧 Submit: vehicleId resolved late → $vId');
+            }
           }
-        }
+        } catch (_) {}
+      }
 
-        // dispositionId ab correct hai — validate karo
-        if (m.dispositionId == 0) {
-          // Last resort: name se resolve karna fail hua toh Inventory default
-          m.dispositionId = 8;
-          print(
-            '⚠️ dispositionId was 0 after resolve — defaulting to 8 (Inventory)',
-          );
-        }
+      m.rimDispositionId = m.dispositionId;
 
-        m.rimDispositionId = m.dispositionId;
+      if (m.brandNumber.isEmpty) m.brandNumber = 'N/A';
+      if (m.outsideTread == 0.0 && m.insideTread > 0) {
+        m.outsideTread = m.insideTread;
+      }
+      if (m.originalTread == 0.0) m.originalTread = m.outsideTread;
 
-        m.brandNumber = (m.brandNumber == null || m.brandNumber!.isEmpty)
-            ? 'N/A'
-            : m.brandNumber;
-        m.middleTread = m.middleTread ?? 0.0;
-        m.outsideTread = m.outsideTread ?? 0.0;
-        m.insideTread = m.insideTread ?? 0.0;
-        m.originalTread = (m.originalTread == null || m.originalTread == 0.0)
-            ? m.outsideTread
-            : m.originalTread;
-      });
+      model.refresh(); // UI update trigger karo
 
       final payload = model.value.toJson();
       print('📦 REMOVE TYRE PAYLOAD => $payload');
@@ -379,8 +436,10 @@ class RemoveTyreController extends GetxController {
   // ─── Helper: InspectionCache se tire remove karo ─────────────────────────
   Future<void> _removeFromInspectionCache(int vId) async {
     try {
-      if (vId <= 0) return;
-      final cached = OfflineHiveService.getInspectionCache(vId.toString());
+      // ✅ FIX: Offline vehicles ka vehicleId negative hota hai — skip mat karo!
+      // Pehle negative tempId se try karo, phir resolvedId se bhi try karo
+      final cacheKey = vId.toString();
+      String? cached = OfflineHiveService.getInspectionCache(cacheKey);
       if (cached == null) return;
 
       final jsonData = jsonDecode(cached) as Map<String, dynamic>;

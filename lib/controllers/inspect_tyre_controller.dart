@@ -580,7 +580,29 @@ class InspectTyreController extends GetxController {
 
   void removeTyre(int tireId) {
     model.value = InspectTyreModel(tireId: tireId);
-    Get.to(() => RemoveTyreView());
+    // ✅ FIX: tire data arguments pass karo taaki RemoveTyreController
+    // mein vehicleId, tireSerialNo, wheelPosition etc. sahi aaye
+    Get.to(
+          () => RemoveTyreView(),
+      arguments: {
+        'vehicleId': tire.vehicleId ?? 0,
+        'vehicleNo': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
+        'vehicleNumber': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
+        'tireId': tire.tireId ?? tireId,
+        'wheelPosition': tire.wheelPosition ?? '',
+        'tireSerialNo': tire.tireSerialNo ?? '',
+        'brandNumber': '',
+        'currentHours': (tire.currentHours ?? 0).toDouble(),
+        'currentMiles': (tire.currentMiles ?? 0).toDouble(),
+        'outsideTread': (tire.outsideTread ?? 0).toDouble(),
+        'middleTread': 0.0,
+        'insideTread': (tire.insideTread ?? 0).toDouble(),
+        'currentTreadDepth': (tire.currentTreadDepth ?? 0).toDouble(),
+        'currentPressure': (tire.currentPressure ?? 0).toDouble(),
+        'originalTread': (tire.originalTread ?? 0).toDouble(),
+        'removeAt': (tire.removeAt ?? 0).toDouble(),
+      },
+    );
   }
 
   // =========================================================
@@ -614,8 +636,8 @@ class InspectTyreController extends GetxController {
       final int? resolvedTireId = (tire.tireId != null && tire.tireId != 0)
           ? tire.tireId
           : (model.value.tireId != null && model.value.tireId != 0
-                ? model.value.tireId
-                : null);
+          ? model.value.tireId
+          : null);
 
       if (resolvedTireId == null || resolvedTireId == 0) {
         Get.snackbar(
@@ -680,17 +702,17 @@ class InspectTyreController extends GetxController {
                 try {
                   final jd = jsonDecode(cached) as Map<String, dynamic>;
                   final tires =
-                      (jd['model'] as Map?)?.entries
-                              .firstWhere(
-                                (e) => e.key == 'installedTires',
-                                orElse: () => const MapEntry('', null),
-                              )
-                              .value
-                          as List?;
+                  (jd['model'] as Map?)?.entries
+                      .firstWhere(
+                        (e) => e.key == 'installedTires',
+                    orElse: () => const MapEntry('', null),
+                  )
+                      .value
+                  as List?;
                   if (tires != null &&
                       tires.any(
-                        (t) =>
-                            t is Map &&
+                            (t) =>
+                        t is Map &&
                             t['tireId']?.toString() ==
                                 resolvedTireId.toString(),
                       )) {
@@ -919,7 +941,7 @@ class InspectTyreController extends GetxController {
 
       final vehicleCtrl = Get.find<VehicleInspeController>();
       final idx = vehicleCtrl.tires.indexWhere(
-        (t) => t.wheelPosition == wheelPosition,
+            (t) => t.wheelPosition == wheelPosition,
       );
 
       if (idx == -1) {
@@ -976,7 +998,7 @@ class InspectTyreController extends GetxController {
 
       print(
         '✅ Local tire updated: pos=$wheelPosition '
-        'outside=$outsideTread inside=$insideTread pressure=$currentPressure',
+            'outside=$outsideTread inside=$insideTread pressure=$currentPressure',
       );
     } catch (e) {
       print('⚠️ Local update error: $e');

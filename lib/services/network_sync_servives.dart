@@ -127,6 +127,26 @@ class ManualSyncService {
     final Map<String, int> vehicleTempToReal = {};
     final Map<String, int> tyreTempToReal = {};
 
+    // ✅ FIX: Previous sessions mein persist kiye gaye vehicleId mappings load karo
+    // Agar removeTyre alag session mein sync ho raha hai toh vehicleTempToReal empty hota tha
+    // SharedPreferences mein saved mappings se pre-populate karo
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final allKeys = prefs.getKeys();
+      for (final key in allKeys) {
+        if (key.startsWith('vehicle_real_id_')) {
+          final tempId = key.replaceFirst('vehicle_real_id_', '');
+          final realId = prefs.getInt(key);
+          if (realId != null && realId > 0) {
+            vehicleTempToReal[tempId] = realId;
+            print('🔑 Loaded persisted vehicleId mapping: $tempId → $realId');
+          }
+        }
+      }
+    } catch (e) {
+      print('⚠️ Failed to load persisted vehicleId mappings: $e');
+    }
+
     // ════════════════════════════════════════════════════════
     // PASS 1: createVehicle
     // ════════════════════════════════════════════════════════
