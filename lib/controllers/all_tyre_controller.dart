@@ -90,54 +90,54 @@ class AllTyreController extends GetxController
           tyres
               .map(
                 (t) => {
-                  'tireId': t.tireId ?? 0,
-                  'parentAccountId': accId,
-                  'locationId': 0,
-                  'serialNumber': t.tireSerialNo,
-                  'manufacturerName': t.manufacturerName,
-                  'manufacturerId': t.manufacturerId,
-                  'tireSizeName': t.sizeName,
-                  'tireSizeId': t.sizeId,
-                  'tireTypeName': t.typeName,
-                  'tireTypeId': t.typeId,
-                  'dispositionId': t.dispositionId,
-                  'dispositionName': t.dispositionName,
-                  'dispositionGroupId': t.dispositionGroupId,
-                  'vehicleId': t.vehicleId,
-                  'wheelPosition': t.wheelPosition,
-                  'typeName': t.typeName,
-                  'outsideTread': t.outsideTread,
-                  'insideTread': t.insideTread,
-                  'currentPressure': t.currentPressure,
-                  'currentTreadDepth': t.currentTreadDepth,
-                  'brandNo': t.brandNo,
-                  'tireStatusName': t.tireStatusName,
-                  'evaluationNo': t.evaluationNo,
-                  'lotNo': t.lotNo,
-                  'poNo': t.poNo,
-                  'mileageType': t.mileageType,
-                  'currentHours': t.currentHours,
-                  'currentMiles': t.currentMiles,
-                  'originalTread': t.originalTread,
-                  'purchasedTread': t.purchasedTread,
-                  'removeAt': t.removeAt,
-                  'starRatingId': t.starRatingId,
-                  'indCodeId': null,
-                  'compoundId': t.compoundId,
-                  'loadRatingId': t.loadRatingId,
-                  'speedRatingId': t.speedRatingId,
-                  'fillTypeId': t.fillTypeId,
-                  'purchaseCost': t.purchaseCost,
-                  'casingValue': t.casingValue,
-                  'fillCost': t.fillCost,
-                  'repairCost': t.repairCost,
-                  'retreadCost': t.retreadCost,
-                  'warrantyAdjustment': null,
-                  'costAdjustment': t.costAdjustment,
-                  'soldAmount': null,
-                  'netCost': t.netCost,
-                },
-              )
+              'tireId': t.tireId ?? 0,
+              'parentAccountId': accId,
+              'locationId': 0,
+              'serialNumber': t.tireSerialNo,
+              'manufacturerName': t.manufacturerName,
+              'manufacturerId': t.manufacturerId,
+              'tireSizeName': t.sizeName,
+              'tireSizeId': t.sizeId,
+              'tireTypeName': t.typeName,
+              'tireTypeId': t.typeId,
+              'dispositionId': t.dispositionId,
+              'dispositionName': t.dispositionName,
+              'dispositionGroupId': t.dispositionGroupId,
+              'vehicleId': t.vehicleId,
+              'wheelPosition': t.wheelPosition,
+              'typeName': t.typeName,
+              'outsideTread': t.outsideTread,
+              'insideTread': t.insideTread,
+              'currentPressure': t.currentPressure,
+              'currentTreadDepth': t.currentTreadDepth,
+              'brandNo': t.brandNo,
+              'tireStatusName': t.tireStatusName,
+              'evaluationNo': t.evaluationNo,
+              'lotNo': t.lotNo,
+              'poNo': t.poNo,
+              'mileageType': t.mileageType,
+              'currentHours': t.currentHours,
+              'currentMiles': t.currentMiles,
+              'originalTread': t.originalTread,
+              'purchasedTread': t.purchasedTread,
+              'removeAt': t.removeAt,
+              'starRatingId': t.starRatingId,
+              'indCodeId': null,
+              'compoundId': t.compoundId,
+              'loadRatingId': t.loadRatingId,
+              'speedRatingId': t.speedRatingId,
+              'fillTypeId': t.fillTypeId,
+              'purchaseCost': t.purchaseCost,
+              'casingValue': t.casingValue,
+              'fillCost': t.fillCost,
+              'repairCost': t.repairCost,
+              'retreadCost': t.retreadCost,
+              'warrantyAdjustment': null,
+              'costAdjustment': t.costAdjustment,
+              'soldAmount': null,
+              'netCost': t.netCost,
+            },
+          )
               .toList(),
         );
 
@@ -168,12 +168,12 @@ class AllTyreController extends GetxController
   List<TyreModel> _hiveToTyreModels(List cached) {
     return cached.map((h) {
       final String? dispositionName =
-          (h.dispositionName != null && h.dispositionName!.isNotEmpty)
+      (h.dispositionName != null && h.dispositionName!.isNotEmpty)
           ? h.dispositionName
           : null;
 
       final String? statusName =
-          (h.tireStatusName != null && h.tireStatusName!.isNotEmpty)
+      (h.tireStatusName != null && h.tireStatusName!.isNotEmpty)
           ? h.tireStatusName
           : dispositionName;
 
@@ -265,18 +265,18 @@ class AllTyreController extends GetxController
     if (dispName.isNotEmpty) return dispName;
 
     switch (t.dispositionId) {
+      case 1:
+        return 'scrap';      // Web portal: dispositionId = 1
+      case 2:
+        return 'repair';     // Web portal: dispositionId = 2
+      case 3:
+        return 'retread';    // Web portal: dispositionId = 3
+      case 4:
+        return 'on hold';    // Web portal: dispositionId = 4
       case 7:
-        return 'installed';
+        return 'installed';  // Web portal: dispositionId = 7
       case 8:
-        return 'inventory';
-      case 9:
-        return 'on hold';
-      case 10:
-        return 'scrap';
-      case 11:
-        return 'repair';
-      case 12:
-        return 'retread';
+        return 'inventory';  // Web portal: dispositionId = 8
     }
     return '';
   }

@@ -53,6 +53,8 @@ class ApiConstants {
   static const String getAllCountryName = "/api/MasterData/GetCountryList";
   // ================= USER =================
   static const String updatePreferences = "/api/UserPreferences/Update";
+  // Web portal ke saath match: jab account/location change ho toh yeh call hota hai
+  static const String updateLastAccessed = "/UserPreferences/UpdateLastAccessed";
   //================= Master DATA =============
   static const String masterData = "/api/MasterData/GetMasterDataMobile";
   //================= Master DATA =============

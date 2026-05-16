@@ -75,7 +75,12 @@ class AuthController extends GetxController {
   }
 
   /// ✅ FIXED: User-specific location AND parent account dono restore karo
+  /// Cache fresh reload karo taaki multi-user switching pe stale data na aaye
   Future<void> _restoreLastLocationForUser(String username) async {
+    // ✅ KEY FIX: SecureStorage cache ko fresh reload karo — jab user switch karta hai
+    // toh purana user ka cache memory mein hota hai, fresh load se sahi data milega
+    await SecureStorage.loadAll();
+
     final lastLocId      = await SecureStorage.getLocationIdForUser(username);
     final lastLocName    = await SecureStorage.getLocationNameForUser(username);
     final lastParentId   = await SecureStorage.getParentAccountIdForUser(username);
@@ -85,14 +90,14 @@ class AuthController extends GetxController {
       await SecureStorage.saveLocation(id: lastLocId, name: lastLocName ?? '');
       print('✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
     } else {
-      print('ℹ️ No saved location found for $username');
+      print('ℹ️ No saved location found for $username — global location already cleared');
     }
 
     if (lastParentId != null && lastParentId.isNotEmpty) {
       await SecureStorage.saveParentAccount(id: lastParentId, name: lastParentName ?? '');
       print('✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
     } else {
-      print('ℹ️ No saved parent account found for $username');
+      print('ℹ️ No saved parent account found for $username — global parent already cleared');
     }
   }
 

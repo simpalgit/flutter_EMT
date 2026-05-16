@@ -175,6 +175,10 @@ class HomeController extends GetxController {
 // HomeController.dart snippet (Aapke existing controller mein ye part replace karein)
 
   Future<void> _loadFromSecureStorage() async {
+    // ✅ KEY FIX: Cache fresh reload — login ke baad ya user switch ke baad
+    // SecureStorage ka in-memory cache stale ho sakta hai, loadAll() se fresh data milega
+    await SecureStorage.loadAll();
+
     final name         = await SecureStorage.getUserProfileName();
     final parentName   = await SecureStorage.getParentAccountName();
     final locationName = await SecureStorage.getLocationName();

@@ -162,18 +162,18 @@ class RemoveTyreController extends GetxController {
   // =========================================================
   int _resolveDispositionId(String name) {
     switch (name.toLowerCase().trim()) {
-      case 'installed':
-        return 7;
-      case 'inventory':
-        return 8;
-      case 'on hold':
-        return 9;
       case 'scrap':
-        return 10;
+        return 1;  // Web portal: dispositionId = 1
       case 'repair':
-        return 11;
+        return 2;  // Web portal: dispositionId = 2
       case 'retread':
-        return 12;
+        return 3;  // Web portal: dispositionId = 3
+      case 'on hold':
+        return 4;  // Web portal: dispositionId = 4
+      case 'installed':
+        return 7;  // Web portal: dispositionId = 7
+      case 'inventory':
+        return 8;  // Web portal: dispositionId = 8
       default:
         return 8;
     }

@@ -86,24 +86,24 @@ class RemoveTyreService {
 
   int _dispositionNameToId(String name) {
     switch (name.toLowerCase().trim()) {
-      case 'installed': return 7;
-      case 'inventory': return 8;
-      case 'on hold':   return 9;
-      case 'scrap':     return 10;
-      case 'repair':    return 11;
-      case 'retread':   return 12;
+      case 'scrap':     return 1;  // Web portal: dispositionId = 1
+      case 'repair':    return 2;  // Web portal: dispositionId = 2
+      case 'retread':   return 3;  // Web portal: dispositionId = 3
+      case 'on hold':   return 4;  // Web portal: dispositionId = 4
+      case 'installed': return 7;  // Web portal: dispositionId = 7
+      case 'inventory': return 8;  // Web portal: dispositionId = 8
       default:          return 8;
     }
   }
 
   String _dispositionIdToName(int id) {
     switch (id) {
+      case 1:  return 'Scrap';
+      case 2:  return 'Repair';
+      case 3:  return 'Retread';
+      case 4:  return 'On Hold';
       case 7:  return 'Installed';
       case 8:  return 'Inventory';
-      case 9:  return 'On Hold';
-      case 10: return 'Scrap';
-      case 11: return 'Repair';
-      case 12: return 'Retread';
       default: return 'Inventory';
     }
   }

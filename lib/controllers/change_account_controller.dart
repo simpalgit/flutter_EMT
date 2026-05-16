@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/controllers/home_controller.dart';
 import 'package:emtrack/controllers/all_tyre_controller.dart';
@@ -108,6 +109,21 @@ class ChangeAccountController extends GetxController {
       }
 
       final username = await SecureStorage.getUserName() ?? '';
+      // userId ke liye username use karo (web portal mein userId = logged-in user ka ID)
+      final userId   = await SecureStorage.getUserProfileName() ?? username;
+
+      // ✅ Web portal ke jaise: server ko notify karo ki account/location change hua
+      // Web portal: postAccountLocationChangeRequest(parentAccId, locationId)
+      // → PUT /UserPreferences/UpdateLastAccessed
+      unawaited(
+        service.postAccountLocationChange(
+          parentAccountId: newAccountId,
+          locationId:      newLocationId,
+          userId:          userId,
+        ).then((ok) => print(ok
+            ? '✅ Account/Location change notified to server'
+            : '⚠️ Account/Location change notify failed (non-critical)')),
+      );
 
       // ✅ FIXED: locationId/Name aur parentAccountId/Name dono correctly save ho rahe hain
       await Future.wait([
