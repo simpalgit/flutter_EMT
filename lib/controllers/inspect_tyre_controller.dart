@@ -277,15 +277,13 @@ class InspectTyreController extends GetxController {
       casingConditionsId.clear();
     }
 
+    // ✅ Ionic logic:
+    // Inspect flow → tire ki actual inspectionDate dikhao
+    // Naya install (inspectionDate null/empty) → aaj ki date dikhao (same as Ionic Installed key)
     if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
       lastInspectionDateStr.value = _parseDateStr(tire.inspectionDate!);
     } else {
-      final saved = await SecureStorage.getLastInspectionDate();
-      if (saved != null && saved.isNotEmpty) {
-        lastInspectionDateStr.value = _parseDateStr(saved);
-      } else {
-        lastInspectionDateStr.value = 'No Previous Record';
-      }
+      lastInspectionDateStr.value = _formatDate(DateTime.now());
     }
   }
 
@@ -374,15 +372,11 @@ class InspectTyreController extends GetxController {
   Future<void> loadTireData() async {
     if (_isDisposed) return;
 
+    // ✅ Ionic logic same: inspectionDate ho toh use, warna aaj ki date
     if (tire.inspectionDate != null && tire.inspectionDate!.isNotEmpty) {
       lastInspectionDateStr.value = _parseDateStr(tire.inspectionDate!);
     } else {
-      final savedDate = await SecureStorage.getLastInspectionDate();
-      if (savedDate != null && savedDate.isNotEmpty) {
-        lastInspectionDateStr.value = _parseDateStr(savedDate);
-      } else {
-        lastInspectionDateStr.value = 'No Previous Record';
-      }
+      lastInspectionDateStr.value = _formatDate(DateTime.now());
     }
 
     if (tire.tireId != null && tire.tireId != 0) {

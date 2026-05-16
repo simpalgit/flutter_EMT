@@ -146,11 +146,11 @@ class InstallTyreController extends GetxController {
         ? currentTreadDepth
         : (outsideTread > 0 || insideTread > 0)
         ? double.parse(
-            (middleTread > 0
-                    ? (outsideTread + middleTread + insideTread) / 3
-                    : (outsideTread + insideTread) / 2)
-                .toStringAsFixed(2),
-          )
+      (middleTread > 0
+          ? (outsideTread + middleTread + insideTread) / 3
+          : (outsideTread + insideTread) / 2)
+          .toStringAsFixed(2),
+    )
         : 0.0;
 
     vehicleNumber.value = vNumber;
@@ -202,15 +202,13 @@ class InstallTyreController extends GetxController {
       print('⚠️ tireId=0 aur serialNo empty — args check karo!');
     }
 
-    if (inspectionDate.isNotEmpty) {
-      lastInspectionDateStr.value = _parseDateStr(inspectionDate);
+    // ✅ Ionic logic:
+    // Install flow (inspectionDate empty) → aaj ki date dikhao (same as Ionic Installed key)
+    // Inspect/Re-inspect flow → tire ki actual inspectionDate dikhao
+    if (inspectionDate.isEmpty) {
+      lastInspectionDateStr.value = _formatDate(DateTime.now());
     } else {
-      final saved = await SecureStorage.getLastInspectionDate();
-      if (saved != null && saved.isNotEmpty) {
-        lastInspectionDateStr.value = _parseDateStr(saved);
-      } else {
-        lastInspectionDateStr.value = 'No Record';
-      }
+      lastInspectionDateStr.value = _parseDateStr(inspectionDate);
     }
 
     loadMasterData();
@@ -688,7 +686,7 @@ class InstallTyreController extends GetxController {
       if (Get.isRegistered<AllVehicleController>()) {
         final allVehicleCtrl = Get.find<AllVehicleController>();
         final idx = allVehicleCtrl.vehicleList.indexWhere(
-          (v) => v.vehicleId == vehicleId,
+              (v) => v.vehicleId == vehicleId,
         );
         if (idx != -1) {
           final old = allVehicleCtrl.vehicleList[idx];
