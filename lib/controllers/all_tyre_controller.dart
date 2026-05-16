@@ -107,9 +107,18 @@ class AllTyreController extends GetxController
               'wheelPosition': t.wheelPosition,
               'typeName': t.typeName,
               'outsideTread': t.outsideTread,
+              // ✅ FIX Bug 1&2: middleTread aur currentTreadDepth dono Hive mein save karo
+              // Warna offline mein inspect karne pe middleTread 0 aata tha
+              'middleTread': t.middleTread,
               'insideTread': t.insideTread,
               'currentPressure': t.currentPressure,
-              'currentTreadDepth': t.currentTreadDepth,
+              // ✅ FIX: API se currentTreadDepth null aaye toh average calculate karo
+              'currentTreadDepth': t.currentTreadDepth ??
+                  (t.middleTread != null && t.middleTread! > 0
+                      ? ((t.outsideTread ?? 0) + t.middleTread! + (t.insideTread ?? 0)) / 3
+                      : (((t.outsideTread ?? 0) + (t.insideTread ?? 0)) > 0
+                      ? ((t.outsideTread ?? 0) + (t.insideTread ?? 0)) / 2
+                      : 0.0)),
               'brandNo': t.brandNo,
               'tireStatusName': t.tireStatusName,
               'evaluationNo': t.evaluationNo,
@@ -194,8 +203,17 @@ class AllTyreController extends GetxController
         dispositionGroupId: h.dispositionGroupId,
         manufacturerName: h.manufacturerName,
         manufacturerId: h.manufacturerId,
-        currentTreadDepth: h.currentTreadDepth,
+        // ✅ FIX Bug 2: currentTreadDepth Hive mein null tha (toJson mein field missing tha)
+        // Fallback: outsideTread+middleTread+insideTread ka average use karo
+        currentTreadDepth: h.currentTreadDepth ??
+            (h.middleTread != null && h.middleTread! > 0
+                ? ((h.outsideTread ?? 0) + h.middleTread! + (h.insideTread ?? 0)) / 3
+                : (((h.outsideTread ?? 0) + (h.insideTread ?? 0)) > 0
+                ? ((h.outsideTread ?? 0) + (h.insideTread ?? 0)) / 2
+                : null)),
         outsideTread: h.outsideTread,
+        // ✅ FIX Bug 1: middleTread Hive se pass karo — inspect mein 0 aata tha
+        middleTread: h.middleTread,
         insideTread: h.insideTread,
         currentPressure: h.currentPressure,
         inspectionDate: null,

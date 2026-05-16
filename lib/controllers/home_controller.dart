@@ -401,6 +401,7 @@ class HomeController extends GetxController {
 
   void incrementVehicleCount() {
     vehicleCount.value = vehicleCount.value + 1;
+    _updateHomeDataCounts(); // ✅ FIX: homeData UI bhi turant update karo
     SecureStorage.saveDashboardCounts(
       vehicleCount: vehicleCount.value,
       tyreCount:    tyreCount.value,
@@ -409,6 +410,7 @@ class HomeController extends GetxController {
 
   void incrementTyreCount() {
     tyreCount.value = tyreCount.value + 1;
+    _updateHomeDataCounts(); // ✅ FIX: homeData UI bhi turant update karo
     SecureStorage.saveDashboardCounts(
       vehicleCount: vehicleCount.value,
       tyreCount:    tyreCount.value,

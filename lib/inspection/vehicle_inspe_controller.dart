@@ -300,7 +300,9 @@ class VehicleInspeController extends GetxController {
     if (currentId != null && currentId < 0) {
       final stillTemp = OfflineHiveService.getVehicleById(currentId);
       if (stillTemp == null) {
-        print('⚠️ TempId vehicle not in box anymore — sync ho chuka hai, cache se load karo');
+        print(
+          '⚠️ TempId vehicle not in box anymore — sync ho chuka hai, cache se load karo',
+        );
       }
     }
 
@@ -320,12 +322,17 @@ class VehicleInspeController extends GetxController {
           final map = jsonDecode(cachedJson) as Map<String, dynamic>;
           final modelMap = map['model'] as Map<String, dynamic>?;
           if (modelMap != null) {
-            _serverHours = (modelMap['lastRecordedHours'] as num?)?.toDouble() ?? 0.0;
-            _serverKm = (modelMap['lastRecordedMiles'] as num?)?.toDouble() ?? 0.0;
+            _serverHours =
+                (modelMap['lastRecordedHours'] as num?)?.toDouble() ?? 0.0;
+            _serverKm =
+                (modelMap['lastRecordedMiles'] as num?)?.toDouble() ?? 0.0;
 
             // ✅ SP mein persist karo taaki rotation ke baad bhi safe rahe
             final prefs = await SharedPreferences.getInstance();
-            await prefs.setDouble('server_hours_${vehicleId.value}', _serverHours);
+            await prefs.setDouble(
+              'server_hours_${vehicleId.value}',
+              _serverHours,
+            );
             await prefs.setDouble('server_km_${vehicleId.value}', _serverKm);
 
             hoursCtrl.text = _serverHours.toInt().toString();
@@ -333,7 +340,8 @@ class VehicleInspeController extends GetxController {
             hours.value = hoursCtrl.text;
             km.value = kmCtrl.text;
 
-            mileageType.value = modelMap['vehicleMileageType']?.toString() ?? 'Both';
+            mileageType.value =
+                modelMap['vehicleMileageType']?.toString() ?? 'Both';
 
             final cachedResponse = VehicleInspectionResponse.fromJson(map);
             inspectionResponse.value = cachedResponse;
@@ -342,7 +350,9 @@ class VehicleInspeController extends GetxController {
             if (model != null) {
               final axle = model!.axleConfig?.trim() ?? '';
               if (axle.isEmpty) {
-                model!.axleConfig = _resolveFromAxleConfigId(model!.axleConfigId ?? 1);
+                model!.axleConfig = _resolveFromAxleConfigId(
+                  model!.axleConfigId ?? 1,
+                );
               }
               vehicleNumberCtrl.text = model!.vehicleNumber.toString();
               final savedComment = await _loadVehicleComment();
@@ -359,7 +369,8 @@ class VehicleInspeController extends GetxController {
             for (final tire in rawTires) {
               final key = _tireKey(tire);
               final serverComment = (tire.comments ?? '').trim();
-              if (serverComment.isNotEmpty && serverComment.toLowerCase() != 'rotation') {
+              if (serverComment.isNotEmpty &&
+                  serverComment.toLowerCase() != 'rotation') {
                 commentMap[key] = serverComment;
               }
             }
@@ -416,7 +427,9 @@ class VehicleInspeController extends GetxController {
             }).toList();
 
             tires.assignAll(adjustedTires);
-            print('📦 Offline tires loaded: ${adjustedTires.length} | serverH=$_serverHours serverKm=$_serverKm');
+            print(
+              '📦 Offline tires loaded: ${adjustedTires.length} | serverH=$_serverHours serverKm=$_serverKm',
+            );
           }
         } catch (e) {
           print('❌ offline cache parse error: $e');
@@ -436,7 +449,9 @@ class VehicleInspeController extends GetxController {
       if (model != null) {
         final axle = model!.axleConfig?.trim() ?? '';
         if (axle.isEmpty) {
-          model!.axleConfig = _resolveFromAxleConfigId(model!.axleConfigId ?? 1);
+          model!.axleConfig = _resolveFromAxleConfigId(
+            model!.axleConfigId ?? 1,
+          );
           print("⚠️ axleConfig resolved: ${model!.axleConfig}");
         }
       }
@@ -471,7 +486,8 @@ class VehicleInspeController extends GetxController {
       for (final tire in rawTires) {
         final key = _tireKey(tire);
         final serverComment = (tire.comments ?? '').trim();
-        if (serverComment.isNotEmpty && serverComment.toLowerCase() != 'rotation') {
+        if (serverComment.isNotEmpty &&
+            serverComment.toLowerCase() != 'rotation') {
           commentMap[key] = serverComment;
         }
       }
@@ -547,6 +563,7 @@ class VehicleInspeController extends GetxController {
       print("❌ Failed to load inspection data");
     }
   }
+
   /// Unique string key per tire for delta maps
   String _tireKey(InstalledTire tire) =>
       '${tire.tireId ?? 0}_${tire.wheelPosition ?? ""}';
@@ -591,6 +608,10 @@ class VehicleInspeController extends GetxController {
         currentHours: tyreModel.currentHours,
         currentMiles: tyreModel.currentMiles ?? 0.0,
         outsideTread: tyreModel.outsideTread,
+        // ✅ FIX Bug 1: middleTread missing tha — inspect open karne pe 0 aata tha
+        // TyreModel se middleTread pass karo taaki InspectTyreController mein sahi value mile
+        middleTread: tyreModel
+            .currentTreadDepth, // install ke time middleTread = currentTreadDepth
         insideTread: tyreModel.insideTread,
         dispositionId: tyreModel.dispositionId,
         casingConditionId: tyreModel.casingConditionId,

@@ -221,13 +221,13 @@ class CreateTyreModel {
       vehicleNumber: json['vehicleNumber'],
       tireHistory: json['tireHistory'] != null
           ? List<TireHistory>.from(
-              json['tireHistory'].map((x) => TireHistory.fromJson(x)),
-            )
+        json['tireHistory'].map((x) => TireHistory.fromJson(x)),
+      )
           : null,
       tireHistory1: json['tireHistory1'] != null
           ? List<TireHistory1>.from(
-              json['tireHistory1'].map((x) => TireHistory1.fromJson(x)),
-            )
+        json['tireHistory1'].map((x) => TireHistory1.fromJson(x)),
+      )
           : null,
       createdBy: json['createdBy'],
       isEditable: json['isEditable'],
@@ -260,6 +260,9 @@ class CreateTyreModel {
       'middleTread': middleTread,
       'insideTread': insideTread,
       'averageTreadDepth': averageTreadDepth,
+      // ✅ FIX Bug 2: currentTreadDepth toJson mein nahi tha — All Tyre list mein 0 aata tha
+      // Hive saveOfflineTyre payload mein yeh field missing tha, TyreHiveModel null store karta tha
+      'currentTreadDepth': currentTreadDepth ?? averageTreadDepth,
       'percentageWorn': percentageWorn,
       'starRatingId': starRatingId,
       'plyId': plyId,
@@ -303,28 +306,28 @@ class TireGraphData {
   factory TireGraphData.fromJson(Map<String, dynamic> json) => TireGraphData(
     treadDepthList: json['treadDepthList'] != null
         ? List<TireMetric>.from(
-            json['treadDepthList'].map((x) => TireMetric.fromJson(x)),
-          )
+      json['treadDepthList'].map((x) => TireMetric.fromJson(x)),
+    )
         : null,
     pressureList: json['pressureList'] != null
         ? List<TireMetric>.from(
-            json['pressureList'].map((x) => TireMetric.fromJson(x)),
-          )
+      json['pressureList'].map((x) => TireMetric.fromJson(x)),
+    )
         : null,
     costPerHourList: json['costPerHourList'] != null
         ? List<TireMetric>.from(
-            json['costPerHourList'].map((x) => TireMetric.fromJson(x)),
-          )
+      json['costPerHourList'].map((x) => TireMetric.fromJson(x)),
+    )
         : null,
     hoursPerTreadDepthList: json['hoursPerTreadDepthList'] != null
         ? List<TireMetric>.from(
-            json['hoursPerTreadDepthList'].map((x) => TireMetric.fromJson(x)),
-          )
+      json['hoursPerTreadDepthList'].map((x) => TireMetric.fromJson(x)),
+    )
         : null,
     milesPerTreadDepthList: json['milesPerTreadDepthList'] != null
         ? List<TireMetric>.from(
-            json['milesPerTreadDepthList'].map((x) => TireMetric.fromJson(x)),
-          )
+      json['milesPerTreadDepthList'].map((x) => TireMetric.fromJson(x)),
+    )
         : null,
   );
 

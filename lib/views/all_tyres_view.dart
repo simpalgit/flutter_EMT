@@ -203,35 +203,41 @@ class AllTyresView extends StatelessWidget {
                                   ),
                                 ],
                               ),                              trailing: SizedBox(
-                                width: 70, // ✅ Trailing ko fix width di taaki ye Row se na takraye
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SvgPicture.asset(
-                                      'assets/svgImage/TIRE.svg',
-                                      height: 24,
-                                      colorFilter: const ColorFilter.mode(Colors.red, BlendMode.srcIn),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Builder(builder: (_) {
-                                      double tread = tyre.currentTreadDepth ?? 0;
-                                      if (tread == 0) {
-                                        final outside = tyre.outsideTread ?? 0;
-                                        final inside = tyre.insideTread ?? 0;
-                                        if (outside > 0 || inside > 0) tread = (outside + inside) / 2;
+                              width: 70, // ✅ Trailing ko fix width di taaki ye Row se na takraye
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SvgPicture.asset(
+                                    'assets/svgImage/TIRE.svg',
+                                    height: 24,
+                                    colorFilter: const ColorFilter.mode(Colors.red, BlendMode.srcIn),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Builder(builder: (_) {
+                                    double tread = tyre.currentTreadDepth ?? 0;
+                                    if (tread == 0) {
+                                      final outside = tyre.outsideTread ?? 0;
+                                      final middle  = tyre.middleTread  ?? 0;
+                                      final inside  = tyre.insideTread  ?? 0;
+                                      // ✅ FIX Bug 2: middleTread bhi include karo average mein
+                                      if (middle > 0) {
+                                        tread = (outside + middle + inside) / 3;
+                                      } else if (outside > 0 || inside > 0) {
+                                        tread = (outside + inside) / 2;
                                       }
-                                      final unit = _preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm";
-                                      return FittedBox( // ✅ Tread depth text agar bada ho toh automatically fit ho jaye
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          "${formatNum(tread)} $unit",
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
+                                    }
+                                    final unit = _preferencesController.selectedMeasurement.value == "Imperial" ? "/32" : "mm";
+                                    return FittedBox( // ✅ Tread depth text agar bada ho toh automatically fit ho jaye
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        "${formatNum(tread)} $unit",
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                      ),
+                                    );
+                                  }),
+                                ],
                               ),
+                            ),
                             ),                          ),
                         );
                       },

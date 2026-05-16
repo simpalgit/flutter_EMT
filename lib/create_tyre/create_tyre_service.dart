@@ -27,6 +27,8 @@ class CreateTyreService {
       } catch (e) {
         print('⚠️ Online call failed — saving offline');
         await _saveOffline(
+
+
           model,
           manufacturerName: manufacturerName,
           tireSizeName: tireSizeName,

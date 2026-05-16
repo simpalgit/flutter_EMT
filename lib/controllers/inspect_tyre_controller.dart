@@ -602,7 +602,8 @@ class InspectTyreController extends GetxController {
         'currentHours': (tire.currentHours ?? 0).toDouble(),
         'currentMiles': (tire.currentMiles ?? 0).toDouble(),
         'outsideTread': (tire.outsideTread ?? 0).toDouble(),
-        'middleTread': 0.0,
+        // ✅ FIX Bug 1: middleTread hardcoded 0.0 tha — actual tire value use karo
+        'middleTread': (tire.middleTread ?? 0).toDouble(),
         'insideTread': (tire.insideTread ?? 0).toDouble(),
         'currentTreadDepth': (tire.currentTreadDepth ?? 0).toDouble(),
         'currentPressure': (tire.currentPressure ?? 0).toDouble(),
