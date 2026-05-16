@@ -114,14 +114,9 @@ class UpdateVehicleController extends GetxController {
   int get axleConfigIdValue => rxAxleConfigId.value;
 
   String get recommendedPressureString {
-    // ✅ Submit karte waqt hamesha PSI mein save karo (server PSI expect karta hai)
-    if (_rawPressuresPsi.isNotEmpty) {
-      return _rawPressuresPsi.map((p) => p.toStringAsFixed(4)).join(',');
-    }
     if (axlePressures.isEmpty) return "0,0";
-    return axlePressures.join(',');
+    return axlePressures.join(','); // ✅ Seedha axlePressures bhejo
   }
-
   String _cleanDecimal(dynamic value) {
     if (value == null) return '0';
     final d = double.tryParse(value.toString()) ?? 0;
@@ -447,22 +442,47 @@ class UpdateVehicleController extends GetxController {
     _refreshAxleFromModel(matched.first);
   }
 
+  // Future<void> _refreshAxleFromModel(VehicleModelItem selectedModel) async {
+  //   try {
+  //     final newAxleCount = selectedModel.axleCount;
+  //     if (axlePressures.length < newAxleCount) {
+  //       axlePressures.addAll(List.filled(newAxleCount - axlePressures.length, 0));
+  //       _rawPressuresPsi.addAll(List.filled(newAxleCount - _rawPressuresPsi.length, 0.0));
+  //     } else if (axlePressures.length > newAxleCount) {
+  //       axlePressures.removeRange(newAxleCount, axlePressures.length);
+  //       _rawPressuresPsi.removeRange(newAxleCount, _rawPressuresPsi.length);
+  //     }
+  //     axlePressures.refresh();
+  //
+  //     if (vehicleId.value != 0) {
+  //       await fetchInstalledTires(vehicleId.value);
+  //     }
+  //
+  //     for (int i = 0; i < axlePressures.length; i++) {
+  //       final ctrl = getPressureController(i);
+  //       ctrl.text = axlePressures[i].toString();
+  //     }
+  //
+  //     update();
+  //   } catch (e) {
+  //     print('⚠️ _refreshAxleFromModel error: $e');
+  //   }
+  //
+  //
+  // }
+
   Future<void> _refreshAxleFromModel(VehicleModelItem selectedModel) async {
     try {
-      final newAxleCount = selectedModel.axleCount;
-      if (axlePressures.length < newAxleCount) {
-        axlePressures.addAll(List.filled(newAxleCount - axlePressures.length, 0));
-        _rawPressuresPsi.addAll(List.filled(newAxleCount - _rawPressuresPsi.length, 0.0));
-      } else if (axlePressures.length > newAxleCount) {
-        axlePressures.removeRange(newAxleCount, axlePressures.length);
-        _rawPressuresPsi.removeRange(newAxleCount, _rawPressuresPsi.length);
-      }
-      axlePressures.refresh();
+      // ✅ FIXED: Edit screen pe axle count model se auto-change NAHI hoga
+      // Axle count sirf manually +/- se change hoga
+      // Current axle count aur pressures as-is rahenge
 
+      // Bas installed tires refresh karo (online/offline dono mein)
       if (vehicleId.value != 0) {
         await fetchInstalledTires(vehicleId.value);
       }
 
+      // ✅ Pressure controllers ko current values se sync karo (unchanged)
       for (int i = 0; i < axlePressures.length; i++) {
         final ctrl = getPressureController(i);
         ctrl.text = axlePressures[i].toString();
@@ -500,9 +520,8 @@ class UpdateVehicleController extends GetxController {
       axlePressures[index] = displayVal;
       axlePressures.refresh();
 
-      // ✅ Raw PSI update karo
       while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
-      _rawPressuresPsi[index] = _currentUnitToPsi(displayVal.toDouble());
+      _rawPressuresPsi[index] = displayVal.toDouble(); // ✅ NO conversion
 
       final ctrl = getPressureController(index);
       final newText = displayVal.toString();
@@ -518,9 +537,8 @@ class UpdateVehicleController extends GetxController {
       axlePressures[index]++;
       axlePressures.refresh();
 
-      // ✅ Raw PSI update karo
       while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
-      _rawPressuresPsi[index] = _currentUnitToPsi(axlePressures[index].toDouble());
+      _rawPressuresPsi[index] = axlePressures[index].toDouble(); // ✅ NO conversion
 
       final ctrl = getPressureController(index);
       ctrl.text = axlePressures[index].toString();
@@ -533,15 +551,15 @@ class UpdateVehicleController extends GetxController {
       axlePressures[index]--;
       axlePressures.refresh();
 
-      // ✅ Raw PSI update karo
       while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
-      _rawPressuresPsi[index] = _currentUnitToPsi(axlePressures[index].toDouble());
+      _rawPressuresPsi[index] = axlePressures[index].toDouble(); // ✅ NO conversion
 
       final ctrl = getPressureController(index);
       ctrl.text = axlePressures[index].toString();
       ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
     }
   }
+
 
   int get trackingMethodValue {
     switch (trackingMethodText.value) {
@@ -551,6 +569,7 @@ class UpdateVehicleController extends GetxController {
       default: return 1;
     }
   }
+
 
   Future<void> updateForm(AppLocalizations t) async {
     if (vehicleId.value == 0) {

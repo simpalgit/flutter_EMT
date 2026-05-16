@@ -39,7 +39,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
 
       setState(() {
         _parentAccountName =
-            '${parentName ?? ''}${locationName != null && locationName.isNotEmpty ? '-$locationName' : ''}';
+        '${parentName ?? ''}${locationName != null && locationName.isNotEmpty ? '-$locationName' : ''}';
 
         _vehicleId = inspeController.vehicleNumberCtrl.text.isNotEmpty
             ? inspeController.vehicleNumberCtrl.text
@@ -90,213 +90,224 @@ class _RotateTyresViewState extends State<RotateTyresView> {
         ),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        scrollDirection: Axis.vertical,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ─── ACCOUNT & VEHICLE INFO CARD ──────────────────────────────
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 20),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F0),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.selectedParentAccountLocation,
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _parentAccountName.isNotEmpty ? _parentAccountName : '—',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const Divider(height: 20, color: Colors.black26),
-                    Text(
-                      "${t.vehicleId}:",
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _vehicleId.isNotEmpty ? _vehicleId : '—',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ─── DIAGRAM + BUFFER ──────────────────────────────────────────
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+      body: Stack(
+        children: [
+          // ── 1. FULL WIDTH FREELY SCROLLABLE CONTENT (Overflow Fixed) ──
+          Positioned.fill(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              scrollDirection: Axis.vertical,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 3, child: VehicleDiagramRotateTyres()),
-                  const SizedBox(width: 12),
-                  SizedBox(width: 100, child: _centerBuffer(t)),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              // ─── COLOR LEGEND ──────────────────────────────────────────────
-              Row(
-                children: [
-                  _colorBox('N/I', Colors.grey.shade300),
-                  _colorBox('<25', Colors.greenAccent),
-                  _colorBox('<50', Colors.yellow),
-                  _colorBox('<75', Colors.orange),
-                  _colorBox('>75', Colors.redAccent),
-                ],
-              ),
-
-              const SizedBox(height: 10),
-              Text(
-                "${t.treadDepth}: (To) ${t.outside} (Ti) ${t.inside} (Tm) Middle\n${t.airPressure} (P) ${LocaleHelper.tyreName(context)} ${t.airPressure}",
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 30),
-
-              // ─── SAVE BUTTON ───────────────────────────────────────────────
-              InkWell(
-                onTap: () async {
-                  final inspeController = Get.find<VehicleInspeController>();
-                  final controller = TyreRotationController.instance;
-
-                  if (controller.bufferTyre != null) {
-                    _showSnackbar(
-                      title: t.loading,
-                      message: t.placementError,
-                      backgroundColor: Colors.red,
-                    );
-                    return;
-                  }
-
-                  if (!mounted) return;
-
-                  final String tyreName = LocaleHelper.tyreName(context);
-                  final String vehicleIdCopy = _vehicleId;
-
-                  TyreRotationController.instance.applyRotationToInspection();
-
-                  showDialog(
-                    context: context,
-                    barrierDismissible: false,
-                    builder: (_) => const AppLoader1(isLoading: true),
-                  );
-
-                  bool submitSuccess = false;
-                  bool anyOffline = false;
-
-                  try {
-                    final rotResult = await inspeController
-                        .submitRotationOnly();
-                    submitSuccess = rotResult['success'] ?? false;
-                    final savedOff = rotResult['savedOffline'] ?? false;
-                    if (savedOff) {
-                      submitSuccess = true;
-                      anyOffline = true;
-                    }
-
-                    await inspeController.refreshAfterTireInspection();
-                  } catch (e) {
-                    print("⚠️ Rotation submit error: $e");
-                  }
-
-
-                  if (mounted) Navigator.of(context).pop();
-
-                  if (submitSuccess) {
-                    Get.back(result: true);
-                    await Future.delayed(const Duration(milliseconds: 300));
-
-                    if (anyOffline) {
-                      AppSnackbar.offlineSuccess(
-
-                        vehicleIdCopy.isNotEmpty
-                            ? '$tyreName rotation updated and saved successful on Vehicle $vehicleIdCopy.\nWill be synced when you are back online.'
-                            : '$tyreName rotation successful.\nWill be synced when you are back online.',
-                        title: '$tyreName Rotation Successful',
-                      );
-                    } else {
-                      AppSnackbar.success(
-                        vehicleIdCopy.isNotEmpty
-                            ? '$tyreName rotation updated and saved successful on Vehicle $vehicleIdCopy.'
-                            : '$tyreName rotation successful.',
-                        title: '$tyreName Rotation Successful',
-                      );
-                    }
-                  } else {
-                    _showSnackbar(
-                      title: t.save,
-                      message: t.noDataAvailable,
-                      backgroundColor: Colors.red,
-                      duration: const Duration(seconds: 3),
-                    );
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: AppColors.buttonDanger,
-                    borderRadius: BorderRadius.circular(10),
+                  // ─── ACCOUNT & VEHICLE INFO CARD ──────────────────────────────
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F5F0),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.selectedAccountLocation,
+                          style: const TextStyle(color: Colors.grey, fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _parentAccountName.isNotEmpty ? _parentAccountName : '—',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                        const Divider(height: 20, color: Colors.black26),
+                        Text(
+                          "${t.vehicleId}:",
+                          style: const TextStyle(color: Colors.grey, fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _vehicleId.isNotEmpty ? _vehicleId : '—',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Center(
+
+                  // ─── DIAGRAM BOX (Right padding 0 kiya taaki dual rows overflow na karein) ───
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 0.0), // ✅ FIX: 0 padding layout spacing resolved
+                      child: VehicleDiagramRotateTyres(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 25),
+
+                  // ─── COLOR LEGEND ──────────────────────────────────────────────
+                  Row(
+                    children: [
+                      _colorBox('N/I', Colors.grey.shade300),
+                      _colorBox('<25', Colors.greenAccent),
+                      _colorBox('<50', Colors.yellow),
+                      _colorBox('<75', Colors.orange),
+                      _colorBox('>75', Colors.redAccent),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+                  Center(
                     child: Text(
-                      t.save,
-                      style: TextStyle(
-                        color: AppColors.textWhite,
-                        fontWeight: FontWeight.bold,
+                      "${t.treadDepth}: (To) ${t.outside} (Ti) ${t.inside} (Tm) Middle\n${t.airPressure} (P) ${LocaleHelper.tyreName(context)} ${t.airPressure}",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey.shade800, fontSize: 13, height: 1.4),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+
+                  // ─── SAVE BUTTON ───────────────────────────────────────────────
+                  InkWell(
+                    onTap: () async {
+                      final inspeController = Get.find<VehicleInspeController>();
+                      final controller = TyreRotationController.instance;
+
+                      if (controller.bufferTyre != null) {
+                        _showSnackbar(
+                          title: t.loading,
+                          message: t.placementError,
+                          backgroundColor: Colors.red,
+                        );
+                        return;
+                      }
+
+                      if (!mounted) return;
+
+                      final String tyreName = LocaleHelper.tyreName(context);
+                      final String vehicleIdCopy = _vehicleId;
+
+                      TyreRotationController.instance.applyRotationToInspection();
+
+                      showDialog(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => const AppLoader1(isLoading: true),
+                      );
+
+                      bool submitSuccess = false;
+                      bool anyOffline = false;
+
+                      try {
+                        final rotResult = await inspeController.submitRotationOnly();
+                        submitSuccess = rotResult['success'] ?? false;
+                        final savedOff = rotResult['savedOffline'] ?? false;
+                        if (savedOff) {
+                          submitSuccess = true;
+                          anyOffline = true;
+                        }
+
+                        await inspeController.refreshAfterTireInspection();
+                      } catch (e) {
+                        print("⚠️ Rotation submit error: $e");
+                      }
+
+                      if (mounted) Navigator.of(context).pop();
+
+                      if (submitSuccess) {
+                        Get.back(result: true);
+                        await Future.delayed(const Duration(milliseconds: 300));
+
+                        if (anyOffline) {
+                          AppSnackbar.offlineSuccess(
+                            vehicleIdCopy.isNotEmpty
+                                ? '$tyreName rotation updated and saved successful on Vehicle $vehicleIdCopy.\nWill be synced when you are back online.'
+                                : '$tyreName rotation successful.\nWill be synced when you are back online.',
+                            title: '$tyreName Rotation Successful',
+                          );
+                        } else {
+                          AppSnackbar.success(
+                            vehicleIdCopy.isNotEmpty
+                                ? '$tyreName rotation updated and saved successful on Vehicle $vehicleIdCopy.'
+                                : '$tyreName rotation successful.',
+                            title: '$tyreName Rotation Successful',
+                          );
+                        }
+                      } else {
+                        _showSnackbar(
+                          title: t.save,
+                          message: t.noDataAvailable,
+                          backgroundColor: Colors.red,
+                          duration: const Duration(seconds: 3),
+                        );
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppColors.buttonDanger,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: Text(
+                          t.save,
+                          style: TextStyle(
+                            color: AppColors.textWhite,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
 
-              const SizedBox(height: 11),
+                  const SizedBox(height: 11),
 
-              // ─── CANCEL BUTTON ─────────────────────────────────────────────
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    DialogHelper.showConfirm(
-                      title: t.cancelRequestTitle,
-                      message: t.cancelRequestMessage,
-                      onConfirm: () {
-                        Get.back(closeOverlays: true);
-                        Future.delayed(
-                          const Duration(milliseconds: 200),
-                          () => Get.back(),
+                  // ─── CANCEL BUTTON ─────────────────────────────────────────────
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
+                        DialogHelper.showConfirm(
+                          title: t.cancelRequestTitle,
+                          message: t.cancelRequestMessage,
+                          onConfirm: () {
+                            Get.back(closeOverlays: true);
+                            Future.delayed(
+                              const Duration(milliseconds: 200),
+                                  () => Get.back(),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                  child: Text(
-                    t.cancel,
-                    style: TextStyle(color: AppColors.buttonDanger),
+                      child: Text(
+                        t.cancel,
+                        style: TextStyle(color: AppColors.buttonDanger, fontSize: 15),
+                      ),
+                    ),
                   ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── 2. FIXED RIGHT SIDE MIDDLE & FULLY TRANSPARENT OVERLAY (No background blocks) ──
+          Positioned(
+            right: 8,
+            top: MediaQuery.of(context).size.height * 0.22,
+            child: IgnorePointer(
+              ignoring: false, // Drag drops elements allow karne ke liye false rakha hai
+              child: Container(
+                // ✅ FIX: Is container ka background, padding, shadow sab transparent kar diya hai taaki tyres free scroll dikhein piche se
+                color: Colors.transparent,
+                child: const SizedBox(
+                  width: 106,
+                  child: RotateBufferBox(),
                 ),
               ),
-
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -307,7 +318,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
         height: 40,
         alignment: Alignment.center,
         color: color,
-        child: Text(text),
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
       ),
     );
   }
@@ -338,27 +349,27 @@ class _RotateTyresViewState extends State<RotateTyresView> {
           ),
           child: tyre != null
               ? Draggable<TyreDragData>(
-                  data: TyreDragData(diagramIndex: -1, slotIndex: -1),
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: _bufferTyreUI(tyre, dragging: true),
-                  ),
-                  child: _bufferTyreUI(tyre),
-                )
+            data: TyreDragData(diagramIndex: -1, slotIndex: -1),
+            feedback: Material(
+              color: Colors.transparent,
+              child: _bufferTyreUI(tyre, dragging: true),
+            ),
+            child: _bufferTyreUI(tyre),
+          )
               : Text.rich(
-                  TextSpan(
-                    text: "${t.rotatePosition} \n",
-                    style: const TextStyle(fontSize: 14, color: Colors.black),
-                    children: [
-                      TextSpan(
-                        text: " ${LocaleHelper.tyreName(context)}\n",
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      TextSpan(text: t.status),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
+            TextSpan(
+              text: "${t.rotatePosition} \n",
+              style: const TextStyle(fontSize: 14, color: Colors.black),
+              children: [
+                TextSpan(
+                  text: " ${LocaleHelper.tyreName(context)}\n",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
+                TextSpan(text: t.status),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
         );
       },
     );
@@ -474,8 +485,8 @@ class _SnackbarCardState extends State<_SnackbarCard>
 
     _slideAnim = Tween<Offset>(begin: const Offset(0, -1.5), end: Offset.zero)
         .animate(
-          CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
-        );
+      CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
+    );
 
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeIn);
 

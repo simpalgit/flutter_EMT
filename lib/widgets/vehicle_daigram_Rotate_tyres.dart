@@ -615,60 +615,83 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
       builder: (context, candidateData, _) {
         final hovered = candidateData.isNotEmpty;
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header — black, matches AppBar
-            Container(
-              width: _kTyreW + 16,
-              padding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: const BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(10)),
-              ),
-              child: const Text(
-                'Rotate\nPosition',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  height: 1.3,
-                ),
-              ),
+        return Container(
+          width: _kTyreW + 16,
+          constraints: const BoxConstraints(minHeight: _kTyreH + 45),
+          decoration: BoxDecoration(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Colors.black87,
+              width: 1,
             ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
 
-            // Drop area
-            Container(
-              width: _kTyreW + 16,
-              constraints:
-              const BoxConstraints(minHeight: _kTyreH + 80),
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(10)),
-                border: Border.all(
-                  color: hovered ? Colors.black : Colors.black26,
-                  width: hovered ? 2 : 1.5,
+              // ✅ Tyre nahi hai tabhi text dikhe
+              if (tyre == null)
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'Rotate\nPosition\n',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.black87,
+                          height: 1.6,
+                        ),
+                      ),
+                      TextSpan(
+                        text: 'Tyre',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                          height: 1.6,
+                        ),
+                      ),
+                      TextSpan(
+                        text: '\nStatus',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.black87,
+                          height: 1.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                color: hovered
-                    ? Colors.black.withOpacity(0.04)
-                    : Colors.grey.shade50,
-              ),
-              padding: const EdgeInsets.all(8),
-              alignment: Alignment.topCenter,
-              child: tyre != null
-                  ? Draggable<TyreDragData>(
-                data:  TyreDragData(
-                    diagramIndex: -1, slotIndex: -1),
-                feedback: Material(
-                  color: Colors.transparent,
-                  child: _FilledRotateTyre(
 
+              // ✅ Tyre drop ho toh sirf tyre
+              if (tyre != null) ...[
+                Draggable<TyreDragData>(
+                  data: TyreDragData(diagramIndex: -1, slotIndex: -1),
+                  feedback: Material(
+                    color: Colors.transparent,
+                    child: _FilledRotateTyre(
+                      data: tyre,
+                      isPending: false,
+                      dragging: true,
+                      width: _kTyreW,
+                      height: _kTyreH,
+                      radius: _kTyreR,
+                      borderW: _kBorderW,
+                      isDual: false,
+                    ),
+                  ),
+                  onDragEnd: (_) => setState(() {}),
+                  child: _FilledRotateTyre(
                     data: tyre,
                     isPending: false,
-                    dragging: true,
+                    dragging: false,
                     width: _kTyreW,
                     height: _kTyreH,
                     radius: _kTyreR,
@@ -676,46 +699,15 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
                     isDual: false,
                   ),
                 ),
-                onDragEnd: (_) => setState(() {}),
-                child: _FilledRotateTyre(
-                  data: tyre,
-                  isPending: false,
-                  dragging: false,
-                  width: _kTyreW,
-                  height: _kTyreH,
-                  radius: _kTyreR,
-                  borderW: _kBorderW,
-                  isDual: false,
-                ),
-              )
-                  : Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: Column(
-                  children: [
-                    Icon(Icons.swap_vert_rounded,
-                        size: 32,
-                        color: Colors.black.withOpacity(0.2)),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Drag tyre\nhere to\nrotate',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.grey.shade400,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+              ],
+
+            ],
+          ),
         );
       },
     );
   }
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  Shared small widgets — pixel-for-pixel same as vehicle_diagram.dart
 // ─────────────────────────────────────────────────────────────────────────────
@@ -937,7 +929,6 @@ class _TyreTexture extends CustomPainter {
       ..style = PaintingStyle.stroke;
     const step = 10.0;
     for (double d = -size.height; d < size.width + size.height; d += step) {
-
       canvas.drawLine(
           Offset(d, 0), Offset(d + size.height, size.height), paint);
     }
