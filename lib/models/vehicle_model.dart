@@ -116,34 +116,35 @@ class VehicleModel {
   });
 
   Map<String, dynamic> toJson() {
-    // ✅ ISO datetime string — same as old Ionic new Date().toJSON()
-    final String regDate = (registeredDate ?? DateTime.now())
-        .toUtc()
-        .toIso8601String();
+    // ✅ ISO datetime strings
+    final String regDate = (registeredDate ?? DateTime.now()).toUtc().toIso8601String();
     final String nowIso = DateTime.now().toUtc().toIso8601String();
 
-    // ✅ mileageType → string "1"/"2"/"3" (Postman expects <string>)
+    // ✅ mileageType must be String "1"/"2"/"3" for some backend APIs
     final String mileageTypeStr = (mileageType ?? 1).toString();
 
-    // ✅ axleConfig → actual config string e.g. "22" (NOT empty "")
-    final String axleConfigStr =
-    (axleConfig != null && axleConfig!.isNotEmpty) ? axleConfig! : "22";
+    // ✅ axleConfig logic
+    final String axleConfigStr = (axleConfig != null && axleConfig!.isNotEmpty) ? axleConfig! : "22";
 
-    // ✅ recommendedPressure → comma string e.g. "32,45"
-    final String recPressure =
-    (recommendedPressure != null && recommendedPressure!.isNotEmpty)
+    // ✅ recommendedPressure logic
+    final String recPressure = (recommendedPressure != null && recommendedPressure!.isNotEmpty)
         ? recommendedPressure!
         : "0,0";
 
+    // ✅ Audit Logic: createdBy/updatedBy empty nahi honi chahiye
+    final String auditId = (updatedBy != null && updatedBy!.isNotEmpty)
+        ? updatedBy!
+        : (parentAccountId?.toString() ?? "");
+
     final Map<String, dynamic> data = {
       // ── Core IDs ─────────────────────────────────────────────
-      "locationId":       locationId,            // int (long) ✅
-      "manufacturerId":   manufacturerId,        // int ✅ (was .toString() — FIXED)
-      "modelId":          modelId,               // int ✅ (was .toString() — FIXED)
-      "parentAccountId":  parentAccountId,       // int (long) ✅ (was .toString() — FIXED)
-      "tireSizeId":       tireSizeId,            // int ✅ (was .toString() — FIXED)
-      "typeId":           typeId,                // int ✅ (was .toString() — FIXED)
-      "axleConfigId":     axleConfigId ?? 0,     // int ✅
+      "locationId":       locationId,
+      "manufacturerId":   manufacturerId,
+      "modelId":          modelId,
+      "parentAccountId":  parentAccountId,
+      "tireSizeId":       tireSizeId,
+      "typeId":           typeId,
+      "axleConfigId":     axleConfigId ?? 0,
 
       // ── Vehicle Info ──────────────────────────────────────────
       "vehicleNumber":    vehicleNumber ?? "",
@@ -151,22 +152,22 @@ class VehicleModel {
       "typeName":         typeName ?? "",
       "modelName":        modelName ?? "",
       "tireSize":         tireSize ?? "",
-      "axleConfig":       axleConfigStr,         // "22"/"222" etc ✅ (was "" — FIXED)
+      "axleConfig":       axleConfigStr,
       "vehjsonFootprint": vehjsonFootprint ?? "{}",
       "assetNumber":      assetNumber ?? "",
-      "locationName":     locationName ?? "",     // ✅ added (was missing)
-      "parentAccountName": parentAccountName ?? "", // ✅ added (was missing)
+      "locationName":     locationName ?? "",
+      "parentAccountName": parentAccountName ?? "",
 
       // ── Tracking ──────────────────────────────────────────────
-      "mileageType":      mileageTypeStr,        // "1"/"2"/"3" ✅ (was "Hours" etc — FIXED)
-      "trackingMethod":   trackingMethod ?? mileageType ?? 1, // int ✅
+      "mileageType":      mileageTypeStr,
+      "trackingMethod":   trackingMethod ?? mileageType ?? 1,
 
       // ── Dates ─────────────────────────────────────────────────
-      "registeredDate":   regDate,               // ISO string ✅ (was MM/dd/yyyy — FIXED)
+      "registeredDate":   regDate,
       "hoursDate":        nowIso,
       "createdDate":      createdDate?.toUtc().toIso8601String() ?? nowIso,
-      "updatedDate":      updatedDate?.toUtc().toIso8601String() ?? nowIso,
-      "lastUpdatedDate":  lastUpdatedDate?.toUtc().toIso8601String() ?? nowIso,
+      "updatedDate":      nowIso,
+      "lastUpdatedDate":  nowIso,
 
       // ── Measurements ──────────────────────────────────────────
       "currentHours":     currentHours ?? 0.0,
@@ -174,19 +175,19 @@ class VehicleModel {
       "removalTread":     removalTread ?? 0.0,
 
       // ── Pressure & Comments ───────────────────────────────────
-      "recommendedPressure": recPressure,        // "32,45" ✅ (was number — FIXED)
+      "recommendedPressure": recPressure,
       "severityComments": severityComments ?? "",
-      "siteSeverityIndex": 0,                    // int 0 ✅ (was "3" string — FIXED)
+      "siteSeverityIndex": 0,
 
       // ── Optional fields ───────────────────────────────────────
       "areaOfOperation":  areaOfOperation ?? "",
       "modifications":    modifications ?? "",
       "imagesLocation":   imagesLocation ?? "",
       "averageLoadingReqId": averageLoadingReqId ?? 0,
-      "averageLoadingReq":   averageLoadingReq ?? "",  // ✅ added (was missing)
+      "averageLoadingReq":   averageLoadingReq ?? "",
       "speedId":          speedId ?? 0,
-      "speed":            speed ?? "",           // ✅ added (was missing)
-      "cutting":          cutting ?? "",         // ✅ added (was missing)
+      "speed":            speed ?? "",
+      "cutting":          cutting ?? "",
       "cuttingId":        cuttingId ?? 0,
 
       // ── Tires ─────────────────────────────────────────────────
@@ -197,19 +198,19 @@ class VehicleModel {
       // ── Flags ─────────────────────────────────────────────────
       "hasMultipleTireSizes": hasMultipleTireSizes ?? false,
       "multipleTireSizeIds":  multipleTireSizeIds ?? "0,0",
-      "isEditable":           isEditable ?? false, 
+      "isEditable":           isEditable ?? false,
 
       // ── Audit ─────────────────────────────────────────────────
-      "createdBy":  createdBy ?? "",
-      "updatedBy":  updatedBy ?? "",
+      "createdBy":  (createdBy != null && createdBy!.isNotEmpty) ? createdBy : auditId,
+      "updatedBy":  auditId,
 
-      // ── Old Ionic compatibility ───────────────────────────────
-      "event":              "Create",
+      // ── 🔥 CRITICAL FIX: DYNAMIC EVENT ────────────────────────
+      "event": (vehicleId != null && vehicleId! > 0) ? "Update" : "Create",
+
       "vehicleHistory":     vehicleHistory?.map((e) => e.toJson()).toList() ?? [],
       "inspectionOrderId":  0,
     };
 
-    // vehicleId sirf tab bhejo jab valid ho (update ke liye)
     if (vehicleId != null && vehicleId! > 0) {
       data["vehicleId"] = vehicleId;
     }
@@ -272,6 +273,7 @@ class VehicleModel {
   }
 }
 
+// Helper functions (same as yours but cleaned up)
 int? _toInt(dynamic v) {
   if (v == null) return null;
   if (v is int) return v;
@@ -299,5 +301,6 @@ bool? _toBool(dynamic v) {
 DateTime? _toDate(dynamic v) {
   if (v == null) return null;
   if (v is String) return DateTime.tryParse(v);
+  if (v is DateTime) return v;
   return null;
 }

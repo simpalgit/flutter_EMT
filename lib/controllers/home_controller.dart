@@ -172,16 +172,23 @@ class HomeController extends GetxController {
     }
   }
 
+// HomeController.dart snippet (Aapke existing controller mein ye part replace karein)
+
   Future<void> _loadFromSecureStorage() async {
+    // ✅ KEY FIX: Cache fresh reload — login ke baad ya user switch ke baad
+    // SecureStorage ka in-memory cache stale ho sakta hai, loadAll() se fresh data milega
+    await SecureStorage.loadAll();
+
     final name         = await SecureStorage.getUserProfileName();
     final parentName   = await SecureStorage.getParentAccountName();
     final locationName = await SecureStorage.getLocationName();
     final role         = await SecureStorage.getUserProfileRole() ?? '';
     final lastInspe    = await SecureStorage.getLastInspectionDate();
 
+    // ✅ Sync reactive variables immediately
     if (name != null && name.isNotEmpty) username.value = name;
-    if (parentName   != null) selectedParentAccountName.value = parentName;
-    if (locationName != null) selectedLocationName.value      = locationName;
+    selectedParentAccountName.value = parentName ?? 'Select Account';
+    selectedLocationName.value      = locationName ?? 'Select Location';
 
     if (lastInspe != null && lastInspe.isNotEmpty) {
       lastInspectionDate.value = lastInspe;
@@ -193,11 +200,11 @@ class HomeController extends GetxController {
     vehicleCount.value = cachedVehicle;
     tyreCount.value    = cachedTyre;
 
-    // ✅ Use already-computed counts from _refreshInspectionCounts
+    // ✅ Re-map HomeModel with current storage values
     homeData.value = HomeModel(
       username:             name ?? 'User',
-      parentAccount:        parentName ?? '',
-      location:             locationName ?? '',
+      parentAccount:        selectedParentAccountName.value,
+      location:             selectedLocationName.value,
       role:                 role,
       lastInspection:       lastInspe ?? '--',
       unsyncedInspections:  unsyncedInspectionCount.value,
@@ -208,9 +215,8 @@ class HomeController extends GetxController {
       imageUrl:             '',
     );
 
-    print('🏠 HomeController loaded — Last Inspection: $lastInspe');
+    homeData.refresh();
   }
-
   Future<void> _backgroundRefresh() async {
     try {
       final cookie = await SecureStorage.getCookie();
@@ -453,9 +459,16 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadVehicleCountByAccount() async {
+    // ✅ Dashboard API use karo — yeh locationId filter ke saath sahi count deta hai
+    // AllVehicle screen bhi ab same locationId filter lagata hai — dono match karenge
     final dash = await HomeService.fetchReportDashboardHomeData();
     if (dash != null) {
       vehicleCount.value = dash.vehicleCount ?? vehicleCount.value;
+      await SecureStorage.saveDashboardCounts(
+        vehicleCount: vehicleCount.value,
+        tyreCount: tyreCount.value,
+      );
+      _updateHomeDataCounts();
     }
   }
 

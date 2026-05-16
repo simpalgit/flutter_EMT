@@ -244,6 +244,7 @@ class InspectTyreController extends GetxController {
 
     model.update((m) {
       m!.outsideTread = tire.outsideTread ?? 0.0;
+      m.middleTread = tire.middleTread ?? 0.0;
       m.insideTread = tire.insideTread ?? 0.0;
       m.airPressure = tire.currentPressure ?? 0.0;
       m.currentPressure = tire.currentPressure ?? 0.0;
@@ -256,10 +257,7 @@ class InspectTyreController extends GetxController {
       m.removeAt = tire.removeAt;
       m.comments = resolvedComment;
 
-      final avg = (m.outsideTread + m.insideTread) / 2;
-      m.averageTread = avg == avg.truncateToDouble()
-          ? avg.toInt().toString()
-          : avg.toStringAsFixed(2);
+      _calcAverage(m);
     });
 
     airPressureController.text = clean(tire.currentPressure ?? 0.0);
@@ -397,6 +395,7 @@ class InspectTyreController extends GetxController {
       // API mein abhi bhi purane (pre-install) values ho sakte hain
       // kyunki server async update hota hai ya cache stale hai
       final argOutside  = tire.outsideTread    ?? 0.0;
+      final argMiddle   = tire.middleTread     ?? 0.0;
       final argInside   = tire.insideTread     ?? 0.0;
       final argPressure = tire.currentPressure ?? 0.0;
 
@@ -407,13 +406,13 @@ class InspectTyreController extends GetxController {
 
         model.update((m) {
           final apiOutside  = apiModel.outsideTread ?? 0.0;
+          final apiMiddle   = apiModel.middleTread  ?? 0.0;
           final apiInside   = apiModel.insideTread  ?? 0.0;
           final apiPressure = apiModel.airPressure  ?? apiModel.currentPressure ?? 0.0;
 
           // ✅ KEY FIX: API value sirf tab use karo jab woh arg se GREATER ho
-          // Agar API ne 6000 diya aur install ne 6005 set kiya → 6005 rakho
-          // Agar API ne 6010 diya aur install ne 6005 set kiya → 6010 use karo (genuinely newer)
           m!.outsideTread  = apiOutside  > argOutside  ? apiOutside  : argOutside;
+          m.middleTread    = apiMiddle   > argMiddle   ? apiMiddle   : argMiddle;
           m.insideTread    = apiInside   > argInside   ? apiInside   : argInside;
           m.airPressure    = apiPressure > argPressure ? apiPressure : argPressure;
           m.currentPressure = m.airPressure!;
@@ -439,22 +438,25 @@ class InspectTyreController extends GetxController {
         model.update((m) {
           if (hiveTyre != null) {
             final hiveOutside  = hiveTyre.outsideTread   ?? 0.0;
+            final hiveMiddle   = hiveTyre.middleTread    ?? 0.0;
             final hiveInside   = hiveTyre.insideTread    ?? 0.0;
             final hivePressure = hiveTyre.currentPressure ?? 0.0;
 
             // ✅ Same fix for offline path: max of hive vs arg
             m!.outsideTread   = hiveOutside  > argOutside  ? hiveOutside  : argOutside;
+            m.middleTread     = hiveMiddle   > argMiddle   ? hiveMiddle   : argMiddle;
             m.insideTread     = hiveInside   > argInside   ? hiveInside   : argInside;
             m.airPressure     = hivePressure > argPressure ? hivePressure : argPressure;
             m.currentPressure = m.airPressure!;
 
             print(
               '📦 Values after Hive/arg merge: '
-                  'outside=${m.outsideTread} inside=${m.insideTread} pressure=${m.airPressure}',
+                  'outside=${m.outsideTread} middle=${m.middleTread} inside=${m.insideTread} pressure=${m.airPressure}',
             );
           } else {
             // No Hive data — arg values already set in _setInitialValuesFromTire, keep them
             m!.outsideTread   = argOutside;
+            m.middleTread     = argMiddle;
             m.insideTread     = argInside;
             m.airPressure     = argPressure;
             m.currentPressure = argPressure;
@@ -540,6 +542,14 @@ class InspectTyreController extends GetxController {
     if (m!.outsideTread > 0) m.outsideTread--;
     _calcAverage(m);
   });
+  void incMiddle() => model.update((m) {
+    m!.middleTread++;
+    _calcAverage(m);
+  });
+  void decMiddle() => model.update((m) {
+    if (m!.middleTread > 0) m.middleTread--;
+    _calcAverage(m);
+  });
   void incInside() => model.update((m) {
     m!.insideTread++;
     _calcAverage(m);
@@ -550,7 +560,10 @@ class InspectTyreController extends GetxController {
   });
 
   void _calcAverage(InspectTyreModel m) {
-    final avg = (m.outsideTread + m.insideTread) / 2;
+    final mid = m.middleTread;
+    final avg = mid > 0
+        ? (m.outsideTread + mid + m.insideTread) / 3
+        : (m.outsideTread + m.insideTread) / 2;
     m.averageTread = avg == avg.truncateToDouble()
         ? avg.toInt().toString()
         : avg.toStringAsFixed(2);
@@ -580,7 +593,29 @@ class InspectTyreController extends GetxController {
 
   void removeTyre(int tireId) {
     model.value = InspectTyreModel(tireId: tireId);
-    Get.to(() => RemoveTyreView());
+    // ✅ FIX: tire data arguments pass karo taaki RemoveTyreController
+    // mein vehicleId, tireSerialNo, wheelPosition etc. sahi aaye
+    Get.to(
+          () => RemoveTyreView(),
+      arguments: {
+        'vehicleId': tire.vehicleId ?? 0,
+        'vehicleNo': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
+        'vehicleNumber': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
+        'tireId': tire.tireId ?? tireId,
+        'wheelPosition': tire.wheelPosition ?? '',
+        'tireSerialNo': tire.tireSerialNo ?? '',
+        'brandNumber': '',
+        'currentHours': (tire.currentHours ?? 0).toDouble(),
+        'currentMiles': (tire.currentMiles ?? 0).toDouble(),
+        'outsideTread': (tire.outsideTread ?? 0).toDouble(),
+        'middleTread': 0.0,
+        'insideTread': (tire.insideTread ?? 0).toDouble(),
+        'currentTreadDepth': (tire.currentTreadDepth ?? 0).toDouble(),
+        'currentPressure': (tire.currentPressure ?? 0).toDouble(),
+        'originalTread': (tire.originalTread ?? 0).toDouble(),
+        'removeAt': (tire.removeAt ?? 0).toDouble(),
+      },
+    );
   }
 
   // =========================================================
@@ -614,8 +649,8 @@ class InspectTyreController extends GetxController {
       final int? resolvedTireId = (tire.tireId != null && tire.tireId != 0)
           ? tire.tireId
           : (model.value.tireId != null && model.value.tireId != 0
-                ? model.value.tireId
-                : null);
+          ? model.value.tireId
+          : null);
 
       if (resolvedTireId == null || resolvedTireId == 0) {
         Get.snackbar(
@@ -637,8 +672,13 @@ class InspectTyreController extends GetxController {
 
       final outside = model.value.outsideTread ?? 0;
       final inside = model.value.insideTread ?? 0;
+      // ✅ FIX: middle tread actual value use karo
+      final middle = model.value.middleTread ?? 0;
       final pressure = model.value.airPressure ?? 0.0;
-      final avgTread = (outside + inside) / 2;
+      // ✅ FIX: avgTread mein middle bhi include karo (outside+middle+inside / 3 ya outside+inside / 2)
+      final avgTread = middle > 0
+          ? (outside + middle + inside) / 3
+          : (outside + inside) / 2;
 
       await _saveHotColdPref();
 
@@ -677,17 +717,17 @@ class InspectTyreController extends GetxController {
                 try {
                   final jd = jsonDecode(cached) as Map<String, dynamic>;
                   final tires =
-                      (jd['model'] as Map?)?.entries
-                              .firstWhere(
-                                (e) => e.key == 'installedTires',
-                                orElse: () => const MapEntry('', null),
-                              )
-                              .value
-                          as List?;
+                  (jd['model'] as Map?)?.entries
+                      .firstWhere(
+                        (e) => e.key == 'installedTires',
+                    orElse: () => const MapEntry('', null),
+                  )
+                      .value
+                  as List?;
                   if (tires != null &&
                       tires.any(
-                        (t) =>
-                            t is Map &&
+                            (t) =>
+                        t is Map &&
                             t['tireId']?.toString() ==
                                 resolvedTireId.toString(),
                       )) {
@@ -730,7 +770,7 @@ class InspectTyreController extends GetxController {
         'tireSerialNo': tire.tireSerialNo ?? '',
         'brandNo': tire.brandNo ?? '',
         'outsideTread': outside.toDouble(),
-        'middleTread': 0.0,
+        'middleTread': middle.toDouble(),
         'insideTread': inside.toDouble(),
         'currentTreadDepth': avgTread.toDouble(),
         'currentPressure': pressure,
@@ -758,6 +798,7 @@ class InspectTyreController extends GetxController {
         // Taaki agli baar inspect karne pe fresh values start hon (0 se nahi)
         await OfflineHiveService.updateTyreInBox(resolvedTireId, {
           'outsideTread': outside.toDouble(),
+          'middleTread': middle.toDouble(), // ✅ FIX: middleTread save
           'insideTread': inside.toDouble(),
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
@@ -769,6 +810,7 @@ class InspectTyreController extends GetxController {
         await _updateTireDetailCache(
           tireId: resolvedTireId,
           outsideTread: outside.toDouble(),
+          middleTread: middle.toDouble(), // ✅ FIX: middleTread cache update
           insideTread: inside.toDouble(),
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
@@ -828,6 +870,7 @@ class InspectTyreController extends GetxController {
         // ✅ FIX Bug 1: Offline submit ke baad bhi TyreHive update karo
         await OfflineHiveService.updateTyreInBox(resolvedTireId, {
           'outsideTread': outside.toDouble(),
+          'middleTread': middle.toDouble(), // ✅ FIX: middleTread offline bhi save
           'insideTread': inside.toDouble(),
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
@@ -838,6 +881,7 @@ class InspectTyreController extends GetxController {
         await _updateTireDetailCache(
           tireId: resolvedTireId,
           outsideTread: outside.toDouble(),
+          middleTread: middle.toDouble(), // ✅ FIX: middleTread cache update
           insideTread: inside.toDouble(),
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
@@ -912,7 +956,7 @@ class InspectTyreController extends GetxController {
 
       final vehicleCtrl = Get.find<VehicleInspeController>();
       final idx = vehicleCtrl.tires.indexWhere(
-        (t) => t.wheelPosition == wheelPosition,
+            (t) => t.wheelPosition == wheelPosition,
       );
 
       if (idx == -1) {
@@ -969,7 +1013,7 @@ class InspectTyreController extends GetxController {
 
       print(
         '✅ Local tire updated: pos=$wheelPosition '
-        'outside=$outsideTread inside=$insideTread pressure=$currentPressure',
+            'outside=$outsideTread inside=$insideTread pressure=$currentPressure',
       );
     } catch (e) {
       print('⚠️ Local update error: $e');
@@ -1005,6 +1049,7 @@ class InspectTyreController extends GetxController {
     required double currentPressure,
     required int wearConditionId,
     required int casingConditionId,
+    double middleTread = 0.0, // ✅ FIX: middleTread param added
   }) async {
     try {
       final cached = OfflineHiveService.getTireDetailCache(tireId);
@@ -1015,6 +1060,8 @@ class InspectTyreController extends GetxController {
       if (innerModel == null) return;
 
       innerModel['outsideTread'] = outsideTread;
+      // ✅ FIX: middleTread bhi cache mein update karo
+      innerModel['middleTread'] = middleTread;
       innerModel['insideTread'] = insideTread;
       innerModel['airPressure'] = currentPressure;
       innerModel['currentPressure'] = currentPressure;
@@ -1024,7 +1071,7 @@ class InspectTyreController extends GetxController {
 
       await OfflineHiveService.saveTireDetailCache(tireId, jsonEncode(decoded));
       print(
-        '💾 TireDetailCache updated: tireId=$tireId outside=$outsideTread inside=$insideTread pressure=$currentPressure',
+        '💾 TireDetailCache updated: tireId=$tireId outside=$outsideTread middle=$middleTread inside=$insideTread pressure=$currentPressure',
       );
     } catch (e) {
       print('⚠️ _updateTireDetailCache error: $e');
@@ -1040,6 +1087,7 @@ class InspectTyreController extends GetxController {
     } catch (e) {
       print('⚠️ _loadHotColdPref error: $e');
     }
+
   }
 
   @override

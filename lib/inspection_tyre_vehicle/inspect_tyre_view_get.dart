@@ -112,6 +112,14 @@ class InspectTyreViewGetData extends StatelessWidget {
                         onPlus: controller.incOutside,
                       ),
                       const SizedBox(height: 16),
+                      // ✅ FIX: Middle Tread Depth counter added
+                      _counter32(
+                        title: "Middle Tread Depth",
+                        value: "${m.middleTread} /32nds",
+                        onMinus: controller.decMiddle,
+                        onPlus: controller.incMiddle,
+                      ),
+                      const SizedBox(height: 16),
                       // 🔹 Inside Tread Depth
                       _counter32(
                         title: "Inside Tread Depth",
@@ -147,6 +155,14 @@ class InspectTyreViewGetData extends StatelessWidget {
                         value: "${m.outsideTread} /32nds",
                         onMinus: controller.decOutside,
                         onPlus: controller.incOutside,
+                      ),
+                      const SizedBox(height: 16),
+                      // ✅ FIX: Middle Tread in New Data section
+                      _counter32(
+                        title: "Middle Tread Depth",
+                        value: "${m.middleTread} /32nds",
+                        onMinus: controller.decMiddle,
+                        onPlus: controller.incMiddle,
                       ),
                       const SizedBox(height: 16),
                       // 🔹 Inside Tread Depth

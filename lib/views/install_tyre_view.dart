@@ -150,6 +150,17 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 16),
 
+                // 🔹 Middle Tread Depth — NEW
+                _counter32(
+                  title: "Middle ${t.treadDepth}",
+                  value:
+                  "${_clean(m.middleTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                  onMinus: controller.decMiddle,
+                  onPlus: controller.incMiddle,
+                ),
+
+                const SizedBox(height: 16),
+
                 // Inside Tread Depth
                 _counter32(
                   title: "${t.inside} ${t.treadDepth}", // ✅ Localized

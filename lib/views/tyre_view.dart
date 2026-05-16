@@ -227,10 +227,11 @@ class _TyreViewState extends State<TyreView> {
       }
     }
 
+    // NAYA ✅
     String brandNoDisplay = "-";
     if (tyre.brandNo != null) {
       String val = tyre.brandNo.toString().trim();
-      if (val != "" && val != "0" && val != "null") {
+      if (val.isNotEmpty && val != "0" && val != "null" && val != "0.0") {
         brandNoDisplay = val;
       }
     }
@@ -270,7 +271,24 @@ class _TyreViewState extends State<TyreView> {
         _row(t.manufacturer, controller.getManufacturerName(tyre.manufacturerId ?? 0, fallbackName: tyre.manufacturerName)),
         _row(t.tyreSize, controller.getMultiTireSizeNames(tyre.sizeId, fallbackName: tyre.sizeName)),
         _row(t.vehicleType, controller.getTypeName(tyre.typeId ?? 0, fallbackName: tyre.typeName)),
-        _row(t.starRating, (tyre.starRatingId != null && tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5) ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1] : (tyre.ratingName ?? "-")),
+        _row(
+          // Label decide karo: starRatingId > 0 → Star Rating, else Ply Rating
+          // plyId==1123 ek purana dummy value tha (star selected hone pe bhi bhejte the)
+          (tyre.starRatingId != null && tyre.starRatingId! > 0) ? t.starRating : "Ply Rating",
+          // Value decide karo
+          (tyre.starRatingId != null && tyre.starRatingId! > 0)
+          // ✅ Star Rating selected: 1-5 range mein symbol, warna ratingName
+              ? ((tyre.starRatingId! >= 1 && tyre.starRatingId! <= 5)
+              ? ["**", "***", "****", "*/**", "***/****"][tyre.starRatingId! - 1]
+              : (tyre.ratingName ?? "-"))
+          // ✅ Ply Rating selected: plyId > 0 aur 1123 nahi ho toh name fetch karo
+              : (tyre.plyId != null && tyre.plyId! > 0 && tyre.plyId != 1123
+              ? (controller.getPlyRatingName(tyre.plyId).isNotEmpty &&
+              controller.getPlyRatingName(tyre.plyId) != "-"
+              ? controller.getPlyRatingName(tyre.plyId)
+              : (tyre.ratingName ?? "-"))
+              : (tyre.ratingName ?? "-")),
+        ),
         _row(t.indCode, controller.getIndCodeName(tyre.indCodeId ?? 0)),
         _row(t.compound, controller.getCompoundName(tyre.compoundId ?? 0, fallbackName: tyre.compoundName)),
         _row(t.loadRating, controller.getLoadRatingName(tyre.loadRatingId ?? 0)),
@@ -326,8 +344,8 @@ class _TyreViewState extends State<TyreView> {
         _row(t.removeAt,           _fmt(tyre.removeAt)),
         _row(t.purchasedTread,     _fmt(tyre.purchasedTread)),
         rowWithWarn(t.outside, tyre.outsideTread),
+        if ((tyre.middleTread ?? 0) > 0) rowWithWarn("Middle Tread", tyre.middleTread),
         rowWithWarn(t.inside,  tyre.insideTread),
-        _row(t.middleTread,        _fmt(tyre.middleTread)),
         _row(t.currentTreadDepth, _fmt(tyre.currentTreadDepth)),
         _row(t.percentageWorn,              "${_fmt(tyre.percentageWorn)}%"),
         _row("${t.recommendedPressure} (${_pressureUnitLabel})", _fmt(tyre.recommendedPressure)),

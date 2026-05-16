@@ -4,6 +4,7 @@ import 'package:emtrack/models/user_models.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import '../controllers/preferences_controller.dart';
+import '../controllers/home_controller.dart';
 import '../services/auth_service.dart';
 import '../utils/diolog_helper.dart';
 import '../utils/secure_storage.dart';
@@ -28,7 +29,6 @@ class AuthController extends GetxController {
     userName.value = await SecureStorage.getUserProfileName() ?? '';
   }
 
-  // ─── LOGIN ────────────────────────────────────────────────
   Future<UserModel?> login(String username, String password) async {
     try {
       LoadingHelper.showLoading();
@@ -47,11 +47,20 @@ class AuthController extends GetxController {
       await SecureStorage.savePassword(password);
       await SecureStorage.saveToken(loggedUser.token ?? 'session_active');
 
-      // ✅ Is user ki last saved location restore karo
+      // ✅ Pehle global parent/location clear karo — pehle user ka stale data saaf
+      await SecureStorage.saveParentAccount(id: '', name: '');
+      await SecureStorage.saveLocation(id: '', name: '');
+
+      // ✅ Ab naye user ka last location + parent restore karo
       await _restoreLastLocationForUser(username);
 
       await getUserProfile();
       await _syncUserPreferences();
+
+      // ✅ HomeController ka purana instance delete karo (cached data avoid karne ke liye)
+      if (Get.isRegistered<HomeController>()) {
+        Get.delete<HomeController>();
+      }
 
       Get.offAllNamed(AppPages.DOWNLOAD);
       await Future.delayed(const Duration(milliseconds: 300));
@@ -60,43 +69,49 @@ class AuthController extends GetxController {
       return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar('Error', 'Connection problem.',
-          backgroundColor: Colors.orange);
+      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
       return null;
     }
   }
 
+  /// ✅ FIXED: User-specific location AND parent account dono restore karo
+  /// Cache fresh reload karo taaki multi-user switching pe stale data na aaye
   Future<void> _restoreLastLocationForUser(String username) async {
-    final lastLocId   = await SecureStorage.getLocationIdForUser(username);
-    final lastLocName = await SecureStorage.getLocationNameForUser(username);
+    // ✅ KEY FIX: SecureStorage cache ko fresh reload karo — jab user switch karta hai
+    // toh purana user ka cache memory mein hota hai, fresh load se sahi data milega
+    await SecureStorage.loadAll();
+
+    final lastLocId      = await SecureStorage.getLocationIdForUser(username);
+    final lastLocName    = await SecureStorage.getLocationNameForUser(username);
+    final lastParentId   = await SecureStorage.getParentAccountIdForUser(username);
+    final lastParentName = await SecureStorage.getParentAccountNameForUser(username);
 
     if (lastLocId != null && lastLocId.isNotEmpty) {
-      // Is user ki last location current active location bana do
       await SecureStorage.saveLocation(id: lastLocId, name: lastLocName ?? '');
-      print('✅ Restored last location for $username: $lastLocName ($lastLocId)');
+      print('✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
+    } else {
+      print('ℹ️ No saved location found for $username — global location already cleared');
     }
-    // Agar koi saved location nahi → DownloadController apna default setup karega
+
+    if (lastParentId != null && lastParentId.isNotEmpty) {
+      await SecureStorage.saveParentAccount(id: lastParentId, name: lastParentName ?? '');
+      print('✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
+    } else {
+      print('ℹ️ No saved parent account found for $username — global parent already cleared');
+    }
   }
-  // ─── Sync preferences from API after login ───────────────
-  /// API se saved preferences fetch karo aur Hive mein store karo.
-  /// Fail ho toh silent — Hive mein jo pehle se pada hai woh use hoga.
+
   Future<void> _syncUserPreferences() async {
     try {
-      // PreferencesController already registered hai (GetX binding ya lazy),
-      // agar nahi hai toh abhi create karo
-      final PreferencesController prefCtrl =
-      Get.isRegistered<PreferencesController>()
+      final PreferencesController prefCtrl = Get.isRegistered<PreferencesController>()
           ? Get.find<PreferencesController>()
           : Get.put(PreferencesController());
-
       await prefCtrl.syncFromApi();
     } catch (e) {
-      // Preferences sync fail — app chalta rahega Hive defaults ke saath
-      print('⚠️ _syncUserPreferences error (non-fatal): $e');
+      print('⚠️ Sync error: $e');
     }
   }
 
-  // ─── GET USER PROFILE ────────────────────────────────────
   Future<UserProfile?> getUserProfile() async {
     try {
       final UserProfile? userData = await AuthService.getUserprofile();
@@ -104,8 +119,7 @@ class AuthController extends GetxController {
 
       await SecureStorage.saveUserProfileRole(userData.userRole ?? '');
       await SecureStorage.saveUserProfileName(
-        '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim(),
-      );
+          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim());
 
       userRole.value = userData.userRole ?? '';
       userName.value =
@@ -118,28 +132,19 @@ class AuthController extends GetxController {
     }
   }
 
-  // ─── LOGOUT ───────────────────────────────────────────────
+  /// ✅ FIXED: Logout pe global parent + location keys bhi clear karo
   Future<void> logout() async {
     try {
       await SecureStorage.clearToken();
-      await SecureStorage.clearCookie();
-      await SecureStorage.clearXsrfToken();
       await SecureStorage.clearUserName();
-      await SecureStorage.clearPassword();
       await SecureStorage.saveUserProfileRole('');
       await SecureStorage.saveUserProfileName('');
-      await SecureStorage.clearPreferences();
-      // await SecureStorage.clearLocation();
+
+      // ✅ Global shared keys clear karo taaki doosra user stale data na dekhe
+      await SecureStorage.saveParentAccount(id: '', name: '');
+      await SecureStorage.saveLocation(id: '', name: '');
+
       user.value = null;
-
-      Get.snackbar(
-        'Logged Out',
-        'Session closed.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.grey[800],
-        colorText: Colors.white,
-      );
-
       Get.offAllNamed(AppPages.LOGIN);
     } catch (e) {
       Get.offAllNamed(AppPages.LOGIN);

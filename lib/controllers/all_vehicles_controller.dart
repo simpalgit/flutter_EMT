@@ -64,6 +64,18 @@ class AllVehicleController extends GetxController {
         return;
       }
 
+      // ✅ FIX: Home ke saath same locationId filter lagao
+      // Home dashboard bhi locationId se filter karta hai — dono mein same count aaye
+      final String? rawLocationId = await SecureStorage.getLocationId();
+      int? locationIdFilter;
+      if (rawLocationId != null && rawLocationId.isNotEmpty) {
+        final match = RegExp(r'^(\d+)').firstMatch(rawLocationId);
+        if (match != null) {
+          locationIdFilter = int.tryParse(match.group(1)!);
+          if (locationIdFilter == 0) locationIdFilter = null; // 0 = no filter
+        }
+      }
+
       final online = await NetworkHelper.hasInternet();
 
       if (online) {
@@ -79,9 +91,16 @@ class AllVehicleController extends GetxController {
           data.map((v) => v.toJson()..['parentAccountId'] = parentId).toList(),
         );
 
-        vehicleList.assignAll(data);
+        // ✅ FIX: LocationId filter lagao — Home ke vehicleCount se match karega
+        final filtered = (locationIdFilter != null && locationIdFilter > 0)
+            ? data.where((v) => v.locationId == locationIdFilter).toList()
+            : data;
+        print("Filtered vehicles (locationId=$locationIdFilter): ${filtered.length}");
+
+        vehicleList.assignAll(filtered);
 
         // ✅ Background mein saare vehicles ki inspection + detail cache karo
+        // (full data se — filtered nahi, taaki offline bhi kaam kare)
         _preCacheAllVehicles(data);
       } else {
         // OFFLINE: Hive se load
@@ -95,24 +114,29 @@ class AllVehicleController extends GetxController {
         final converted = cached
             .map(
               (h) => AccountVehicleModel(
-                vehicleId: h.vehicleId,
-                vehicleNumber: h.vehicleNumber,
-                typeName: h.typeName,
-                modelName: h.modelName,
-                axleConfig: h.axleConfig,
-                manufacturerName: h.manufacturerName,
-                tireCount: h.tireCount,
-                locationId: h.locationId,
-                assetNumber: null,
-                currentHours: null,
-                currentMiles: null,
-                lastRead: null,
-                isPendingSync: h.isPendingSync,
-              ),
-            )
+            vehicleId: h.vehicleId,
+            vehicleNumber: h.vehicleNumber,
+            typeName: h.typeName,
+            modelName: h.modelName,
+            axleConfig: h.axleConfig,
+            manufacturerName: h.manufacturerName,
+            tireCount: h.tireCount,
+            locationId: h.locationId,
+            assetNumber: null,
+            currentHours: null,
+            currentMiles: null,
+            lastRead: null,
+            isPendingSync: h.isPendingSync,
+          ),
+        )
             .toList();
 
-        vehicleList.assignAll(converted);
+        // ✅ FIX: Offline mein bhi locationId filter
+        final filteredOffline = (locationIdFilter != null && locationIdFilter > 0)
+            ? converted.where((v) => v.locationId == locationIdFilter).toList()
+            : converted;
+
+        vehicleList.assignAll(filteredOffline);
 
         // Get.snackbar(
         //   cached.isEmpty ? "Offline" : "Offline Mode",
@@ -153,21 +177,21 @@ class AllVehicleController extends GetxController {
         final converted = cached
             .map(
               (h) => AccountVehicleModel(
-                vehicleId: h.vehicleId,
-                vehicleNumber: h.vehicleNumber,
-                typeName: h.typeName,
-                modelName: h.modelName,
-                axleConfig: h.axleConfig,
-                manufacturerName: h.manufacturerName,
-                tireCount: h.tireCount,
-                locationId: h.locationId,
-                assetNumber: null,
-                currentHours: null,
-                currentMiles: null,
-                lastRead: null,
-                isPendingSync: h.isPendingSync,
-              ),
-            )
+            vehicleId: h.vehicleId,
+            vehicleNumber: h.vehicleNumber,
+            typeName: h.typeName,
+            modelName: h.modelName,
+            axleConfig: h.axleConfig,
+            manufacturerName: h.manufacturerName,
+            tireCount: h.tireCount,
+            locationId: h.locationId,
+            assetNumber: null,
+            currentHours: null,
+            currentMiles: null,
+            lastRead: null,
+            isPendingSync: h.isPendingSync,
+          ),
+        )
             .toList();
         vehicleList.assignAll(converted);
         filteredList.assignAll(converted);
@@ -268,13 +292,13 @@ class AllVehicleController extends GetxController {
       vehicleList.where((v) {
         final typeMatch =
             selectedType.value.isEmpty ||
-            (v.typeName ?? '') == selectedType.value;
+                (v.typeName ?? '') == selectedType.value;
         final makeMatch =
             selectedMake.value.isEmpty ||
-            (v.manufacturerName ?? '') == selectedMake.value;
+                (v.manufacturerName ?? '') == selectedMake.value;
         final modelMatch =
             selectedModel.value.isEmpty ||
-            (v.modelName ?? '') == selectedModel.value;
+                (v.modelName ?? '') == selectedModel.value;
         return typeMatch && makeMatch && modelMatch;
       }).toList(),
     );
@@ -318,16 +342,16 @@ class AllVehicleController extends GetxController {
         content: SizedBox(
           height: 250,
           child: Obx(
-            () => ListView(
+                () => ListView(
               children: items
                   .map(
                     (e) => RadioListTile<String>(
-                      title: Text(e),
-                      value: e,
-                      groupValue: tempValue.value,
-                      onChanged: (val) => tempValue.value = val ?? '',
-                    ),
-                  )
+                  title: Text(e),
+                  value: e,
+                  groupValue: tempValue.value,
+                  onChanged: (val) => tempValue.value = val ?? '',
+                ),
+              )
                   .toList(),
             ),
           ),

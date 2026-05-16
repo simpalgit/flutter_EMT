@@ -242,19 +242,20 @@ class RemoveTyreView extends StatelessWidget {
                 }
                 return ListView.builder(
                   itemCount: filteredList.length,
+                  // 🟢 Yeh line top gap ko khatam kar degi
+                  padding: EdgeInsets.zero,
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
                     return Obx(() {
-                      final isSelected =
-                          item.reasonId == tempSelected.value?.reasonId;
+                      final isSelected = item.reasonId == tempSelected.value?.reasonId;
                       return ListTile(
+                        // 🟢 Items ke beech ka gap kam karne ke liye
+                        visualDensity: const VisualDensity(vertical: -2),
                         title: Text(
                           item.reasonName,
                           style: TextStyle(
                             color: isSelected ? Colors.red : Colors.black,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
                         trailing: isSelected
@@ -266,8 +267,7 @@ class RemoveTyreView extends StatelessWidget {
                   },
                 );
               }),
-            ),
-            Container(
+            ),            Container(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: Colors.grey.shade300)),
               ),

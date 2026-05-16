@@ -40,9 +40,21 @@ class InspectTyreController2 extends GetxController {
     if (m!.insideTread > 0) m.insideTread--;
     _calcAverage(m);
   });
-  // 🧮 Average Calculation
+
+  // ✅ FIX: Middle Tread counter
+  void incMiddle() => model.update((m) {
+    m!.middleTread++;
+    _calcAverage(m);
+  });
+
+  void decMiddle() => model.update((m) {
+    if (m!.middleTread > 0) m.middleTread--;
+    _calcAverage(m);
+  });
+
+  // 🧮 Average Calculation — outside + middle + inside / 3
   void _calcAverage(InspectTyreModel m) {
-    m.averageTread = ((m.outsideTread + m.insideTread) / 2).toStringAsFixed(2);
+    m.averageTread = ((m.outsideTread + m.middleTread + m.insideTread) / 3).toStringAsFixed(2);
   }
 
   // 📷 Upload Image

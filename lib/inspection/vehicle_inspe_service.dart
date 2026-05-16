@@ -391,7 +391,9 @@ class VehicleInspeService {
       installedTires:      cachedTires,
       lastRecordedHours:   h.currentHours,
       lastRecordedMiles:   h.currentMiles,
-      vehicleMileageType:  vehicleMileageType, // ✅ Sahi value set karo
+      vehicleMileageType:  vehicleMileageType,
+      comments: h.severityComments ?? '',
+
     );
 
     return VehicleInspectionResponse(

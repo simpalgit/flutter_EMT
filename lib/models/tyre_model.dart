@@ -34,25 +34,27 @@ class TyreModel {
   final String? wheelPosition;
   final String? lotNo;
   final String? evaluationNo;
-  final String? poNo; // ✅ Added this missing field
+  final String? poNo;
   final String? ratingName;
   final int? plyId;
   final int? loadRatingId;
   final int? speedRatingId;
   final int? starRatingId;
+  final int? indCodeId;
   final double? costAdjustment;
   final double? purchaseCost;
   final double? casingValue;
   final double? fillCost;
   final double? repairCost;
   final double? retreadCost;
-  final double? netCost; // ✅ Added for previous error
+  final double? netCost;
   final int? repairCount;
   final int? retreadCount;
   final int? fillTypeId;
   final int? typeOfTire;
   final String? compoundCode;
   final double? outsideTread;
+  final double? middleTread; // ✅ ADDED
   final double? insideTread;
   final String? comments;
   final int? casingConditionId;
@@ -95,25 +97,27 @@ class TyreModel {
     this.wheelPosition,
     this.lotNo,
     this.evaluationNo,
-    this.poNo, // ✅ Constructor update
+    this.poNo,
     this.ratingName,
     this.plyId,
     this.loadRatingId,
     this.speedRatingId,
     this.starRatingId,
+    this.indCodeId,
     this.costAdjustment,
     this.purchaseCost,
     this.casingValue,
     this.fillCost,
     this.repairCost,
     this.retreadCost,
-    this.netCost, // ✅ Constructor update
+    this.netCost,
     this.repairCount,
     this.retreadCount,
     this.fillTypeId,
     this.typeOfTire,
     this.compoundCode,
     this.outsideTread,
+    this.middleTread, // ✅ ADDED
     this.insideTread,
     this.comments,
     this.casingConditionId,
@@ -159,24 +163,26 @@ class TyreModel {
       wheelPosition:       json['wheelPosition']?.toString(),
       lotNo:               json['lotNo']?.toString(),
       evaluationNo:        json['evaluationNo']?.toString(),
-      poNo:                json['poNo']?.toString(), // ✅ fromJson mapping
+      poNo:                json['poNo']?.toString(),
       ratingName:          json['ratingName']?.toString(),
       plyId:               _toInt(json['plyId']),
       loadRatingId:        _toInt(json['loadRatingId']),
       speedRatingId:       _toInt(json['speedRatingId']),
       starRatingId:        _toInt(json['starRatingId']),
+      indCodeId:           _toInt(json['indCodeId']),
       costAdjustment:      _toDouble(json['costAdjustment']),
       purchaseCost:        _toDouble(json['purchaseCost']),
       casingValue:         _toDouble(json['casingValue']),
       fillCost:            _toDouble(json['fillCost']),
       repairCost:          _toDouble(json['repairCost']),
       retreadCost:         _toDouble(json['retreadCost']),
-      netCost:             _toDouble(json['netCost']), // ✅ fromJson mapping
+      netCost:             _toDouble(json['netCost']),
       repairCount:         _toInt(json['repairCount']),
       retreadCount:        _toInt(json['retreadCount']),
       fillTypeId:          _toInt(json['fillTypeId']),
       typeOfTire:          _toInt(json['typeOfTire']),
       outsideTread:        _toDouble(json['outsideTread']),
+      middleTread:         _toDouble(json['middleTread']), // ✅ ADDED
       insideTread:         _toDouble(json['insideTread']),
       comments:            json['comments']?.toString(),
       casingConditionId:   _toInt(json['casingConditionId']),
@@ -186,8 +192,6 @@ class TyreModel {
           : null,
     );
   }
-
-// Helper methods keep as is
 }
 
 int? _toInt(dynamic v) {

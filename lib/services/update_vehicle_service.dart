@@ -231,6 +231,8 @@ class UpdateVehicleService {
       final vId = vehicle.vehicleId;
       if (vId == null) return;
 
+      final box = Hive.box<VehicleHiveModel>('vehicleBox');
+
       // ✅ FIX: Existing tireCount preserve karo (installed tires count nahi khoye)
       final existing = OfflineHiveService.getVehicleById(vId);
       final existingTireCount = existing?.tireCount ?? 0;
@@ -257,15 +259,38 @@ class UpdateVehicleService {
         'currentMiles':       vehicle.currentMiles,
         'severityComments':   vehicle.severityComments,
         'recommendedPressure': vehicle.recommendedPressure,
-        'tireCount':          existingTireCount, // ✅ FIX: preserve existing count
+        'tireCount':          existingTireCount, // ✅ preserve existing count
         'isPendingSync':      true,
       };
       final h = VehicleHiveModel.fromMap(payload.map((k, v) => MapEntry(k, v)));
-      await Hive.box<VehicleHiveModel>('vehicleBox').put(vId.toString(), h);
-      print('✅ Hive vehicleBox updated: vehicleId=$vId, tireCount=$existingTireCount');
+
+      // ✅ FIX: Existing entry ka actual Hive key dhundho aur wahi update karo
+      // Pehle box.put(vId.toString()) se string-key banta tha jo integer-key entries
+      // ke saath conflict karta tha — list mein purana data dikhta tha
+      dynamic existingKey;
+      for (final entry in box.toMap().entries) {
+        final val = entry.value as VehicleHiveModel?;
+        if (val?.vehicleId == vId) {
+          existingKey = entry.key;
+          break;
+        }
+      }
+
+      if (existingKey != null) {
+        // Existing entry same key se update karo
+        await box.put(existingKey, h);
+        print('✅ Hive vehicleBox updated (key=$existingKey): vehicleId=$vId, tireCount=$existingTireCount');
+      } else {
+        // ✅ FIX: Duplicate prevention — string key se nayi entry mat banao.
+        // saveVehicles() addAll() integer keys use karta hai; agar yahan
+        // box.put(vId.toString(), h) kiya toh list mein duplicate entry aa jaati hai.
+        // Agar vehicle Hive mein nahi mila toh sirf log karo — naya entry skip karo.
+        // (Offline-created vehicles ke liye tempId negative hoga aur woh already
+        // saveOfflineVehicle() se string-key pe stored hain — woh existingKey se milenge.)
+        print('⚠️ Hive vehicleBox: vehicleId=$vId not found — skipping new entry to prevent duplicate');
+      }
 
       // ✅ FIX: Inspection cache mein bhi vehicle fields update karo
-      // Taaki vehicle_inspe_view (Edit Vehicle) mein fresh data dikhe
       await patchInspectionCacheWithVehicleFields(vehicle);
     } catch (e) {
       print('⚠️ _updateHiveVehicle error: $e');

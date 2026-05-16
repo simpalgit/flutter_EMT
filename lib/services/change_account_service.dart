@@ -93,4 +93,44 @@ class ChangeAccountService {
       return null;
     }
   }
+
+  // ✅ Web portal ke jaise: account/location change hone pe server ko notify karo
+  // Web portal: PUT /UserPreferences/UpdateLastAccessed
+  // Payload: { userId, LastAccessedAccountId, LastAccessedLocationId, updatedBy, updatedDate }
+  Future<bool> postAccountLocationChange({
+    required String parentAccountId,
+    required String locationId,
+    required String userId,
+  }) async {
+    try {
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) return false;
+
+      final payload = {
+        'userId': userId,
+        'LastAccessedAccountId': int.tryParse(parentAccountId) ?? 0,
+        'LastAccessedLocationId': int.tryParse(locationId) ?? 0,
+        'updatedBy': userId,
+        'updatedDate': DateTime.now().millisecondsSinceEpoch.toString(),
+      };
+
+      print('📤 postAccountLocationChange payload: $payload');
+
+      final res = await http.put(
+        Uri.parse('${ApiConstants.baseUrl}${ApiConstants.updateLastAccessed}'),
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "Cookie": cookie,
+        },
+        body: jsonEncode(payload),
+      ).timeout(const Duration(seconds: 15));
+
+      print('📡 postAccountLocationChange status: ${res.statusCode}');
+      return res.statusCode == 200;
+    } catch (e) {
+      print("❌ postAccountLocationChange error => $e");
+      return false;
+    }
+  }
 }

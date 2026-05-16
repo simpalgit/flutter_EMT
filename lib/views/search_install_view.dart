@@ -104,6 +104,9 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         'dispositionId': tyre.dispositionId ?? 0,
         'dispositionGroupId': tyre.dispositionGroupId ?? 0,
         'isOfflineTyre': isOfflineTyre,
+        // ✅ FIX: originalTread pass karo — percentageWorn calculation ke liye
+        'originalTread': tyre.originalTread ?? 0.0,
+        'removeAt': tyre.removeAt ?? 0.0,
       },
     );
   }
@@ -301,7 +304,6 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                             Colors.red,
                             BlendMode.srcIn,
                           ),
-
                         ),
                       ),
                     ),
@@ -324,8 +326,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
       children: [
         GestureDetector(
           onTap: () => Get.to(() => CreateTyreScreen()),
-          child:                 Image.asset('assets/images/NewTire.png', width: 150,),
-
+          child: Image.asset('assets/images/NewTire.png', width: 150),
         ),
         const SizedBox(width: 10),
       ],

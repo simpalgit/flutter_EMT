@@ -151,8 +151,8 @@ class OfflineHiveService {
 
   // manufacturerId se filtered tireSizes
   static List<Map<String, dynamic>> getTireSizesByManufacturer(
-    int manufacturerId,
-  ) {
+      int manufacturerId,
+      ) {
     return getTireSizes()
         .where((s) => s['tireManufacturerId'] == manufacturerId)
         .toList();
@@ -166,13 +166,40 @@ class OfflineHiveService {
   static Future<void> saveVehicles(List<Map<String, dynamic>> list) async {
     final box = Hive.box<VehicleHiveModel>(_vehicleBox);
 
+    // ✅ Server se aaye IDs collect karo
+    final serverIds = list
+        .map((e) => e['vehicleId'])
+        .where((id) => id != null)
+        .toSet();
+
+    // ✅ Pending vehicles bachao — LEKIN sirf woh jo server list mein NAHI aaye
+    // (agar server ne realId return kar diya toh uski tempId entry restore mat karo)
+    final pendingVehicles = box.toMap().entries.where((e) {
+      final v = e.value;
+      if (v.isPendingSync != true) return false;
+      // ✅ KEY FIX: Agar is vehicle ka koi mapping already hai server IDs mein
+      // toh restore mat karo (sync ho chuka hai)
+      if (serverIds.contains(v.vehicleId)) return false;
+      return true;
+    }).toList();
+
     await box.clear();
 
     final items = list.map((e) => VehicleHiveModel.fromMap(e)).toList();
-
     await box.addAll(items);
-  }
 
+    // Pending restore (sirf genuine unsync wale)
+    for (final entry in pendingVehicles) {
+      final pending = entry.value;
+      final alreadyExists = box.values.any(
+            (v) => v.vehicleId == pending.vehicleId,
+      );
+      if (!alreadyExists) {
+        await box.put(entry.key, pending);
+        print('📦 Restored pending vehicle: vehicleId=${pending.vehicleId}');
+      }
+    }
+  }
   /// Saari vehicles (by account/location filter)
   static List<VehicleHiveModel> getVehicles({
     int? parentAccountId,
@@ -227,6 +254,7 @@ class OfflineHiveService {
     final existing = _vehicles.get(tempId.toString());
     if (existing == null) return;
 
+
     final updatedMap = <String, dynamic>{
       'vehicleId': realId,
       'vehicleNumber': existing.vehicleNumber,
@@ -245,9 +273,16 @@ class OfflineHiveService {
       'locationId': existing.locationId,
       'isPendingSync': false,
       'savedAt': DateTime.now().toIso8601String(),
-    };
 
-    final updated = VehicleHiveModel.fromMap(updatedMap);
+
+    };
+    final updated = VehicleHiveModel.fromMap({
+      ...updatedMap,
+      'isPendingSync': false,  // ✅ Explicitly false
+    });
+    await _vehicles.delete(tempId.toString());
+    await _vehicles.put(realId.toString(), updated);
+
     await _vehicles.delete(tempId.toString());
     await _vehicles.put(realId.toString(), updated);
     print('🔄 VehicleBox: tempId=$tempId replaced with realId=$realId');
@@ -418,11 +453,11 @@ class OfflineHiveService {
 
   /// ✅ Vehicle ke currentHours/Miles aur lastRecordedDate update karo
   static Future<void> updateVehicleHours(
-    int vehicleId,
-    double hours,
-    double miles, {
-    String? lastRecordedDate,
-  }) async {
+      int vehicleId,
+      double hours,
+      double miles, {
+        String? lastRecordedDate,
+      }) async {
     // ✅ FIX: keys are auto-increment ints (addAll), not vehicleId strings
     VehicleHiveModel? v;
     try {
@@ -448,12 +483,22 @@ class OfflineHiveService {
     );
   }
 
+  /// ✅ Helper: trackingMethod int ko string mein convert karo
+  static String _mileageTypeToStr(int trackingMethod) {
+    switch (trackingMethod) {
+      case 1: return 'Hours';
+      case 2: return 'Distance';
+      case 3: return 'Both';
+      default: return 'Hours';
+    }
+  }
+
   /// ✅ Inspection cache mein installed tire add/update karo
   /// (offline install ke baad diagram aur view screen sahi dikhe)
   static Future<void> addTireToInspectionCache(
-    String vehicleId,
-    Map<String, dynamic> tirePayload,
-  ) async {
+      String vehicleId,
+      Map<String, dynamic> tirePayload,
+      ) async {
     final cached = getInspectionCache(vehicleId);
     Map<String, dynamic> jsonData;
     if (cached != null) {
@@ -484,6 +529,9 @@ class OfflineHiveService {
           'tireSizeId': h.tireSizeId ?? 0,
           'lastRecordedHours': h.currentHours,
           'lastRecordedMiles': h.currentMiles,
+          // ✅ FIX: comments field add karo taaki VehicleInspeView mein dikhe
+          'comments': h.severityComments ?? '',
+          'vehicleMileageType': _mileageTypeToStr(h.trackingMethod ?? 1),
           'installedTires': <dynamic>[],
         },
       };
@@ -521,7 +569,7 @@ class OfflineHiveService {
       'wearConditionId': tirePayload['wearConditionId'] ?? 0,
       'comments': tirePayload['comments'] ?? '',
       'inspectionDate':
-          tirePayload['inspectionDate'] ?? DateTime.now().toIso8601String(),
+      tirePayload['inspectionDate'] ?? DateTime.now().toIso8601String(),
     };
     existingTires.add(newTire);
 
@@ -534,9 +582,9 @@ class OfflineHiveService {
 
   /// ✅ Inspection cache se tire ka data update karo (inspect ke baad tread/pressure update)
   static Future<void> updateTireInInspectionCache(
-    String vehicleId,
-    Map<String, dynamic> tirePayload,
-  ) async {
+      String vehicleId,
+      Map<String, dynamic> tirePayload,
+      ) async {
     final cached = getInspectionCache(vehicleId);
     if (cached == null) return;
     Map<String, dynamic> jsonData;
@@ -759,9 +807,9 @@ class OfflineHiveService {
 
   /// Edit Tyre ke baad TyreBox mein bhi update karo (All Tyres list refresh ke liye)
   static Future<void> updateTyreInBox(
-    int tireId,
-    Map<String, dynamic> payload,
-  ) async {
+      int tireId,
+      Map<String, dynamic> payload,
+      ) async {
     // ✅ FIX: keys are auto-increment ints (addAll), not tireId strings
     TyreHiveModel? t;
     try {
@@ -843,6 +891,11 @@ class OfflineHiveService {
       t.evaluationNo = payload['evaluationNo'].toString();
     if (payload['registeredDate'] != null)
       t.registeredDate = payload['registeredDate'].toString();
+    // ✅ FIX: plyId aur middleTread bhi update karo offline edit ke baad
+    if (payload['plyId'] != null)
+      t.plyId = _toIntSafe(payload['plyId']);
+    if (payload['middleTread'] != null)
+      t.middleTread = _toDoubleSafe(payload['middleTread']);
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();
@@ -978,6 +1031,44 @@ class OfflineHiveService {
   }
 
   // ════════════════════════════════════════════════════════════
+  //  PENDING INSTALL TIRE IDs (Rotate block logic ke liye)
+  //  Old app: SELECT * FROM inspectTires WHERE action='Install' AND vehicleId=X
+  //  Flutter: Hive pending ops mein se 'installTyre' type dhundo
+  // ════════════════════════════════════════════════════════════
+
+  /// Wo tireIds return karo jinpar offline Install pending hai aur abhi sync nahi hua.
+  /// Rotate ke waqt in tires ko drag-drop se block kiya jayega.
+  static Set<int> getPendingInstallTireIds(int vehicleId) {
+    final pendingTireIds = <int>{};
+
+    for (final op in getPendingOperations()) {
+      if (op.opType != 'installTyre') continue;
+
+      final payload = Map<String, dynamic>.from(op.payload);
+      final payloadVehicleId = payload['vehicleId'];
+      final payloadTireId    = payload['tireId'];
+
+      final opVehicleId = payloadVehicleId is int
+          ? payloadVehicleId
+          : int.tryParse(payloadVehicleId?.toString() ?? '');
+
+      if (opVehicleId == null || opVehicleId != vehicleId) continue;
+
+      if (payloadTireId != null) {
+        final tId = payloadTireId is int
+            ? payloadTireId
+            : int.tryParse(payloadTireId.toString());
+        // ✅ FIX: tId > 0 condition hatao — negative tempIds bhi include karo
+        if (tId != null) {
+          pendingTireIds.add(tId);
+          print('⚠️ PendingInstall tireId=$tId for vehicleId=$vehicleId');
+        }
+      }
+    }
+
+    return pendingTireIds;
+  }
+  // ════════════════════════════════════════════════════════════
   //  SUMMARY / COUNT (Dashboard ke liye)
   // ════════════════════════════════════════════════════════════
 
@@ -997,9 +1088,9 @@ class OfflineHiveService {
 
   /// API response JSON string save karo (vehicleId key se)
   static Future<void> saveInspectionCache(
-    String vehicleId,
-    String jsonString,
-  ) async {
+      String vehicleId,
+      String jsonString,
+      ) async {
     await _inspCache.put('insp_$vehicleId', jsonString);
     print('💾 Inspection cache saved: vehicleId=$vehicleId');
   }
@@ -1049,9 +1140,9 @@ class OfflineHiveService {
 
   /// Vehicle detail API response JSON save karo (online pe auto-cache)
   static Future<void> saveVehicleDetailCache(
-    int vehicleId,
-    String jsonString,
-  ) async {
+      int vehicleId,
+      String jsonString,
+      ) async {
     await _inspCache.put('vehicleDetail_$vehicleId', jsonString);
     print('💾 Vehicle detail cache saved: vehicleId=$vehicleId');
   }
@@ -1150,8 +1241,8 @@ class OfflineHiveService {
 
   // ─── private helper ───────────────────────────────────────
   static List<Map<String, dynamic>> _castList(
-    List<Map<dynamic, dynamic>>? raw,
-  ) {
+      List<Map<dynamic, dynamic>>? raw,
+      ) {
     if (raw == null) return [];
     return raw.map((m) => Map<String, dynamic>.from(m)).toList();
   }

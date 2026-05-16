@@ -290,6 +290,9 @@ class EditTyreModel {
       "sizeId": sizeId,
       "typeId": typeId,
       "starRatingId": (starRatingId != null && starRatingId != 0) ? starRatingId : null,
+      // ✅ FIX: plyId aur middleTread toJson mein add kiye
+      "plyId": (plyId != null && plyId != 0) ? plyId : null,
+      "middleTread": middleTread,
       "indCodeId": (indCodeId != null && indCodeId != 0) ? indCodeId : null,
       "compoundId": (compoundId != null && compoundId != 0) ? compoundId : null,
       "loadRatingId": (loadRatingId != null && loadRatingId != 0) ? loadRatingId : null,

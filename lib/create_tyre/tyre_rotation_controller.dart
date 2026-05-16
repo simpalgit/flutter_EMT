@@ -1,5 +1,6 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
+import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_data.dart';
@@ -16,12 +17,18 @@ class TyreRotationController {
   InstalledTire? _bufferOriginalTire;
   String _axleConfig = '';
 
+  // ✅ OLD APP LOGIC: Pending install tires ka set
+  // Old app: inspectTires WHERE action='Install' AND vehicleId=X
+  // Flutter: Hive pending ops se 'installTyre' wale tireIds
+  Set<int> _pendingInstallTireIds = {};
+
   void loadFromInspection() {
     tyres.clear();
     _originalTires.clear();
     bufferTyre = null;
     bufferIndex = null;
     _bufferOriginalTire = null;
+    _pendingInstallTireIds = {}; // ✅ Reset har baar load pe
 
     if (!Get.isRegistered<VehicleInspeController>()) {
       print("⚠️ VehicleInspeController not registered");
@@ -30,6 +37,22 @@ class TyreRotationController {
 
     final inspeController = Get.find<VehicleInspeController>();
     final tireList = inspeController.tires;
+
+    // ✅ OLD APP LOGIC: Pending install tires fetch karo
+    // Old app: dManager.getPendingInstalledTiresByVehicleId(vehicleId)
+    // Flutter: OfflineHiveService.getPendingInstallTireIds(vehicleId)
+    try {
+      final rawVehicleId = inspeController.vehicleId.value;
+      // Negative tempId bhi valid hai — sirf 0 skip karo
+      final vId = int.tryParse(rawVehicleId) ?? 0;
+      if (vId != 0) {  // ✅ FIX: > 0 ki jagah != 0
+        _pendingInstallTireIds = OfflineHiveService.getPendingInstallTireIds(vId);
+        print('⚠️ Pending install tireIds loaded: $_pendingInstallTireIds');
+      }
+    } catch (e) {
+      print('⚠️ Could not fetch pending install tire ids: $e');
+      _pendingInstallTireIds = {};
+    }
 
     if (tireList.isEmpty) {
       print("⚠️ No tires in inspeController");
@@ -278,5 +301,23 @@ class TyreRotationController {
     bufferIndex           = null;
     _originalTires[index] = _bufferOriginalTire;
     _bufferOriginalTire   = null;
+  }
+
+  // ✅ OLD APP LOGIC: Kya ye tire pending approval mein hai?
+  // Old app: approvalStatus = 'pending' if pendingApprovalTires.findIndex(x => x.tireId === tire.tireId) !== -1
+  // Flutter: _pendingInstallTireIds.contains(tire.tireId)
+  /// [index] = slot index in tyres list
+  /// Returns true → tire rotate nahi ho sakta (Install pending hai)
+  /// Returns false → tire freely rotate ho sakta hai
+  bool isTirePendingApproval(int index) {
+    if (index < 0 || index >= _originalTires.length) return false;
+    final tire = _originalTires[index];
+    if (tire == null) return false;
+    final tId = tire.tireId ?? 0;
+    final isPending = _pendingInstallTireIds.contains(tId);
+    if (isPending) {
+      print('🔒 Rotate blocked: tireId=$tId has pending Install approval');
+    }
+    return isPending;
   }
 }

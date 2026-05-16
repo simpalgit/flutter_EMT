@@ -40,6 +40,7 @@ class TyreViewController extends GetxController
     }
 
     if (tireId != null && tireId! < 0) {
+
       _loadOfflineTyre(tireId!);
       return;
     }
@@ -58,45 +59,63 @@ class TyreViewController extends GetxController
     print("❌ Error: Tire ID is null or invalid");
   }
 
-  void _loadInstantFromModel(TyreModel m) {
-    // ✅ PEHLE data set karo — screen turant data ke saath open hogi
-    tyre.value = TyreViewModel(
-      tireId:           m.tireId,
-      tireSerialNo:     m.tireSerialNo ?? '-',
-      brandNo:          m.brandNo,
-      manufacturerName: m.manufacturerName,
-      manufacturerId:   m.manufacturerId,
-      sizeName:         m.sizeName,
-      sizeId:           m.sizeId,
-      typeName:         m.typeName,
-      typeId:           m.typeId,
-      tireStatusName:   m.tireStatusName,
-      vehicleId:        m.vehicleId,
-      vehicleNumber:    m.vehicleNumber,
-      wheelPosition:    m.wheelPosition,
-      outsideTread:     m.outsideTread,
-      insideTread:      m.insideTread,
-      currentTreadDepth:m.currentTreadDepth,
-      currentPressure:  m.currentPressure,
-      currentHours:     m.currentHours,
-      currentMiles:     m.currentMiles,
-      dispositionId:    m.dispositionId,
-      dispositionName:  m.dispositionName,
-    );
+// ============================================================
+// tyre_view_controller.dart mein sirf _loadInstantFromModel
+// method replace karo — baaki sab same rehne do
+// ============================================================
 
-    isLoading.value = false; // ✅ Loader band — screen data ke saath dikhegi
+  void _loadInstantFromModel(TyreModel m) {
+    tyre.value = TyreViewModel(
+      tireId:            m.tireId,
+      tireSerialNo:      m.tireSerialNo ?? '-',
+      brandNo:           m.brandNo,
+      manufacturerName:  m.manufacturerName,
+      manufacturerId:    m.manufacturerId,
+      sizeName:          m.sizeName,
+      sizeId:            m.sizeId,
+      typeName:          m.typeName,
+      typeId:            m.typeId,
+      tireStatusName:    m.tireStatusName,
+      vehicleId:         m.vehicleId,
+      vehicleNumber:     m.vehicleNumber,
+      wheelPosition:     m.wheelPosition,
+      outsideTread:      m.outsideTread,
+      middleTread:       m.middleTread,   // ✅ FIX: yeh missing tha
+      insideTread:       m.insideTread,
+      currentTreadDepth: m.currentTreadDepth,
+      currentPressure:   m.currentPressure,
+      currentHours:      m.currentHours,
+      currentMiles:      m.currentMiles,
+      dispositionId:     m.dispositionId,
+      dispositionName:   m.dispositionName,
+      starRatingId:      m.starRatingId,
+      plyId:             m.plyId,         // ✅ FIX: yeh missing tha
+      ratingName:        m.ratingName,    // ✅ FIX: fallback ke liye
+      compoundId:        m.compoundId,
+      compoundName:      m.compoundName,
+      indCodeId:         m.indCodeId,
+      loadRatingId:      m.loadRatingId,
+      speedRatingId:     m.speedRatingId,
+      originalTread:     m.originalTread,
+      purchasedTread:    m.purchasedTread,
+      removeAt:          m.removeAt,
+      percentageWorn:    m.percentageWorn,
+      averageTreadDepth: m.averageTreadDepth,
+    );
+    isLoading.value = false;
 
     // Background mein full detail + master data fetch (silently)
     if (m.tireId != null && m.tireId! > 0) {
       _service.fetchTyreDetailsById(m.tireId!).then((fullDetail) {
-        if (fullDetail != null) tyre.value = fullDetail; // ✅ Silently update
-      }).catchError((_) {}); // error pe kuch mat karo
+        if (fullDetail != null) tyre.value = fullDetail;
+      }).catchError((_) {});
 
       _service.fetchMasterData().then((md) {
         masterData.value = md;
       }).catchError((_) {});
     }
   }
+
 
   Future<void> fetchData(int tireId) async {
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
@@ -130,6 +149,9 @@ class TyreViewController extends GetxController
         purchasedTread: hiveTyre.purchasedTread,
         removeAt: hiveTyre.removeAt,
         starRatingId: hiveTyre.starRatingId,
+        // ✅ FIX: fetchData mein bhi plyId aur middleTread add kiye
+        plyId: hiveTyre.plyId,
+        middleTread: hiveTyre.middleTread,
         indCodeId: hiveTyre.indCodeId,
         compoundId: hiveTyre.compoundId,
         loadRatingId: hiveTyre.loadRatingId,
@@ -221,6 +243,9 @@ class TyreViewController extends GetxController
           poNo: hiveTyre.poNo,
           percentageWorn: hiveTyre.percentageWorn,
           averageTreadDepth: hiveTyre.averageTreadDepth,
+          // ✅ FIX: plyId aur middleTread offline view mein show hoga
+          plyId: hiveTyre.plyId,
+          middleTread: hiveTyre.middleTread,
         );
         _loadMasterDataOffline();
       }
@@ -280,6 +305,20 @@ class TyreViewController extends GetxController
   String getStarRatingName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
       final match = masterData.value!.starRating.where((e) => e.ratingId == id);
+      if (match.isNotEmpty) return match.first.ratingName;
+    }
+    if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
+    return "-";
+  }
+
+  String getPlyRatingName(int? id, {String? fallbackName}) {
+    // 1123 ek dummy/placeholder value thi — isko ignore karo
+    if (id == null || id == 0 || id == 1123) {
+      if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;
+      return "-";
+    }
+    if (masterData.value != null) {
+      final match = masterData.value!.plyRating.where((e) => e.ratingId == id);
       if (match.isNotEmpty) return match.first.ratingName;
     }
     if (fallbackName != null && fallbackName.isNotEmpty) return fallbackName;

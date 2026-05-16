@@ -130,6 +130,9 @@ class EditTyreService {
           tireStatusId:    hiveTyre.tireStatusId,
           mileageType:     hiveTyre.mileageType,
           starRatingId:    hiveTyre.starRatingId,
+          // ✅ FIX: plyId aur middleTread edit_tyre_service mein add kiye
+          plyId:           hiveTyre.plyId,
+          middleTread:     hiveTyre.middleTread?.toDouble(),
           purchaseCost:    hiveTyre.purchaseCost?.toDouble(),
           casingValue:     hiveTyre.casingValue?.toDouble(),
           fillCost:        hiveTyre.fillCost?.toDouble(),
@@ -221,6 +224,9 @@ class EditTyreService {
         tireStatusId:    hiveTyre.tireStatusId,
         mileageType:     hiveTyre.mileageType,
         starRatingId:    hiveTyre.starRatingId,
+        // ✅ FIX: plyId aur middleTread second mapping
+        plyId:           hiveTyre.plyId,
+        middleTread:     hiveTyre.middleTread,
         purchaseCost:    hiveTyre.purchaseCost,
         casingValue:     hiveTyre.casingValue,
         fillCost:        hiveTyre.fillCost,

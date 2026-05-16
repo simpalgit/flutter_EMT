@@ -253,19 +253,13 @@ class CreateTyreModel {
       'currentMiles': currentMiles,
       'currentHours': currentHours,
       'tireStatusId': tireStatusId,
-      'wheelPosition': wheelPosition,
-      'isMountToRim': isMountToRim,
-      'mountedRimSerialNo': mountedRimSerialNo,
       'originalTread': originalTread,
-      'purchasedTread': purchasedTread,
-      'removeAt': removeAt,
+      'purchasedTread': purchasedTread, // ✅ Check: API key must be 'purchasedTread'
+      'removeAt': removeAt,             // ✅ Check: API key must be 'removeAt'
       'outsideTread': outsideTread,
       'middleTread': middleTread,
       'insideTread': insideTread,
       'averageTreadDepth': averageTreadDepth,
-      'recommendedPressure': recommendedPressure,
-      'currentTreadDepth': currentTreadDepth,
-      'currentPressure': currentPressure,
       'percentageWorn': percentageWorn,
       'starRatingId': starRatingId,
       'plyId': plyId,
@@ -279,40 +273,16 @@ class CreateTyreModel {
       'fillCost': fillCost,
       'repairCost': repairCost,
       'retreadCost': retreadCost,
-      'repairCount': repairCount,
-      'retreadCount': retreadCount,
-      'costAdjustment': costAdjustment,
-      'warrantyAdjustment': warrantyAdjustment,
-      'soldAmount': soldAmount,
       'netCost': netCost,
-      'vehicleNumber': vehicleNumber,
       'createdBy': createdBy,
-      'isEditable': isEditable,
       'evaluationNo': evaluationNo,
       'lotNo': lotNo,
       'poNo': poNo,
-      'imagesLocation': imagesLocation,
+      'tireId': tireId ?? 0,
+      'vehicleId': vehicleId ?? 0,
     };
-
-    // Only add optional IDs if not null
-    data['tireId'] = tireId ?? 0;
-    data['vehicleId'] = vehicleId ?? 0;
-    data['mountedRimId'] = mountedRimId ?? 0;
-
-    // Only add tireGraphData if not null
-    data['tireGraphData'] =
-        tireGraphData?.toJson() ??
-        {
-          "treadDepthList": [],
-          "pressureList": [],
-          "costPerHourList": [],
-          "hoursPerTreadDepthList": [],
-          "milesPerTreadDepthList": [],
-        };
-
     return data;
-  }
-}
+  }}
 
 // Nested classes
 class TireGraphData {

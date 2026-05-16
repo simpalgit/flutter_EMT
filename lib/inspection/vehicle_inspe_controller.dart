@@ -529,6 +529,18 @@ class VehicleInspeController extends GetxController {
 
       tires.assignAll(adjustedTires);
 
+      final double currentHoursVal = double.tryParse(hoursCtrl.text) ?? 0.0;
+      final double currentKmVal = double.tryParse(kmCtrl.text) ?? 0.0;
+
+      if (currentHoursVal > _serverHours || currentKmVal > _serverKm) {
+        final hDiff = currentHoursVal - _serverHours;
+        final kDiff = currentKmVal - _serverKm;
+        if (hDiff > 0 || kDiff > 0) {
+          print("Re-applying deltas after sync: H+$hDiff, K+$kDiff");
+          await _applyDeltaToTires(hoursDiff: hDiff, kmDiff: kDiff);
+        }
+      }
+
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
     } else {
