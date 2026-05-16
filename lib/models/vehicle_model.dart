@@ -213,6 +213,10 @@ class VehicleModel {
 
     if (vehicleId != null && vehicleId! > 0) {
       data["vehicleId"] = vehicleId;
+    } else if (vehicleId != null && vehicleId! < 0) {
+      // ✅ FIX: Offline vehicle ka negative tempId bhi preserve karo
+      // Taaki edit ke baad Hive mein same vehicleId se save ho — double nahi bane
+      data["vehicleId"] = vehicleId;
     }
 
     return data;

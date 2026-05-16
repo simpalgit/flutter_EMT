@@ -267,6 +267,18 @@ class TyreRotationController {
     );
   }
 
+  // ── Public accessors needed by VehicleDiagramRotateTyres ─────────────────
+
+  /// Exposes the axle config string (e.g. "224") for the diagram widget
+  String get axleConfig => _axleConfig;
+
+  /// Converts a wheel-position string (e.g. "1L", "2LO") → flat slot index.
+  /// Returns -1 if not found / unmapped.
+  int slotIndexForPosition(String position) =>
+      _positionToIndex(position, _axleConfig);
+
+  // ─────────────────────────────────────────────────────────────────────────
+
   void moveTyre(int from, int to) {
     if (from >= tyres.length || to >= tyres.length) return;
     tyres[to]          = tyres[from];
