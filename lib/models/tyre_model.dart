@@ -42,6 +42,8 @@ class TyreModel {
   final int? starRatingId;
   final int? indCodeId;
   final double? costAdjustment;
+  final double? warrantyAdjustment; // ✅ FIX: missing field added
+  final double? soldAmount;         // ✅ FIX: missing field added
   final double? purchaseCost;
   final double? casingValue;
   final double? fillCost;
@@ -105,6 +107,8 @@ class TyreModel {
     this.starRatingId,
     this.indCodeId,
     this.costAdjustment,
+    this.warrantyAdjustment, // ✅ FIX
+    this.soldAmount,         // ✅ FIX
     this.purchaseCost,
     this.casingValue,
     this.fillCost,
@@ -171,6 +175,8 @@ class TyreModel {
       starRatingId:        _toInt(json['starRatingId']),
       indCodeId:           _toInt(json['indCodeId']),
       costAdjustment:      _toDouble(json['costAdjustment']),
+      warrantyAdjustment:  _toDouble(json['warrantyAdjustment']), // ✅ FIX
+      soldAmount:          _toDouble(json['soldAmount']),          // ✅ FIX
       purchaseCost:        _toDouble(json['purchaseCost']),
       casingValue:         _toDouble(json['casingValue']),
       fillCost:            _toDouble(json['fillCost']),

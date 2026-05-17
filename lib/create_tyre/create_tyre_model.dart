@@ -276,6 +276,9 @@ class CreateTyreModel {
       'fillCost': fillCost,
       'repairCost': repairCost,
       'retreadCost': retreadCost,
+      'warrantyAdjustment': warrantyAdjustment, // ✅ FIX: offline save mein missing tha
+      'costAdjustment': costAdjustment,         // ✅ FIX: offline save mein missing tha
+      'soldAmount': soldAmount,                 // ✅ FIX: offline save mein missing tha
       'netCost': netCost,
       'createdBy': createdBy,
       'evaluationNo': evaluationNo,

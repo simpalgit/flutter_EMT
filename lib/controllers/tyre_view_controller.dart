@@ -101,6 +101,9 @@ class TyreViewController extends GetxController
       removeAt:          m.removeAt,
       percentageWorn:    m.percentageWorn,
       averageTreadDepth: m.averageTreadDepth,
+      warrantyAdjustment: m.warrantyAdjustment, // ✅ FIX
+      costAdjustment:    m.costAdjustment,       // ✅ FIX
+      soldAmount:        m.soldAmount,           // ✅ FIX
     );
     isLoading.value = false;
 

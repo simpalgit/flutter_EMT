@@ -245,10 +245,13 @@ class CreateTyreController extends GetxController {
               repairCost: hiveModel.repairCost,
               retreadCost: hiveModel.retreadCost,
               costAdjustment: hiveModel.costAdjustment,
+              warrantyAdjustment: hiveModel.warrantyAdjustment, // ✅ FIX
+              soldAmount: hiveModel.soldAmount,                 // ✅ FIX
               netCost: hiveModel.netCost,
               evaluationNo: hiveModel.evaluationNo,
               lotNo: hiveModel.lotNo,
               poNo: hiveModel.poNo,
+              indCodeId: hiveModel.indCodeId,                   // ✅ FIX
               inspectionDate: null,
             );
             await _assignCloneFromTyreModel(fullModel);
@@ -1189,10 +1192,9 @@ class CreateTyreController extends GetxController {
       currentHours.text = formatNum(tyre.currentHours);
       currentKm.text = formatNum(tyre.currentMiles);
 
-      // ── ✅ FIX: Ind Code — TyreModel mein separate field nahi,
-      //    isliye null pass karo (galti se compoundId ja raha tha pehle)
+      // ── Ind Code ──────────────────────────────────────────────
       setDropdownById(
-        id: null,
+        id: tyre.indCodeId, // ✅ FIX: TyreModel.indCodeId use karo (null nahi)
         idList: indCodeIdList.toList(),
         nameList: indCodeList.toList(),
         controller: indCodeId,
@@ -1256,9 +1258,9 @@ class CreateTyreController extends GetxController {
       fillCost.text = formatNum(tyre.fillCost);
       repairCost.text = formatNum(tyre.repairCost);
       retreadCost.text = formatNum(tyre.retreadCost);
-      warrantyAdjustment.text = '0';
+      warrantyAdjustment.text = formatNum(tyre.warrantyAdjustment);
       costAdjustment.text = formatNum(tyre.costAdjustment);
-      soldAmount.text = '0';
+      soldAmount.text = formatNum(tyre.soldAmount);
       netCost.text = formatNum(tyre.netCost);
 
       // ── Date — aaj ki ─────────────────────────────────────────
