@@ -486,6 +486,9 @@ class CreateTyreController extends GetxController {
     model.fillCost = double.tryParse(fillCost.text) ?? 0;
     model.repairCost = double.tryParse(repairCost.text) ?? 0;
     model.retreadCost = double.tryParse(retreadCost.text) ?? 0;
+    model.warrantyAdjustment = double.tryParse(warrantyAdjustment.text) ?? 0; // ✅ FIX: was missing
+    model.costAdjustment = double.tryParse(costAdjustment.text) ?? 0;         // ✅ FIX: was missing
+    model.soldAmount = double.tryParse(soldAmount.text) ?? 0;                 // ✅ FIX: was missing
     model.netCost = double.tryParse(netCost.text) ?? 0;
 
     final parentId = await SecureStorage.getParentAccountId();
