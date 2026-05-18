@@ -225,6 +225,46 @@ class UpdateVehicleController extends GetxController {
       model.value = vehicle.modelName ?? '';
       tyreSize.value = vehicle.tireSize ?? '';
 
+      // ✅ FIX: Offline mode mein API se IDs nahi aatay — masterData se resolve karo
+      // Agar server ne IDs diye hain toh theek hai, warna name se match karo
+      if (manufacturerId.value == 0 && manufacturer.value.isNotEmpty) {
+        final m = manufacturers.firstWhereOrNull(
+              (e) => e.manufacturerName.toUpperCase() == manufacturer.value.toUpperCase(),
+        );
+        if (m != null) manufacturerId.value = m.manufacturerId;
+      }
+      if (typeId.value == 0 && type.value.isNotEmpty) {
+        final t2 = types.firstWhereOrNull(
+              (e) => e.typeName.toLowerCase() == type.value.toLowerCase(),
+        );
+        if (t2 != null) {
+          typeId.value = t2.typeId;
+          // typeList bhi populate karo taaki UI correct rahe
+          if (typeList.isEmpty) {
+            typeList.value = types.map((e) => e.typeName).toSet().toList();
+          }
+        }
+      }
+      if (modelId.value == 0 && model.value.isNotEmpty) {
+        final m2 = models.firstWhereOrNull(
+              (e) => e.modelName.toLowerCase() == model.value.toLowerCase(),
+        );
+        if (m2 != null) {
+          modelId.value = m2.modelId;
+          // modelList bhi populate karo
+          if (modelList.isEmpty) {
+            modelList.value = models.map((e) => e.modelName).toSet().toList();
+          }
+        }
+      }
+      if (tireSizeId.value == 0 && tyreSize.value.isNotEmpty) {
+        final ts = tireSizes.firstWhereOrNull(
+              (e) => e.tireSizeName.toLowerCase() == tyreSize.value.toLowerCase(),
+        );
+        if (ts != null) tireSizeId.value = ts.tireSizeId;
+      }
+      print('✅ IDs after resolution: mfgId=${manufacturerId.value}, typeId=${typeId.value}, modelId=${modelId.value}, tireSizeId=${tireSizeId.value}');
+
       // Axle Config
       _loadedAxleConfig = vehicle.axleConfig ?? "22";
       _loadedAxleConfigId = vehicle.axleConfigId ?? 0;

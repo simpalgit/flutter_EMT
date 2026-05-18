@@ -164,9 +164,27 @@ class UpdateVehicleService {
 
     // ✅ Local Hive cache update karo taaki offline view correct rahe
     if (vehicle.vehicleId != null) {
+      // ✅ FIX: Existing cache se installedTires preserve karo
+      // saveVehicleDetailCache overwrite karta hai — pehle old cache se tires nikaalo
+      final existingCache = OfflineHiveService.getVehicleDetailCache(vehicle.vehicleId!);
+      List<dynamic> existingTires = [];
+      if (existingCache != null) {
+        try {
+          final existingJson = jsonDecode(existingCache);
+          final existingModel = existingJson['model'] as Map<String, dynamic>?;
+          existingTires = (existingModel?['installedTires'] as List<dynamic>?) ?? [];
+        } catch (_) {}
+      }
+
+      // payload mein installedTires inject karo before caching
+      final payloadWithTires = Map<String, dynamic>.from(payload);
+      if (existingTires.isNotEmpty) {
+        payloadWithTires['installedTires'] = existingTires;
+      }
+
       await OfflineHiveService.saveVehicleDetailCache(
         vehicle.vehicleId!,
-        jsonEncode({'didError': false, 'model': payload}),
+        jsonEncode({'didError': false, 'model': payloadWithTires}),
       );
       await _updateHiveVehicle(vehicle);
     }
@@ -316,6 +334,7 @@ class UpdateVehicleService {
       if (model == null) return;
 
       model['vehicleNumber']       = vehicle.vehicleNumber ?? model['vehicleNumber'];
+      model['vehicleId']           = vehicle.vehicleId ?? model['vehicleId']; // ✅ FIX: vehicleId bhi patch karo
       model['axleConfig']          = vehicle.axleConfig ?? model['axleConfig'];
       model['vehicleType']         = vehicle.typeName ?? model['vehicleType'];
       model['vehicleModel']        = vehicle.modelName ?? model['vehicleModel'];

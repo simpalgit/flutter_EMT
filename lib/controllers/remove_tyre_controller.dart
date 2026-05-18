@@ -313,21 +313,37 @@ class RemoveTyreController extends GetxController {
         _removeFromVehicleController();
         _removeFromInspectionCache(model.value.vehicleId);
 
-        // ✅ FIX 1: AllVehicleController mein tireCount -1 karo (offline)
+        // ✅ FIX 1: AllVehicleController mein tireCount -1 karo (offline UI)
         _refreshAllVehicleTireCount(model.value.vehicleId);
 
-        // ✅ FIX 2: AllTyreController mein tyre dispositionName update karo (offline)
-        // Taaki Scrap/Repair/etc tab mein tyre turant dikhne lage
+        // ✅ FIX 2: AllTyreController mein tyre dispositionName update karo (offline UI)
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
           dispositionName: model.value.dispositionName,
         );
 
+        // ✅ FIX 3: Hive vehicleBox mein tireCount -1 karo
+        // Taaki All Vehicles screen dobara kholne pe bhi sahi count dikhe
+        await OfflineHiveService.updateVehicleTireCount(
+          model.value.vehicleId,
+          -1,
+        );
+        print('🔄 Hive vehicleBox tireCount -1: vehicleId=\${model.value.vehicleId}');
+
+        // ✅ FIX 4: Hive tireBox mein disposition update karo
+        // Taaki All Tires screen dobara kholne pe Scrap/Repair/etc tab mein tire dikhe
+        await OfflineHiveService.updateTyreDisposition(
+          tireId: model.value.tireId,
+          dispositionId: model.value.dispositionId,
+          dispositionName: model.value.dispositionName,
+        );
+        print('🔄 Hive tireBox disposition updated: tireId=\${model.value.tireId} → \${model.value.dispositionName}');
+
         Get.back();
         Get.back();
         AppSnackbar.offlineSuccess(
-          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}\n\nVehicle with ID: Vehicle ${vehicleNo.value} Inspected successfully\nWill be synced when you are back online.',
+          'Tire with Serial No: \${model.value.tireSerialNo} removed successfully from Vehicle \${vehicleNo.value}\n\nVehicle with ID: Vehicle \${vehicleNo.value} Inspected successfully\nWill be synced when you are back online.',
           title: 'Tire Removed Successfully',
         );
         return;

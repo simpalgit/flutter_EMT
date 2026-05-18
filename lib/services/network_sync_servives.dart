@@ -308,9 +308,92 @@ class ManualSyncService {
     }
 
     // ════════════════════════════════════════════════════════
+    // ─── PASS 2.5: updateVehicle ────────────────────────────────────────────
+    // PASS 1 ke baad yahan aao taaki createVehicle ka realId vehicleTempToReal mein ho
+    // updateVehicle payload mein tempId ho sakta hai — pehle resolve karo
+    final updateVehicleOps = otherOps.where((op) => op.opType == 'updateVehicle').toList();
+    final remainingOps = otherOps.where((op) => op.opType != 'updateVehicle').toList();
+
+    for (final op in updateVehicleOps) {
+      try {
+        final payload = Map<String, dynamic>.from(op.payload);
+        payload.remove('isPendingSync');
+
+        // ✅ FIX: tempId → realId resolve karo (createVehicle sync ke baad real ID milti hai)
+        final rawVehicleId = payload['vehicleId'];
+        final vehicleIdStr = rawVehicleId?.toString() ?? '';
+        if (vehicleIdStr.isNotEmpty) {
+          // In-memory map check karo
+          if (vehicleTempToReal.containsKey(vehicleIdStr)) {
+            final resolved = vehicleTempToReal[vehicleIdStr]!;
+            payload['vehicleId'] = resolved;
+            print('🔄 updateVehicle: Resolved vehicleId $vehicleIdStr → $resolved (in-memory)');
+          } else {
+            // SharedPreferences se check karo (alag session mein sync ho raha ho toh)
+            final prefs = await SharedPreferences.getInstance();
+            final spKey = 'vehicle_real_id_$vehicleIdStr';
+            final persistedId = prefs.getInt(spKey);
+            if (persistedId != null && persistedId > 0) {
+              payload['vehicleId'] = persistedId;
+              vehicleTempToReal[vehicleIdStr] = persistedId; // cache karo
+              print('🔄 updateVehicle: Resolved vehicleId $vehicleIdStr → $persistedId (SharedPrefs)');
+            } else if (vehicleIdStr.startsWith('-')) {
+              // Abhi bhi tempId hai aur resolve nahi hua — skip karo
+              print('⚠️ updateVehicle: vehicleId $vehicleIdStr abhi resolve nahi hua — skipping');
+              result.failCount++;
+              result.failedOps.add('updateVehicle-unresolved');
+              continue;
+            }
+          }
+        }
+
+        final apiBody = jsonEncode(payload);
+        final success = await _callApiWithBody(
+          endpoint: op.endpoint,
+          method: op.httpMethod,
+          body: apiBody,
+          cookie: cookie,
+        );
+
+        if (success) {
+          await OfflineHiveService.markOperationSynced(op.id);
+          result.successCount++;
+          final resolvedVId = payload['vehicleId'];
+          print('✅ Synced [updateVehicle] — vehicleId=$resolvedVId');
+
+          // ✅ Resolved realId se cache save karo
+          if (resolvedVId != null) {
+            final resolvedInt = resolvedVId is int
+                ? resolvedVId
+                : (int.tryParse(resolvedVId.toString()) ?? 0);
+            if (resolvedInt > 0) {
+              await OfflineHiveService.saveVehicleDetailCache(
+                resolvedInt,
+                jsonEncode({'didError': false, 'model': payload}),
+              );
+              print('💾 VehicleDetailCache updated post-sync: vehicleId=$resolvedInt');
+            }
+          }
+        } else {
+          await OfflineHiveService.incrementRetryCount(
+            op.id,
+            error: 'API returned failure for updateVehicle',
+          );
+          result.failCount++;
+          result.failedOps.add('updateVehicle');
+          print('⚠️ Failed [updateVehicle] — vehicleId=${payload['vehicleId']}');
+        }
+      } catch (e) {
+        await OfflineHiveService.incrementRetryCount(op.id, error: e.toString());
+        result.failCount++;
+        result.failedOps.add('updateVehicle');
+        print('❌ Error [updateVehicle]: $e');
+      }
+    }
+
     // PASS 3: installTyre, inspectTyre, vehicleInspect, rotate*, updateHours
     // ════════════════════════════════════════════════════════
-    for (final op in otherOps) {
+    for (final op in remainingOps) {
       try {
         final payload = Map<String, dynamic>.from(op.payload);
 
@@ -471,8 +554,11 @@ class ManualSyncService {
           result.successCount++;
           print('✅ Synced [${op.opType}] — ${op.id}');
           final prefs = await SharedPreferences.getInstance();
-          final vId = payload['vehicleId'].toString();
-          await prefs.setInt('cache_protected_$vId', DateTime.now().millisecondsSinceEpoch);
+          final rawVId = payload['vehicleId'];
+          final vId = rawVId?.toString() ?? '';
+          if (vId.isNotEmpty) {
+            await prefs.setInt('cache_protected_$vId', DateTime.now().millisecondsSinceEpoch);
+          }
 
           // ✅ FIX: removeTyre sync success ke baad AllTyreController mein live update karo
           // Warna tire "Installed" tab mein dikha rehta tha jab tak user manually refresh na kare

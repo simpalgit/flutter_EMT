@@ -93,11 +93,11 @@ class HomeController extends GetxController {
       final pendingTyres = OfflineHiveService.getAllPendingOps()
           .where(
             (op) =>
-                !op.isSynced &&
-                (op.opType == 'createTyre' ||
-                    op.opType == 'addTyre' ||
-                    op.opType == 'submitTyre'),
-          )
+        !op.isSynced &&
+            (op.opType == 'createTyre' ||
+                op.opType == 'addTyre' ||
+                op.opType == 'submitTyre'),
+      )
           .length;
       return pendingTyres;
     } catch (e) {
@@ -112,11 +112,11 @@ class HomeController extends GetxController {
       final pendingVehicles = OfflineHiveService.getAllPendingOps()
           .where(
             (op) =>
-                !op.isSynced &&
-                (op.opType == 'createVehicle' ||
-                    op.opType == 'addVehicle' ||
-                    op.opType == 'submitVehicle'),
-          )
+        !op.isSynced &&
+            (op.opType == 'createVehicle' ||
+                op.opType == 'addVehicle' ||
+                op.opType == 'submitVehicle'),
+      )
           .length;
       return pendingVehicles;
     } catch (e) {
@@ -446,11 +446,25 @@ class HomeController extends GetxController {
   void incrementVehicleCount() {
     vehicleCount.value = vehicleCount.value + 1;
     _updateHomeDataCounts();
+    // ✅ FIX: SecureStorage mein bhi save karo
+    // Warna Get.offAll() ke baad naya HomeController purani count load karta tha
+    final pendingV = _getPendingOfflineVehicleCount();
+    final pendingT = _getPendingOfflineTyreCount();
+    final baseV = (vehicleCount.value - pendingV).clamp(0, 999999);
+    final baseT = (tyreCount.value - pendingT).clamp(0, 999999);
+    SecureStorage.saveDashboardCounts(vehicleCount: baseV, tyreCount: baseT);
   }
 
   void incrementTyreCount() {
     tyreCount.value = tyreCount.value + 1;
     _updateHomeDataCounts();
+    // ✅ FIX: SecureStorage mein bhi save karo
+    // Warna Get.offAll() ke baad naya HomeController purani count load karta tha
+    final pendingV = _getPendingOfflineVehicleCount();
+    final pendingT = _getPendingOfflineTyreCount();
+    final baseV = (vehicleCount.value - pendingV).clamp(0, 999999);
+    final baseT = (tyreCount.value - pendingT).clamp(0, 999999);
+    SecureStorage.saveDashboardCounts(vehicleCount: baseV, tyreCount: baseT);
   }
 
   Future<void> fetchHome() async {
