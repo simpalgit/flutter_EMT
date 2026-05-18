@@ -91,6 +91,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         'serialNo': serialNo,
         'inspectionDate': inspectionDate,
         'outsideTread': tyre.outsideTread ?? 0.0,
+        'middleTread': tyre.middleTread ?? 0.0,       // ✅ FIX: middleTread Install Tire view mein show hoga
         'insideTread': tyre.insideTread ?? 0.0,
         'currentPressure': tyre.currentPressure ?? 0.0,
         'currentTreadDepth': tyre.currentTreadDepth ?? 0.0,

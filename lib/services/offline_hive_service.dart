@@ -1227,6 +1227,12 @@ class OfflineHiveService {
   static bool hasTireDetailCache(int tireId) =>
       _inspCache.containsKey('tire_$tireId');
 
+  /// ✅ FIX: Web portal edits ke baad stale cache clear karo
+  static Future<void> clearTireDetailCache(int tireId) async {
+    await _inspCache.delete('tire_$tireId');
+    print('🗑️ Tire detail cache cleared: tireId=$tireId');
+  }
+
   // ════════════════════════════════════════════════════════════
   //  MASTER DATA CACHE (View Tire offline ke liye)
   //  key = 'master_data_json'

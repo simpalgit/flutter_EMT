@@ -152,6 +152,14 @@ class AllTyreController extends GetxController
 
         allTyres.assignAll(tyres);
 
+        // ✅ FIX Bug 2: Web portal se edit ke baad stale Hive detail cache invalidate karo
+        // Taaki TyreViewController dobara API se fresh data load kare
+        for (final t in tyres) {
+          if (t.tireId != null && t.tireId! > 0) {
+            OfflineHiveService.clearTireDetailCache(t.tireId!);
+          }
+        }
+
         // Background mein saare tyres ka detail cache karo
         _preCacheAllTyres(tyres);
       } else {
