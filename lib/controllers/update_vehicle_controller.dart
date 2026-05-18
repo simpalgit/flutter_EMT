@@ -12,6 +12,7 @@ import '../models/masterDataMobileModel/manufacturer_model.dart';
 import '../models/masterDataMobileModel/vehicle_model_item_model.dart';
 import '../models/masterDataMobileModel/vehicle_type_model.dart';
 import '../models/vehicle_model.dart';
+import '../models/all_vehicle_account_model.dart'; // ✅ BUG FIX: AccountVehicleModel ke liye
 import '../routes/app_pages.dart';
 import '../services/master_data_service.dart';
 import '../services/offline_hive_service.dart';
@@ -689,7 +690,46 @@ class UpdateVehicleController extends GetxController {
       }
 
       if (Get.isRegistered<AllVehicleController>()) {
-        Get.find<AllVehicleController>().refreshVehicles();
+        final allVehicleCtrl = Get.find<AllVehicleController>();
+
+        // ✅ BUG FIX 1: refreshVehicles() async hai — HOME navigate hone ke baad
+        // list reload hoti hai lekin card pe purana vehicleNumber/vehicleId dikhta tha.
+        // Fix: vehicleList aur filteredList mein turant updated object patch karo.
+        final vId = vehicle.vehicleId;
+        if (vId != null) {
+          final idx = allVehicleCtrl.vehicleList.indexWhere((v) => v.vehicleId == vId);
+          if (idx != -1) {
+            final old = allVehicleCtrl.vehicleList[idx];
+            final patched = AccountVehicleModel(
+              vehicleId: vId,
+              vehicleNumber: vehicle.vehicleNumber,
+              typeName: vehicle.typeName,
+              modelName: vehicle.modelName,
+              axleConfig: vehicle.axleConfig,
+              manufacturerName: vehicle.manufacturer,
+              tireCount: old.tireCount,
+              locationId: vehicle.locationId,
+              assetNumber: old.assetNumber,
+              currentHours: vehicle.currentHours,
+              currentMiles: vehicle.currentMiles,
+              lastRead: old.lastRead,
+              isPendingSync: !isOnline, // online ho toh false, offline ho toh true
+            );
+            allVehicleCtrl.vehicleList[idx] = patched;
+            allVehicleCtrl.vehicleList.refresh();
+
+            // filteredList bhi vehicleId se dhundho aur patch karo
+            final fidx = allVehicleCtrl.filteredList.indexWhere((v) => v.vehicleId == vId);
+            if (fidx != -1) {
+              allVehicleCtrl.filteredList[fidx] = patched;
+              allVehicleCtrl.filteredList.refresh();
+            }
+            print('✅ AllVehicleController card patched immediately: vehicleId=$vId, vehicleNumber=${vehicle.vehicleNumber}');
+          }
+        }
+
+        // Background mein full refresh bhi karo (server se fresh data)
+        allVehicleCtrl.refreshVehicles();
       }
 
       final prefs = await SharedPreferences.getInstance();

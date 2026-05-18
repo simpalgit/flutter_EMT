@@ -706,8 +706,19 @@ class InstallTyreController extends GetxController {
             locationId: old.locationId,
             isPendingSync: old.isPendingSync,
           );
+          // ✅ BUG FIX: updatedVehicle capture karo pehle
+          final updatedVehicle = allVehicleCtrl.vehicleList[idx];
           allVehicleCtrl.vehicleList.refresh();
-          allVehicleCtrl.filteredList.assignAll(allVehicleCtrl.vehicleList);
+          // ✅ BUG FIX: filteredList.assignAll(vehicleList) se filter/search reset ho jaata
+          // aur galat vehicle ki entry card pe aati thi.
+          // Ab vehicleId se sahi index dhundh ke sirf woh entry update karo.
+          final fidx = allVehicleCtrl.filteredList.indexWhere(
+                (v) => v.vehicleId == vehicleId,
+          );
+          if (fidx != -1) {
+            allVehicleCtrl.filteredList[fidx] = updatedVehicle;
+            allVehicleCtrl.filteredList.refresh();
+          }
           print(
             '✅ AllVehicleController live tireCount updated for vehicleId=$vehicleId',
           );

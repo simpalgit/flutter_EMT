@@ -512,13 +512,17 @@ class RemoveTyreController extends GetxController {
             lastRead: v.lastRead,
             isPendingSync: v.isPendingSync,
           );
+          // ✅ BUG FIX: updatedVehicle ko capture karo vehicleList.refresh() se PEHLE
+          // Warna filteredList[fidx] = vehicleList[idx] galat vehicle la sakta tha
+          // agar filter/search applied ho aur indices alag hon.
+          final updatedVehicle = allVehicleCtrl.vehicleList[idx];
           allVehicleCtrl.vehicleList.refresh();
-          // filteredList bhi update karo
+          // filteredList bhi update karo — vehicleId se match karke sahi index dhundho
           final fidx = allVehicleCtrl.filteredList.indexWhere(
                 (v) => v.vehicleId == vehicleId,
           );
           if (fidx != -1) {
-            allVehicleCtrl.filteredList[fidx] = allVehicleCtrl.vehicleList[idx];
+            allVehicleCtrl.filteredList[fidx] = updatedVehicle;
             allVehicleCtrl.filteredList.refresh();
           }
           print(
