@@ -85,33 +85,33 @@ class InstallTyreView extends StatelessWidget {
                         tyreData?.tireSerialNo ?? m.tireSerialNo ?? '-',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      if ((tyreData?.manufacturerName ?? '').isNotEmpty) ...[
-                        const Divider(),
-                        Text(
-                          "${t.manufacturer}:", // ✅ Localized
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        Text(
-                          tyreData!.manufacturerName!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                      if ((tyreData?.sizeName ?? '').isNotEmpty) ...[
-                        const Divider(),
-                        Text("${t.tyreSize}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
-                        Text(
-                          tyreData!.sizeName!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                      if ((tyreData?.typeName ?? '').isNotEmpty) ...[
-                        const Divider(),
-                        Text("${t.tyreType}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
-                        Text(
-                          tyreData!.typeName!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                      // if ((tyreData?.manufacturerName ?? '').isNotEmpty) ...[
+                      //   const Divider(),
+                      //   Text(
+                      //     "${t.manufacturer}:", // ✅ Localized
+                      //     style: const TextStyle(fontSize: 12),
+                      //   ),
+                      //   Text(
+                      //     tyreData!.manufacturerName!,
+                      //     style: const TextStyle(fontWeight: FontWeight.bold),
+                      //   ),
+                      // ],
+                      // if ((tyreData?.sizeName ?? '').isNotEmpty) ...[
+                      //   const Divider(),
+                      //   Text("${t.tyreSize}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
+                      //   Text(
+                      //     tyreData!.sizeName!,
+                      //     style: const TextStyle(fontWeight: FontWeight.bold),
+                      //   ),
+                      // ],
+                      // if ((tyreData?.typeName ?? '').isNotEmpty) ...[
+                      //   const Divider(),
+                      //   Text("${t.tyreType}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
+                      //   Text(
+                      //     tyreData!.typeName!,
+                      //     style: const TextStyle(fontWeight: FontWeight.bold),
+                      //   ),
+                      // ],
                       const Divider(),
                       Text(
                         "${t.wheelPosition}:", // ✅ Localized

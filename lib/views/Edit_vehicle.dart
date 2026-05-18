@@ -442,18 +442,19 @@ class UpdateVehicleView extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 20),
-                  Obx(() {
-                    return VehicleDiagram(
-                      key: ValueKey(
-                        'diagram_${vc.axleConfigValue}_${vc.vehicleId.value}',
-                      ),
-                      tires: vc.installedTires,
-                      vehicleId: vc.vehicleId.value,
-                      vehicleNumber: vc.vehicleNumber.value,
-                      axleConfig: vc.axleConfigValue,
-                    );
-                  }),
-                  const SizedBox(height: 8),
+                  IgnorePointer(
+                    child: Obx(() {
+                      return VehicleDiagram(
+                        key: ValueKey(
+                          'diagram_${vc.axleConfigValue}_${vc.vehicleId.value}',
+                        ),
+                        tires: vc.installedTires,
+                        vehicleId: vc.vehicleId.value,
+                        vehicleNumber: vc.vehicleNumber.value,
+                        axleConfig: vc.axleConfigValue,
+                      );
+                    }),
+                  ),                  const SizedBox(height: 8),
 
                   Obx(
                     () => Column(

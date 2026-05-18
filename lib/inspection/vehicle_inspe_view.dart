@@ -674,38 +674,40 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
   }
 
   static void openImagePicker(VehicleInspeController c, AppLocalizations t) {
-    // ✅ Added t parameter
     if (!Platform.isAndroid && !Platform.isIOS) return;
     Get.bottomSheet(
       backgroundColor: Colors.white,
+      isDismissible: true,           // ✅ Add this
+      enableDrag: true,              // ✅ Add this
       Container(
         padding: const EdgeInsets.all(16),
         child: Wrap(
           children: [
             ListTile(
-              title: Center(child: Text(t.takePhoto)), // ✅ Localized
-              onTap: () {
-                Get.back();
+              title: Center(child: Text(t.takePhoto)),
+              onTap: () async {
+                Navigator.pop(Get.context!);   // ✅ Get.back() ki jagah
+                await Future.delayed(const Duration(milliseconds: 300));
                 c.pickImageMobile(ImageSource.camera);
               },
             ),
             ListTile(
-              title: Center(child: Text(t.chooseFromGallery)), // ✅ Localized
-              onTap: () {
-                Get.back();
+              title: Center(child: Text(t.chooseFromGallery)),
+              onTap: () async {
+                Navigator.pop(Get.context!);   // ✅ Get.back() ki jagah
+                await Future.delayed(const Duration(milliseconds: 300));
                 c.pickImageMobile(ImageSource.gallery);
               },
             ),
             ListTile(
-              title: Center(child: Text(t.cancel)), // ✅ Localized
-              onTap: () => Get.back(),
+              title: Center(child: Text(t.cancel)),
+              onTap: () => Navigator.pop(Get.context!), // ✅
             ),
           ],
         ),
       ),
     );
   }
-
   InputDecoration _inputDecoration() {
     return InputDecoration(
       filled: true,

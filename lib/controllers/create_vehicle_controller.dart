@@ -31,16 +31,10 @@ class VehicleController extends GetxController {
   RxBool isLoadingMasterData = true.obs;
   RxBool isSubmitting = false.obs;
 
-
   final RxString _selectedAxleConfigNameRx = "".obs;
-  String get axleConfigValue =>
-      _selectedAxleConfigNameRx.value.isNotEmpty
-          ? _selectedAxleConfigNameRx.value
-          : "22";
-
-
-
-
+  String get axleConfigValue => _selectedAxleConfigNameRx.value.isNotEmpty
+      ? _selectedAxleConfigNameRx.value
+      : "22";
 
   // Dynamic preferences
   final RxString pressureUnit = 'PSI'.obs;
@@ -161,8 +155,12 @@ class VehicleController extends GetxController {
 
       print('🔍 vehicleTypes loaded: ${types.length}');
       if (types.isNotEmpty) {
-        print('🔍 Sample type: ${types.first.typeName} | manufacturerId: ${types.first.manufacturerId}');
-        print('🔍 All type manufacturerIds: ${types.map((t) => t.manufacturerId).toSet().toList()}');
+        print(
+          '🔍 Sample type: ${types.first.typeName} | manufacturerId: ${types.first.manufacturerId}',
+        );
+        print(
+          '🔍 All type manufacturerIds: ${types.map((t) => t.manufacturerId).toSet().toList()}',
+        );
       }
 
       models = (data['vehicleModels'] as List)
@@ -172,16 +170,26 @@ class VehicleController extends GetxController {
       // ✅ DEBUG — models ka raw JSON aur parsed values
       print('🔍 Total models: ${models.length}');
       if (models.isNotEmpty) {
-        print('🔍 Sample model RAW JSON: ${(data['vehicleModels'] as List).first}');
-        print('🔍 Sample model PARSED: modelId=${models.first.modelId} | vehicleManufacturerId=${models.first.vehicleManufacturerId} | vehicleTypeId=${models.first.vehicleTypeId} | modelName=${models.first.modelName}');
+        print(
+          '🔍 Sample model RAW JSON: ${(data['vehicleModels'] as List).first}',
+        );
+        print(
+          '🔍 Sample model PARSED: modelId=${models.first.modelId} | vehicleManufacturerId=${models.first.vehicleManufacturerId} | vehicleTypeId=${models.first.vehicleTypeId} | modelName=${models.first.modelName}',
+        );
       }
 
       // ✅ BELL (mfgId=5) ke models check karo
-      final bellModels = models.where((m) => m.vehicleManufacturerId == 5).toList();
+      final bellModels = models
+          .where((m) => m.vehicleManufacturerId == 5)
+          .toList();
       print('🔍 Models for manufacturerId=5 (BELL): ${bellModels.length}');
       if (bellModels.isNotEmpty) {
-        print('🔍 BELL model typeIds: ${bellModels.map((m) => m.vehicleTypeId).toSet().toList()}');
-        print('🔍 BELL sample model: ${bellModels.first.modelName} | typeId=${bellModels.first.vehicleTypeId}');
+        print(
+          '🔍 BELL model typeIds: ${bellModels.map((m) => m.vehicleTypeId).toSet().toList()}',
+        );
+        print(
+          '🔍 BELL sample model: ${bellModels.first.modelName} | typeId=${bellModels.first.vehicleTypeId}',
+        );
       }
 
       tireSizes = (data['tireSizes'] as List)
@@ -248,7 +256,7 @@ class VehicleController extends GetxController {
   void selectManufacturer(String value) {
     manufacturer.value = value;
     final m = manufacturers.firstWhere(
-          (e) => e.manufacturerName == value,
+      (e) => e.manufacturerName == value,
       orElse: () => manufacturers.first,
     );
     manufacturerId.value = m.manufacturerId;
@@ -289,9 +297,9 @@ class VehicleController extends GetxController {
     final matchedTypeId = models
         .where(
           (m) =>
-      m.vehicleManufacturerId == manufacturerId.value &&
-          _getTypeNameById(m.vehicleTypeId) == value,
-    )
+              m.vehicleManufacturerId == manufacturerId.value &&
+              _getTypeNameById(m.vehicleTypeId) == value,
+        )
         .map((m) => m.vehicleTypeId)
         .toSet()
         .firstOrNull;
@@ -307,9 +315,9 @@ class VehicleController extends GetxController {
     modelList.value = models
         .where(
           (m) =>
-      m.vehicleManufacturerId == manufacturerId.value &&
-          m.vehicleTypeId == matchedTypeId,
-    )
+              m.vehicleManufacturerId == manufacturerId.value &&
+              m.vehicleTypeId == matchedTypeId,
+        )
         .map((e) => e.modelName)
         .toSet()
         .toList();
@@ -324,7 +332,7 @@ class VehicleController extends GetxController {
     _resetPressures();
   }
 
-// ✅ Helper — typeId se typeName lookup
+  // ✅ Helper — typeId se typeName lookup
   String _getTypeNameById(int typeId) {
     final found = types.firstWhereOrNull((t) => t.typeId == typeId);
     return found?.typeName ?? '';
@@ -335,10 +343,10 @@ class VehicleController extends GetxController {
     final matched = models
         .where(
           (e) =>
-      e.modelName == value &&
-          e.vehicleManufacturerId == manufacturerId.value &&
-          e.vehicleTypeId == typeId.value,
-    )
+              e.modelName == value &&
+              e.vehicleManufacturerId == manufacturerId.value &&
+              e.vehicleTypeId == typeId.value,
+        )
         .toList();
 
     if (matched.isEmpty) {
@@ -355,7 +363,7 @@ class VehicleController extends GetxController {
 
     if (axleConfigs.isNotEmpty) {
       final cfg = axleConfigs.firstWhereOrNull(
-            (c) => (c['configurationId'] as int?) == _selectedConfigurationId,
+        (c) => (c['configurationId'] as int?) == _selectedConfigurationId,
       );
       _selectedAxleConfigNameRx.value = cfg?['configurationName'] ?? "22";
     } else {
@@ -393,8 +401,6 @@ class VehicleController extends GetxController {
         return 1;
     }
   }
-
-
 
   int get axleConfigIdValue =>
       _selectedConfigurationId > 0 ? _selectedConfigurationId : 1;
@@ -499,15 +505,17 @@ class VehicleController extends GetxController {
 
       final bool savedOffline = vehicleId < 0;
 
-      if (Get.isRegistered<HomeController>()) {
-        Get.find<HomeController>().incrementVehicleCount();
+      // ✅ RE-ROUTE DYNAMIC REFRESH FLOW FOR COUNTERS:
+      // Agar savedOffline true hai, toh hum manual static force update skip karke
+      // seedhe HomeController ke automatic reactive state management (`_getPendingOfflineVehicleCount`) ko value refresh karne dete hain.
+      if (savedOffline) {
+        if (Get.isRegistered<HomeController>()) {
+          Get.find<HomeController>().incrementVehicleCount();
+        }
       } else {
-        final curV = SecureStorage.getLastVehicleCount() ?? 0;
-        final curT = SecureStorage.getLastTyreCount() ?? 0;
-        await SecureStorage.saveDashboardCounts(
-          vehicleCount: curV + 1,
-          tyreCount: curT,
-        );
+        if (Get.isRegistered<HomeController>()) {
+          Get.find<HomeController>().incrementVehicleCount();
+        }
       }
 
       if (Get.isRegistered<AllVehicleController>()) {
@@ -547,8 +555,8 @@ class VehicleController extends GetxController {
       isValid = false;
     } else if (Get.isRegistered<AllVehicleController>()) {
       final isDuplicate = Get.find<AllVehicleController>().vehicleList.any(
-            (v) =>
-        v.vehicleNumber!.toLowerCase() ==
+        (v) =>
+            v.vehicleNumber!.toLowerCase() ==
             vehicleNumber.value.trim().toLowerCase(),
       );
       if (isDuplicate) {
@@ -661,5 +669,4 @@ class VehicleController extends GetxController {
     currentHoursCtrl.clear();
     currentKmCtrl.clear();
   }
-
 }
