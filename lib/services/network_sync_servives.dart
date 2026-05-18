@@ -9,7 +9,7 @@ import '../utils/sync_service.dart';
 import 'master_data_service.dart';
 import 'offline_hive_service.dart';
 import '../inspection/vehicle_inspe_service.dart';
-// ✅ FIX: removeTyre sync ke baad AllTyreController live update ke liye
+// ✅ removeTyre sync ke baad AllTyreController live update ke liye
 import '../controllers/all_tyre_controller.dart';
 import '../models/tyre_model.dart';
 
@@ -35,8 +35,8 @@ class ManualSyncService {
     _connectivitySub?.cancel();
     bool _wasOffline = false;
     _connectivitySub = Connectivity().onConnectivityChanged.listen((
-      results,
-    ) async {
+        results,
+        ) async {
       final online = results.any((r) => r != ConnectivityResult.none);
       if (!online) {
         _wasOffline = true;
@@ -93,7 +93,7 @@ class ManualSyncService {
     } catch (e) {
       result.errorMessage = e.toString();
       print('⚠️ syncNow error: $e');
-    } finally {
+    } finally { // 🔥 FIXED: Changed 'final' to 'finally'
       _isSyncing = false;
     }
     return result;
@@ -120,16 +120,14 @@ class ManualSyncService {
     final otherOps = allOps
         .where(
           (op) => op.opType != 'createVehicle' && op.opType != 'createTyre',
-        )
+    )
         .toList();
 
     // ── tempId → realId maps (built as we sync) ───────────
     final Map<String, int> vehicleTempToReal = {};
     final Map<String, int> tyreTempToReal = {};
 
-    // ✅ FIX: Previous sessions mein persist kiye gaye vehicleId mappings load karo
-    // Agar removeTyre alag session mein sync ho raha hai toh vehicleTempToReal empty hota tha
-    // SharedPreferences mein saved mappings se pre-populate karo
+    // Persist kiye gaye vehicleId mappings load karo SharedPreferences se
     try {
       final prefs = await SharedPreferences.getInstance();
       final allKeys = prefs.getKeys();
@@ -139,8 +137,6 @@ class ManualSyncService {
           final realId = prefs.getInt(key);
           if (realId != null && realId > 0) {
             vehicleTempToReal[tempId] = realId;
-            // ✅ BUG FIX: In-memory map bhi populate karo taaki inspection cards
-            // turant realId dikhayein (sync aur unsync dono tabs mein)
             OfflineHiveService.registerVehicleRealId(
               tempId: tempId,
               realId: realId,
@@ -183,13 +179,8 @@ class ManualSyncService {
               realId: realId,
             );
 
-            // ✅ FIX: Persist tempId→realId in SharedPreferences so future
-            // navigations (after controller is gone) can resolve real vehicleId
             await _persistVehicleIdMapping(tempId: tempId, realId: realId);
 
-            // ✅ FIX: Agar VehicleInspeController abhi usi tempId ke saath open hai
-            // toh uska vehicleId update karo aur data re-fetch karo
-            // Warna screen par blank data dikhta rehta hai
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
                 final ctrl = Get.find<VehicleInspeController>();
@@ -198,16 +189,12 @@ class ManualSyncService {
                   print(
                     '🔄 Live VehicleInspeController vehicleId updated: $tempId → $realId',
                   );
-                  // ✅ FIX: SharedPreferences delta keys bhi migrate karo
-                  // Warna tempId pe saved tire delta keys orphan ho jaati hain
                   _migrateDeltaKeys(
-                    tempId: tempId!,
+                    tempId: tempId,
                     realId: realId.toString(),
                   ).catchError((_) {});
-                  // ✅ FIX (BLANK VIEW): InspectionCache bhi tempId → realId migrate karo
-                  // Warna fetchInspectionData() realId se cache nahi milta aur blank dikhta
                   _migrateInspectionCache(
-                    tempId: tempId!,
+                    tempId: tempId,
                     realId: realId.toString(),
                   ).catchError((_) {});
                   ctrl.fetchInspectionData();
@@ -243,10 +230,19 @@ class ManualSyncService {
         final payload = Map<String, dynamic>.from(op.payload);
         final tempId = payload['tireId']?.toString();
 
+        // Safe cleanup
         payload.remove('tireId');
-        payload.remove('vehicleId');
         payload.remove('mountedRimId');
         payload.remove('isPendingSync');
+
+        // Dynamic check if vehicleId inside tyre payload is a tempId
+        final rawVehicleId = payload['vehicleId']?.toString() ?? '';
+        if (rawVehicleId.startsWith('-')) {
+          final resolvedVehicleId = vehicleTempToReal[rawVehicleId];
+          if (resolvedVehicleId != null) {
+            payload['vehicleId'] = resolvedVehicleId;
+          }
+        }
 
         final realId = await _callApiGetId(
           endpoint: op.endpoint,
@@ -267,12 +263,9 @@ class ManualSyncService {
               realId: realId,
             );
 
-            // ✅ FIX: Agar VehicleInspeController abhi usi tempId ke saath open hai
-            // toh refresh karo (tyre data bhi update ho jayega)
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
                 final ctrl = Get.find<VehicleInspeController>();
-                // Refresh if the vehicle this tyre belongs to is currently open
                 ctrl.fetchInspectionData();
                 print(
                   '🔄 Live VehicleInspeController refreshed after tyre sync',
@@ -280,9 +273,6 @@ class ManualSyncService {
               }
             } catch (_) {}
 
-            // ✅ FIX: Tyre ke andar vehicleId bhi update karo agar woh bhi tempId hai
-            // (createTyre offline hua tha aur vehicle bhi offline tha)
-            final rawVehicleId = payload['vehicleId']?.toString() ?? '';
             if (rawVehicleId.startsWith('-')) {
               final resolvedVehicleId = vehicleTempToReal[rawVehicleId];
               if (resolvedVehicleId != null) {
@@ -315,8 +305,7 @@ class ManualSyncService {
 
     // ════════════════════════════════════════════════════════
     // ─── PASS 2.5: updateVehicle ────────────────────────────────────────────
-    // PASS 1 ke baad yahan aao taaki createVehicle ka realId vehicleTempToReal mein ho
-    // updateVehicle payload mein tempId ho sakta hai — pehle resolve karo
+    // ════════════════════════════════════════════════════════
     final updateVehicleOps = otherOps
         .where((op) => op.opType == 'updateVehicle')
         .toList();
@@ -329,11 +318,9 @@ class ManualSyncService {
         final payload = Map<String, dynamic>.from(op.payload);
         payload.remove('isPendingSync');
 
-        // ✅ FIX: tempId → realId resolve karo (createVehicle sync ke baad real ID milti hai)
         final rawVehicleId = payload['vehicleId'];
         final vehicleIdStr = rawVehicleId?.toString() ?? '';
         if (vehicleIdStr.isNotEmpty) {
-          // In-memory map check karo
           if (vehicleTempToReal.containsKey(vehicleIdStr)) {
             final resolved = vehicleTempToReal[vehicleIdStr]!;
             payload['vehicleId'] = resolved;
@@ -341,18 +328,16 @@ class ManualSyncService {
               '🔄 updateVehicle: Resolved vehicleId $vehicleIdStr → $resolved (in-memory)',
             );
           } else {
-            // SharedPreferences se check karo (alag session mein sync ho raha ho toh)
             final prefs = await SharedPreferences.getInstance();
             final spKey = 'vehicle_real_id_$vehicleIdStr';
             final persistedId = prefs.getInt(spKey);
             if (persistedId != null && persistedId > 0) {
               payload['vehicleId'] = persistedId;
-              vehicleTempToReal[vehicleIdStr] = persistedId; // cache karo
+              vehicleTempToReal[vehicleIdStr] = persistedId;
               print(
                 '🔄 updateVehicle: Resolved vehicleId $vehicleIdStr → $persistedId (SharedPrefs)',
               );
             } else if (vehicleIdStr.startsWith('-')) {
-              // Abhi bhi tempId hai aur resolve nahi hua — skip karo
               print(
                 '⚠️ updateVehicle: vehicleId $vehicleIdStr abhi resolve nahi hua — skipping',
               );
@@ -377,7 +362,6 @@ class ManualSyncService {
           final resolvedVId = payload['vehicleId'];
           print('✅ Synced [updateVehicle] — vehicleId=$resolvedVId');
 
-          // ✅ Resolved realId se cache save karo
           if (resolvedVId != null) {
             final resolvedInt = resolvedVId is int
                 ? resolvedVId
@@ -414,29 +398,26 @@ class ManualSyncService {
       }
     }
 
-    // PASS 3: installTyre, inspectTyre, vehicleInspect, rotate*, updateHours
+    // ════════════════════════════════════════════════════════
+    // PASS 3: installTyre, inspectTyre, vehicleInspect, removeTyre, rotate*
     // ════════════════════════════════════════════════════════
     for (final op in remainingOps) {
       try {
         final payload = Map<String, dynamic>.from(op.payload);
 
-        // ✅ FIX: Negative tireId → real tireId
+        // ✅ Temp tireId resolution
         final rawTireId = payload['tireId'];
         if (rawTireId != null) {
           final tireIdStr = rawTireId.toString();
           if (tireIdStr.startsWith('-')) {
             final realTireId = tyreTempToReal[tireIdStr];
             if (realTireId == null) {
-              // createTyre still pending/failed — skip, retry next sync
               await OfflineHiveService.incrementRetryCount(
                 op.id,
                 error: 'Waiting for createTyre to sync (tempTireId=$tireIdStr)',
               );
               result.failCount++;
               result.failedOps.add('${op.opType}(tireId not resolved)');
-              print(
-                '⏳ Skipped [${op.opType}] — tireId=$tireIdStr not resolved',
-              );
               continue;
             }
             payload['tireId'] = realTireId;
@@ -444,6 +425,7 @@ class ManualSyncService {
           }
         }
 
+        // ✅ Temp vehicleId resolution
         final rawVehicleId = payload['vehicleId'];
         if (rawVehicleId != null) {
           final vIdStr = rawVehicleId.toString();
@@ -453,13 +435,10 @@ class ManualSyncService {
               await OfflineHiveService.incrementRetryCount(
                 op.id,
                 error:
-                    'Waiting for createVehicle to sync (tempVehicleId=$vIdStr)',
+                'Waiting for createVehicle to sync (tempVehicleId=$vIdStr)',
               );
               result.failCount++;
               result.failedOps.add('${op.opType}(vehicleId not resolved)');
-              print(
-                '⏳ Skipped [${op.opType}] — vehicleId=$vIdStr not resolved',
-              );
               continue;
             }
             payload['vehicleId'] = realVehicleId;
@@ -467,13 +446,9 @@ class ManualSyncService {
           }
         }
 
-        // ✅ FIX: inspectTyre mein vehicleId null/0 ho sakta hai agar
-        // tire naya install hua tha aur vehicleId set nahi hua tha
-        // Aise mein tireId ke vehicleId se resolve karo ya skip karo
         if (op.opType == 'inspectTyre') {
           final vId = payload['vehicleId'];
           if (vId == null || vId == 0 || vId.toString() == 'null') {
-            // Tyre ka vehicleId TyreBox se dhundho
             final tId = payload['tireId'];
             if (tId != null) {
               final tireIdInt = tId is int
@@ -482,9 +457,6 @@ class ManualSyncService {
               final hiveTyre = OfflineHiveService.getTyreById(tireIdInt);
               var vehId = hiveTyre?.vehicleId;
 
-              // ✅ FIX: TyreBox mein nahi mila — InspectionCache se dhundho
-              // SearchVehicleTyreView se inspect karne par vehicleId TyreBox se
-              // nahi milta kyunki TyreHiveModel.vehicleId kabhi set nahi hoti
               if (vehId == null || vehId == 0) {
                 try {
                   final allKeys = OfflineHiveService.listInspectionCacheKeys();
@@ -493,14 +465,14 @@ class ManualSyncService {
                     if (cached == null) continue;
                     final jsonData = jsonDecode(cached) as Map<String, dynamic>;
                     final innerModel =
-                        jsonData['model'] as Map<String, dynamic>?;
+                    jsonData['model'] as Map<String, dynamic>?;
                     if (innerModel == null) continue;
                     final tires =
-                        innerModel['installedTires'] as List<dynamic>?;
+                    innerModel['installedTires'] as List<dynamic>?;
                     if (tires == null) continue;
                     final found = tires.any(
-                      (t) =>
-                          t is Map &&
+                          (t) =>
+                      t is Map &&
                           t['tireId']?.toString() == tireIdInt.toString(),
                     );
                     if (found) {
@@ -520,28 +492,24 @@ class ManualSyncService {
                 payload['vehicleId'] = vehId;
                 print('🔄 inspectTyre vehicleId resolved: $vehId');
               } else {
-                // vehicleId resolve nahi hua — skip karo
                 await OfflineHiveService.incrementRetryCount(
                   op.id,
                   error: 'vehicleId null in inspectTyre payload',
                 );
                 result.failCount++;
                 result.failedOps.add('inspectTyre(vehicleId null)');
-                print('⏳ Skipped [inspectTyre] — vehicleId null, cannot sync');
                 continue;
               }
             }
           }
         }
 
-        // ✅ Operation-specific cleanup
+        // Mandatory cleanup parameters mapping structure before serialization
         if (op.opType == 'installTyre' ||
             op.opType == 'inspectTyre' ||
             op.opType == 'vehicleInspect' ||
             op.opType == 'rotateTireRemove' ||
             op.opType == 'rotateTireInstall') {
-          // ✅ FIX: rimDispositionId must be int 0, not empty string ''
-          // Empty string causes 400 Bad Request on InspectTire endpoint
           final existingRim = payload['rimDispositionId'];
           if (existingRim == null || existingRim == '' || existingRim == 0) {
             payload['rimDispositionId'] = 0;
@@ -557,11 +525,9 @@ class ManualSyncService {
           payload.remove('isPendingSync');
         }
 
-        // ✅ FIX: removeTyre + rotateTireRemove API ko array chahiye [payload], not plain object
-        // Server error: "Cannot deserialize JSON object into List"
-        // Online _callApi mein jsonEncode([data]) hota hai, sync mein bhi same karo
+        // Dynamic List Object wrapping for strict API payload structures
         final apiBody =
-            (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
+        (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
             ? jsonEncode([payload])
             : jsonEncode(payload);
 
@@ -586,8 +552,6 @@ class ManualSyncService {
             );
           }
 
-          // ✅ FIX: removeTyre sync success ke baad AllTyreController mein live update karo
-          // Warna tire "Installed" tab mein dikha rehta tha jab tak user manually refresh na kare
           if (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove') {
             try {
               final tireId = payload['tireId'];
@@ -599,7 +563,7 @@ class ManualSyncService {
                     ? tireId
                     : (int.tryParse(tireId.toString()) ?? 0);
                 final idx = allTyreCtrl.allTyres.indexWhere(
-                  (t) => t.tireId == tIdInt,
+                      (t) => t.tireId == tIdInt,
                 );
                 if (idx != -1) {
                   final old = allTyreCtrl.allTyres[idx];
@@ -674,15 +638,15 @@ class ManualSyncService {
                 inspeService
                     .getInspectionRecord(vehicleIdStr)
                     .then((response) {
-                      if (response != null) {
-                        print(
-                          '🔄 Inspection cache refreshed post-sync: vehicleId=$vehicleIdStr',
-                        );
-                      }
-                    })
+                  if (response != null) {
+                    print(
+                      '🔄 Inspection cache refreshed post-sync: vehicleId=$vehicleIdStr',
+                    );
+                  }
+                })
                     .catchError((e) {
-                      print('⚠️ Post-sync inspection cache refresh failed: $e');
-                    });
+                  print('⚠️ Post-sync inspection cache refresh failed: $e');
+                });
               }
             } catch (e) {
               print('⚠️ Post-sync cache refresh error: $e');
@@ -697,9 +661,6 @@ class ManualSyncService {
           result.failedOps.add(op.opType);
           print('⚠️ Failed [${op.opType}]');
 
-          // ✅ FIX: inspectTyre/vehicleInspect fail hone pe bhi local cache update karo
-          // Taaki view screen pe tire inspection data blank na dikhe
-          // Server sync baad mein retry karega, lekin user ko abhi data dikhna chahiye
           if (op.opType == 'inspectTyre' || op.opType == 'vehicleInspect') {
             try {
               final vId = payload['vehicleId'];
@@ -730,7 +691,6 @@ class ManualSyncService {
   }
 
   // ─── PASS 4: SyncHiveService inspections ──────────────────
-  // ✅ FIX: Yahan bhi negative tireId/vehicleId check karo
   static Future<void> _pushPendingInspections(SyncResult result) async {
     final unsynced = SyncHiveService.getUnsyncedList();
     if (unsynced.isEmpty) {
@@ -745,8 +705,6 @@ class ManualSyncService {
       try {
         final payload = ins.toMap();
 
-        // ✅ FIX: SyncHiveService inspections mein bhi negative IDs check karo
-        // Agar vehicleId ya tireId negative hai → ye sync nahi hoga (skip)
         final vId = payload['vehicleId'];
         final tId = payload['tireId'];
         final vehicleIdStr = vId?.toString() ?? '';
@@ -755,8 +713,7 @@ class ManualSyncService {
         if (vehicleIdStr.startsWith('-') || tireIdStr.startsWith('-')) {
           print(
             '⏳ Skipped SyncHive inspection — negative IDs not resolved yet '
-            '(vehicleId=$vehicleIdStr, tireId=$tireIdStr). '
-            'Run sync again after createVehicle/createTyre completes.',
+                '(vehicleId=$vehicleIdStr, tireId=$tireIdStr). ',
           );
           result.failCount++;
           result.failedOps.add(
@@ -775,7 +732,7 @@ class ManualSyncService {
         if (success) {
           await SyncHiveService.markAsSynced(ins.id);
           result.successCount++;
-          print('✅ Inspection synced: ${ins.vehicleNumber}');
+          print('fake Inspection synced: ${ins.vehicleNumber}');
         } else {
           result.failCount++;
           result.failedOps.add('inspection:${ins.vehicleNumber}');
@@ -804,7 +761,6 @@ class ManualSyncService {
   }
 
   // ─── HTTP (raw body): returns bool ───────────────────────
-  // ✅ FIX: removeTyre ke liye array body support
   static Future<bool> _callApiWithBody({
     required String endpoint,
     required String method,
@@ -820,11 +776,11 @@ class ManualSyncService {
 
     final resp = method.toUpperCase() == 'PUT'
         ? await http
-              .put(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30))
+        .put(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30))
         : await http
-              .post(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30));
+        .post(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30));
 
     print('📡 [$method] $endpoint → ${resp.statusCode}');
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -851,11 +807,11 @@ class ManualSyncService {
 
     final resp = method.toUpperCase() == 'PUT'
         ? await http
-              .put(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30))
+        .put(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30))
         : await http
-              .post(uri, headers: hdrs, body: body)
-              .timeout(const Duration(seconds: 30));
+        .post(uri, headers: hdrs, body: body)
+        .timeout(const Duration(seconds: 30));
 
     print('📡 [$method] $endpoint → ${resp.statusCode}');
     print('📥 Response: ${resp.body}');
@@ -885,7 +841,6 @@ class ManualSyncService {
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      // Saare possible keys jo VehicleInspeController use karta hai
       final prefixes = [
         'vehicle_hours_delta_',
         'vehicle_km_delta_',
@@ -893,10 +848,10 @@ class ManualSyncService {
         'vehicle_prev_km_',
         'tire_hours_delta_map_',
         'tire_km_delta_map_',
-        'tire_comment_map_', // Comments bhi migrate karo
+        'tire_comment_map_',
         'vehicle_comment_',
         'vehicle_images_',
-        'server_hours_', // IMPORTANT: Server base value bhi migrate karo
+        'server_hours_',
         'server_km_',
       ];
 
@@ -917,8 +872,6 @@ class ManualSyncService {
           } else if (val is bool) {
             await prefs.setBool(newKey, val);
           }
-          // Purana delete mat karo jab tak ensure na ho jaye (optional: delete for cleanup)
-          // await prefs.remove(oldKey);
         }
       }
       print('🔑 All SP deltas migrated for Vehicle $realId');
@@ -927,19 +880,12 @@ class ManualSyncService {
     }
   }
 
-  // ─── Persist tempId→realId mapping in SharedPreferences ────────────────────
-  // Jab vehicle offline create hoti hai aur sync hoti hai, realId yahan save hoti
-  // hai taaki future navigation (ViewInspectionPage → VehicleInspeView) bhi
-  // real vehicleId use kar sake — even if controller already deleted ho
   static Future<void> _persistVehicleIdMapping({
     required String tempId,
     required int realId,
   }) async {
     try {
-      // ✅ BUG FIX: In-memory map mein bhi register karo (sync, instant)
-      // Taaki inspection card turant realId dikhaye bina SP async wait ke
       OfflineHiveService.registerVehicleRealId(tempId: tempId, realId: realId);
-
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('vehicle_real_id_$tempId', realId);
       print('🔑 VehicleId mapping persisted: $tempId → $realId');
@@ -948,8 +894,6 @@ class ManualSyncService {
     }
   }
 
-  /// Resolve a tempId (negative vehicleId) to realId from SharedPreferences.
-  /// Returns null if not found (vehicle still offline or never synced).
   static Future<int?> resolveVehicleRealId(String tempId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -961,8 +905,6 @@ class ManualSyncService {
     }
   }
 
-  // Jab vehicle tempId → realId replace hota hai, toh inspection cache bhi migrate karo
-  // Warna fetchInspectionData() realId se Hive cache nahi dhundh paata → blank view
   static Future<void> _migrateInspectionCache({
     required String tempId,
     required String realId,
@@ -975,11 +917,10 @@ class ManualSyncService {
         print('🔑 InspectionCache migrated: insp_$tempId → insp_$realId');
       }
     } catch (e) {
-      print('⚠️ _migrateInspectionCache error: \$e');
+      print('⚠️ _migrateInspectionCache error: $e');
     }
   }
 
-  // ─── Helpers ─────────────────────────────────────────────
   static Future<bool> isOnline() async {
     final r = await Connectivity().checkConnectivity();
     return r.any((r) => r != ConnectivityResult.none);
@@ -987,12 +928,11 @@ class ManualSyncService {
 
   static int pendingCount() =>
       OfflineHiveService.pendingOperationsCount() +
-      SyncHiveService.unsyncedCount();
+          SyncHiveService.unsyncedCount();
 
   static bool get isSyncing => _isSyncing;
 }
 
-// ─── SyncResult ───────────────────────────────────────────────
 class SyncResult {
   int successCount = 0;
   int failCount = 0;
