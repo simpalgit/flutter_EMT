@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'package:get/get_navigation/src/root/parse_route.dart';
 import 'package:http/http.dart' as http;
+import 'package:collection/collection.dart'; // Official collection package for firstWhereOrNull
 import 'package:emtrack/services/offline_hive_service.dart';
 import '../models/inspection_hive_models.dart';
 import '../models/offline_hive_models.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
+
 const _inspOpTypes = {
   'inspectTyre',
   'vehicleInspect',
@@ -37,12 +38,33 @@ class InspectionService {
 
   // ─── SYNCED LIST (history tab) ───────────────────────────────────────────
   Future<List<InspectionHiveModel>> getSyncedInspections() async {
-    final ops = OfflineHiveService.getAllPendingOps()
-        .where((op) => _inspOpTypes.contains(op.opType) && op.isSynced)
+    final allOps = OfflineHiveService.getAllPendingOps()
+        .where((op) => _inspOpTypes.contains(op.opType))
         .toList();
 
+    // Kisi bhi vehicleId ke liye agar ek bhi unsynced op hai toh
+    // us vehicle ko SYNCED tab mein mat dikhao — woh UNSYNCED tab mein hai.
+    final vehicleIdsWithAnyPending = <String>{};
+    for (final op in allOps) {
+      if (!op.isSynced) {
+        final p = Map<String, dynamic>.from(op.payload);
+        final vid = p['vehicleId']?.toString() ?? '';
+        if (vid.isNotEmpty && vid != '0') {
+          vehicleIdsWithAnyPending.add(vid);
+        }
+      }
+    }
+
+    final syncedOps = allOps.where((op) {
+      if (!op.isSynced) return false;
+      final p = Map<String, dynamic>.from(op.payload);
+      final vid = p['vehicleId']?.toString() ?? '';
+      if (vehicleIdsWithAnyPending.contains(vid)) return false;
+      return true;
+    }).toList();
+
     // Group by vehicleId → ek vehicle = ek card
-    final grouped = _groupOpsByVehicle(ops, isSynced: true);
+    final grouped = _groupOpsByVehicle(syncedOps, isSynced: true);
 
     // Legacy SyncHiveService
     grouped.addAll(SyncHiveService.getSyncedList());
@@ -55,17 +77,18 @@ class InspectionService {
   static List<InspectionHiveModel> _groupOpsByVehicle(
       List<PendingOperationHiveModel> ops, {required bool isSynced}) {
 
-    // ✅ FIX: Only valid-vehicleId ops — skip orphan ops (vehicleId empty/0)
     // Group strictly by vehicleId
     final Map<String, List<PendingOperationHiveModel>> groups = {};
 
     for (final op in ops) {
       final p = Map<String, dynamic>.from(op.payload);
       final vid = p['vehicleId']?.toString() ?? '';
-      // Skip ops with no valid vehicleId
       if (vid.isEmpty || vid == '0') continue;
       groups.putIfAbsent(vid, () => []).add(op);
     }
+
+    // Get all pending operations to look for updateVehicle op globally
+    final allPendingDeviceOps = OfflineHiveService.getAllPendingOps();
 
     final result = <InspectionHiveModel>[];
 
@@ -76,7 +99,6 @@ class InspectionService {
       // Sort chronologically — first op = representative
       opsInGroup.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       final rep = opsInGroup.first;
-      final p   = Map<String, dynamic>.from(rep.payload);
 
       String vehicleNumber = '';
       String accountName   = '';
@@ -88,17 +110,36 @@ class InspectionService {
       String inspectionDate  = rep.createdAt;
       String? syncedAt       = rep.syncedAt;
 
-      // ✅ FIX: Sabse informative op se metadata lo (any op in group)
-      // PRIORITY: updateVehicle op mein latest vehicleNumber hota hai — pehle check karo
-      final updateVehicleOp = opsInGroup.firstWhereOrNull(
-            (op) => op.opType == 'updateVehicle',
-      );
-      if (updateVehicleOp != null) {
-        final uvp = Map<String, dynamic>.from(updateVehicleOp.payload);
+      // Dhoondho agar pure queue mein is vehicleId ka updateVehicle pending hai
+      final globalUpdateVehicleOp = allPendingDeviceOps.firstWhereOrNull((op) {
+        if (op.opType == 'updateVehicle') {
+          final uvp = Map<String, dynamic>.from(op.payload);
+          return uvp['vehicleId']?.toString() == vehicleId;
+        }
+        return false;
+      });
+
+      if (globalUpdateVehicleOp != null) {
+        final uvp = Map<String, dynamic>.from(globalUpdateVehicleOp.payload);
         final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
         if (updatedVehicleNo.isNotEmpty) {
           vehicleNumber = updatedVehicleNo;
-          print('🔄 Card vehicleNumber from updateVehicle op: $vehicleNumber');
+          print('🔄 Card vehicleNumber updated dynamically from global updateVehicle queue: $vehicleNumber');
+        }
+      }
+
+      // Check inside the inspection group as a fallback if not found globally
+      if (vehicleNumber.isEmpty) {
+        final updateVehicleOp = opsInGroup.firstWhereOrNull(
+              (op) => op.opType == 'updateVehicle',
+        );
+        if (updateVehicleOp != null) {
+          final uvp = Map<String, dynamic>.from(updateVehicleOp.payload);
+          final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
+          if (updatedVehicleNo.isNotEmpty) {
+            vehicleNumber = updatedVehicleNo;
+            print('🔄 Card vehicleNumber from updateVehicle op: $vehicleNumber');
+          }
         }
       }
 
@@ -111,7 +152,7 @@ class InspectionService {
         if (comments.isEmpty)      comments       = pp['comments']?.toString()      ?? '';
         if (parentAccountId == 0)  parentAccountId = _int(pp['parentAccountId']);
         if (locationId == 0)       locationId     = _int(pp['locationId']);
-        // Use earliest inspectionDate
+
         final d = pp['inspectionDate']?.toString() ?? '';
         if (d.isNotEmpty && (inspectionDate == rep.createdAt || d.compareTo(inspectionDate) < 0)) {
           inspectionDate = d;
@@ -119,9 +160,7 @@ class InspectionService {
         if (syncedAt == null && op.syncedAt != null) syncedAt = op.syncedAt;
       }
 
-      // ✅ KEY FIX: inspectedTyreCount = sirf tire-level ops count karo
-      // vehicleInspect ek vehicle-level op hai — tire count mein mat gino
-      // Tire ops: inspectTyre, installTyre, removeTyre, rotateTireRemove, rotateTireInstall
+      // ─── 🔥 CRITICAL TIRE COUNT DUPES FIX 🔥 ───
       const _tireOps = {
         'inspectTyre',
         'installTyre',
@@ -129,19 +168,31 @@ class InspectionService {
         'rotateTireRemove',
         'rotateTireInstall',
       };
+
       final tireOpsInGroup = opsInGroup
           .where((op) => _tireOps.contains(op.opType))
           .toList();
-      final inspectedTireIds = <String>{};
+
+      // Ek position par multiple operations ko control karne ke liye tracker map banaya
+      final Map<String, String> uniquePositionToTireMap = {};
+
       for (final op in tireOpsInGroup) {
         final pp  = Map<String, dynamic>.from(op.payload);
         final tid = pp['tireId']?.toString() ?? '';
         final wp  = pp['wheelPosition']?.toString() ?? '';
-        final key = tid.isNotEmpty && tid != '0' ? tid : wp;
-        if (key.isNotEmpty) inspectedTireIds.add(key);
+
+        // Unique reference key select karein
+        final positionKey = wp.isNotEmpty ? wp : (tid.isNotEmpty && tid != '0' ? tid : '');
+
+        if (positionKey.isNotEmpty) {
+          // Agar us single position par dusri important transactional operation aayi,
+          // toh data map overwrite hoga (taaki count real distinct single transaction hi rahe)
+          uniquePositionToTireMap[positionKey] = tid;
+        }
       }
-      final inspectedCount = inspectedTireIds.isNotEmpty
-          ? inspectedTireIds.length
+
+      final inspectedCount = uniquePositionToTireMap.isNotEmpty
+          ? uniquePositionToTireMap.length
           : tireOpsInGroup.length;
 
       int totalCount = 0;
@@ -158,7 +209,7 @@ class InspectionService {
           orElse: () => rep.opType);
 
       final model = InspectionHiveModel(
-        id:                 vehicleId,  // vehicleId = card ka unique id
+        id:                 vehicleId,
         vehicleId:          vehicleId,
         vehicleNumber:      vehicleNumber.isNotEmpty ? vehicleNumber : 'Vehicle $vehicleId',
         accountName:        accountName,
@@ -201,7 +252,6 @@ class InspectionService {
 
   // ─── SINGLE SYNC (syncs ALL ops for this vehicleId) ──────────────────────
   Future<bool> syncInspection(InspectionHiveModel inspection) async {
-    // Find all ops for this vehicleId
     final allOps = OfflineHiveService.getAllPendingOps()
         .where((o) => _inspOpTypes.contains(o.opType) && !o.isSynced)
         .toList();
@@ -225,7 +275,6 @@ class InspectionService {
       return anyOk;
     }
 
-    // Legacy path
     return _syncLegacy(inspection);
   }
 
@@ -260,7 +309,6 @@ class InspectionService {
 
   // ─── DELETE (deletes ALL ops for this vehicleId) ──────────────────────────
   Future<void> deleteInspection(String vehicleIdOrOpId) async {
-    // Try to delete all ops matching vehicleId in payload
     final allOps = OfflineHiveService.getAllPendingOps()
         .where((o) => _inspOpTypes.contains(o.opType))
         .toList();
@@ -288,7 +336,6 @@ class InspectionService {
 
       payload['rimDispositionId'] = '';
       payload.remove('isPendingSync');
-      // Remove display-only fields before sending to API
       payload.remove('vehicleNumber');
       payload.remove('locationName');
       payload.remove('accountName');
@@ -304,10 +351,8 @@ class InspectionService {
       final body = jsonEncode(payload);
 
       final response = op.httpMethod.toUpperCase() == 'PUT'
-          ? await http.put(uri, headers: headers, body: body)
-          .timeout(const Duration(seconds: 30))
-          : await http.post(uri, headers: headers, body: body)
-          .timeout(const Duration(seconds: 30));
+          ? await http.put(uri, headers: headers, body: body).timeout(const Duration(seconds: 30))
+          : await http.post(uri, headers: headers, body: body).timeout(const Duration(seconds: 30));
 
       print('📡 [${op.httpMethod}] ${op.endpoint} → ${response.statusCode}');
       return response.statusCode >= 200 && response.statusCode < 300;
