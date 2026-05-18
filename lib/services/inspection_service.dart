@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:get/get_navigation/src/root/parse_route.dart';
 import 'package:http/http.dart' as http;
 import 'package:emtrack/services/offline_hive_service.dart';
 import '../models/inspection_hive_models.dart';
@@ -88,6 +89,19 @@ class InspectionService {
       String? syncedAt       = rep.syncedAt;
 
       // ✅ FIX: Sabse informative op se metadata lo (any op in group)
+      // PRIORITY: updateVehicle op mein latest vehicleNumber hota hai — pehle check karo
+      final updateVehicleOp = opsInGroup.firstWhereOrNull(
+            (op) => op.opType == 'updateVehicle',
+      );
+      if (updateVehicleOp != null) {
+        final uvp = Map<String, dynamic>.from(updateVehicleOp.payload);
+        final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
+        if (updatedVehicleNo.isNotEmpty) {
+          vehicleNumber = updatedVehicleNo;
+          print('🔄 Card vehicleNumber from updateVehicle op: $vehicleNumber');
+        }
+      }
+
       for (final op in opsInGroup) {
         final pp = Map<String, dynamic>.from(op.payload);
         if (vehicleNumber.isEmpty) vehicleNumber  = pp['vehicleNumber']?.toString() ?? '';

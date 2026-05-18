@@ -13,6 +13,20 @@ class OfflineHiveService {
   static const _pendingBox = 'pendingOpsBox';
   static const _inspectionCacheBox = 'inspectionCacheBox'; // JSON string cache
 
+  // ✅ BUG FIX: In-memory tempId → realId map.
+  // SP async hai, isliye _groupOpsByVehicle (sync) yahan se read karta hai.
+  // Network sync service is map mein write karta hai jab createVehicle sync hota hai.
+  static final Map<String, int> _vehicleRealIdMap = {};
+
+  /// Sync (non-async) access to tempId → realId mappings.
+  static Map<String, int> getVehicleRealIdMappingsSync() =>
+      Map.unmodifiable(_vehicleRealIdMap);
+
+  /// Sync ke time network_sync_service yahan write karta hai.
+  static void registerVehicleRealId({required String tempId, required int realId}) {
+    _vehicleRealIdMap[tempId] = realId;
+  }
+
   // ─── INIT: main.dart se call karo ─────────────────────────
   static Future<void> init() async {
     if (!Hive.isAdapterRegistered(2)) {
@@ -183,6 +197,28 @@ class OfflineHiveService {
       return true;
     }).toList();
 
+    // ✅ BUG FIX: saveVehicles ke baad pending vehicle purane data se restore hoti thi.
+    // Agar offline mein updateVehicle kiya tha, toh Hive mein updated fields
+    // (vehicleNumber, manufacturer, etc.) save the — lekin pendingVehicles list
+    // box.clear() se PEHLE collect hoti hai, isliye woh stale data tha.
+    // Fix: Latest unsynced updateVehicle ops se payload nikaalo aur restore ke waqt apply karo.
+    final Map<int, Map<String, dynamic>> latestUpdatePayloads = {};
+    try {
+      final allOps = getAllPendingOps();
+      for (final op in allOps) {
+        if (op.isSynced) continue;
+        if (op.opType != 'updateVehicle') continue;
+        final vId = op.payload['vehicleId'];
+        if (vId == null) continue;
+        final id = vId is int ? vId : int.tryParse(vId.toString());
+        if (id == null) continue;
+        // Latest op win kare (ops list mein chronological order assumed)
+        latestUpdatePayloads[id] = Map<String, dynamic>.from(
+          op.payload.map((k, v) => MapEntry(k.toString(), v)),
+        );
+      }
+    } catch (_) {}
+
     await box.clear();
 
     final items = list.map((e) => VehicleHiveModel.fromMap(e)).toList();
@@ -190,11 +226,24 @@ class OfflineHiveService {
 
     // Pending restore (sirf genuine unsync wale)
     for (final entry in pendingVehicles) {
-      final pending = entry.value;
+      var pending = entry.value;
       final alreadyExists = box.values.any(
             (v) => v.vehicleId == pending.vehicleId,
       );
       if (!alreadyExists) {
+        // ✅ BUG FIX: Agar is vehicle ka updateVehicle pending op hai,
+        // toh latest payload se fields patch karke restore karo — nahi toh
+        // old vehicleNumber/manufacturer card pe dikhta tha.
+        final updatePayload = latestUpdatePayloads[pending.vehicleId];
+        if (updatePayload != null) {
+          final merged = pending.toMap()..addAll(updatePayload);
+          merged['isPendingSync'] = true;
+          try {
+            pending = VehicleHiveModel.fromMap(
+              merged.map((k, v) => MapEntry(k.toString(), v)),
+            );
+          } catch (_) {}
+        }
         await box.put(entry.key, pending);
         print('📦 Restored pending vehicle: vehicleId=${pending.vehicleId}');
       }
