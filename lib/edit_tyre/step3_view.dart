@@ -197,6 +197,16 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
             t: t,
           ),
+          // ✅ Outside (a)
+          _label("${t.middleTread} ($unit) (a)", required: true), // ✅ Localized
+          _suffixTF(
+            controller: c.middleTread,
+            percent: middlePercent ?? 0,
+            warn: middleWarn,
+            validator: (v) => _requiredWithWorn(v, t),
+            onChanged: (_) => _calculate(),
+            t: t,
+          ),
 
           // ✅ Inside (c)
           _label("${t.inside} ($unit) (c)", required: true), // ✅ Localized
@@ -209,16 +219,6 @@ class _Step3ViewState extends State<Step3View> {
             t: t,
           ),
 
-          // ✅ Outside (a)
-          _label("${t.middleTread} ($unit) (a)", required: true), // ✅ Localized
-          _suffixTF(
-            controller: c.middleTread,
-            percent: middlePercent ?? 0,
-            warn: middleWarn,
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-            t: t,
-          ),
 
           const SizedBox(height: 24),
 
