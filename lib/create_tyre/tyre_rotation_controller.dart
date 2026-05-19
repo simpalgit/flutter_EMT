@@ -233,6 +233,43 @@ class TyreRotationController {
     return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
+
+  /// Returns true agar koi bhi tyre ka position change hua ho
+  /// ⚠️ applyRotationToInspection() se PEHLE call karo
+  bool hasRotationChanged() {
+    if (!Get.isRegistered<VehicleInspeController>()) return false;
+
+    final inspeController = Get.find<VehicleInspeController>();
+    final originalTireList = inspeController.tires;
+
+    for (int i = 0; i < _originalTires.length; i++) {
+      final tire = _originalTires[i];
+      if (tire == null) continue;
+
+      final newPosition = _indexToPosition(i, _axleConfig);
+
+      // Original list mein same tireId wala tire dhundo
+      InstalledTire? originalTire;
+      for (final t in originalTireList) {
+        if (t.tireId == tire.tireId) {
+          originalTire = t;
+          break;
+        }
+      }
+
+      if (originalTire == null) continue;
+
+      if ((originalTire.wheelPosition ?? '') != newPosition) {
+        print('🔄 Change detected: tireId=${tire.tireId} '
+            '${originalTire.wheelPosition} → $newPosition');
+        return true;
+      }
+    }
+
+    print('ℹ️ No rotation change detected');
+    return false;
+  }
+
   TyreData _mapTireToTyreData(InstalledTire tire) {
     final worn = tire.percentageWorn ?? 0.0;
 

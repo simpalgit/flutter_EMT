@@ -171,6 +171,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                       final inspeController = Get.find<VehicleInspeController>();
                       final controller = TyreRotationController.instance;
 
+                      // ── 1. Buffer check ──────────────────────────────────────────
                       if (controller.bufferTyre != null) {
                         _showSnackbar(
                           title: t.loading,
@@ -180,11 +181,18 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                         return;
                       }
 
+                      // ── 2. Koi rotation nahi hua → sirf back, koi message nahi ──
+                      if (!controller.hasRotationChanged()) {
+                        Get.back();
+                        return;
+                      }
+
                       if (!mounted) return;
 
                       final String tyreName = LocaleHelper.tyreName(context);
                       final String vehicleIdCopy = _vehicleId;
 
+                      // ── 3. Rotation apply karo ───────────────────────────────────
                       TyreRotationController.instance.applyRotationToInspection();
 
                       showDialog(
@@ -237,8 +245,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                           duration: const Duration(seconds: 3),
                         );
                       }
-                    },
-                    child: Container(
+                    },                    child: Container(
                       padding: const EdgeInsets.all(14),
                       width: double.infinity,
                       decoration: BoxDecoration(
