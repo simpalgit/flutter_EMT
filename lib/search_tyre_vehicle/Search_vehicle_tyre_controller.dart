@@ -111,6 +111,7 @@ class SearchVehicleTyreController extends GetxController {
       vehicleNumber:     '',
       vehicleId:         h.vehicleId,
       outsideTread:      h.outsideTread,
+      middleTread:       h.middleTread,     // ✅ FIX
       insideTread:       h.insideTread,
       currentPressure:   h.currentPressure,
       wearConditionId:   h.wearConditionId,   // ✅
@@ -241,6 +242,7 @@ class SearchVehicleTyreController extends GetxController {
             brandNo:           tyre.vehicleNumber,
             inspectionDate:    tyre.inspectionDate,
             outsideTread:      hiveT.outsideTread ?? tyre.outsideTread ?? 0.0,
+            middleTread:       hiveT.middleTread ?? tyre.middleTread ?? 0.0,   // ✅ FIX
             insideTread:       hiveT.insideTread  ?? tyre.insideTread  ?? 0.0,
             currentPressure:   hiveT.currentPressure ?? tyre.currentPressure ?? 0.0,
             originalTread:     hiveT.originalTread ?? tyre.originalTread ?? 0.0,
@@ -263,6 +265,7 @@ class SearchVehicleTyreController extends GetxController {
             brandNo:           tyre.vehicleNumber,
             inspectionDate:    tyre.inspectionDate,
             outsideTread:      tyre.outsideTread ?? 0.0,
+            middleTread:       tyre.middleTread ?? 0.0,           // ✅ FIX
             insideTread:       tyre.insideTread ?? 0.0,
             currentPressure:   tyre.currentPressure ?? 0.0,
             originalTread:     tyre.originalTread ?? 0.0,
