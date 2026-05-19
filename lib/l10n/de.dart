@@ -16,6 +16,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   // Screen labels
   @override String get vehicleId => 'Fahrzeug-ID';
+
   @override String get currentHours => 'Aktuelle Stunden';
   @override String get currentKm => 'Aktuelle {unit}';
   @override String get trackingMethod => 'Verfolgungsmethode';
