@@ -656,8 +656,36 @@ class OfflineHiveService {
       if (t is Map &&
           (t['tireId'] == tireId ||
               t['wheelPosition']?.toString() == wheelPos)) {
-        // Update relevant inspection fields
+        // ✅ FIX: Update ALL editable fields — identity, display AND inspection fields
         final updated = Map<String, dynamic>.from(t);
+        // ── Identity / display fields (edit tyre se aate hain) ──
+        if (tirePayload['tireSerialNo'] != null)
+          updated['tireSerialNo'] = tirePayload['tireSerialNo'];
+        if (tirePayload['serialNumber'] != null)
+          updated['tireSerialNo'] = tirePayload['serialNumber'];
+        if (tirePayload['sizeName'] != null)
+          updated['sizeName'] = tirePayload['sizeName'];
+        if (tirePayload['typeName'] != null)
+          updated['typeName'] = tirePayload['typeName'];
+        if (tirePayload['manufacturerName'] != null)
+          updated['manufacturerName'] = tirePayload['manufacturerName'];
+        if (tirePayload['brandNo'] != null)
+          updated['brandNo'] = tirePayload['brandNo'];
+        if (tirePayload['dispositionId'] != null)
+          updated['dispositionId'] = tirePayload['dispositionId'];
+        if (tirePayload['dispositionName'] != null)
+          updated['dispositionName'] = tirePayload['dispositionName'];
+        if (tirePayload['sizeId'] != null)
+          updated['sizeId'] = tirePayload['sizeId'];
+        if (tirePayload['typeId'] != null)
+          updated['typeId'] = tirePayload['typeId'];
+        if (tirePayload['manufacturerId'] != null)
+          updated['manufacturerId'] = tirePayload['manufacturerId'];
+        if (tirePayload['originalTread'] != null)
+          updated['originalTread'] = tirePayload['originalTread'];
+        if (tirePayload['removeAt'] != null)
+          updated['removeAt'] = tirePayload['removeAt'];
+        // ── Inspection / measurement fields ──
         if (tirePayload['outsideTread'] != null)
           updated['outsideTread'] = tirePayload['outsideTread'];
         if (tirePayload['middleTread'] != null)
@@ -693,6 +721,97 @@ class OfflineHiveService {
     print(
       '🔄 InspectionCache tireData updated: vehicleId=$vehicleId, tireId=$tireId',
     );
+  }
+
+  // ✅ FIX: Saare inspection caches mein ek specific tireId ke fields patch karo
+  // edit_tyre_service (online + offline save) aur network_sync_servives (updateTyre sync) dono use karte hain
+  static Future<void> patchTireInAllInspectionCaches(
+      int tireId, Map<String, dynamic> payload) async {
+    try {
+      final allKeys = listInspectionCacheKeys();
+      for (final vehicleIdKey in allKeys) {
+        final cached = getInspectionCache(vehicleIdKey);
+        if (cached == null) continue;
+
+        Map<String, dynamic> jsonData;
+        try {
+          jsonData = jsonDecode(cached) as Map<String, dynamic>;
+        } catch (_) {
+          continue;
+        }
+
+        final model = jsonData['model'] as Map<String, dynamic>?;
+        if (model == null) continue;
+
+        final List<dynamic> tires =
+            (model['installedTires'] as List<dynamic>?) ?? [];
+        bool changed = false;
+
+        for (int i = 0; i < tires.length; i++) {
+          final t = tires[i];
+          if (t is! Map) continue;
+          final tIdInCache = t['tireId'];
+          if (tIdInCache == null) continue;
+          final tIdInt = tIdInCache is int
+              ? tIdInCache
+              : (int.tryParse(tIdInCache.toString()) ?? 0);
+          if (tIdInt != tireId) continue;
+
+          final updated = Map<String, dynamic>.from(t);
+          // Identity / display fields
+          if (payload['tireSerialNo'] != null)
+            updated['tireSerialNo'] = payload['tireSerialNo'];
+          if (payload['serialNumber'] != null)
+            updated['tireSerialNo'] = payload['serialNumber'];
+          if (payload['sizeName'] != null)
+            updated['sizeName'] = payload['sizeName'];
+          if (payload['typeName'] != null)
+            updated['typeName'] = payload['typeName'];
+          if (payload['manufacturerName'] != null)
+            updated['manufacturerName'] = payload['manufacturerName'];
+          if (payload['brandNo'] != null)
+            updated['brandNo'] = payload['brandNo'];
+          if (payload['dispositionId'] != null)
+            updated['dispositionId'] = payload['dispositionId'];
+          if (payload['dispositionName'] != null)
+            updated['dispositionName'] = payload['dispositionName'];
+          if (payload['sizeId'] != null) updated['sizeId'] = payload['sizeId'];
+          if (payload['typeId'] != null) updated['typeId'] = payload['typeId'];
+          if (payload['manufacturerId'] != null)
+            updated['manufacturerId'] = payload['manufacturerId'];
+          if (payload['originalTread'] != null)
+            updated['originalTread'] = payload['originalTread'];
+          if (payload['removeAt'] != null)
+            updated['removeAt'] = payload['removeAt'];
+          // Measurement fields
+          if (payload['outsideTread'] != null)
+            updated['outsideTread'] = payload['outsideTread'];
+          if (payload['middleTread'] != null)
+            updated['middleTread'] = payload['middleTread'];
+          if (payload['insideTread'] != null)
+            updated['insideTread'] = payload['insideTread'];
+          if (payload['currentTreadDepth'] != null)
+            updated['currentTreadDepth'] = payload['currentTreadDepth'];
+          if (payload['currentPressure'] != null)
+            updated['currentPressure'] = payload['currentPressure'];
+
+          tires[i] = updated;
+          changed = true;
+          print(
+            '🔄 patchTireInAllInspectionCaches: vehicleId=$vehicleIdKey tireId=$tireId patched',
+          );
+          break;
+        }
+
+        if (changed) {
+          model['installedTires'] = tires;
+          jsonData['model'] = model;
+          await saveInspectionCache(vehicleIdKey, jsonEncode(jsonData));
+        }
+      }
+    } catch (e) {
+      print('⚠️ patchTireInAllInspectionCaches error: $e');
+    }
   }
 
   // ════════════════════════════════════════════════════════════

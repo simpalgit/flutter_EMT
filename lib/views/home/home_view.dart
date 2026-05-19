@@ -37,6 +37,13 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       final args = Get.arguments;
       if (args == null) return;
 
+      // ── 0. refreshOnly: sirf counts refresh karo, koi snackbar nahi ──
+      // CreateTyre offline save ke baad aata hai — SecureStorage already updated hai
+      if (args["refreshOnly"] == true) {
+        ctrl.refreshCounts();
+        return;
+      }
+
       // ── 1. Naya Logic (For SubmitTyre & SaveAndClone) ──────────────
       if (args["triggerSnackbar"] == true) {
         final bool isOffline = args["isOffline"] == true;

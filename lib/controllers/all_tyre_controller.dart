@@ -461,7 +461,8 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (installed && !isOfflineTyre && RoleService.canInspectVehicle(role)) ...[
+            // ✅ FIX: isOfflineTyre check hata diya — offline-installed tyres bhi inspect kar sakte hain
+            if (installed && RoleService.canInspectVehicle(role)) ...[
               ListTile(
                 title: const Center(
                   child: Text('Inspect', style: TextStyle(color: Colors.red)),

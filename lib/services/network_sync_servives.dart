@@ -398,10 +398,110 @@ class ManualSyncService {
       }
     }
 
+    // ─── PASS 2.6: updateTyre ────────────────────────────────────────────────
+    // ✅ FIX: updateTyre ops pehle sync hone chahiye taaki PASS 3 (installTyre/inspect)
+    // mein updated serial number aur fields ka use ho sake.
+    final updateTyreOps = remainingOps
+        .where((op) => op.opType == 'updateTyre')
+        .toList();
+    final remainingOps2 = remainingOps
+        .where((op) => op.opType != 'updateTyre')
+        .toList();
+
+    for (final op in updateTyreOps) {
+      try {
+        final payload = Map<String, dynamic>.from(op.payload);
+        payload.remove('isPendingSync');
+
+        // Resolve tempId if needed
+        final rawTireId = payload['tireId'];
+        if (rawTireId != null) {
+          final tireIdStr = rawTireId.toString();
+          if (tireIdStr.startsWith('-')) {
+            final realTireId = tyreTempToReal[tireIdStr];
+            if (realTireId != null) {
+              payload['tireId'] = realTireId;
+              print('🔄 updateTyre: Resolved tireId $tireIdStr → $realTireId');
+            } else {
+              print('⚠️ updateTyre: tempTireId $tireIdStr not resolved — skipping');
+              result.failCount++;
+              result.failedOps.add('updateTyre-unresolved');
+              continue;
+            }
+          }
+        }
+
+        // Tread null safety (same as EditTyreService)
+        final treadKeys = ['removeAt', 'originalTread', 'purchasedTread',
+          'outsideTread', 'middleTread', 'insideTread',
+          'averageTreadDepth', 'currentTreadDepth'];
+        for (final key in treadKeys) {
+          if (payload[key] == null) payload[key] = 0.0;
+        }
+
+        final apiBody = jsonEncode(payload);
+        final success = await _callApiWithBody(
+          endpoint: op.endpoint,
+          method: op.httpMethod,
+          body: apiBody,
+          cookie: cookie,
+        );
+
+        if (success) {
+          await OfflineHiveService.markOperationSynced(op.id);
+          result.successCount++;
+          final tId = payload['tireId'];
+          print('✅ Synced [updateTyre] — tireId=$tId');
+
+          // ✅ FIX: Hive TyreBox update karo so AllTyres screen fresh data dikhaaye
+          if (tId != null) {
+            final tIdInt = tId is int ? tId : (int.tryParse(tId.toString()) ?? 0);
+            if (tIdInt > 0) {
+              await OfflineHiveService.updateTyreInBox(tIdInt, payload);
+              // ✅ FIX: TireDetailCache bhi update karo (TyreView ke liye)
+              await OfflineHiveService.saveTireDetailCache(
+                tIdInt,
+                jsonEncode({'didError': false, 'model': payload}),
+              );
+              // ✅ FIX: Inspection cache mein bhi tire ka serialNo aur fields patch karo
+              // Taaki VehicleInspect screen pe updated data dikhe
+              await OfflineHiveService.patchTireInAllInspectionCaches(tIdInt, payload);
+              print('💾 TyreBox + TireDetailCache + InspectionCache updated post-sync: tireId=$tIdInt');
+            }
+          }
+
+          // AllTyreController live update
+          if (Get.isRegistered<AllTyreController>()) {
+            try {
+              Get.find<AllTyreController>().reapplyFilters();
+            } catch (e) {
+              print('⚠️ AllTyreController update error: $e');
+            }
+          }
+        } else {
+          await OfflineHiveService.incrementRetryCount(
+            op.id,
+            error: 'API returned failure for updateTyre',
+          );
+          result.failCount++;
+          result.failedOps.add('updateTyre');
+          print('⚠️ Failed [updateTyre] — tireId=${payload['tireId']}');
+        }
+      } catch (e) {
+        await OfflineHiveService.incrementRetryCount(
+          op.id,
+          error: e.toString(),
+        );
+        result.failCount++;
+        result.failedOps.add('updateTyre');
+        print('❌ Error [updateTyre]: $e');
+      }
+    }
+
     // ════════════════════════════════════════════════════════
     // PASS 3: installTyre, inspectTyre, vehicleInspect, removeTyre, rotate*
     // ════════════════════════════════════════════════════════
-    for (final op in remainingOps) {
+    for (final op in remainingOps2) {
       try {
         final payload = Map<String, dynamic>.from(op.payload);
 
@@ -931,6 +1031,7 @@ class ManualSyncService {
           SyncHiveService.unsyncedCount();
 
   static bool get isSyncing => _isSyncing;
+
 }
 
 class SyncResult {

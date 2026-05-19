@@ -76,6 +76,9 @@ class EditTyreService {
               jsonEncode({'didError': false, 'model': payload}),
             );
             await OfflineHiveService.updateTyreInBox(model.tireId!, payload);
+            // ✅ FIX: Inspection cache patch — VehicleInspect screen pe updated serialNo/fields dikhe
+            await OfflineHiveService.patchTireInAllInspectionCaches(
+                model.tireId!, payload);
           }
           return true; // ✅ Online success
         }
@@ -105,6 +108,9 @@ class EditTyreService {
         jsonEncode({'didError': false, 'model': payload}),
       );
       await OfflineHiveService.updateTyreInBox(model.tireId!, payload);
+      // ✅ FIX: Offline save ke baad bhi inspection cache patch — offline mode mein bhi updated data dikhe
+      await OfflineHiveService.patchTireInAllInspectionCaches(
+          model.tireId!, payload);
     }
     print('📦 Tyre update saved offline: tireId=${model.tireId}');
     return false; // ✅ Offline save

@@ -517,26 +517,70 @@ class CreateTyreController extends GetxController {
       final ctx = Get.context;
       AppLoader.hide();
 
-      // ✅ Snackbar SABSE PEHLE — kuch bhi wait nahi
-      if (ctx != null) {
-        final tyreName = LocaleHelper.tyreName(ctx);
-        AppSnackbar.success(
-          "$tyreName with serial no: $serial created successfully.",
-          title: "$tyreName Created Successfully",
+      // ✅ FIX: Pehle save karo (online ya offline Hive mein), PHIR navigate karo.
+      // Warna HomeController load hota hai before Hive mein op save hota hai,
+      // toh _getPendingOfflineTyreCount() = 0 aata hai aur count gayab dikhi tha.
+      final bool savedOnline = await CreateTyreService.saveTyre(
+        model,
+        manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireStatusName: selectedstatus.value.isNotEmpty ? selectedstatus.value : null,
+        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
+      );
+
+      // ✅ Count SecureStorage mein update karo BEFORE navigate
+      // Taaki naya HomeController sahi base count load kare
+      final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
+      final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
+      if (savedOnline) {
+        // Online save: base count increment karo
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: cachedVehicle,
+          tyreCount: cachedTyre + 1,
         );
       }
+      // Offline save: Hive mein op save ho gaya hai, _getPendingOfflineTyreCount() sahi count dega
 
-      // ✅ Phir navigate
+      // Snackbar + navigate
+      if (ctx != null) {
+        final tyreName = LocaleHelper.tyreName(ctx);
+        if (savedOnline) {
+          AppSnackbar.success(
+            "$tyreName with serial no: $serial created successfully.",
+            title: "$tyreName Created Successfully",
+          );
+        } else {
+          AppSnackbar.offlineSuccess(
+            "$tyreName with serial no: $serial saved offline. Will sync when online.",
+            title: "$tyreName Saved Offline",
+          );
+        }
+      }
+
+      // Navigate — ab Hive/cache already updated hai
       Get.offAllNamed(AppPages.HOME, arguments: {"refreshOnly": true});
 
-      // ✅ Save + refresh poora background mein
-      unawaited(_finishSaveAndNotify(serial, parentAccountId));
+      // Background mein AllTyreController refresh karo (non-blocking)
+      unawaited(_postSaveRefresh());
     } catch (e) {
       AppLoader.hide();
       Get.snackbar("Error", e.toString(), snackPosition: SnackPosition.BOTTOM);
     }
   }
 
+  // ✅ FIX: Save ab submitTyre() mein navigate se PEHLE hota hai.
+  // Yeh method sirf AllTyreController refresh ke liye hai (non-blocking background task).
+  Future<void> _postSaveRefresh() async {
+    try {
+      if (Get.isRegistered<AllTyreController>()) {
+        await Get.find<AllTyreController>().refresh();
+      }
+    } catch (e) {
+      print("❌ Post-save refresh error: $e");
+    }
+  }
+
+  // Legacy method — saveAndClone ke liye use hota hai
   Future<void> _finishSaveAndNotify(String serial, String parentAccountId) async {
     try {
       final bool savedOnline = await CreateTyreService.saveTyre(
@@ -547,7 +591,6 @@ class CreateTyreController extends GetxController {
         tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
       );
 
-      // ✅ Offline tha toh alag snackbar dikhao
       if (!savedOnline) {
         final ctx = Get.context;
         if (ctx != null) {
