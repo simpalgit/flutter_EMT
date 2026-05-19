@@ -57,6 +57,7 @@ class VehicleDiagram extends StatefulWidget {
   final int vehicleId;
   final String vehicleNumber;
   final String axleConfig;
+  final bool isEditMode; // ✅ NEW
 
   const VehicleDiagram({
     super.key,
@@ -64,6 +65,7 @@ class VehicleDiagram extends StatefulWidget {
     required this.vehicleId,
     required this.vehicleNumber,
     this.axleConfig = '22',
+    this.isEditMode = false, // ✅ default false — existing screens unaffected
   });
 
   @override
@@ -106,14 +108,11 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
   }
 
   Future<void> _goInspect(InstalledTire tire) async {
-    // ✅ Ionic logic: inspect submit ke baad home lastInspection refresh karo
     final result = await Get.to(() => InspectTyreView(), arguments: tire);
     if (result == true) {
-      // Inspect successful — home ka lastInspection update karo (Ionic jaisa)
       if (Get.isRegistered<HomeController>()) {
         Get.find<HomeController>().refreshCounts();
       }
-      // Vehicle inspection list bhi refresh karo
       if (Get.isRegistered<VehicleInspeController>()) {
         Get.find<VehicleInspeController>().fetchInspectionData();
       }
@@ -123,7 +122,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final tires = widget.tires.toList(); // ✅ reactive read
+      final tires = widget.tires.toList();
       final digits = _axleDigits;
       final axleCount = digits.length.clamp(1, 10);
 
@@ -161,6 +160,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
         vehicleId: widget.vehicleId,
         vehicleNumber: widget.vehicleNumber,
         onInspect: _goInspect,
+        isEditMode: widget.isEditMode, // ✅ NEW
       );
     }
     return _SingleAxleRow(
@@ -172,6 +172,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       vehicleId: widget.vehicleId,
       vehicleNumber: widget.vehicleNumber,
       onInspect: _goInspect,
+      isEditMode: widget.isEditMode, // ✅ NEW
     );
   }
 }
@@ -245,24 +246,24 @@ class _WornLegend extends StatelessWidget {
       children: items
           .map(
             (e) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: e.$1,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  e.$2,
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                ),
-              ],
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: e.$1,
+                shape: BoxShape.circle,
+              ),
             ),
-          )
+            const SizedBox(width: 4),
+            Text(
+              e.$2,
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      )
           .toList(),
     );
   }
@@ -294,7 +295,6 @@ class _AxleCircle extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         '$axleNo',
-
         style: const TextStyle(
           color: Colors.white,
           fontSize: 14,
@@ -337,6 +337,7 @@ class _SingleAxleRow extends StatelessWidget {
   final int vehicleId;
   final String vehicleNumber;
   final Future<void> Function(InstalledTire) onInspect;
+  final bool isEditMode; // ✅ NEW
 
   const _SingleAxleRow({
     required this.axleNo,
@@ -347,6 +348,7 @@ class _SingleAxleRow extends StatelessWidget {
     required this.vehicleId,
     required this.vehicleNumber,
     required this.onInspect,
+    this.isEditMode = false, // ✅ NEW
   });
 
   @override
@@ -362,18 +364,19 @@ class _SingleAxleRow extends StatelessWidget {
         children: [
           L != null
               ? _FilledTyre(
-                  tire: L,
-                  canInspect: canInspect,
-                  userRole: userRole,
-                  onTap: () => onInspect(L),
-                )
+            tire: L,
+            canInspect: canInspect,
+            userRole: userRole,
+            onTap: () => onInspect(L),
+          )
               : _EmptyTyre(
-                  position: '${axleNo}L',
-                  canInstall: canInstall,
-                  userRole: userRole,
-                  vehicleId: vehicleId,
-                  vehicleNumber: vehicleNumber,
-                ),
+            position: '${axleNo}L',
+            canInstall: canInstall,
+            userRole: userRole,
+            vehicleId: vehicleId,
+            vehicleNumber: vehicleNumber,
+            isEditMode: isEditMode, // ✅ NEW
+          ),
           const SizedBox(width: _kAxleGap),
           const _AxleBar(),
           _AxleCircle(axleNo),
@@ -381,18 +384,19 @@ class _SingleAxleRow extends StatelessWidget {
           const SizedBox(width: _kAxleGap),
           R != null
               ? _FilledTyre(
-                  tire: R,
-                  canInspect: canInspect,
-                  userRole: userRole,
-                  onTap: () => onInspect(R),
-                )
+            tire: R,
+            canInspect: canInspect,
+            userRole: userRole,
+            onTap: () => onInspect(R),
+          )
               : _EmptyTyre(
-                  position: '${axleNo}R',
-                  canInstall: canInstall,
-                  userRole: userRole,
-                  vehicleId: vehicleId,
-                  vehicleNumber: vehicleNumber,
-                ),
+            position: '${axleNo}R',
+            canInstall: canInstall,
+            userRole: userRole,
+            vehicleId: vehicleId,
+            vehicleNumber: vehicleNumber,
+            isEditMode: isEditMode, // ✅ NEW
+          ),
         ],
       ),
     );
@@ -410,6 +414,7 @@ class _DualAxleRow extends StatelessWidget {
   final int vehicleId;
   final String vehicleNumber;
   final Future<void> Function(InstalledTire) onInspect;
+  final bool isEditMode; // ✅ NEW
 
   const _DualAxleRow({
     required this.axleNo,
@@ -420,6 +425,7 @@ class _DualAxleRow extends StatelessWidget {
     required this.vehicleId,
     required this.vehicleNumber,
     required this.onInspect,
+    this.isEditMode = false, // ✅ NEW
   });
 
   @override
@@ -431,18 +437,19 @@ class _DualAxleRow extends StatelessWidget {
 
     Widget dualSlot(String pos, InstalledTire? t) => t != null
         ? _FilledTyreDual(
-            tire: t,
-            canInspect: canInspect,
-            userRole: userRole,
-            onTap: () => onInspect(t),
-          )
+      tire: t,
+      canInspect: canInspect,
+      userRole: userRole,
+      onTap: () => onInspect(t),
+    )
         : _EmptyTyreDual(
-            position: pos,
-            canInstall: canInstall,
-            userRole: userRole,
-            vehicleId: vehicleId,
-            vehicleNumber: vehicleNumber,
-          );
+      position: pos,
+      canInstall: canInstall,
+      userRole: userRole,
+      vehicleId: vehicleId,
+      vehicleNumber: vehicleNumber,
+      isEditMode: isEditMode, // ✅ NEW
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -507,14 +514,12 @@ class _FilledTyre extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Serial badge — full width, centered text
             _SerialBadge(
               text: tire.tireSerialNo ?? '',
               maxWidth: _kTyreW,
               fontSize: 10,
             ),
             const SizedBox(height: 6),
-            // Tyre body
             Container(
               width: _kTyreW,
               height: _kTyreH,
@@ -526,7 +531,6 @@ class _FilledTyre extends StatelessWidget {
                 borderRadius: BorderRadius.circular(_kTyreR - _kBorderW),
                 child: Stack(
                   children: [
-                    // Textured bg
                     Container(
                       color: const Color(0xFF1A1A2E),
                       child: CustomPaint(
@@ -534,7 +538,6 @@ class _FilledTyre extends StatelessWidget {
                         size: const Size(_kTyreW, _kTyreH),
                       ),
                     ),
-                    // Data — perfectly centred vertically & horizontally
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -578,11 +581,14 @@ class _FilledTyre extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            // Miles / Hours — centred
             Text(
               '${_fmt(tire.currentMiles)} km\n${_fmt(tire.currentHours)} hrs',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, color: Colors.black, height: 1.5),
+              style: const TextStyle(
+                fontSize: 10,
+                color: Colors.black,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -689,7 +695,7 @@ class _FilledTyreDual extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${_fmt(tire.currentMiles)}mi\n${_fmt(tire.currentHours)}h',
+              '${_fmt(tire.currentMiles)} km\n${_fmt(tire.currentHours)} hrs',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 8.5,
@@ -713,6 +719,7 @@ class _EmptyTyre extends StatelessWidget {
   final String? userRole;
   final int vehicleId;
   final String vehicleNumber;
+  final bool isEditMode; // ✅ NEW
 
   const _EmptyTyre({
     required this.position,
@@ -720,25 +727,31 @@ class _EmptyTyre extends StatelessWidget {
     required this.userRole,
     required this.vehicleId,
     required this.vehicleNumber,
+    this.isEditMode = false, // ✅ NEW
   });
 
   @override
   Widget build(BuildContext context) {
     final locked = userRole != null && !canInstall;
-    final accentColor = canInstall
+
+    // ✅ Edit mode mein grey color, normal mode mein original logic
+    final accentColor = isEditMode
+        ? Colors.grey.shade400
+        : (canInstall
         ? Colors.black.withOpacity(0.55)
-        : Colors.grey.shade300;
+        : Colors.grey.shade300);
 
     return GestureDetector(
-      onTap: canInstall
+      // ✅ Edit mode mein tap disable — install screen nahi jayega
+      onTap: (!isEditMode && canInstall)
           ? () => Get.to(
-              () => SearchInstallView(),
-              arguments: {
-                'vehicleNumber': vehicleNumber,
-                'vehicleId': vehicleId,
-                'wheelPosition': position,
-              },
-            )
+            () => SearchInstallView(),
+        arguments: {
+          'vehicleNumber': vehicleNumber,
+          'vehicleId': vehicleId,
+          'wheelPosition': position,
+        },
+      )
           : null,
       child: SizedBox(
         width: _kTyreW,
@@ -746,7 +759,6 @@ class _EmptyTyre extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Height-matched placeholder so axle aligns with filled tyre
             SizedBox(
               height: 22,
               child: Center(
@@ -767,7 +779,9 @@ class _EmptyTyre extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(_kTyreR),
                 border: Border.all(color: accentColor, width: 1.8),
-                color: Colors.white,
+                color: isEditMode
+                    ? Colors.grey.shade100 // ✅ Edit mode mein light grey bg
+                    : Colors.white,
               ),
               child: Center(
                 child: Column(
@@ -775,13 +789,21 @@ class _EmptyTyre extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Icon(
-                      locked ? Icons.lock_outline : Icons.add_circle_outline,
+                      // ✅ Edit mode mein alag icon
+                      isEditMode
+                          ? Icons.do_not_disturb_alt_outlined
+                          : (locked
+                          ? Icons.lock_outline
+                          : Icons.add_circle_outline),
                       size: 28,
                       color: accentColor,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      locked ? 'Locked' : '',
+                      // ✅ Edit mode mein "No Installed\nTyre"
+                      isEditMode
+                          ? 'No Installed\nTyre'
+                          : (locked ? 'Locked' : ''),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
@@ -793,12 +815,11 @@ class _EmptyTyre extends StatelessWidget {
                 ),
               ),
             ),
-            // Transparent spacer so row height matches filled tyre
             const SizedBox(height: 6),
             Text(
               '— mi\n— h',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 10,
                 color: Colors.transparent,
                 height: 1.5,
@@ -820,6 +841,7 @@ class _EmptyTyreDual extends StatelessWidget {
   final String? userRole;
   final int vehicleId;
   final String vehicleNumber;
+  final bool isEditMode; // ✅ NEW
 
   const _EmptyTyreDual({
     required this.position,
@@ -827,25 +849,29 @@ class _EmptyTyreDual extends StatelessWidget {
     required this.userRole,
     required this.vehicleId,
     required this.vehicleNumber,
+    this.isEditMode = false, // ✅ NEW
   });
 
   @override
   Widget build(BuildContext context) {
     final locked = userRole != null && !canInstall;
-    final accentColor = canInstall
-        ? Colors.black.withOpacity(0.55)
+
+    // ✅ Edit mode mein grey color
+    final accentColor = isEditMode
+        ? Colors.grey.shade400
         : Colors.black.withOpacity(0.55);
 
     return GestureDetector(
-      onTap: canInstall
+      // ✅ Edit mode mein tap disable
+      onTap: (!isEditMode && canInstall)
           ? () => Get.to(
-              () => SearchInstallView(),
-              arguments: {
-                'vehicleNumber': vehicleNumber,
-                'vehicleId': vehicleId,
-                'wheelPosition': position,
-              },
-            )
+            () => SearchInstallView(),
+        arguments: {
+          'vehicleNumber': vehicleNumber,
+          'vehicleId': vehicleId,
+          'wheelPosition': position,
+        },
+      )
           : null,
       child: SizedBox(
         width: _kDualW,
@@ -873,7 +899,9 @@ class _EmptyTyreDual extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(_kDualR),
                 border: Border.all(color: accentColor, width: 1.5),
-                color: accentColor.withOpacity(0.05),
+                color: isEditMode
+                    ? Colors.grey.shade100 // ✅ Edit mode mein light grey bg
+                    : accentColor.withOpacity(0.05),
               ),
               child: Center(
                 child: Column(
@@ -881,13 +909,21 @@ class _EmptyTyreDual extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Icon(
-                      locked ? Icons.lock_outline : Icons.add_circle_outline,
+                      // ✅ Edit mode mein alag icon
+                      isEditMode
+                          ? Icons.do_not_disturb_alt_outlined
+                          : (locked
+                          ? Icons.lock_outline
+                          : Icons.add_circle_outline),
                       size: 20,
                       color: accentColor,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      locked ? 'Locked' : '',
+                      // ✅ Edit mode mein "No Installed\nTyre"
+                      isEditMode
+                          ? 'No\nTyre'
+                          : (locked ? 'Locked' : ''),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 9,
@@ -903,7 +939,7 @@ class _EmptyTyreDual extends StatelessWidget {
             Text(
               '— mi\n— h',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 8.5,
                 color: Colors.transparent,
                 height: 1.4,
@@ -987,7 +1023,6 @@ class _PctChip extends StatelessWidget {
   }
 }
 
-/// Label on left, value on right — full width inside the tyre card
 class _DataRow extends StatelessWidget {
   final String label, value;
   final double fontSize;
@@ -1012,9 +1047,7 @@ class _DataRow extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-
         const SizedBox(width: 10),
-
         Text(
           value,
           style: TextStyle(

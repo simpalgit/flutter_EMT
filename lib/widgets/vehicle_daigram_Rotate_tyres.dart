@@ -131,7 +131,7 @@ class _SingleAxleRotateRow extends StatelessWidget {
     final iR = ctrl.slotIndexForPosition('${axleNo}R');
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical:10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -635,6 +635,7 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
 
               // ✅ Tyre nahi hai tabhi text dikhe
               if (tyre == null)
+
                 Text.rich(
                   TextSpan(
                     children: [

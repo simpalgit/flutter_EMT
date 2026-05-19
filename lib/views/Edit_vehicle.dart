@@ -48,12 +48,12 @@ class UpdateVehicleView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+    final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          t.editVehicle, // ✅ Localized
+          t.editVehicle,
           style: TextStyle(color: AppColors.textWhite, fontSize: 18),
         ),
         centerTitle: true,
@@ -66,9 +66,9 @@ class UpdateVehicleView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Parent Account ──────────────────────────────────────────────
-            Text(t.selectedParentAccountLocation), // ✅ Localized
+            Text(t.selectedParentAccountLocation),
             Obx(
-              () => Text(
+                  () => Text(
                 "${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}",
                 style: TextStyle(
                   color: AppColors.buttonDanger,
@@ -81,13 +81,13 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 12),
 
             // ── Vehicle ID ──────────────────────────────────────────────────
-            _label(t.vehicleId), // ✅ Localized
+            _label(t.vehicleId),
             Obx(
-              () => TextField(
+                  () => TextField(
                 controller: vc.vehicleNumberCtrl,
                 cursorColor: Colors.red,
                 decoration: _dec(
-                  hint: '${t.enterPrefix}${t.vehicleNumber}', // ✅ Localized
+                  hint: '${t.enterPrefix}${t.vehicleNumber}',
                   errorText: vc.vehicleNumberError.value,
                   hasError: vc.vehicleNumberError.value.isNotEmpty,
                 ),
@@ -101,9 +101,9 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 12),
 
             // ── Tracking Method ─────────────────────────────────────────────
-            _label(t.trackingMethod), // ✅ Localized
+            _label(t.trackingMethod),
             Obx(
-              () => Column(
+                  () => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
@@ -116,7 +116,6 @@ class UpdateVehicleView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: ListTile(
-                      // Helper to translate internal strings "Hours", "Distance", "Both"
                       title: Text(
                         _getTrackingMethodLabel(t, vc.trackingMethodText.value),
                       ),
@@ -124,7 +123,7 @@ class UpdateVehicleView extends StatelessWidget {
                         Icons.arrow_drop_down,
                         color: Colors.red,
                       ),
-                      onTap: () => _showTrackingDialog(t), // ✅ Passed t
+                      onTap: () => _showTrackingDialog(t),
                     ),
                   ),
                   if (vc.trackingMethodError.value.isNotEmpty)
@@ -143,7 +142,7 @@ class UpdateVehicleView extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label(t.currentHours), // ✅ Localized
+                  _label(t.currentHours),
                   TextField(
                     controller: vc.currentHoursCtrl,
                     cursorColor: Colors.red,
@@ -157,8 +156,7 @@ class UpdateVehicleView extends StatelessWidget {
                         onTap: () {
                           vc.currentHoursCtrl.clear();
                           vc.currentHours.value = "";
-                          vc.currentHoursError.value =
-                              t.requiredField; // ✅ Localized
+                          vc.currentHoursError.value = t.requiredField;
                         },
                         child: const Padding(
                           padding: EdgeInsets.only(right: 8),
@@ -172,9 +170,8 @@ class UpdateVehicleView extends StatelessWidget {
                     ),
                     onChanged: (v) {
                       vc.currentHours.value = v;
-                      vc.currentHoursError.value = v.trim().isEmpty
-                          ? t.requiredField
-                          : "";
+                      vc.currentHoursError.value =
+                      v.trim().isEmpty ? t.requiredField : "";
                     },
                   ),
                   const SizedBox(height: 12),
@@ -190,9 +187,7 @@ class UpdateVehicleView extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label(
-                    "${t.currentDistance} ${vc.kmMilesLabel.value}",
-                  ), // ✅ Localized
+                  _label("${t.currentDistance} ${vc.kmMilesLabel.value}"),
                   TextField(
                     controller: vc.currentKmCtrl,
                     cursorColor: Colors.red,
@@ -206,8 +201,7 @@ class UpdateVehicleView extends StatelessWidget {
                         onTap: () {
                           vc.currentKmCtrl.clear();
                           vc.currentKm.value = "";
-                          vc.currentKmError.value =
-                              t.requiredField; // ✅ Localized
+                          vc.currentKmError.value = t.requiredField;
                         },
                         child: const Padding(
                           padding: EdgeInsets.only(right: 8),
@@ -221,9 +215,8 @@ class UpdateVehicleView extends StatelessWidget {
                     ),
                     onChanged: (v) {
                       vc.currentKm.value = v;
-                      vc.currentKmError.value = v.trim().isEmpty
-                          ? t.requiredField
-                          : "";
+                      vc.currentKmError.value =
+                      v.trim().isEmpty ? t.requiredField : "";
                     },
                   ),
                   const SizedBox(height: 12),
@@ -232,28 +225,28 @@ class UpdateVehicleView extends StatelessWidget {
             }),
 
             // ── Manufacturer ────────────────────────────────────────────────
-            _label(t.manufacturer), // ✅ Localized
+            _label(t.manufacturer),
             Obx(
-              () => Column(
+                  () => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _searchField(
                     context: context,
-                    hint: '${t.selectPrefix}${t.manufacturer}', // ✅ Localized
+                    hint: '${t.selectPrefix}${t.manufacturer}',
                     controller: vc.manufacturerCtrl,
                     enabled: true,
                     hasError: vc.manufacturerError.value.isNotEmpty,
                     onTap: () => _openDialog(
                       context: context,
                       title: '${t.selectPrefix}${t.manufacturer}',
-                      selectedValue: vc.manufacturer, // ✅ Use vc.manufacturer
+                      selectedValue: vc.manufacturer,
                       items: vc.manufacturerList,
                       onSelect: (item) {
                         vc.selectManufacturer(item);
                         vc.manufacturerCtrl.text = item.toUpperCase();
                         vc.clearManufacturerError();
                       },
-                      t: t, // Pass t to dialog
+                      t: t,
                     ),
                   ),
                   if (vc.manufacturerError.value.isNotEmpty)
@@ -265,29 +258,29 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 12),
 
             // ── Type ────────────────────────────────────────────────────────
-            _label(t.vehicleType), // ✅ Localized
+            _label(t.vehicleType),
             Obx(
-              () => Column(
+                  () => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _searchField(
                     context: context,
-                    hint: '${t.selectPrefix}${t.vehicleType}', // ✅ Localized
+                    hint: '${t.selectPrefix}${t.vehicleType}',
                     controller: vc.typeCtrl,
                     enabled: vc.manufacturerId.value != 0,
                     hasError: vc.typeError.value.isNotEmpty,
                     onTap: vc.manufacturerId.value != 0
                         ? () => _openDialog(
-                            context: context,
-                            title: '${t.selectPrefix}${t.vehicleType}',
-                            selectedValue: vc.type, // ✅ Use vc.type
-                            items: vc.typeList,
-                            onSelect: (item) {
-                              vc.selectType(item);
-                              vc.clearTypeError();
-                            },
-                            t: t,
-                          )
+                      context: context,
+                      title: '${t.selectPrefix}${t.vehicleType}',
+                      selectedValue: vc.type,
+                      items: vc.typeList,
+                      onSelect: (item) {
+                        vc.selectType(item);
+                        vc.clearTypeError();
+                      },
+                      t: t,
+                    )
                         : null,
                   ),
                   if (vc.typeError.value.isNotEmpty)
@@ -298,22 +291,22 @@ class UpdateVehicleView extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // ── Model
-            _label(t.model), // ✅ Localized
+            // ── Model ───────────────────────────────────────────────────────
+            _label(t.model),
             Obx(
-              () => Column(
+                  () => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _searchField(
                     context: context,
-                    hint: '${t.selectPrefix}${t.model}', // ✅ Localized
+                    hint: '${t.selectPrefix}${t.model}',
                     controller: vc.modelCtrl,
                     enabled: true,
                     hasError: vc.modelError.value.isNotEmpty,
                     onTap: () => _openDialog(
                       context: context,
                       title: '${t.selectPrefix}${t.model}',
-                      selectedValue: vc.model, // ✅ Use vc.model
+                      selectedValue: vc.model,
                       items: vc.modelList,
                       onSelect: (item) {
                         vc.selectModel(item);
@@ -331,21 +324,21 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 12),
 
             // ── Tyre Size ───────────────────────────────────────────────────
-            _label(t.tyreSize), // ✅ Localized
+            _label(t.tyreSize),
             Obx(
-              () => Column(
+                  () => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _searchField(
                     context: context,
-                    hint: '${t.selectPrefix}${t.tyreSize}', // ✅ Localized
+                    hint: '${t.selectPrefix}${t.tyreSize}',
                     controller: vc.tyreSizeCtrl,
                     enabled: true,
                     hasError: vc.tyreSizeError.value.isNotEmpty,
                     onTap: () => _openDialog(
                       context: context,
                       title: '${t.selectPrefix}${t.tyreSize}',
-                      selectedValue: vc.tyreSize, // ✅ Use vc.tyreSize
+                      selectedValue: vc.tyreSize,
                       items: vc.tyreSizeList,
                       onSelect: (item) {
                         vc.selectTyreSize(item);
@@ -363,9 +356,9 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 12),
 
             // ── Removal Tread ───────────────────────────────────────────────
-            _label(t.removalTread), // ✅ Localized
+            _label(t.removalTread),
             Obx(
-              () => TextField(
+                  () => TextField(
                 controller: vc.removalTreadCtrl,
                 cursorColor: Colors.red,
                 keyboardType: TextInputType.number,
@@ -391,8 +384,7 @@ class UpdateVehicleView extends StatelessWidget {
                         onTap: () {
                           vc.removalTreadCtrl.clear();
                           vc.removalTread.value = "";
-                          vc.removalTreadError.value =
-                              t.requiredField; // ✅ Localized
+                          vc.removalTreadError.value = t.requiredField;
                         },
                         child: const Padding(
                           padding: EdgeInsets.only(right: 8),
@@ -408,9 +400,8 @@ class UpdateVehicleView extends StatelessWidget {
                 ),
                 onChanged: (v) {
                   vc.removalTread.value = v;
-                  vc.removalTreadError.value = v.trim().isEmpty
-                      ? t.requiredField
-                      : "";
+                  vc.removalTreadError.value =
+                  v.trim().isEmpty ? t.requiredField : "";
                 },
               ),
             ),
@@ -418,11 +409,11 @@ class UpdateVehicleView extends StatelessWidget {
             const SizedBox(height: 12),
 
             // ── Comments ────────────────────────────────────────────────────
-            _label(t.vehicleComments), // ✅ Localized
+            _label(t.vehicleComments),
             TextField(
               controller: vc.commentsCtrl,
               cursorColor: Colors.red,
-              decoration: _dec(hint: t.commentsHint), // ✅ Localized hint
+              decoration: _dec(hint: t.commentsHint),
               maxLines: null,
               onChanged: (v) {
                 vc.comments.value = v;
@@ -438,7 +429,7 @@ class UpdateVehicleView extends StatelessWidget {
                 children: [
                   const SizedBox(height: 20),
                   Text(
-                    t.vehicleDiagram, // ✅ Localized
+                    t.vehicleDiagram,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 20),
@@ -452,19 +443,21 @@ class UpdateVehicleView extends StatelessWidget {
                         vehicleId: vc.vehicleId.value,
                         vehicleNumber: vc.vehicleNumber.value,
                         axleConfig: vc.axleConfigValue,
+                        isEditMode: true, // ✅ Empty slots = "No Installed Tyre"
                       );
                     }),
-                  ),                  const SizedBox(height: 8),
+                  ),
+                  const SizedBox(height: 8),
 
                   Obx(
-                    () => Column(
+                        () => Column(
                       children: List.generate(vc.axlePressures.length, (index) {
                         return _pressureRow(
                           context,
                           "${t.axleLabel} ${index + 1}",
                           index,
                           t,
-                        ); // ✅ Localized
+                        );
                       }),
                     ),
                   ),
@@ -476,10 +469,10 @@ class UpdateVehicleView extends StatelessWidget {
 
             // ── Submit ──────────────────────────────────────────────────────
             Obx(
-              () => InkWell(
+                  () => InkWell(
                 onTap: vc.isSubmitting.value
                     ? null
-                    : () async => await vc.updateForm(t), // ✅ Pass t
+                    : () async => await vc.updateForm(t),
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   width: double.infinity,
@@ -490,37 +483,38 @@ class UpdateVehicleView extends StatelessWidget {
                   child: Center(
                     child: vc.isSubmitting.value
                         ? const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                              SizedBox(width: 10),
-                            ],
-                          )
-                        : Text(
-                            t.submit, // ✅ Localized
-                            style: TextStyle(
-                              color: AppColors.textWhite,
-                              fontWeight: FontWeight.bold,
-                            ),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
                           ),
+                        ),
+                        SizedBox(width: 10),
+                      ],
+                    )
+                        : Text(
+                      t.submit,
+                      style: TextStyle(
+                        color: AppColors.textWhite,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
+
             // ── Cancel ──────────────────────────────────────────────────────
             Center(
               child: TextButton(
                 onPressed: () => AppDialog.showConfirmDialog(
-                  title: t.cancelRequestTitle, // ✅ Localized
-                  message: t.cancelRequestMessage, // ✅ Localized
-                  okText: t.cancelRequestYes, // ✅ Localized
+                  title: t.cancelRequestTitle,
+                  message: t.cancelRequestMessage,
+                  okText: t.cancelRequestYes,
                   onOk: () {
                     Get.back();
                     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -529,7 +523,7 @@ class UpdateVehicleView extends StatelessWidget {
                   },
                 ),
                 child: Text(
-                  t.cancel, // ✅ Localized
+                  t.cancel,
                   style: TextStyle(color: AppColors.buttonDanger),
                 ),
               ),
@@ -540,7 +534,6 @@ class UpdateVehicleView extends StatelessWidget {
     );
   }
 
-  // ✅ Localized tracking method helper
   String _getTrackingMethodLabel(AppLocalizations t, String internalValue) {
     if (internalValue == "Hours") return t.trackingMethodHours;
     if (internalValue == "Distance") return t.trackingMethodDistance;
@@ -576,16 +569,18 @@ class UpdateVehicleView extends StatelessWidget {
                   child: Container(
                     color: AppColors.buttonDanger,
                     alignment: Alignment.center,
-                    child: const Icon(Icons.remove, color: Colors.white, size: 30),
+                    child: const Icon(
+                      Icons.remove,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                   ),
                 ),
               ),
               Expanded(
                 flex: 2,
                 child: Center(
-                  // ✅ Obx ensures UI reflects the value set in loadVehicleForEdit
                   child: Obx(() {
-                    // Link it to a reactive variable
                     final dummy = vc.axlePressures.length;
                     return IntrinsicWidth(
                       child: TextField(
@@ -593,15 +588,23 @@ class UpdateVehicleView extends StatelessWidget {
                         textAlign: TextAlign.left,
                         keyboardType: TextInputType.number,
                         cursorColor: Colors.red,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                         decoration: InputDecoration(
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
                           isDense: true,
                           suffix: Text(
                             ' ${vc.pressureUnit.value}',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
                         ),
                         onChanged: (v) {
@@ -620,7 +623,11 @@ class UpdateVehicleView extends StatelessWidget {
                   child: Container(
                     color: AppColors.buttonDanger,
                     alignment: Alignment.center,
-                    child: const Icon(Icons.add, color: Colors.white, size: 30),
+                    child: const Icon(
+                      Icons.add,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                   ),
                 ),
               ),
@@ -630,9 +637,10 @@ class UpdateVehicleView extends StatelessWidget {
       ],
     );
   }
+
   void _showTrackingDialog(AppLocalizations t) {
     Get.defaultDialog(
-      title: t.trackingMethodTitle, // ✅ Localized
+      title: t.trackingMethodTitle,
       titleStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       titlePadding: const EdgeInsets.only(top: 16, bottom: 8),
       contentPadding: EdgeInsets.zero,
@@ -644,8 +652,8 @@ class UpdateVehicleView extends StatelessWidget {
           const Divider(height: 1),
           for (final option in ["Hours", "Distance", "Both"])
             Obx(
-              () => _iosTile(
-                text: _getTrackingMethodLabel(t, option), // ✅ Localized
+                  () => _iosTile(
+                text: _getTrackingMethodLabel(t, option),
                 selected: vc.trackingMethodText.value == option,
                 onTap: () => vc.trackingMethodText.value = option,
               ),
@@ -660,8 +668,11 @@ class UpdateVehicleView extends StatelessWidget {
                     onTap: () => Get.back(),
                     child: Center(
                       child: Text(
-                        t.cancel, // ✅ Localized
-                        style: const TextStyle(color: Colors.red, fontSize: 16),
+                        t.cancel,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
                   ),
@@ -675,7 +686,7 @@ class UpdateVehicleView extends StatelessWidget {
                     },
                     child: Center(
                       child: Text(
-                        t.okBtn, // ✅ Localized
+                        t.okBtn,
                         style: const TextStyle(
                           color: Colors.red,
                           fontSize: 16,
@@ -732,7 +743,10 @@ class UpdateVehicleView extends StatelessWidget {
 
   Widget _errText(String msg) => Padding(
     padding: const EdgeInsets.only(top: 6),
-    child: Text(msg, style: const TextStyle(color: Colors.red, fontSize: 12)),
+    child: Text(
+      msg,
+      style: const TextStyle(color: Colors.red, fontSize: 12),
+    ),
   );
 
   Widget _searchField({
@@ -788,11 +802,8 @@ class UpdateVehicleView extends StatelessWidget {
     final TextEditingController searchCtrl = TextEditingController();
     final ScrollController scrollCtrl = ScrollController();
 
-    // ✅ FIX: selectedValue (UPPERCASE) ko list ke actual item se match karo
-    // vc.manufacturerCtrl.text ya selectedValue dono UPPERCASE ho sakte hain
-    // lekin list mein mixed case hai — isliye case-insensitive match karo
     final String matchedInitial = items.firstWhere(
-      (item) => item.toUpperCase() == selectedValue.value.toUpperCase(),
+          (item) => item.toUpperCase() == selectedValue.value.toUpperCase(),
       orElse: () => selectedValue.value,
     );
     final RxString tempSelected = matchedInitial.obs;
@@ -842,11 +853,10 @@ class UpdateVehicleView extends StatelessWidget {
                   return Center(child: Text(t.noDataAvailable));
                 }
 
-                // ✅ FIX: filteredList mein bhi case-insensitive match karo scroll ke liye
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   final selectedIndex = filteredList.indexWhere(
-                    (item) =>
-                        item.toUpperCase() == tempSelected.value.toUpperCase(),
+                        (item) =>
+                    item.toUpperCase() == tempSelected.value.toUpperCase(),
                   );
                   if (selectedIndex != -1 && scrollCtrl.hasClients) {
                     scrollCtrl.jumpTo(selectedIndex * 56.0);
@@ -859,10 +869,9 @@ class UpdateVehicleView extends StatelessWidget {
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
                     return Obx(() {
-                      // ✅ FIX: isSelected bhi case-insensitive check karo
                       final isSelected =
                           item.toUpperCase() ==
-                          tempSelected.value.toUpperCase();
+                              tempSelected.value.toUpperCase();
                       return ListTile(
                         tileColor: isSelected
                             ? Colors.red.withOpacity(0.08)
