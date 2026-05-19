@@ -608,10 +608,9 @@ class UpdateVehicleView extends StatelessWidget {
                           ),
                         ),
                         onChanged: (v) {
-                          final val = int.tryParse(v) ?? 0;
+                          final val = double.tryParse(v) ?? 0.0;
                           vc.setPressure(index, val);
-                        },
-                      ),
+                        },                      ),
                     );
                   }),
                 ),

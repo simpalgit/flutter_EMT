@@ -59,8 +59,7 @@ class UpdateVehicleController extends GetxController {
   RxString selectedTyreSize = "".obs;
 
   RxInt vehicleId = 0.obs;
-  RxList<int> axlePressures = <int>[0, 0].obs;
-
+  RxList<double> axlePressures = <double>[0.0, 0.0].obs;
   RxInt manufacturerId = 0.obs;
   RxInt typeId = 0.obs;
   RxInt modelId = 0.obs;
@@ -116,8 +115,12 @@ class UpdateVehicleController extends GetxController {
 
   String get recommendedPressureString {
     if (axlePressures.isEmpty) return "0,0";
-    return axlePressures.join(','); // ✅ Seedha axlePressures bhejo
+    return axlePressures.map((p) {
+      // agar decimal zero hai toh int bhejo, warna double
+      return p == p.truncateToDouble() ? p.toInt().toString() : p.toString();
+    }).join(',');
   }
+
   String _cleanDecimal(dynamic value) {
     if (value == null) return '0';
     final d = double.tryParse(value.toString()) ?? 0;
@@ -282,8 +285,7 @@ class UpdateVehicleController extends GetxController {
         // ✅ FIX: Seedha parse karo. Server se jo value aa rahi hai wahi display karni hai.
         // Agar server se 4 aa raha hai toh usey direct 4 hi dikhao.
         axlePressures.value = parts.map((p) {
-          double val = double.tryParse(p.trim()) ?? 0.0;
-          return val.round();
+          return double.tryParse(p.trim()) ?? 0.0;
         }).toList();
 
         // Raw PSI list ko sync rakho taaki calculation na bigde
@@ -555,24 +557,25 @@ class UpdateVehicleController extends GetxController {
     return _pressureControllers[index];
   }
 
-  void setPressure(int index, int value) {
+  void setPressure(int index, double value) {
     if (index < axlePressures.length) {
-      final displayVal = value < 0 ? 0 : value;
+      final displayVal = value < 0 ? 0.0 : value;
       axlePressures[index] = displayVal;
       axlePressures.refresh();
-
-      while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
-      _rawPressuresPsi[index] = displayVal.toDouble(); // ✅ NO conversion
-
+      while (_rawPressuresPsi.length <= index) {
+        _rawPressuresPsi.add(0.0);
+      }
+      _rawPressuresPsi[index] = displayVal;
       final ctrl = getPressureController(index);
-      final newText = displayVal.toString();
+      final newText = displayVal == displayVal.truncateToDouble()
+          ? displayVal.toInt().toString()
+          : displayVal.toString();
       if (ctrl.text != newText) {
         ctrl.text = newText;
         ctrl.selection = TextSelection.collapsed(offset: newText.length);
       }
     }
   }
-
   void incrementPressure(int index) {
     if (index < axlePressures.length) {
       axlePressures[index]++;
@@ -849,7 +852,7 @@ class UpdateVehicleController extends GetxController {
     typeId.value = 0;
     modelId.value = 0;
     tireSizeId.value = 0;
-    axlePressures.value = [0, 0];
+    axlePressures.value = [0.0, 0.0];
     _rawPressuresPsi = [];
     _loadedAxleConfig = "22";
     _loadedAxleConfigId = 0;
