@@ -672,7 +672,7 @@ class _InspectionCard extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(t.cancel)),
+              child: Text(t.cancel,style: TextStyle(color: Colors.red),)),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
