@@ -24,6 +24,16 @@ class EditTyreService {
 
   static Future<bool> updateTyre(EditTyreModel model) async {
     final Map<String, dynamic> payload = model.toJson();
+
+    // ✅ FIX Bug2: removeAt aur tread fields kabhi null nahi jani chahiye API ko
+    // Web portal pe 0 dikhta tha kyunki null jaata tha aur API usse ignore karta tha
+    final treadKeys = ['removeAt', 'originalTread', 'purchasedTread',
+      'outsideTread', 'middleTread', 'insideTread',
+      'averageTreadDepth', 'currentTreadDepth'];
+    for (final key in treadKeys) {
+      if (payload[key] == null) payload[key] = 0.0;
+    }
+
     if (payload['vehicleId'] == null || payload['vehicleId'] == 0) {
       payload.remove('vehicleId');
     }
@@ -126,11 +136,7 @@ class EditTyreService {
           originalTread:   hiveTyre.originalTread?.toDouble(),
           removeAt:        hiveTyre.removeAt?.toDouble(),
           purchasedTread:  hiveTyre.purchasedTread?.toDouble(),
-          brandNo:         hiveTyre.brandNo != null ? int.tryParse(hiveTyre.brandNo!) : null,
-          tireStatusId:    hiveTyre.tireStatusId,
-          mileageType:     hiveTyre.mileageType,
-          starRatingId:    hiveTyre.starRatingId,
-          // ✅ FIX: plyId aur middleTread edit_tyre_service mein add kiye
+          brandNo:         hiveTyre.brandNo, // ✅ FIX Bug1: String? directly assign, int.tryParse nahi
           plyId:           hiveTyre.plyId,
           middleTread:     hiveTyre.middleTread?.toDouble(),
           purchaseCost:    hiveTyre.purchaseCost?.toDouble(),
@@ -220,11 +226,7 @@ class EditTyreService {
         originalTread:   hiveTyre.originalTread,
         removeAt:        hiveTyre.removeAt,
         purchasedTread:  hiveTyre.purchasedTread,
-        brandNo:         hiveTyre.brandNo != null ? int.tryParse(hiveTyre.brandNo!) : null,
-        tireStatusId:    hiveTyre.tireStatusId,
-        mileageType:     hiveTyre.mileageType,
-        starRatingId:    hiveTyre.starRatingId,
-        // ✅ FIX: plyId aur middleTread second mapping
+        brandNo:         hiveTyre.brandNo, // ✅ FIX Bug1: String? directly assign, int.tryParse nahi
         plyId:           hiveTyre.plyId,
         middleTread:     hiveTyre.middleTread,
         purchaseCost:    hiveTyre.purchaseCost,

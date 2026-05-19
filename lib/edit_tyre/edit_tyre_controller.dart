@@ -230,7 +230,7 @@ class EditTyreController extends GetxController {
     // --- Step 1 ---
     model.tireStatusId   = selectedstatus.value;
     model.tireSerialNo   = tireSerialNo.text.trim();
-    model.brandNo        = brandNo.text.trim().isEmpty ? null : int.tryParse(brandNo.text.trim());
+    model.brandNo        = brandNo.text.trim().isEmpty ? null : brandNo.text.trim(); // ✅ FIX Bug1: String nahi int
     model.registeredDate = registeredDateApi.toString();
     model.evaluationNo   = evaluationNo.text.trim();
     model.lotNo          = lotNo.text.trim();
@@ -614,8 +614,8 @@ class EditTyreController extends GetxController {
         await getTireTypes(tyre.sizeId!);
       }
 
-      tireSerialNo.text  = tyre.tireSerialNo?.toString() ?? '';
-      brandNo.text       = tyre.brandNo?.toString() ?? '';
+      tireSerialNo.text  = tyre.tireSerialNo ?? '';
+      brandNo.text       = tyre.brandNo ?? ''; // ✅ FIX Bug1: brandNo ab String? hai, direct assign
       evaluationNo.text  = tyre.evaluationNo?.toString() ?? '';
       lotNo.text         = tyre.lotNo?.toString() ?? '';
       poNo.text          = tyre.poNo?.toString() ?? '';

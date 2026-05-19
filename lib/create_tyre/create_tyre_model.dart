@@ -253,12 +253,12 @@ class CreateTyreModel {
       'currentMiles': currentMiles,
       'currentHours': currentHours,
       'tireStatusId': tireStatusId,
-      'originalTread': originalTread,
-      'purchasedTread': purchasedTread, // ✅ Check: API key must be 'purchasedTread'
-      'removeAt': removeAt,             // ✅ Check: API key must be 'removeAt'
-      'outsideTread': outsideTread,
-      'middleTread': middleTread,
-      'insideTread': insideTread,
+      'originalTread': originalTread ?? 0.0,
+      'purchasedTread': purchasedTread ?? 0.0, // ✅ API key must be 'purchasedTread'
+      'removeAt': removeAt ?? 0.0,             // ✅ FIX Bug2: null se 0 nahi 0.0 — web portal sahi dikhega
+      'outsideTread': outsideTread ?? 0.0,
+      'middleTread': middleTread ?? 0.0,
+      'insideTread': insideTread ?? 0.0,
       'averageTreadDepth': averageTreadDepth,
       // ✅ FIX Bug 2: currentTreadDepth toJson mein nahi tha — All Tyre list mein 0 aata tha
       // Hive saveOfflineTyre payload mein yeh field missing tha, TyreHiveModel null store karta tha
