@@ -12,6 +12,7 @@ import '../models/tyre_model.dart';
 import '../utils/app_dialog.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // ✅ Mapping logic safety line sync
 
 class EditTyreController extends GetxController {
   final RxInt currentStep = 0.obs;
@@ -98,6 +99,7 @@ class EditTyreController extends GetxController {
   final tireStatusId    = TextEditingController();
   final trackingMethodText = "Hours".obs;
   final currentHours    = TextEditingController(text: "0");
+  final TenderNum       = TextEditingController(text: "0"); // Preserved line
   final currentKm       = TextEditingController(text: "0");
 
   // STEP 2
@@ -283,7 +285,6 @@ class EditTyreController extends GetxController {
     model.insideTread    = insTread;
     model.middleTread    = midTread;
 
-    // ✅ Average: middle > 0 hone pe 3 se divide, warna 2 se
     final double average = midTread > 0
         ? (outTread + midTread + insTread) / 3
         : (outTread + insTread) / 2;
@@ -337,10 +338,19 @@ class EditTyreController extends GetxController {
       model.isEditable      = true;
       model.tireId          = tireId;
 
+      // 🔥 CRITICAL OFFLINE RESOLUTION INTERCEPTOR LOCK FOR VEHICLE RELATIONSHIPS
+      if (model.vehicleId != null && model.vehicleId!.toString().startsWith('-')) {
+        final prefs = await SharedPreferences.getInstance();
+        final realVId = prefs.getInt('vehicle_real_id_${model.vehicleId}');
+        if (realVId != null && realVId > 0) {
+          model.vehicleId = realVId;
+          print('🔄 EditTyreController: Local mapping matched temporary id to real positive id -> $realVId');
+        }
+      }
+
       final bool savedOnline  = await EditTyreService.updateTyre(model);
       final bool savedOffline = !savedOnline;
 
-      // ✅ AllTyreController mein local update
       try {
         if (Get.isRegistered<AllTyreController>()) {
           final allTyreCtrl = Get.find<AllTyreController>();
@@ -348,7 +358,6 @@ class EditTyreController extends GetxController {
           if (idx != -1) {
             final old = allTyreCtrl.allTyres[idx];
 
-            // ✅ middleTread aur average tread updated
             final midTreadVal = double.tryParse(middleTread.text) ?? 0;
             final outTreadVal = double.tryParse(outsideTread.text) ?? old.outsideTread ?? 0;
             final insTreadVal = double.tryParse(insideTread.text) ?? old.insideTread ?? 0;
@@ -365,7 +374,7 @@ class EditTyreController extends GetxController {
               typeName:         typeId.text.isEmpty ? old.typeName : typeId.text,
               typeId:           selectedTypeId.value > 0 ? selectedTypeId.value : old.typeId,
               tireStatusName:   tireStatusId.text.isEmpty ? old.tireStatusName : tireStatusId.text,
-              vehicleId:        old.vehicleId,
+              vehicleId:        model.vehicleId ?? old.vehicleId, // Safe sync transfer binding
               vehicleNumber:    old.vehicleNumber,
               wheelPosition:    old.wheelPosition,
               dispositionId:    selectedDispositionId.value > 0 ? selectedDispositionId.value : old.dispositionId,
@@ -373,9 +382,9 @@ class EditTyreController extends GetxController {
               dispositionGroupId: old.dispositionGroupId,
               manufacturerName: manufacturerId.text.isEmpty ? old.manufacturerName : manufacturerId.text,
               manufacturerId:   selectedManufacturerId.value > 0 ? selectedManufacturerId.value : old.manufacturerId,
-              currentTreadDepth: avgTread,          // ✅ updated average
+              currentTreadDepth: avgTread,
               outsideTread:     outTreadVal,
-              middleTread:      midTreadVal,         // ✅ middleTread saved
+              middleTread:      midTreadVal,
               insideTread:      insTreadVal,
               currentPressure:  old.currentPressure,
               inspectionDate:   old.inspectionDate,
@@ -578,7 +587,6 @@ class EditTyreController extends GetxController {
       model.vehicleId   = tyre.vehicleId;
       model.vehicleNumber = tyre.vehicleNumber;
 
-      // ✅ FIX: middleTread sirf ek baar set karo (yahan pe)
       outsideTread.text = formatNum(tyre.outsideTread);
       middleTread.text  = formatNum(tyre.middleTread);
       insideTread.text  = formatNum(tyre.insideTread);
@@ -657,10 +665,6 @@ class EditTyreController extends GetxController {
       setDropdownById(id: tyre.manufacturerId, idList: manufacturerIdList.toList(), nameList: manufacturerList.toList(), controller: manufacturerId, selectedId: selectedManufacturerId);
       setDropdownById(id: tyre.sizeId,         idList: tireSizeIdList.toList(),     nameList: tireSizeList.toList(),     controller: sizeId,         selectedId: selectedSizeId);
 
-      // ✅ FIX: starRatingId/plyId se decide karo toggle — sizeName "R" check unreliable hai
-      // starRatingId > 0 → Star Rating
-      // plyId > 0 aur 1123 nahi → Ply Rating
-      // fallback: sizeName mein "R" check
       final hasStar = (tyre.starRatingId ?? 0) > 0;
       final hasPly  = (tyre.plyId ?? 0) > 0 && (tyre.plyId ?? 0) != 1123;
       if (hasStar) {
@@ -674,7 +678,6 @@ class EditTyreController extends GetxController {
         starRating.value = 0;
         starRatingId.clear();
       } else {
-        // fallback: sizeName check
         Map<String, dynamic>? sizeEntry;
         try {
           sizeEntry = allTireSizes.firstWhere((e) => e['tireSizeId'] == (tyre.sizeId ?? 0)) as Map<String, dynamic>?;
@@ -685,7 +688,6 @@ class EditTyreController extends GetxController {
       starRatingId.text  = tyre.starRatingId?.toString() ?? '0';
       starRating.value   = tyre.starRatingId ?? 0;
 
-      // ✅ Ply rating prefill agar applicable
       if (!showStarRating.value) {
         setDropdownById(id: tyre.plyId, idList: plyRatingIdList.toList(), nameList: plyRatingList.toList(), controller: plyRatingId, selectedId: selectedPlyRatingId);
       }
@@ -699,7 +701,6 @@ class EditTyreController extends GetxController {
       originalTread.text  = formatNum(tyre.originalTread);
       purchasedTread.text = formatNum(tyre.purchasedTread);
       removeAt.text       = formatNum(tyre.removeAt);
-      // ✅ NOTE: outsideTread, middleTread, insideTread upar set ho chuke hain — duplicate nahi karo
 
       purchaseCost.text       = formatNum(tyre.purchaseCost);
       casingValue.text        = formatNum(tyre.casingValue);
@@ -752,5 +753,4 @@ class EditTyreController extends GetxController {
     middleTread.dispose();
     super.onClose();
   }
-
 }

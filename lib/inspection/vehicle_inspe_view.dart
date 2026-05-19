@@ -14,7 +14,7 @@ import '../services/role_service.dart';
 import '../utils/local_helper.dart';
 import '../utils/reusable_dialog.dart';
 import '../views/rotate_tyres_view.dart';
-import '../l10n/app_localizations.dart'; // ✅ Added Localization Import
+import '../l10n/app_localizations.dart';
 
 class VehicleInspeView extends StatefulWidget {
   const VehicleInspeView({super.key});
@@ -39,8 +39,6 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
       final existing = Get.find<VehicleInspeController>();
       if (existing.vehicleId.value == args.toString()) {
         c = existing;
-        // ✅ FIX: fetchInspectionData() mat karo — server se purana data aata hai
-        // aur delta reset ho jata hai. Sirf UI refresh karo.
         c.tires.refresh();
       } else {
         Get.delete<VehicleInspeController>(force: true);
@@ -72,7 +70,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
           onPressed: () => Get.offAllNamed(AppPages.HOME),
         ),
         title: Text(
-          t.vehicleInspection, // ✅ Localized
+          t.vehicleInspection,
           style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
@@ -117,7 +115,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                           child: Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
-                              t.hourWarningMsg, // ✅ Localized
+                              t.hourWarningMsg,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
@@ -146,7 +144,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                           child: Text(
                             t.updateBtn,
                             style: const TextStyle(color: Colors.white),
-                          ), // ✅ Localized
+                          ),
                         ),
                       ],
                     ),
@@ -161,7 +159,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
             Text(
               "${t.vehicleId}:",
               style: const TextStyle(fontWeight: FontWeight.bold),
-            ), // ✅ Localized
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: c.vehicleNumberCtrl,
@@ -178,7 +176,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.hours, // ✅ Localized
+                    t.hours,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
@@ -202,7 +200,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.km, // ✅ Localized
+                    t.km,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
@@ -221,7 +219,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
 
             // ─── UPDATE HOURS BUTTON ───────────────────────────────────────
             Text(
-              t.updateHoursKm, // ✅ Localized
+              t.updateHoursKm,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
             OutlinedButton.icon(
@@ -236,13 +234,13 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
               label: Text(
                 t.updateBtn,
                 style: const TextStyle(color: Colors.red),
-              ), // ✅ Localized
+              ),
             ),
 
             const SizedBox(height: 20),
 
             // ─── COMMENTS ─────────────────────────────────────────────────
-            Text(t.vehicleComments), // ✅ Localized
+            Text(t.vehicleComments),
             const SizedBox(height: 8),
             TextField(
               controller: c.commentsCtrl,
@@ -252,7 +250,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
-                hintText: t.commentsHint, // ✅ Localized
+                hintText: t.commentsHint,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -270,7 +268,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
 
             // ─── VEHICLE DIAGRAM HEADER ────────────────────────────────────
             Text(
-              t.vehicleDiagram, // ✅ Localized
+              t.vehicleDiagram,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             const SizedBox(height: 10),
@@ -285,7 +283,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t.tireSerialNo, // ✅ Localized
+                    t.tireSerialNo,
                     style: const TextStyle(
                       color: Colors.black,
                       fontSize: 13,
@@ -300,14 +298,14 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                       Text(
                         t.inspectedTire,
                         style: const TextStyle(fontSize: 12),
-                      ), // ✅ Localized
+                      ),
                       const SizedBox(width: 12),
                       const Icon(Icons.circle, color: Colors.blue, size: 10),
                       const SizedBox(width: 4),
                       Text(
                         t.notInspectedTire,
                         style: const TextStyle(fontSize: 12),
-                      ), // ✅ Localized
+                      ),
                     ],
                   ),
                 ],
@@ -414,17 +412,12 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                                   () => const RotateTyresView(),
                             );
                             if (result == true) {
-                              // ✅ FIX: fetchInspectionData mat karo — server se "Rotation"
-                              // comment aayega jo inspect screen mein empty dikhega.
-                              // applyRotationToInspection() already tires list update kar
-                              // chuka hai, aur _updateRotationInCache cache patch kar chuka hai.
-                              // Sirf UI refresh karo:
                               c.tires.refresh();
                             }
                           },
                           icon: const Icon(Icons.sync, color: Colors.red),
                           label: Text(
-                            t.rotateTyres, // ✅ Localized
+                            t.rotateTyres,
                             style: const TextStyle(color: Colors.red),
                           ),
                         ),
@@ -458,7 +451,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                         child: Text(
                           t.uploadImages,
                           style: const TextStyle(fontSize: 16),
-                        ), // ✅ Localized
+                        ),
                       ),
                       if (canUpload)
                         OutlinedButton.icon(
@@ -471,13 +464,12 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          onPressed: () =>
-                              openImagePicker(c, t), // ✅ Passed t to picker
+                          onPressed: () => openImagePicker(c, t),
                           icon: const Icon(Icons.camera_alt, color: Colors.red),
                           label: Text(
                             t.updateBtn,
                             style: const TextStyle(color: Colors.red),
-                          ), // ✅ Localized
+                          ),
                         ),
                     ],
                   ),
@@ -489,10 +481,10 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
             Text(
               t.uploadedImages,
               style: const TextStyle(fontSize: 16),
-            ), // ✅ Localized
+            ),
             const SizedBox(height: 20),
 
-            // ─── IMAGE LIST ────────────────────────────────────────────────
+            // ─── IMAGE LIST (LOCAL Preview + Synced Cloud Network Image URLs safely parsed) ───
             Obx(() {
               if (c.uploadedImages.isEmpty) return const SizedBox();
               return SizedBox(
@@ -500,72 +492,86 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: c.uploadedImages.length,
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black),
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: const [
-                              BoxShadow(color: Colors.black12, blurRadius: 6),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              c.uploadedImages[i],
-                              width: 200,
-                              height: 250,
-                              fit: BoxFit.cover,
+                  itemBuilder: (_, i) {
+                    final imageFile = c.uploadedImages[i];
+                    final isNetworkImage = imageFile.path.startsWith('http'); // ✅ Dynamic checking
+
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.black),
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: const [
+                                BoxShadow(color: Colors.black12, blurRadius: 6),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: isNetworkImage
+                                  ? Image.network(
+                                imageFile.path, // ✅ Directly shows network images after sync
+                                width: 200,
+                                height: 250,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 50),
+                              )
+                                  : Image.file(
+                                imageFile, // ✅ Instantly shows offline uploaded images locally
+                                width: 200,
+                                height: 250,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
-                        ),
-                        Positioned(
-                          top: 0,
-                          right: -10,
-                          child: GestureDetector(
-                            onTap: () {
-                              DialogHelper.showConfirm(
-                                title: t.confirmRemoveTitle, // ✅ Localized
-                                message: t.confirmRemoveImg, // ✅ Localized
-                                confirmText: t.yes.toUpperCase(),
-                                cancelText: t.no.toUpperCase(),
-                                onConfirm: () {
-                                  c.removeUploadedImage(i);
+                          if (!isNetworkImage)
+                            Positioned(
+                              top: 0,
+                              right: -10,
+                              child: GestureDetector(
+                                onTap: () {
+                                  DialogHelper.showConfirm(
+                                    title: t.confirmRemoveTitle,
+                                    message: t.confirmRemoveImg,
+                                    confirmText: t.yes.toUpperCase(),
+                                    cancelText: t.no.toUpperCase(),
+                                    onConfirm: () {
+                                      c.removeUploadedImage(i);
+                                    },
+                                  );
                                 },
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black26,
-                                    blurRadius: 4,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black26,
+                                        blurRadius: 4,
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.delete,
-                                size: 18,
-                                color: Colors.white,
+                                  child: const Icon(
+                                    Icons.delete,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               );
             }),
@@ -588,7 +594,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                     ),
                     child: Center(
                       child: Text(
-                        t.viewOnlyDisabled, // ✅ Localized
+                        t.viewOnlyDisabled,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -618,7 +624,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                           ),
                         )
                             : Text(
-                          t.submit, // ✅ Localized
+                          t.submit,
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -633,13 +639,12 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
 
             const SizedBox(height: 10),
 
-            //  CANCEL
             Center(
               child: TextButton(
                 onPressed: () {
                   DialogHelper.showConfirm(
-                    title: t.cancelRequestTitle, // ✅ Localized
-                    message: t.cancelRequestMsg, // ✅ Localized
+                    title: t.cancelRequestTitle,
+                    message: t.cancelRequestMsg,
                     onConfirm: () {
                       Get.back(closeOverlays: true);
                       Future.delayed(
@@ -649,11 +654,10 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                     },
                   );
                 },
-
                 child: Text(
                   t.cancel,
                   style: const TextStyle(color: Colors.red),
-                ), // ✅ Localized
+                ),
               ),
             ),
           ],
@@ -677,8 +681,8 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
     if (!Platform.isAndroid && !Platform.isIOS) return;
     Get.bottomSheet(
       backgroundColor: Colors.white,
-      isDismissible: true,           // ✅ Add this
-      enableDrag: true,              // ✅ Add this
+      isDismissible: true,
+      enableDrag: true,
       Container(
         padding: const EdgeInsets.all(16),
         child: Wrap(
@@ -686,7 +690,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
             ListTile(
               title: Center(child: Text(t.takePhoto)),
               onTap: () async {
-                Navigator.pop(Get.context!);   // ✅ Get.back() ki jagah
+                Navigator.pop(Get.context!);
                 await Future.delayed(const Duration(milliseconds: 300));
                 c.pickImageMobile(ImageSource.camera);
               },
@@ -694,14 +698,14 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
             ListTile(
               title: Center(child: Text(t.chooseFromGallery)),
               onTap: () async {
-                Navigator.pop(Get.context!);   // ✅ Get.back() ki jagah
+                Navigator.pop(Get.context!);
                 await Future.delayed(const Duration(milliseconds: 300));
                 c.pickImageMobile(ImageSource.gallery);
               },
             ),
             ListTile(
               title: Center(child: Text(t.cancel)),
-              onTap: () => Navigator.pop(Get.context!), // ✅
+              onTap: () => Navigator.pop(Get.context!),
             ),
           ],
         ),

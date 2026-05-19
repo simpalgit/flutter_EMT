@@ -107,12 +107,9 @@ class AllTyreController extends GetxController
               'wheelPosition': t.wheelPosition,
               'typeName': t.typeName,
               'outsideTread': t.outsideTread,
-              // ✅ FIX Bug 1&2: middleTread aur currentTreadDepth dono Hive mein save karo
-              // Warna offline mein inspect karne pe middleTread 0 aata tha
               'middleTread': t.middleTread,
               'insideTread': t.insideTread,
               'currentPressure': t.currentPressure,
-              // ✅ FIX: API se currentTreadDepth null aaye toh average calculate karo
               'currentTreadDepth': t.currentTreadDepth ??
                   (t.middleTread != null && t.middleTread! > 0
                       ? ((t.outsideTread ?? 0) + t.middleTread! + (t.insideTread ?? 0)) / 3
@@ -152,8 +149,7 @@ class AllTyreController extends GetxController
 
         allTyres.assignAll(tyres);
 
-        // ✅ FIX Bug 2: Web portal se edit ke baad stale Hive detail cache invalidate karo
-        // Taaki TyreViewController dobara API se fresh data load kare
+        // ✅ Web portal se edit ke baad stale Hive detail cache invalidate karo
         for (final t in tyres) {
           if (t.tireId != null && t.tireId! > 0) {
             OfflineHiveService.clearTireDetailCache(t.tireId!);
@@ -173,13 +169,20 @@ class AllTyreController extends GetxController
         allTyres.assignAll(converted);
       }
 
-      _applyTabFilter(); // ✅ index-based, no string needed
+      _applyTabFilter();
     } catch (e) {
       print("fetchData error: $e");
       await _loadFromHiveFallback();
     } finally {
       isLoading.value = false;
     }
+  }
+
+  // ✅ FIX: vehicleId se VehicleBox mein vehicleNumber lookup karo
+  String? _lookupVehicleNumber(int? vehicleId) {
+    if (vehicleId == null || vehicleId == 0) return null;
+    final vehicle = OfflineHiveService.getVehicleById(vehicleId);
+    return vehicle?.vehicleNumber;
   }
 
   List<TyreModel> _hiveToTyreModels(List cached) {
@@ -194,6 +197,10 @@ class AllTyreController extends GetxController
           ? h.tireStatusName
           : dispositionName;
 
+      // ✅ FIX: VehicleBox se vehicleNumber fetch karo (positive aur negative tempId dono ke liye)
+      // Pehle hardcoded null tha — isliye offline install ke baad card pe vehicle nahi dikhta tha
+      final String? vehicleNumber = _lookupVehicleNumber(h.vehicleId);
+
       return TyreModel(
         tireId: h.tireId,
         tireSerialNo: h.serialNumber,
@@ -204,15 +211,13 @@ class AllTyreController extends GetxController
         typeId: h.tireTypeId,
         tireStatusName: statusName,
         vehicleId: h.vehicleId,
-        vehicleNumber: null,
+        vehicleNumber: vehicleNumber, // ✅ null se VehicleBox lookup se replace kiya
         wheelPosition: h.wheelPosition,
         dispositionId: h.dispositionId,
         dispositionName: dispositionName,
         dispositionGroupId: h.dispositionGroupId,
         manufacturerName: h.manufacturerName,
         manufacturerId: h.manufacturerId,
-        // ✅ FIX Bug 2: currentTreadDepth Hive mein null tha (toJson mein field missing tha)
-        // Fallback: outsideTread+middleTread+insideTread ka average use karo
         currentTreadDepth: h.currentTreadDepth ??
             (h.middleTread != null && h.middleTread! > 0
                 ? ((h.outsideTread ?? 0) + h.middleTread! + (h.insideTread ?? 0)) / 3
@@ -220,7 +225,6 @@ class AllTyreController extends GetxController
                 ? ((h.outsideTread ?? 0) + (h.insideTread ?? 0)) / 2
                 : null)),
         outsideTread: h.outsideTread,
-        // ✅ FIX Bug 1: middleTread Hive se pass karo — inspect mein 0 aata tha
         middleTread: h.middleTread,
         insideTread: h.insideTread,
         currentPressure: h.currentPressure,
@@ -258,7 +262,7 @@ class AllTyreController extends GetxController
       final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
       if (cached.isNotEmpty) {
         allTyres.assignAll(_hiveToTyreModels(cached));
-        _applyTabFilter(); // ✅ index-based
+        _applyTabFilter();
         isOffline.value = true;
       } else {
         Get.snackbar(
@@ -286,40 +290,46 @@ class AllTyreController extends GetxController
     return hasVehicle || hasPosition;
   }
 
+  // ✅ FIX: Offline pending install ke liye bhi _isInstalled sahi kaam kare
+  // Negative vehicleId (tempId) wale tyres bhi installed mane jayenge
+  bool _isInstalledOffline(TyreModel t) {
+    if (_isInstalled(t)) return true;
+    // Negative vehicleId = offline pending install
+    if (t.vehicleId != null && t.vehicleId! < 0) return true;
+    return false;
+  }
+
   String _getEffectiveStatus(TyreModel t) {
     final dispName = (t.dispositionName ?? '').toLowerCase().trim();
     if (dispName.isNotEmpty) return dispName;
 
     switch (t.dispositionId) {
       case 1:
-        return 'scrap';      // Web portal: dispositionId = 1
+        return 'scrap';
       case 2:
-        return 'repair';     // Web portal: dispositionId = 2
+        return 'repair';
       case 3:
-        return 'retread';    // Web portal: dispositionId = 3
+        return 'retread';
       case 4:
-        return 'on hold';    // Web portal: dispositionId = 4
+        return 'on hold';
       case 7:
-        return 'installed';  // Web portal: dispositionId = 7
+        return 'installed';
       case 8:
-        return 'inventory';  // Web portal: dispositionId = 8
+        return 'inventory';
     }
     return '';
   }
 
-  // ✅ KEY FIX: Tab index se compare karo — language-safe
   void _applyTabFilter() {
     final int index = tabController?.index ?? 0;
     List<TyreModel> filtered;
 
     if (index == 0) {
-      // All
       filtered = List<TyreModel>.from(allTyres);
     } else if (index == 1) {
-      // Install
-      filtered = allTyres.where((t) => _isInstalled(t)).toList();
+      // ✅ FIX: _isInstalledOffline use karo taaki offline pending install wale bhi dikhein
+      filtered = allTyres.where((t) => _isInstalledOffline(t)).toList();
     } else if (index == 2) {
-      // Inventory
       const otherStatuses = [
         'installed',
         'on hold',
@@ -329,30 +339,26 @@ class AllTyreController extends GetxController
       ];
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        if (status == 'installed' || _isInstalled(t)) return false;
+        if (status == 'installed' || _isInstalledOffline(t)) return false;
         if (status.isNotEmpty && otherStatuses.contains(status)) return false;
         return true;
       }).toList();
     } else if (index == 3) {
-      // On Hold
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
         return status == 'on hold';
       }).toList();
     } else if (index == 4) {
-      // Scrap
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
         return status == 'scrap';
       }).toList();
     } else if (index == 5) {
-      // Repair
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
         return status == 'repair';
       }).toList();
     } else if (index == 6) {
-      // Retread
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
         return status == 'retread';
@@ -412,15 +418,33 @@ class AllTyreController extends GetxController
 
   Future<void> refresh() async {
     searchText.value = '';
-    await fetchData(); // ✅ no string argument needed
+    await fetchData();
   }
 
+  // ✅ FIX: reapplyFilters ab Hive se fresh reload bhi karta hai
+  // Taaki offline install ke baad vehicleNumber aur status turant update ho
   void reapplyFilters() {
-    _applyTabFilter(); // ✅ index-based
+    _reloadFromHiveAndApply();
+  }
+
+  Future<void> _reloadFromHiveAndApply() async {
+    try {
+      final String? parentAccountId = await SecureStorage.getParentAccountId();
+      if (parentAccountId == null) return;
+      final int accId = int.parse(parentAccountId);
+      final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
+      if (cached.isNotEmpty) {
+        // ✅ KEY FIX: _hiveToTyreModels ab vehicleNumber VehicleBox se lookup karta hai
+        allTyres.assignAll(_hiveToTyreModels(cached));
+      }
+    } catch (e) {
+      print('reapplyFilters Hive reload error: $e');
+    }
+    _applyTabFilter();
   }
 
   void openBottomSheet(TyreModel tyre) {
-    final bool installed = _isInstalled(tyre);
+    final bool installed = _isInstalledOffline(tyre);
     final bool isOfflineTyre = (tyre.tireId ?? 0) < 0;
 
     final String role = Get.isRegistered<AuthController>()
@@ -489,7 +513,10 @@ class AllTyreController extends GetxController
                   Get.back();
                   Get.toNamed(
                     AppPages.CREATE_TYRE,
-                    arguments: {'tireId': tyre.tireId, 'cloneModel': tyre,    'ratingName': tyre.ratingName,
+                    arguments: {
+                      'tireId': tyre.tireId,
+                      'cloneModel': tyre,
+                      'ratingName': tyre.ratingName,
                     },
                   );
                 },
