@@ -328,8 +328,11 @@ class _TyreViewState extends State<TyreView> {
     );
   }
 
+// ✅ Naya — 2 decimal tak round, trailing zeros hata do
   String _fmt(num? v) {
     if (v == null) return '-';
-    return v % 1 == 0 ? v.toInt().toString() : v.toString();
-  }
-}
+    if (v % 1 == 0) return v.toInt().toString(); // 1.0 → "1"
+    // 2 decimal tak round karo, trailing zero hata do
+    // 0.6548 → "0.65" | 0.70 → "0.7" | 1.50 → "1.5"
+    return double.parse(v.toStringAsFixed(2)).toString();
+  }}

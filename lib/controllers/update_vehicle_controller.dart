@@ -34,6 +34,11 @@ class UpdateVehicleController extends GetxController {
   final RxString pressureUnit = 'PSI'.obs;
   final RxString measurementUnit = '/32nds'.obs;
   final RxString kmMilesLabel = 'KM'.obs;
+  // ✅ Pressure display ke liye 2 decimal tak format karo
+  String _fmtPressure(double v) {
+    if (v % 1 == 0) return v.toInt().toString(); // 32.0 → "32"
+    return double.parse(v.toStringAsFixed(2)).toString(); // 0.6548 → "0.65"
+  }
 
   final manufacturerCtrl = TextEditingController();
   final typeCtrl = TextEditingController();
@@ -312,7 +317,7 @@ class UpdateVehicleController extends GetxController {
         // 🔥 Pressure Controllers (Force set values from list to UI)
         for (int i = 0; i < axlePressures.length; i++) {
           final ctrl = getPressureController(i);
-          ctrl.text = axlePressures[i].toString();
+          ctrl.text = _fmtPressure(axlePressures[i]); // formatted
         }
 
         print('✅ All Data Loaded. Axle Pressure in UI: ${axlePressures.value}');
@@ -562,21 +567,16 @@ class UpdateVehicleController extends GetxController {
       final displayVal = value < 0 ? 0.0 : value;
       axlePressures[index] = displayVal;
       axlePressures.refresh();
-      while (_rawPressuresPsi.length <= index) {
-        _rawPressuresPsi.add(0.0);
-      }
+      while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
       _rawPressuresPsi[index] = displayVal;
       final ctrl = getPressureController(index);
-      final newText = displayVal == displayVal.truncateToDouble()
-          ? displayVal.toInt().toString()
-          : displayVal.toString();
+      final newText = _fmtPressure(displayVal); // ✅ formatted
       if (ctrl.text != newText) {
         ctrl.text = newText;
         ctrl.selection = TextSelection.collapsed(offset: newText.length);
       }
     }
-  }
-  void incrementPressure(int index) {
+  }  void incrementPressure(int index) {
     if (index < axlePressures.length) {
       axlePressures[index]++;
       axlePressures.refresh();

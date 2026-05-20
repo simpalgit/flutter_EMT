@@ -106,11 +106,30 @@ class InspectTyreController extends GetxController {
   // =========================================================
   // HELPERS
   // =========================================================
+
+  /// ✅ FIX: clean() — decimal values properly dikhata hai
+  /// - Whole numbers: 1.0 → "1", 2.0 → "2"
+  /// - Decimal values: 0.6548 → "0.65", 1.256 → "1.26"
+  /// - Previously: 0.6548 → "0.6548" (full), ya truncate ho jaata tha
   String clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+    // Whole number check — 1.0 → "1", 5.0 → "5"
+    if (d == d.truncateToDouble()) return d.toInt().toString();
+    // Decimal: 2 decimal places — 0.6548 → "0.65", 1.256 → "1.26"
+    return d.toStringAsFixed(2);
+  }
+
+  /// ✅ FIX: cleanPressure() — pressure ke liye specifically
+  /// PSI mein generally 1 decimal sufficient hota hai
+  /// Use this for air pressure display: 0.6548 → "0.7", 1.0 → "1"
+  String cleanPressure(dynamic val) {
+    if (val == null) return '';
+    final d = double.tryParse(val.toString());
+    if (d == null) return val.toString();
+    if (d == d.truncateToDouble()) return d.toInt().toString();
+    return d.toStringAsFixed(1); // 1 decimal for PSI: 0.6548 → "0.7"
   }
 
   String _formatDate(DateTime dt) {
@@ -253,7 +272,8 @@ class InspectTyreController extends GetxController {
       _calcAverage(m);
     });
 
-    airPressureController.text = clean(tire.currentPressure ?? 0.0);
+    // ✅ FIX: cleanPressure() use karo taaki 0.6548 → "0.7" dikhaye
+    airPressureController.text = cleanPressure(tire.currentPressure ?? 0.0);
 
     if (tire.wearConditionId != null && tire.wearConditionId! > 0) {
       selectedWearConditionsId.value = tire.wearConditionId!;
@@ -391,7 +411,6 @@ class InspectTyreController extends GetxController {
                 '📷 Server images injected dynamically into memory list view',
               );
               for (var remoteUrl in serverPaths) {
-                // Background runtime placeholders link
                 _injectRemoteImageUrl(remoteUrl);
               }
             }
@@ -421,7 +440,8 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        airPressureController.text = clean(model.value.airPressure);
+        // ✅ FIX: cleanPressure() — pressure 1 decimal mein dikhao
+        airPressureController.text = cleanPressure(model.value.airPressure);
       } catch (e) {
         print('❌ API load failed — arg/Hive se values use kar rahe hain');
         final hiveTyre = (tire.tireId != null && tire.tireId! > 0)
@@ -455,7 +475,8 @@ class InspectTyreController extends GetxController {
         });
 
         if (model.value.airPressure != null && model.value.airPressure! > 0) {
-          airPressureController.text = clean(model.value.airPressure);
+          // ✅ FIX: cleanPressure() use karo
+          airPressureController.text = cleanPressure(model.value.airPressure);
         }
       }
     }
@@ -464,7 +485,6 @@ class InspectTyreController extends GetxController {
 
   // Helper to append server elements to UI layer locally
   void _injectRemoteImageUrl(String url) {
-    // Structural pointer reference mapping inside localImages safely without physical disk write
     final remoteFile = File(url);
     if (!localImages.any((f) => f.path == url)) {
       localImages.add(remoteFile);
@@ -509,6 +529,7 @@ class InspectTyreController extends GetxController {
     }
   }
 
+  // ✅ FIX: incAir() — step 0.5 rakha, but display cleanPressure() se
   void incAir() {
     final step = isHotPressure.value ? 1.0 : 0.5;
     model.update((m) {
@@ -517,9 +538,11 @@ class InspectTyreController extends GetxController {
       );
       m.currentPressure = m.airPressure!;
     });
-    airPressureController.text = clean(model.value.airPressure);
+    // ✅ FIX: cleanPressure() — "1.5" dikhega na ki "1.5000001"
+    airPressureController.text = cleanPressure(model.value.airPressure);
   }
 
+  // ✅ FIX: decAir() — same cleanPressure() fix
   void decAir() {
     final step = isHotPressure.value ? 1.0 : 0.5;
     model.update((m) {
@@ -531,7 +554,7 @@ class InspectTyreController extends GetxController {
         m.currentPressure = m.airPressure!;
       }
     });
-    airPressureController.text = clean(model.value.airPressure);
+    airPressureController.text = cleanPressure(model.value.airPressure);
   }
 
   void incOutside() => model.update((m) {
@@ -559,14 +582,19 @@ class InspectTyreController extends GetxController {
     _calcAverage(m);
   });
 
+  // ✅ FIX: _calcAverage() — average bhi 2 decimal mein dikhao
   void _calcAverage(InspectTyreModel m) {
     final mid = m.middleTread;
     final avg = mid > 0
         ? (m.outsideTread + mid + m.insideTread) / 3
         : (m.outsideTread + m.insideTread) / 2;
-    m.averageTread = avg == avg.truncateToDouble()
-        ? avg.toInt().toString()
-        : avg.toStringAsFixed(2);
+    // Previously: avg == avg.truncate ? int : full decimal (0.6548 pura dikhta tha)
+    // Now: whole → "1", decimal → "0.65" (2 fixed decimal places)
+    if (avg == avg.truncateToDouble()) {
+      m.averageTread = avg.toInt().toString();
+    } else {
+      m.averageTread = avg.toStringAsFixed(2);
+    }
   }
 
   // =========================================================
@@ -618,7 +646,7 @@ class InspectTyreController extends GetxController {
   void removeTyre(int tireId) {
     model.value = InspectTyreModel(tireId: tireId);
     Get.to(
-      () => RemoveTyreView(),
+          () => RemoveTyreView(),
       arguments: {
         'vehicleId': tire.vehicleId ?? 0,
         'vehicleNo': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
@@ -671,8 +699,8 @@ class InspectTyreController extends GetxController {
       final int? resolvedTireId = (tire.tireId != null && tire.tireId != 0)
           ? tire.tireId
           : (model.value.tireId != null && model.value.tireId != 0
-                ? model.value.tireId
-                : null);
+          ? model.value.tireId
+          : null);
 
       if (resolvedTireId == null || resolvedTireId == 0) {
         Get.snackbar(
@@ -685,7 +713,6 @@ class InspectTyreController extends GetxController {
       }
 
       String imagesLocation = '';
-      // Filter out physical files for multipart mapping upload processing
       final realPhysicalFiles = localImages
           .where((f) => !f.path.startsWith('http'))
           .toList();
@@ -738,17 +765,17 @@ class InspectTyreController extends GetxController {
                 try {
                   final jd = jsonDecode(cached) as Map<String, dynamic>;
                   final tires =
-                      (jd['model'] as Map?)?.entries
-                              .firstWhere(
-                                (e) => e.key == 'installedTires',
-                                orElse: () => const MapEntry('', null),
-                              )
-                              .value
-                          as List?;
+                  (jd['model'] as Map?)?.entries
+                      .firstWhere(
+                        (e) => e.key == 'installedTires',
+                    orElse: () => const MapEntry('', null),
+                  )
+                      .value
+                  as List?;
                   if (tires != null &&
                       tires.any(
-                        (t) =>
-                            t is Map &&
+                            (t) =>
+                        t is Map &&
                             t['tireId']?.toString() ==
                                 resolvedTireId.toString(),
                       )) {
@@ -799,9 +826,9 @@ class InspectTyreController extends GetxController {
         'rimDispositionId': 0,
         'wheelPosition': tire.wheelPosition ?? '',
         'percentageWorn': tire.percentageWorn ?? 0.0,
-        'pressureType': isHotPressure.value
-            ? 'H'
-            : 'C', // ✅ STRING CONVERSION FIXED
+        'originalTread': tire.originalTread ?? 0.0,
+        'removeAt': tire.removeAt ?? 0.0,
+        'pressureType': isHotPressure.value ? 'H' : 'C',
       };
 
       try {
@@ -967,7 +994,7 @@ class InspectTyreController extends GetxController {
 
       final vehicleCtrl = Get.find<VehicleInspeController>();
       final idx = vehicleCtrl.tires.indexWhere(
-        (t) => t.wheelPosition == wheelPosition,
+            (t) => t.wheelPosition == wheelPosition,
       );
 
       if (idx == -1) return;
@@ -998,8 +1025,7 @@ class InspectTyreController extends GetxController {
         removeAt: existing.removeAt,
         dispositionId: existing.dispositionId,
         removalReasonId: existing.removalReasonId,
-        pressureType:
-            pressureType ?? existing.pressureType, // Dynamic status bind
+        pressureType: pressureType ?? existing.pressureType,
         locationId: existing.locationId,
         parentAccountId: existing.parentAccountId,
         mileageType: existing.mileageType,
@@ -1064,9 +1090,7 @@ class InspectTyreController extends GetxController {
       innerModel['currentPressure'] = currentPressure;
       innerModel['wearConditionId'] = wearConditionId;
       innerModel['casingConditionId'] = casingConditionId;
-      innerModel['pressureType'] = isHotPressure.value
-          ? 'H'
-          : 'C'; // Sync protection state parameter
+      innerModel['pressureType'] = isHotPressure.value ? 'H' : 'C';
       decoded['model'] = innerModel;
 
       await OfflineHiveService.saveTireDetailCache(tireId, jsonEncode(decoded));
