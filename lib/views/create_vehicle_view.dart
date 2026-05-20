@@ -1005,23 +1005,50 @@ class _CvTyreBox extends StatelessWidget {
     final r = dual ? _cvDualR : _cvTyreR;
 
     return Container(
-      width: w, height: h,
+      width: w,
+      height: h,
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(r),
-        border: Border.all(color: Colors.grey.shade400, width: 1.5),
+        border: Border.all(
+          color: Colors.grey.shade400,
+          width: 1.5,
+          style: BorderStyle.solid,
+        ),
       ),
       alignment: Alignment.center,
-      child: label != null
-          ? Text(
-        label!,
-        style: TextStyle(
-          fontSize: dual ? 10 : 11,
-          fontWeight: FontWeight.w600,
-          color: Colors.grey.shade600,
-        ),
-      )
-          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.do_not_disturb_alt_outlined,
+            size: dual ? 18 : 22,
+            color: Colors.grey.shade400,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'No\nTyre',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: dual ? 8 : 9,
+              fontWeight: FontWeight.w500,
+              color: Colors.grey.shade400,
+              height: 1.3,
+            ),
+          ),
+          if (label != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              label!,
+              style: TextStyle(
+                fontSize: dual ? 8 : 9,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

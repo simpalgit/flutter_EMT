@@ -74,6 +74,7 @@ class _VehicleDiagramRotateTyresState
         .toList();
   }
 
+
   @override
   Widget build(BuildContext context) {
     final digits = _axleDigits;
@@ -616,8 +617,8 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
         final hovered = candidateData.isNotEmpty;
 
         return Container(
-          width: _kTyreW + 16,
-          constraints: const BoxConstraints(minHeight: _kTyreH + 45),
+          width: _kTyreW + 1,
+          constraints: const BoxConstraints(minHeight: _kTyreH + 1),
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(18),
