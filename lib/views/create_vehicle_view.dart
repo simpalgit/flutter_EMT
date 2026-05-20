@@ -163,7 +163,11 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                 child: ListTile(
                   title: Text(_getTrackingMethodLabel(l10n, vc.trackingMethodText.value)),
                   trailing: const Icon(Icons.arrow_drop_down, color: Colors.red),
-                  onTap: () => _showTrackingMethodDialog(context, vc),
+                  onTap: () {
+                    // ✅ पुराने टेक्स्टफील्ड से कर्सर और कीबोर्ड हटाने के लिए
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    _showTrackingMethodDialog(context, vc);
+                  },
                 ),
               ),
               if (vc.trackingMethodError.value.isNotEmpty)
@@ -520,7 +524,13 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
     required VoidCallback? onTap,
   }) {
     return GestureDetector(
-      onTap: enabled ? onTap : null,
+      onTap: enabled
+          ? () {
+        // ✅ डायलॉग खुलने से पहले करंट फ़ोकस को अनफ़ोकस करें ताकी कर्सर हट जाए
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (onTap != null) onTap();
+      }
+          : null,
       child: AbsorbPointer(
         child: TextFormField(
           readOnly: true,

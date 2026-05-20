@@ -264,8 +264,6 @@ class _Step1ViewState extends State<Step1View> {
                     return const SizedBox.shrink();
                   }
 
-                  // ✅ Sirf yeh ek line — koi controller nahi, koi Get.find nahi
-
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -365,7 +363,13 @@ class _Step1ViewState extends State<Step1View> {
         initialValue: controller == null ? value : null,
         enabled: enabled,
         readOnly: onTap != null,
-        onTap: onTap,
+        onTap: onTap != null
+            ? () {
+          // ✅ डेट पिकर या किसी भी कस्टम टैप फ़ील्ड से पहले कर्सर हटाएं
+          FocusManager.instance.primaryFocus?.unfocus();
+          onTap();
+        }
+            : null,
         validator: validator,
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
@@ -532,6 +536,9 @@ class _Step1ViewState extends State<Step1View> {
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
+          // ✅ ट्रैकिंग डायलॉग खोलने से पहले फ़ोकस हटाएँ
+          FocusManager.instance.primaryFocus?.unfocus();
+
           final res = await _showTrackingDialog(
             label: label,
             items: items,
@@ -704,6 +711,9 @@ class _Step1ViewState extends State<Step1View> {
         padding: const EdgeInsets.only(bottom: 14),
         child: GestureDetector(
           onTap: () async {
+            // ✅ स्टेटस डायलॉग खोलने से पहले फ़ोकस हटाएँ
+            FocusManager.instance.primaryFocus?.unfocus();
+
             await _showSelectionDialog(
               selectedValue: c.selectedstatus,
               label: label,
