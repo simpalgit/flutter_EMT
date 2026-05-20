@@ -24,13 +24,12 @@ class SearchVehicleTyreController extends GetxController {
   RxString searchText = ''.obs;
 
   RxList<VehicleItem> vehicles    = <VehicleItem>[].obs;
-  RxList<TireItem> tyres          = <TireItem>[].obs;
+  RxList<TireItem> tyres          = <TireItem>[].obs; // Isme sirf installed tyres rahenge
   RxList<VehicleItem> recentVehicles = <VehicleItem>[].obs;
   RxList<TireItem> recentTyres    = <TireItem>[].obs;
   RxList<dynamic> visibleList     = <dynamic>[].obs;
 
   RxBool isLoading = false.obs;
-
   bool _isNavigating = false;
 
   @override
@@ -55,9 +54,13 @@ class SearchVehicleTyreController extends GetxController {
         // ── ONLINE: API se fetch ─────────────────────────
         try {
           vehicles.value = await api.fetchVehicles(accountId);
-          tyres.value    = await api.fetchTyres(accountId);
+
+          // API data se bhi raw/removed tyres ko filter out kar rahe hain
+          final remoteTyres = await api.fetchTyres(accountId);
+          tyres.value = remoteTyres.where((t) => t.vehicleId != null && t.vehicleId! > 0).toList();
+
           print("✅ Vehicles loaded: ${vehicles.length}");
-          print("✅ Tyres loaded: ${tyres.length}");
+          print("✅ Installed Tyres loaded (Online): ${tyres.length}");
         } catch (e) {
           print("⚠️ Online fetch failed, falling back to Hive: $e");
           _loadFromHive(accountId);
@@ -76,7 +79,7 @@ class SearchVehicleTyreController extends GetxController {
     }
   }
 
-  /// Hive cache se vehicles + tyres load karo
+  /// Hive cache se sirf INSTALLED vehicles + tyres load karo
   void _loadFromHive(int accountId) {
     // Vehicles
     final hiveVehicles = OfflineHiveService.getVehicles(parentAccountId: accountId);
@@ -94,9 +97,13 @@ class SearchVehicleTyreController extends GetxController {
     )).toList();
     print("📦 Hive vehicles: ${vehicles.length}");
 
-    // Tyres
+    // Tyres: Filter lagaya taaki removed/uninstalled tyres list me na aayein
     final hiveTyres = OfflineHiveService.getAllTyres(parentAccountId: accountId);
-    tyres.value = hiveTyres.map((h) => TireItem(
+
+    // ✅ Filter check: vehicleId null nahi hona chahiye aur 0 se bada hona chahiye (Means it is installed)
+    final installedHiveTyres = hiveTyres.where((h) => h.vehicleId != null && h.vehicleId! > 0);
+
+    tyres.value = installedHiveTyres.map((h) => TireItem(
       tireId:            h.tireId,
       tireSerialNo:      h.serialNumber ?? '',
       manufacturerName:  h.manufacturerName ?? '',
@@ -111,12 +118,14 @@ class SearchVehicleTyreController extends GetxController {
       vehicleNumber:     '',
       vehicleId:         h.vehicleId,
       outsideTread:      h.outsideTread,
-      middleTread:       h.middleTread,     // ✅ FIX
+      middleTread:       h.middleTread,
       insideTread:       h.insideTread,
       currentPressure:   h.currentPressure,
-      wearConditionId:   h.wearConditionId,   // ✅
-      casingConditionId: h.casingConditionId, // ✅
-    )).toList();      print("📦 Hive tyres: ${tyres.length}");
+      wearConditionId:   h.wearConditionId,
+      casingConditionId: h.casingConditionId,
+    )).toList();
+
+    print("📦 Hive installed tyres: ${tyres.length}");
   }
 
   Future<void> loadRecentFromStorage() async {
@@ -130,7 +139,10 @@ class SearchVehicleTyreController extends GetxController {
       final savedTyresStr = await SecureStorage.getTyre();
       if (savedTyresStr != null && savedTyresStr.isNotEmpty) {
         final List decoded = jsonDecode(savedTyresStr);
-        recentTyres.value = decoded.map((e) => TireItem.fromJson(e)).toList();
+
+        // Recent tyres load karte waqt bhi check lagayein ki removed wale show na hon
+        final List<TireItem> totalRecent = decoded.map((e) => TireItem.fromJson(e)).toList();
+        recentTyres.value = totalRecent.where((t) => t.vehicleId != null && t.vehicleId! > 0).toList();
       }
     } catch (e) {
       print("⚠️ loadRecentFromStorage error: $e");
@@ -162,7 +174,6 @@ class SearchVehicleTyreController extends GetxController {
     final query = searchText.value.toLowerCase().trim();
 
     if (selectedTab.value == 0) {
-      // ✅ Vehicle search — vehicleNumber, manufacturer, typeName, modelName se
       if (query.isEmpty) {
         visibleList.value = List.from(vehicles);
       } else {
@@ -174,7 +185,7 @@ class SearchVehicleTyreController extends GetxController {
         }).toList();
       }
     } else {
-      // ✅ Tyre search — tireSerialNo se
+      // ✅ Tyres list humesha clean aur updated rahegi (No removed tyres)
       if (query.isEmpty) {
         visibleList.value = List.from(tyres);
       } else {
@@ -200,7 +211,6 @@ class SearchVehicleTyreController extends GetxController {
         _isNavigating = true;
         Get.back();
 
-        // ✅ Controller force delete karo
         if (Get.isRegistered<VehicleInspeController>()) {
           Get.delete<VehicleInspeController>(force: true);
         }
@@ -221,15 +231,12 @@ class SearchVehicleTyreController extends GetxController {
       if (!_isNavigating) {
         _isNavigating = true;
 
-        // ✅ FIX Bug 1 & 2: Hive se fresh data lo taaki pichli inspect ke updated
-        // outsideTread/insideTread/currentPressure reflect ho
         InstalledTire passingData;
         final hiveT = (tyre.tireId != null && tyre.tireId! > 0)
             ? OfflineHiveService.getTyreById(tyre.tireId!)
             : null;
 
         if (hiveT != null) {
-          // Fresh values Hive se
           passingData = InstalledTire(
             tireId:            hiveT.tireId,
             tireSerialNo:      hiveT.serialNumber ?? tyre.tireSerialNo,
@@ -242,7 +249,7 @@ class SearchVehicleTyreController extends GetxController {
             brandNo:           tyre.vehicleNumber,
             inspectionDate:    tyre.inspectionDate,
             outsideTread:      hiveT.outsideTread ?? tyre.outsideTread ?? 0.0,
-            middleTread:       hiveT.middleTread ?? tyre.middleTread ?? 0.0,   // ✅ FIX
+            middleTread:       hiveT.middleTread ?? tyre.middleTread ?? 0.0,
             insideTread:       hiveT.insideTread  ?? tyre.insideTread  ?? 0.0,
             currentPressure:   hiveT.currentPressure ?? tyre.currentPressure ?? 0.0,
             originalTread:     hiveT.originalTread ?? tyre.originalTread ?? 0.0,
@@ -250,9 +257,7 @@ class SearchVehicleTyreController extends GetxController {
             wearConditionId:   hiveT.wearConditionId   ?? tyre.wearConditionId,
             casingConditionId: hiveT.casingConditionId ?? tyre.casingConditionId,
           );
-          print('📦 SearchTyre → InspectTyre: Hive se fresh data loaded for tireId=${hiveT.tireId}');
         } else {
-          // Fallback: TireItem se (pehle wala behavior)
           passingData = InstalledTire(
             tireId:            tyre.tireId,
             tireSerialNo:      tyre.tireSerialNo,
@@ -265,7 +270,7 @@ class SearchVehicleTyreController extends GetxController {
             brandNo:           tyre.vehicleNumber,
             inspectionDate:    tyre.inspectionDate,
             outsideTread:      tyre.outsideTread ?? 0.0,
-            middleTread:       tyre.middleTread ?? 0.0,           // ✅ FIX
+            middleTread:       tyre.middleTread ?? 0.0,
             insideTread:       tyre.insideTread ?? 0.0,
             currentPressure:   tyre.currentPressure ?? 0.0,
             originalTread:     tyre.originalTread ?? 0.0,
@@ -279,12 +284,11 @@ class SearchVehicleTyreController extends GetxController {
         Get.to(() => InspectTyreView(), arguments: passingData)
             ?.then((_) {
           _isNavigating = false;
-          // ✅ FIX Bug 2: Inspect se wapas aane ke baad Hive se fresh list reload karo
-          // Taaki visibleList mein updated tread/pressure values dikhein
-          loadData();
+          loadData(); // Back aane par fresh list refresh karega jisme removed wala hat chuka hoga
         });
       }
-    }    }
+    }
+  }
 
   void removeRecentVehicle(VehicleItem item) {
     recentVehicles.removeWhere((e) => e.vehicleId == item.vehicleId);

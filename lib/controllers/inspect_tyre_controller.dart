@@ -61,6 +61,7 @@ class InspectTyreController extends GetxController {
   bool _userEditedComment = false;
   bool _isDisposed = false;
 
+  String pget_prefsKey() => 'inspect_tire_images_${tire.tireId ?? 0}';
   String get _prefsKey => 'inspect_tire_images_${tire.tireId ?? 0}';
   String get _hotColdKey => 'inspect_tire_hotcold_${tire.tireId ?? 0}';
   String get _commentKey => 'inspect_tire_comment_${tire.tireId ?? 0}';
@@ -104,6 +105,33 @@ class InspectTyreController extends GetxController {
   }
 
   // =========================================================
+  // ✅ NEW ADDITION: UNIT CONVERSION MATHEMATICS
+  // =========================================================
+  double convertFromPsi(double psiValue, String targetUnit) {
+    switch (targetUnit.toUpperCase()) {
+      case 'KPA':
+        return psiValue * 6.89476;
+      case 'BAR':
+        return psiValue * 0.0689476;
+      case 'PSI':
+      default:
+        return psiValue;
+    }
+  }
+
+  double convertToPsi(double currentVal, String currentUnit) {
+    switch (currentUnit.toUpperCase()) {
+      case 'KPA':
+        return currentVal / 6.89476;
+      case 'BAR':
+        return currentVal / 0.0689476;
+      case 'PSI':
+      default:
+        return currentVal;
+    }
+  }
+
+  // =========================================================
   // HELPERS
   // =========================================================
 
@@ -129,6 +157,9 @@ class InspectTyreController extends GetxController {
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
     if (d == d.truncateToDouble()) return d.toInt().toString();
+    if (pressureUnit.value.toUpperCase() == 'BAR') {
+      return d.toStringAsFixed(2); // BAR standard rules require fine points
+    }
     return d.toStringAsFixed(1); // 1 decimal for PSI: 0.6548 → "0.7"
   }
 
@@ -272,8 +303,9 @@ class InspectTyreController extends GetxController {
       _calcAverage(m);
     });
 
-    // ✅ FIX: cleanPressure() use karo taaki 0.6548 → "0.7" dikhaye
-    airPressureController.text = cleanPressure(tire.currentPressure ?? 0.0);
+    // ✅ CONVERSION CHECK: Display value scaled matching dynamic active unit specification configs
+    double initialDisplayValue = convertFromPsi(tire.currentPressure ?? 0.0, pressureUnit.value);
+    airPressureController.text = cleanPressure(initialDisplayValue);
 
     if (tire.wearConditionId != null && tire.wearConditionId! > 0) {
       selectedWearConditionsId.value = tire.wearConditionId!;
@@ -440,8 +472,9 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        // ✅ FIX: cleanPressure() — pressure 1 decimal mein dikhao
-        airPressureController.text = cleanPressure(model.value.airPressure);
+        // ✅ CONVERSION CHECK: Format baseline server data into active current configuration format metrics
+        double apiDisplayValue = convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
+        airPressureController.text = cleanPressure(apiDisplayValue);
       } catch (e) {
         print('❌ API load failed — arg/Hive se values use kar rahe hain');
         final hiveTyre = (tire.tireId != null && tire.tireId! > 0)
@@ -475,8 +508,9 @@ class InspectTyreController extends GetxController {
         });
 
         if (model.value.airPressure != null && model.value.airPressure! > 0) {
-          // ✅ FIX: cleanPressure() use karo
-          airPressureController.text = cleanPressure(model.value.airPressure);
+          // ✅ CONVERSION CHECK: Formats offline background models cleanly matching user settings configurations
+          double localDisplayValue = convertFromPsi(model.value.airPressure!, pressureUnit.value);
+          airPressureController.text = cleanPressure(localDisplayValue);
         }
       }
     }
@@ -524,37 +558,59 @@ class InspectTyreController extends GetxController {
   void onAirPressureChanged(String value) {
     final parsed = double.tryParse(value);
     if (parsed != null) {
-      model.value.airPressure = parsed;
-      model.value.currentPressure = parsed;
+      // ✅ CONVERSION SYSTEM: User typed value is converted directly back into backend standard PSI metrics
+      double originalPsi = convertToPsi(parsed, pressureUnit.value);
+      model.value.airPressure = originalPsi;
+      model.value.currentPressure = originalPsi;
     }
   }
 
-  // ✅ FIX: incAir() — step 0.5 rakha, but display cleanPressure() se
+  // ✅ FIX: incAir() — dynamic stepping system ensures clean adjustments matching selected formats
   void incAir() {
-    final step = isHotPressure.value ? 1.0 : 0.5;
+    double nativeStep = 0.5;
+    if (pressureUnit.value.toUpperCase() == 'KPA') {
+      nativeStep = 5.0;
+    } else if (pressureUnit.value.toUpperCase() == 'BAR') {
+      nativeStep = 0.05;
+    }
+
+    if (isHotPressure.value) {
+      nativeStep = nativeStep * 2;
+    }
+
+    double currentDisplayValue = convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
+    double targetedDisplayValue = currentDisplayValue + nativeStep;
+    double transformedPsiValue = convertToPsi(targetedDisplayValue, pressureUnit.value);
+
     model.update((m) {
-      m!.airPressure = double.parse(
-        ((m.airPressure ?? 0) + step).toStringAsFixed(1),
-      );
+      m!.airPressure = transformedPsiValue;
       m.currentPressure = m.airPressure!;
     });
-    // ✅ FIX: cleanPressure() — "1.5" dikhega na ki "1.5000001"
-    airPressureController.text = cleanPressure(model.value.airPressure);
+    airPressureController.text = cleanPressure(targetedDisplayValue);
   }
 
-  // ✅ FIX: decAir() — same cleanPressure() fix
+  // ✅ FIX: decAir() — same dynamic unit transformation rules
   void decAir() {
-    final step = isHotPressure.value ? 1.0 : 0.5;
+    double nativeStep = 0.5;
+    if (pressureUnit.value.toUpperCase() == 'KPA') {
+      nativeStep = 5.0;
+    } else if (pressureUnit.value.toUpperCase() == 'BAR') {
+      nativeStep = 0.05;
+    }
+
+    if (isHotPressure.value) {
+      nativeStep = nativeStep * 2;
+    }
+
+    double currentDisplayValue = convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
+    double targetedDisplayValue = (currentDisplayValue - nativeStep).clamp(0.0, double.infinity);
+    double transformedPsiValue = convertToPsi(targetedDisplayValue, pressureUnit.value);
+
     model.update((m) {
-      final current = m!.airPressure ?? 0;
-      if (current > 0) {
-        m.airPressure = double.parse(
-          (current - step).clamp(0.0, double.infinity).toStringAsFixed(1),
-        );
-        m.currentPressure = m.airPressure!;
-      }
+      m!.airPressure = transformedPsiValue;
+      m.currentPressure = m.airPressure!;
     });
-    airPressureController.text = cleanPressure(model.value.airPressure);
+    airPressureController.text = cleanPressure(targetedDisplayValue);
   }
 
   void incOutside() => model.update((m) {
@@ -624,7 +680,7 @@ class InspectTyreController extends GetxController {
         'tire_${tireId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
     final destPath = p.join(imagesDir.path, fileName);
     final copiedFile = await File(tempPath).copy(destPath);
-    print('📷 Image permanently saved: $destPath');
+    print('?? Image permanently saved: $destPath');
     return copiedFile;
   }
 

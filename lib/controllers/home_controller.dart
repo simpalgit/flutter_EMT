@@ -567,7 +567,7 @@ class HomeController extends GetxController {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!Get.isSnackbarOpen) {
           if (result.totalProcessed == 0) {
-            AppSnackbar.info('No pending data to sync.', title: 'Sync');
+            // AppSnackbar.info('No pending data to sync.', title: 'Sync');
           } else if (result.isSuccess) {
             AppSnackbar.success(
               '${result.successCount} item(s) synced successfully ✅',
