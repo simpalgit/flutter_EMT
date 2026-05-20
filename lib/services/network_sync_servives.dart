@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
 import '../inspection/vehicle_inspe_controller.dart';
@@ -48,10 +49,32 @@ class ManualSyncService {
         final pending = pendingCount();
         if (pending > 0 && !_isSyncing) {
           print('🔄 Auto-sync triggered ($pending pending)');
-          await syncNow();
-        }
+          final result = await syncNow();
+          // ✅ FIX Bug1: Show popup after auto-sync too
+          try {
+            if (!result.alreadyRunning && result.errorMessage == null) {
+              // ✅ Sirf success ya partial success pe snackbar dikhao
+              // Failed-only pe koi popup nahi
+              if (result.successCount > 0) {
+                Get.snackbar(
+                  result.isSuccess ? 'Sync Complete ✅' : 'Sync ⚠️',
+                  result.message,
+                  backgroundColor:
+                  result.isSuccess ? const Color(0xFF4CAF50) : const Color(0xFFFF9800),
+                  colorText: Colors.white,
+                  snackPosition: SnackPosition.TOP,
+                  margin: const EdgeInsets.all(10),
+                  duration: const Duration(seconds: 4),
+                  icon: Icon(
+                    result.isSuccess ? Icons.cloud_done : Icons.sync_problem,
+                    color: Colors.white,
+                  ),
+                );
+              }
+            }
+          } catch (_) {}
       }
-    });
+    }});
     print('📡 ManualSyncService: Auto-sync listener started');
   }
 
@@ -68,12 +91,14 @@ class ManualSyncService {
 
     try {
       final online = await isOnline();
+
       if (!online) {
-        result.errorMessage = 'Internet nahi hai. Connect karke retry karo.';
+        result.errorMessage = 'No Internet, Please check your network.';
         return result;
       }
 
       // ── Ordered sync with tempId resolution ──────────────
+
       await _pushPendingOperations(result);
 
       // ── SyncHiveService inspections ───────────────────────
@@ -1054,6 +1079,6 @@ class SyncResult {
     if (totalProcessed == 0) return 'No pending data';
     if (isSuccess) return '$successCount items synced ✅';
     if (hasPartialSuccess) return '$successCount synced, $failCount failed ⚠️';
-    return '$failCount items sync nahi hue ❌';
+    return '$failCount not sync❌';
   }
 }

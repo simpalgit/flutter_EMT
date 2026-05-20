@@ -98,6 +98,8 @@ class EditTyreModel {
   String? tireSerialNo;
 
   int? tireStatusId;
+  // ✅ FIX Bug3&4: tireStatusName add karo so it gets synced to API and saved offline
+  String? tireStatusName;
 
   int? trackingMethod;
 
@@ -168,6 +170,7 @@ class EditTyreModel {
     this.tireId,
     this.tireSerialNo,
     this.tireStatusId,
+    this.tireStatusName,
     this.trackingMethod = 0,
     this.typeId,
     this.vehicleId,
@@ -277,6 +280,8 @@ class EditTyreModel {
       "lotNo": (lotNo != null && lotNo!.isNotEmpty) ? lotNo : null,
       "poNo": (poNo != null && poNo!.isNotEmpty) ? poNo : null,
       "tireStatusId": tireStatusId,
+      // ✅ FIX Bug3&4: tireStatusName include karo so API aur offline cache dono mein status update ho
+      "tireStatusName": tireStatusName,
       "dispositionId": dispositionId,
 
       // Tracking

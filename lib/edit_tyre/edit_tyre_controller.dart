@@ -233,6 +233,11 @@ class EditTyreController extends GetxController {
   void bindToModel() {
     // --- Step 1 ---
     model.tireStatusId   = selectedstatus.value;
+    // ✅ FIX Bug3&4: Resolve tireStatusName from statusList so it gets saved to cache and API
+    final statusIdx = statusIdList.indexOf(selectedstatus.value);
+    model.tireStatusName = (statusIdx != -1 && statusIdx < statusList.length)
+        ? statusList[statusIdx]
+        : tireStatusName.value.isNotEmpty ? tireStatusName.value : null;
     model.tireSerialNo   = tireSerialNo.text.trim();
     model.brandNo        = brandNo.text.trim().isEmpty ? null : brandNo.text.trim(); // ✅ FIX Bug1: String nahi int
     model.registeredDate = registeredDateApi.toString();
@@ -377,7 +382,14 @@ class EditTyreController extends GetxController {
               sizeId:           selectedSizeId.value > 0 ? selectedSizeId.value : old.sizeId,
               typeName:         typeId.text.isEmpty ? old.typeName : typeId.text,
               typeId:           selectedTypeId.value > 0 ? selectedTypeId.value : old.typeId,
-              tireStatusName:   tireStatusId.text.isEmpty ? old.tireStatusName : tireStatusId.text,
+              // ✅ FIX Bug3: Resolve tireStatusName from statusList (not the raw TextEditingController)
+              tireStatusName:   () {
+                if (selectedstatus.value > 0) {
+                  final idx = statusIdList.indexOf(selectedstatus.value);
+                  if (idx != -1 && idx < statusList.length) return statusList[idx];
+                }
+                return tireStatusId.text.isEmpty ? old.tireStatusName : tireStatusId.text;
+              }(),
               vehicleId:        model.vehicleId ?? old.vehicleId, // Safe sync transfer binding
               vehicleNumber:    old.vehicleNumber,
               wheelPosition:    old.wheelPosition,

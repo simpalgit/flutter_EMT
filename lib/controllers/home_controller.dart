@@ -11,6 +11,7 @@ import '../services/home_service.dart';
 import '../services/master_data_service.dart';
 import '../services/network_sync_servives.dart';
 import '../services/offline_hive_service.dart';
+import '../utils/app_snackbar.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
 
@@ -548,12 +549,48 @@ class HomeController extends GetxController {
     isLoading.value = true;
     try {
       final result = await ManualSyncService.syncNow();
+
+      // ✅ FIX Bug1: Always refresh counts after sync so unsynced IDs disappear
       refreshCounts();
 
-      if (result.alreadyRunning) return;
-      if (result.errorMessage != null) return;
+      if (result.alreadyRunning) {
+        AppSnackbar.info('Sync is already in progress. Please wait.');
+        return;
+      }
+
+      if (result.errorMessage != null) {
+        AppSnackbar.error(result.errorMessage!, title: 'Sync Failed');
+        return;
+      }
+
+      // ✅ FIX Bug1 & Bug2: Show popup after every sync attempt
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!Get.isSnackbarOpen) {
+          if (result.totalProcessed == 0) {
+            AppSnackbar.info('No pending data to sync.', title: 'Sync');
+          } else if (result.isSuccess) {
+            AppSnackbar.success(
+              '${result.successCount} item(s) synced successfully ✅',
+              title: 'Sync Complete',
+            );
+          } else if (result.hasPartialSuccess) {
+            AppSnackbar.info(
+              '${result.successCount} synced, ${result.failCount} failed ⚠️',
+              title: 'Sync Partial',
+            );
+          } else {
+            AppSnackbar.error(
+              '${result.failCount} item(s) could not be synced ❌',
+              title: 'Sync Failed',
+            );
+          }
+        }
+      });
     } catch (e) {
       print(e);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        AppSnackbar.error(e.toString(), title: 'Sync Error');
+      });
     } finally {
       isLoading.value = false;
     }

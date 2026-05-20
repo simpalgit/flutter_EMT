@@ -999,6 +999,9 @@ class OfflineHiveService {
       t.dispositionId = _toIntSafe(payload['dispositionId']);
     if (payload['tireStatusId'] != null)
       t.tireStatusId = _toIntSafe(payload['tireStatusId']);
+    // ✅ FIX Bug3&4: tireStatusName bhi update karo so offline list pe status dikhay
+    if (payload['tireStatusName'] != null && payload['tireStatusName'].toString().isNotEmpty)
+      t.tireStatusName = payload['tireStatusName'].toString();
     if (payload['mileageType'] != null)
       t.mileageType = payload['mileageType'].toString();
     if (payload['starRatingId'] != null)
