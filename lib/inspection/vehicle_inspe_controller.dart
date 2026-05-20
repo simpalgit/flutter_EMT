@@ -24,6 +24,7 @@ class VehicleInspeController extends GetxController {
   RxList<InstalledTire> tires = <InstalledTire>[].obs;
   VehicleInspectionModel? model;
 
+
   final TextEditingController commentsCtrl = TextEditingController();
   final TextEditingController vehicleNumberCtrl = TextEditingController();
   final TextEditingController vehicleIdCtrl = TextEditingController();

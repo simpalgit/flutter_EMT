@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_view_model.dart';
 import '../services/tyre_view_service.dart';
-import '../models/tyre_model.dart'; // ✅ Added list model import
+import '../models/tyre_model.dart';
+import '../utils/mesurment_helper_class.dart'; // ✅ Added list model import
 
 class TyreViewController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -14,6 +15,9 @@ class TyreViewController extends GetxController
   RxBool isLoading = true.obs;
   Rx<TyreViewModel?> tyre = Rx<TyreViewModel?>(null);
   Rx<MasterModel?> masterData = Rx<MasterModel?>(null);
+
+  final distLabel = MeasurementHelper.distanceLabel;
+
 
   late final TabController tabController;
   final int? tireId;

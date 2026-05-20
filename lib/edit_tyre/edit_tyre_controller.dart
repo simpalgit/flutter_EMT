@@ -12,7 +12,9 @@ import '../models/tyre_model.dart';
 import '../utils/app_dialog.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // ✅ Mapping logic safety line sync
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../utils/mesurment_helper_class.dart'; // ✅ Mapping logic safety line sync
 
 class EditTyreController extends GetxController {
   final RxInt currentStep = 0.obs;
@@ -27,6 +29,8 @@ class EditTyreController extends GetxController {
     final pref = Get.find<PreferencesController>();
     return (pref.selectedMeasurement.value == "Imperial" ? "/32" : "mm").obs;
   }
+  final distLabel = MeasurementHelper.distanceLabel;
+
 
   // STEP 3
   final middleTread = TextEditingController(text: "0");

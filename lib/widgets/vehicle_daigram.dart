@@ -8,6 +8,8 @@ import 'package:emtrack/views/search_install_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../utils/mesurment_helper_class.dart';
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Design tokens
 // ─────────────────────────────────────────────────────────────────────────────
@@ -125,6 +127,8 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       final tires = widget.tires.toList();
       final digits = _axleDigits;
       final axleCount = digits.length.clamp(1, 10);
+      final distLabel = MeasurementHelper.distanceLabel;
+
 
       InstalledTire? find(String pos) =>
           tires.firstWhereOrNull((t) => t.wheelPosition == pos);
@@ -356,6 +360,7 @@ class _SingleAxleRow extends StatelessWidget {
     final L = find('${axleNo}L');
     final R = find('${axleNo}R');
 
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -505,6 +510,8 @@ class _FilledTyre extends StatelessWidget {
     final pct = (tire.percentageWorn ?? 0).toInt();
     final bc = _wornColor(pct);
     final locked = userRole != null && !canInspect;
+    final distLabel = MeasurementHelper.distanceLabel;
+
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -582,7 +589,7 @@ class _FilledTyre extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${_fmt(tire.currentMiles)} km\n${_fmt(tire.currentHours)} hrs',
+              '${_fmt(tire.currentMiles)} $distLabel\n${_fmt(tire.currentHours)} hrs',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 10,
@@ -618,6 +625,8 @@ class _FilledTyreDual extends StatelessWidget {
     final pct = (tire.percentageWorn ?? 0).toInt();
     final bc = _wornColor(pct);
     final locked = userRole != null && !canInspect;
+    final label = MeasurementHelper.distanceLabel; // 'KM' ya 'Miles'
+
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -695,7 +704,7 @@ class _FilledTyreDual extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${_fmt(tire.currentMiles)} km\n${_fmt(tire.currentHours)} hrs',
+              '${_fmt(tire.currentMiles)} $label\n${_fmt(tire.currentHours)} hrs',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 8.5,

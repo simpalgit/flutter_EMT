@@ -2,6 +2,8 @@ import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../utils/mesurment_helper_class.dart';
+
 class VehicleDiagramForView extends StatefulWidget {
   final RxList<InstalledTire> tires;
   final int vehicleId;
@@ -311,6 +313,8 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
   Widget _tyre(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
+    final label = MeasurementHelper.distanceLabel;
+
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -334,7 +338,6 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
             children: [
               VehicleDiagramForView._percent("$percent%", borderColor),
               const SizedBox(height: 10),
-              // ✅ _clean() use kiya — no .0
               VehicleDiagramForView._value('P',  _clean(tire.currentPressure)),
               VehicleDiagramForView._value('To', _clean(tire.outsideTread)),
               VehicleDiagramForView._value('Ti', _clean(tire.insideTread)),
@@ -343,7 +346,7 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
         ),
         const SizedBox(height: 8),
         Text(
-          "${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs",
+          "${_clean(tire.currentMiles)} $label\n${_clean(tire.currentHours)} hrs",
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
         ),

@@ -19,6 +19,7 @@ import '../utils/app_dialog.dart';
 import '../controllers/all_tyre_controller.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
+import '../utils/mesurment_helper_class.dart';
 import '../utils/network_helper.dart';
 
 class CreateTyreController extends GetxController {
@@ -34,6 +35,9 @@ class CreateTyreController extends GetxController {
     final pref = Get.find<PreferencesController>();
     return (pref.selectedMeasurement.value == "Imperial" ? "/32" : "mm").obs;
   }
+
+  final distLabel = MeasurementHelper.distanceLabel;
+
 
   final statusIdList = <int>[].obs;
   final manufacturerIdList = <int>[].obs;
