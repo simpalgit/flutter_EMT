@@ -105,7 +105,7 @@ class InspectTyreController extends GetxController {
   }
 
   // =========================================================
-  // ✅ NEW ADDITION: UNIT CONVERSION MATHEMATICS
+  // ✅ UNIVERSAL MATHEMATICS & ROUNDING SYNC CONFIGURATION FIXED
   // =========================================================
   double convertFromPsi(double psiValue, String targetUnit) {
     switch (targetUnit.toUpperCase()) {
@@ -134,33 +134,26 @@ class InspectTyreController extends GetxController {
   // =========================================================
   // HELPERS
   // =========================================================
-
-  /// ✅ FIX: clean() — decimal values properly dikhata hai
-  /// - Whole numbers: 1.0 → "1", 2.0 → "2"
-  /// - Decimal values: 0.6548 → "0.65", 1.256 → "1.26"
-  /// - Previously: 0.6548 → "0.6548" (full), ya truncate ho jaata tha
   String clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    // Whole number check — 1.0 → "1", 5.0 → "5"
     if (d == d.truncateToDouble()) return d.toInt().toString();
-    // Decimal: 2 decimal places — 0.6548 → "0.65", 1.256 → "1.26"
     return d.toStringAsFixed(2);
   }
 
-  /// ✅ FIX: cleanPressure() — pressure ke liye specifically
-  /// PSI mein generally 1 decimal sufficient hota hai
-  /// Use this for air pressure display: 0.6548 → "0.7", 1.0 → "1"
+  /// ✅ DIAGRAM PRECISION SYNCHRONIZER LOCK
+  /// Diagram hamesha BAR ke liye 2 decimals aur PSI/KPA ke liye 1 decimal use karta hai.
+  /// Hum strict display values ko normalize kar rahe hain taaki calculation string exact match ho.
   String cleanPressure(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
     if (d == d.truncateToDouble()) return d.toInt().toString();
     if (pressureUnit.value.toUpperCase() == 'BAR') {
-      return d.toStringAsFixed(2); // BAR standard rules require fine points
+      return d.toStringAsFixed(2);
     }
-    return d.toStringAsFixed(1); // 1 decimal for PSI: 0.6548 → "0.7"
+    return d.toStringAsFixed(1);
   }
 
   String _formatDate(DateTime dt) {
@@ -303,8 +296,10 @@ class InspectTyreController extends GetxController {
       _calcAverage(m);
     });
 
-    // ✅ CONVERSION CHECK: Display value scaled matching dynamic active unit specification configs
-    double initialDisplayValue = convertFromPsi(tire.currentPressure ?? 0.0, pressureUnit.value);
+    double initialDisplayValue = convertFromPsi(
+      tire.currentPressure ?? 0.0,
+      pressureUnit.value,
+    );
     airPressureController.text = cleanPressure(initialDisplayValue);
 
     if (tire.wearConditionId != null && tire.wearConditionId! > 0) {
@@ -430,7 +425,6 @@ class InspectTyreController extends GetxController {
         if (_isDisposed) return;
         final apiModel = InspectTyreModel.fromJson(data);
 
-        // ✅ RE-ROUTE FETCH SYSTEM FOR ONLINE SERVER STATUS IMAGES
         if (apiModel.imagesLocation != null &&
             apiModel.imagesLocation!.isNotEmpty) {
           try {
@@ -472,8 +466,10 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        // ✅ CONVERSION CHECK: Format baseline server data into active current configuration format metrics
-        double apiDisplayValue = convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
+        double apiDisplayValue = convertFromPsi(
+          model.value.airPressure ?? 0.0,
+          pressureUnit.value,
+        );
         airPressureController.text = cleanPressure(apiDisplayValue);
       } catch (e) {
         print('❌ API load failed — arg/Hive se values use kar rahe hain');
@@ -508,8 +504,10 @@ class InspectTyreController extends GetxController {
         });
 
         if (model.value.airPressure != null && model.value.airPressure! > 0) {
-          // ✅ CONVERSION CHECK: Formats offline background models cleanly matching user settings configurations
-          double localDisplayValue = convertFromPsi(model.value.airPressure!, pressureUnit.value);
+          double localDisplayValue = convertFromPsi(
+            model.value.airPressure!,
+            pressureUnit.value,
+          );
           airPressureController.text = cleanPressure(localDisplayValue);
         }
       }
@@ -517,7 +515,6 @@ class InspectTyreController extends GetxController {
     _preselectConditions();
   }
 
-  // Helper to append server elements to UI layer locally
   void _injectRemoteImageUrl(String url) {
     final remoteFile = File(url);
     if (!localImages.any((f) => f.path == url)) {
@@ -558,14 +555,15 @@ class InspectTyreController extends GetxController {
   void onAirPressureChanged(String value) {
     final parsed = double.tryParse(value);
     if (parsed != null) {
-      // ✅ CONVERSION SYSTEM: User typed value is converted directly back into backend standard PSI metrics
-      double originalPsi = convertToPsi(parsed, pressureUnit.value);
+      // ✅ STSTRICT PRE-ROUND SYNC SYSTEM FIXED:
+      // Diagram round mechanics ko protect karne ke liye yahan clean rounded baseline freeze kiya jata hai.
+      double displayValue = double.parse(cleanPressure(parsed));
+      double originalPsi = convertToPsi(displayValue, pressureUnit.value);
       model.value.airPressure = originalPsi;
       model.value.currentPressure = originalPsi;
     }
   }
 
-  // ✅ FIX: incAir() — dynamic stepping system ensures clean adjustments matching selected formats
   void incAir() {
     double nativeStep = 0.5;
     if (pressureUnit.value.toUpperCase() == 'KPA') {
@@ -578,9 +576,18 @@ class InspectTyreController extends GetxController {
       nativeStep = nativeStep * 2;
     }
 
-    double currentDisplayValue = convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
+    double currentDisplayValue = convertFromPsi(
+      model.value.airPressure ?? 0.0,
+      pressureUnit.value,
+    );
     double targetedDisplayValue = currentDisplayValue + nativeStep;
-    double transformedPsiValue = convertToPsi(targetedDisplayValue, pressureUnit.value);
+
+    // ✅ STRICT PRE-ROUND SYNC SYSTEM FIXED
+    targetedDisplayValue = double.parse(cleanPressure(targetedDisplayValue));
+    double transformedPsiValue = convertToPsi(
+      targetedDisplayValue,
+      pressureUnit.value,
+    );
 
     model.update((m) {
       m!.airPressure = transformedPsiValue;
@@ -589,7 +596,6 @@ class InspectTyreController extends GetxController {
     airPressureController.text = cleanPressure(targetedDisplayValue);
   }
 
-  // ✅ FIX: decAir() — same dynamic unit transformation rules
   void decAir() {
     double nativeStep = 0.5;
     if (pressureUnit.value.toUpperCase() == 'KPA') {
@@ -602,9 +608,21 @@ class InspectTyreController extends GetxController {
       nativeStep = nativeStep * 2;
     }
 
-    double currentDisplayValue = convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
-    double targetedDisplayValue = (currentDisplayValue - nativeStep).clamp(0.0, double.infinity);
-    double transformedPsiValue = convertToPsi(targetedDisplayValue, pressureUnit.value);
+    double currentDisplayValue = convertFromPsi(
+      model.value.airPressure ?? 0.0,
+      pressureUnit.value,
+    );
+    double targetedDisplayValue = (currentDisplayValue - nativeStep).clamp(
+      0.0,
+      double.infinity,
+    );
+
+    // ✅ STRICT PRE-ROUND SYNC SYSTEM FIXED
+    targetedDisplayValue = double.parse(cleanPressure(targetedDisplayValue));
+    double transformedPsiValue = convertToPsi(
+      targetedDisplayValue,
+      pressureUnit.value,
+    );
 
     model.update((m) {
       m!.airPressure = transformedPsiValue;
@@ -638,14 +656,11 @@ class InspectTyreController extends GetxController {
     _calcAverage(m);
   });
 
-  // ✅ FIX: _calcAverage() — average bhi 2 decimal mein dikhao
   void _calcAverage(InspectTyreModel m) {
     final mid = m.middleTread;
     final avg = mid > 0
         ? (m.outsideTread + mid + m.insideTread) / 3
         : (m.outsideTread + m.insideTread) / 2;
-    // Previously: avg == avg.truncate ? int : full decimal (0.6548 pura dikhta tha)
-    // Now: whole → "1", decimal → "0.65" (2 fixed decimal places)
     if (avg == avg.truncateToDouble()) {
       m.averageTread = avg.toInt().toString();
     } else {
@@ -702,7 +717,7 @@ class InspectTyreController extends GetxController {
   void removeTyre(int tireId) {
     model.value = InspectTyreModel(tireId: tireId);
     Get.to(
-          () => RemoveTyreView(),
+      () => RemoveTyreView(),
       arguments: {
         'vehicleId': tire.vehicleId ?? 0,
         'vehicleNo': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
@@ -755,8 +770,8 @@ class InspectTyreController extends GetxController {
       final int? resolvedTireId = (tire.tireId != null && tire.tireId != 0)
           ? tire.tireId
           : (model.value.tireId != null && model.value.tireId != 0
-          ? model.value.tireId
-          : null);
+                ? model.value.tireId
+                : null);
 
       if (resolvedTireId == null || resolvedTireId == 0) {
         Get.snackbar(
@@ -821,17 +836,17 @@ class InspectTyreController extends GetxController {
                 try {
                   final jd = jsonDecode(cached) as Map<String, dynamic>;
                   final tires =
-                  (jd['model'] as Map?)?.entries
-                      .firstWhere(
-                        (e) => e.key == 'installedTires',
-                    orElse: () => const MapEntry('', null),
-                  )
-                      .value
-                  as List?;
+                      (jd['model'] as Map?)?.entries
+                              .firstWhere(
+                                (e) => e.key == 'installedTires',
+                                orElse: () => const MapEntry('', null),
+                              )
+                              .value
+                          as List?;
                   if (tires != null &&
                       tires.any(
-                            (t) =>
-                        t is Map &&
+                        (t) =>
+                            t is Map &&
                             t['tireId']?.toString() ==
                                 resolvedTireId.toString(),
                       )) {
@@ -1050,7 +1065,7 @@ class InspectTyreController extends GetxController {
 
       final vehicleCtrl = Get.find<VehicleInspeController>();
       final idx = vehicleCtrl.tires.indexWhere(
-            (t) => t.wheelPosition == wheelPosition,
+        (t) => t.wheelPosition == wheelPosition,
       );
 
       if (idx == -1) return;

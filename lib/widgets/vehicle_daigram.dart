@@ -8,6 +8,8 @@ import 'package:emtrack/views/search_install_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/preferences_controller.dart'; // ✅ Preferences link check
+import '../utils/local_helper.dart';
 import '../utils/mesurment_helper_class.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -42,14 +44,29 @@ Color _wornColor(int pct) {
   return const Color(0xFF22C55E);
 }
 
-String _fmt(dynamic val) {
+// ✅ NEW HELPER: Universal Pressure Conversion Formula Engine
+double _convertPressure(double psiValue, String unit) {
+  switch (unit.toUpperCase()) {
+    case 'KPA':
+      return psiValue * 6.89476;
+    case 'BAR':
+      return psiValue * 0.0689476;
+    case 'PSI':
+    default:
+      return psiValue;
+  }
+}
+
+String _fmt(dynamic val, {String? unitType}) {
   if (val == null) return '';
   final d = double.tryParse(val.toString());
   if (d == null) return val.toString();
-  // ✅ FIX: integer ho toh .0 mat dikha, warna 2 decimal tak round karo (e.g. 14.678 → 14.68)
+
   if (d == d.truncateToDouble()) return d.toInt().toString();
-  // Remove trailing zeros after 2 decimals (14.50 → 14.5, 14.678 → 14.68)
-  final s = d.toStringAsFixed(2);
+
+  // BAR fields require fine decimals (2 decimal places), others look better with 1
+  final int fractionDigits = (unitType?.toUpperCase() == 'BAR') ? 2 : 1;
+  final s = d.toStringAsFixed(fractionDigits);
   return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
 }
 
@@ -130,7 +147,6 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       final digits = _axleDigits;
       final axleCount = digits.length.clamp(1, 10);
       final distLabel = MeasurementHelper.distanceLabel;
-
 
       InstalledTire? find(String pos) =>
           tires.firstWhereOrNull((t) => t.wheelPosition == pos);
@@ -362,7 +378,6 @@ class _SingleAxleRow extends StatelessWidget {
     final L = find('${axleNo}L');
     final R = find('${axleNo}R');
 
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -514,6 +529,13 @@ class _FilledTyre extends StatelessWidget {
     final locked = userRole != null && !canInspect;
     final distLabel = MeasurementHelper.distanceLabel;
 
+    // ✅ DYNAMIC UNIT BINDING: PreferencesController se target active pressure fetch karo
+    String activeUnit = 'PSI';
+    if (Get.isRegistered<PreferencesController>()) {
+      activeUnit = Get.find<PreferencesController>().selectedPressure.value;
+    }
+
+    double convertedPressure = _convertPressure(tire.currentPressure ?? 0.0, activeUnit);
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -558,7 +580,7 @@ class _FilledTyre extends StatelessWidget {
                             const SizedBox(height: 8),
                             _DataRow(
                               label: 'P',
-                              value: _fmt(tire.currentPressure), // ✅ FIX: unit name nahi dikhna
+                              value: _fmt(convertedPressure, unitType: activeUnit), // ✅ CALCULATION FIX BINDED
                               fontSize: 11,
                             ),
                             const SizedBox(height: 4),
@@ -629,6 +651,13 @@ class _FilledTyreDual extends StatelessWidget {
     final locked = userRole != null && !canInspect;
     final label = MeasurementHelper.distanceLabel; // 'KM' ya 'Miles'
 
+    // ✅ DYNAMIC UNIT BINDING: PreferencesController se target active pressure fetch karo
+    String activeUnit = 'PSI';
+    if (Get.isRegistered<PreferencesController>()) {
+      activeUnit = Get.find<PreferencesController>().selectedPressure.value;
+    }
+
+    double convertedPressure = _convertPressure(tire.currentPressure ?? 0.0, activeUnit);
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -673,7 +702,7 @@ class _FilledTyreDual extends StatelessWidget {
                             const SizedBox(height: 5),
                             _DataRow(
                               label: 'P',
-                              value: _fmt(tire.currentPressure), // ✅ FIX: unit name nahi dikhna
+                              value: _fmt(convertedPressure, unitType: activeUnit), // ✅ CALCULATION FIX BINDED
                               fontSize: 9,
                             ),
                             const SizedBox(height: 3),
@@ -813,7 +842,7 @@ class _EmptyTyre extends StatelessWidget {
                     Text(
                       // ✅ Edit mode mein "No Installed\nTyre"
                       isEditMode
-                          ? 'No Installed\nTyre'
+                          ? 'No Installed\n${LocaleHelper.tyreName(context)}'
                           : (locked ? 'Locked' : ''),
                       textAlign: TextAlign.center,
                       style: TextStyle(
