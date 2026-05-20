@@ -46,9 +46,11 @@ String _fmt(dynamic val) {
   if (val == null) return '';
   final d = double.tryParse(val.toString());
   if (d == null) return val.toString();
-  return d == d.truncateToDouble()
-      ? d.toInt().toString()
-      : d.toStringAsFixed(1);
+  // ✅ FIX: integer ho toh .0 mat dikha, warna 2 decimal tak round karo (e.g. 14.678 → 14.68)
+  if (d == d.truncateToDouble()) return d.toInt().toString();
+  // Remove trailing zeros after 2 decimals (14.50 → 14.5, 14.678 → 14.68)
+  final s = d.toStringAsFixed(2);
+  return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -556,7 +558,7 @@ class _FilledTyre extends StatelessWidget {
                             const SizedBox(height: 8),
                             _DataRow(
                               label: 'P',
-                              value: _fmt(tire.currentPressure),
+                              value: _fmt(tire.currentPressure), // ✅ FIX: unit name nahi dikhna
                               fontSize: 11,
                             ),
                             const SizedBox(height: 4),
@@ -671,7 +673,7 @@ class _FilledTyreDual extends StatelessWidget {
                             const SizedBox(height: 5),
                             _DataRow(
                               label: 'P',
-                              value: _fmt(tire.currentPressure),
+                              value: _fmt(tire.currentPressure), // ✅ FIX: unit name nahi dikhna
                               fontSize: 9,
                             ),
                             const SizedBox(height: 3),

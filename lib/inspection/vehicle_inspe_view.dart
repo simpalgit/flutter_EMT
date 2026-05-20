@@ -529,6 +529,14 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                                 width: 200,
                                 height: 250,
                                 fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Column( // ✅ FIX: error state for local files
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.image_not_supported_outlined, size: 40, color: Colors.grey),
+                                    SizedBox(height: 8),
+                                    Text('Image not found', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

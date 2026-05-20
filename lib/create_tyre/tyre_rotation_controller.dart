@@ -1,6 +1,7 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
+import 'package:emtrack/utils/mesurment_helper_class.dart'; // ✅ FIX: pressure + distance unit
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_data.dart';
@@ -226,11 +227,14 @@ class TyreRotationController {
     }
   }
 
+  // ✅ FIX: integer ho toh .0 mat dikha, warna 2 decimal tak (14.678 → 14.68)
   String _clean(dynamic val) {
     if (val == null) return '0';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+    if (d == d.truncateToDouble()) return d.toInt().toString();
+    final s = d.toStringAsFixed(2);
+    return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
   }
 
 
@@ -296,11 +300,11 @@ class TyreRotationController {
       percent:      percentLabel,
       percentColor: percentColor,
       borderColor:  borderColor,
-      // ✅ _clean() use kiya — no .0
-      p:     _clean(tire.currentPressure),
+      // ✅ FIX: pressure unit ke saath show karo
+      p:     _clean(tire.currentPressure), // ✅ FIX: unit nahi dikhna, sirf value
       to:    _clean(tire.outsideTread),
       ti:    _clean(tire.insideTread),
-      miles: '${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs',
+      miles: '${_clean(tire.currentMiles)} ${MeasurementHelper.distanceLabel}\n${_clean(tire.currentHours)} hrs', // ✅ FIX: dynamic dist label
     );
   }
 

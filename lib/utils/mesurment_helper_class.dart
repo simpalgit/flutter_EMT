@@ -16,4 +16,10 @@ class MeasurementHelper {
   }
 
   static bool get isImperial => !isMetric;
+
+  /// ✅ FIX: Pressure unit label — preference se read karo (PSI / KPA / BAR)
+  static String get pressureLabel {
+    final pressure = HivePref.get<String>('pref_pressure') ?? 'PSI';
+    return pressure.toUpperCase();
+  }
 }

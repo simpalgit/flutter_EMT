@@ -116,6 +116,9 @@ class VehicleInspeController extends GetxController {
     } else {
       fetchInspectionData();
     }
+    // ✅ FIX: _loadSavedImages() ko vehicleId.value set hone ke BAAD call karo
+    // Pehle yeh line 119 par thi — vehicleId set se PEHLE — isliye _prefsKey = 'vehicle_images_' (empty) banta tha
+    // Ab vehicleId.value sahi set ho chuka hai, toh correct key se images load hongi
     _loadSavedImages();
   }
 
@@ -188,8 +191,14 @@ class VehicleInspeController extends GetxController {
   // =========================================================
   Future<void> _loadSavedImages() async {
     try {
+      // ✅ FIX: vehicleId empty ho toh load mat karo — wrong key se load hoga
+      if (vehicleId.value.isEmpty) {
+        print("⚠️ _loadSavedImages: vehicleId empty — skipping");
+        return;
+      }
       final prefs = await SharedPreferences.getInstance();
       final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
+      print("📂 _loadSavedImages: key=$_prefsKey paths=${paths.length}");
       final existing = paths
           .map((p) => File(p))
           .where(
@@ -197,7 +206,7 @@ class VehicleInspeController extends GetxController {
           ) // ✅ Support http remote server paths
           .toList();
       uploadedImages.assignAll(existing);
-      print("📂 Saved images loaded: ${existing.length}");
+      print("📂 Saved images loaded: ${existing.length} (of ${paths.length} stored)");
     } catch (e) {
       print("⚠️ _loadSavedImages error: $e");
     }
