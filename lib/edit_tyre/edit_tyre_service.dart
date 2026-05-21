@@ -124,45 +124,46 @@ class EditTyreService {
       final hiveTyre = OfflineHiveService.getTyreById(tireId);
       if (hiveTyre != null) {
         return EditTyreModel(
-          tireId:          hiveTyre.tireId,
-          tireSerialNo:    hiveTyre.serialNumber,
-          manufacturerId:  hiveTyre.manufacturerId,
-          sizeId:          hiveTyre.tireSizeId,
-          typeId:          hiveTyre.tireTypeId,
-          dispositionId:   hiveTyre.dispositionId,
-          vehicleId:       hiveTyre.vehicleId,
-          wheelPosition:   hiveTyre.wheelPosition,
-          outsideTread:    hiveTyre.outsideTread?.toDouble(),
-          insideTread:     hiveTyre.insideTread?.toDouble(),
-          currentPressure: hiveTyre.currentPressure?.toDouble(),
-          currentTreadDepth: hiveTyre.currentTreadDepth?.toDouble(),
-          currentHours:    hiveTyre.currentHours?.toDouble(),
-          currentMiles:    hiveTyre.currentMiles?.toDouble(),
-          // ✅ FIX: All missing fields added
-          originalTread:   hiveTyre.originalTread?.toDouble(),
-          removeAt:        hiveTyre.removeAt?.toDouble(),
-          purchasedTread:  hiveTyre.purchasedTread?.toDouble(),
-          brandNo:         hiveTyre.brandNo, // ✅ FIX Bug1: String? directly assign, int.tryParse nahi
-          plyId:           hiveTyre.plyId,
-          middleTread:     hiveTyre.middleTread?.toDouble(),
-          purchaseCost:    hiveTyre.purchaseCost?.toDouble(),
-          casingValue:     hiveTyre.casingValue?.toDouble(),
-          fillCost:        hiveTyre.fillCost?.toDouble(),
-          repairCost:      hiveTyre.repairCost?.toDouble(),
-          retreadCost:     hiveTyre.retreadCost?.toDouble(),
+          tireId:             hiveTyre.tireId,
+          tireSerialNo:       hiveTyre.serialNumber,
+          manufacturerId:     hiveTyre.manufacturerId,
+          sizeId:             hiveTyre.tireSizeId,
+          typeId:             hiveTyre.tireTypeId,
+          dispositionId:      hiveTyre.dispositionId,
+          vehicleId:          hiveTyre.vehicleId,
+          wheelPosition:      hiveTyre.wheelPosition,
+          outsideTread:       hiveTyre.outsideTread?.toDouble(),
+          insideTread:        hiveTyre.insideTread?.toDouble(),
+          currentPressure:    hiveTyre.currentPressure?.toDouble(),
+          currentTreadDepth:  hiveTyre.currentTreadDepth?.toDouble(),
+          currentHours:       hiveTyre.currentHours?.toDouble(),
+          currentMiles:       hiveTyre.currentMiles?.toDouble(),
+          originalTread:      hiveTyre.originalTread?.toDouble(),
+          removeAt:           hiveTyre.removeAt?.toDouble(),
+          purchasedTread:     hiveTyre.purchasedTread?.toDouble(),
+          brandNo:            hiveTyre.brandNo,
+          plyId:              hiveTyre.plyId,
+          middleTread:        hiveTyre.middleTread?.toDouble(),
+          purchaseCost:       hiveTyre.purchaseCost?.toDouble(),
+          casingValue:        hiveTyre.casingValue?.toDouble(),
+          fillCost:           hiveTyre.fillCost?.toDouble(),
+          repairCost:         hiveTyre.repairCost?.toDouble(),
+          retreadCost:        hiveTyre.retreadCost?.toDouble(),
           warrantyAdjustment: hiveTyre.warrantyAdjustment?.toDouble(),
-          costAdjustment:  hiveTyre.costAdjustment?.toDouble(),
-          soldAmount:      hiveTyre.soldAmount?.toDouble(),
-          netCost:         hiveTyre.netCost?.toDouble(),
-          loadRatingId:    hiveTyre.loadRatingId,
-          speedRatingId:   hiveTyre.speedRatingId,
-          compoundId:      hiveTyre.compoundId,
-          indCodeId:       hiveTyre.indCodeId,
-          fillTypeId:      hiveTyre.fillTypeId,
-          lotNo:           hiveTyre.lotNo,
-          poNo:            hiveTyre.poNo,
-          evaluationNo:    hiveTyre.evaluationNo,
-          registeredDate:  hiveTyre.registeredDate,
+          costAdjustment:     hiveTyre.costAdjustment?.toDouble(),
+          soldAmount:         hiveTyre.soldAmount?.toDouble(),
+          netCost:            hiveTyre.netCost?.toDouble(),
+          loadRatingId:       hiveTyre.loadRatingId,
+          speedRatingId:      hiveTyre.speedRatingId,
+          compoundId:         hiveTyre.compoundId,
+          indCodeId:          hiveTyre.indCodeId,
+          fillTypeId:         hiveTyre.fillTypeId,
+          lotNo:              hiveTyre.lotNo,
+          poNo:               hiveTyre.poNo,
+          evaluationNo:       hiveTyre.evaluationNo,
+          registeredDate:     hiveTyre.registeredDate,
+          tireStatusId:       hiveTyre.tireStatusId,    // ✅ FIX: ADD KARO
+          tireStatusName:     hiveTyre.tireStatusName,  // ✅ FIX: ADD KARO
         );
       }
       throw Exception('Offline tyre data not found for tempId=$tireId');
@@ -184,9 +185,7 @@ class EditTyreService {
         print("🟡 RESPONSE STATUS => ${response.statusCode}");
 
         if (response.statusCode == 200) {
-          // ✅ Cache karo offline ke liye
           await OfflineHiveService.saveTireDetailCache(tireId, response.body);
-
           final decoded = jsonDecode(response.body);
           final modelJson = decoded['model'];
           return EditTyreModel.fromJson(modelJson);
@@ -214,48 +213,48 @@ class EditTyreService {
     if (hiveTyre != null) {
       print('📦 EditTyre: Basic data from TyreBox (tireId=$tireId)');
       return EditTyreModel(
-        tireId: hiveTyre.tireId,
-        tireSerialNo: hiveTyre.serialNumber,
-        manufacturerId: hiveTyre.manufacturerId,
-        sizeId: hiveTyre.tireSizeId,
-        typeId: hiveTyre.tireTypeId,
-        dispositionId: hiveTyre.dispositionId,
-        vehicleId: hiveTyre.vehicleId,
-        wheelPosition: hiveTyre.wheelPosition,
-        outsideTread: hiveTyre.outsideTread,
-        insideTread: hiveTyre.insideTread,
-        currentPressure: hiveTyre.currentPressure,
-        currentTreadDepth: hiveTyre.currentTreadDepth,
-        currentHours: hiveTyre.currentHours,
-        currentMiles: hiveTyre.currentMiles,
-        // ✅ FIX: All missing fields added
-        originalTread:   hiveTyre.originalTread,
-        removeAt:        hiveTyre.removeAt,
-        purchasedTread:  hiveTyre.purchasedTread,
-        brandNo:         hiveTyre.brandNo, // ✅ FIX Bug1: String? directly assign, int.tryParse nahi
-        plyId:           hiveTyre.plyId,
-        middleTread:     hiveTyre.middleTread,
-        purchaseCost:    hiveTyre.purchaseCost,
-        casingValue:     hiveTyre.casingValue,
-        fillCost:        hiveTyre.fillCost,
-        repairCost:      hiveTyre.repairCost,
-        retreadCost:     hiveTyre.retreadCost,
+        tireId:             hiveTyre.tireId,
+        tireSerialNo:       hiveTyre.serialNumber,
+        manufacturerId:     hiveTyre.manufacturerId,
+        sizeId:             hiveTyre.tireSizeId,
+        typeId:             hiveTyre.tireTypeId,
+        dispositionId:      hiveTyre.dispositionId,
+        vehicleId:          hiveTyre.vehicleId,
+        wheelPosition:      hiveTyre.wheelPosition,
+        outsideTread:       hiveTyre.outsideTread,
+        insideTread:        hiveTyre.insideTread,
+        currentPressure:    hiveTyre.currentPressure,
+        currentTreadDepth:  hiveTyre.currentTreadDepth,
+        currentHours:       hiveTyre.currentHours,
+        currentMiles:       hiveTyre.currentMiles,
+        originalTread:      hiveTyre.originalTread,
+        removeAt:           hiveTyre.removeAt,
+        purchasedTread:     hiveTyre.purchasedTread,
+        brandNo:            hiveTyre.brandNo,
+        plyId:              hiveTyre.plyId,
+        middleTread:        hiveTyre.middleTread,
+        purchaseCost:       hiveTyre.purchaseCost,
+        casingValue:        hiveTyre.casingValue,
+        fillCost:           hiveTyre.fillCost,
+        repairCost:         hiveTyre.repairCost,
+        retreadCost:        hiveTyre.retreadCost,
         warrantyAdjustment: hiveTyre.warrantyAdjustment,
-        costAdjustment:  hiveTyre.costAdjustment,
-        soldAmount:      hiveTyre.soldAmount,
-        netCost:         hiveTyre.netCost,
-        loadRatingId:    hiveTyre.loadRatingId,
-        speedRatingId:   hiveTyre.speedRatingId,
-        compoundId:      hiveTyre.compoundId,
-        indCodeId:       hiveTyre.indCodeId,
-        fillTypeId:      hiveTyre.fillTypeId,
-        lotNo:           hiveTyre.lotNo,
-        poNo:            hiveTyre.poNo,
-        evaluationNo:    hiveTyre.evaluationNo,
-        registeredDate:  hiveTyre.registeredDate,
+        costAdjustment:     hiveTyre.costAdjustment,
+        soldAmount:         hiveTyre.soldAmount,
+        netCost:            hiveTyre.netCost,
+        loadRatingId:       hiveTyre.loadRatingId,
+        speedRatingId:      hiveTyre.speedRatingId,
+        compoundId:         hiveTyre.compoundId,
+        indCodeId:          hiveTyre.indCodeId,
+        fillTypeId:         hiveTyre.fillTypeId,
+        lotNo:              hiveTyre.lotNo,
+        poNo:               hiveTyre.poNo,
+        evaluationNo:       hiveTyre.evaluationNo,
+        registeredDate:     hiveTyre.registeredDate,
+        tireStatusId:       hiveTyre.tireStatusId,    // ✅ FIX: ADD KARO
+        tireStatusName:     hiveTyre.tireStatusName,  // ✅ FIX: ADD KARO
       );
     }
 
     throw Exception('No offline data for tireId=$tireId. Please open this tyre while online first.');
-  }
-}
+  }}

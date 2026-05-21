@@ -25,27 +25,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
   String _parentAccountName = '';
   String _vehicleId = '';
 
-  // Buffer box ka top position track karne ke liye GlobalKey
-  // Hum RotateBufferBox ko diagram ke saath render karte hain (scroll content mein),
-  // lekin ek duplicate Overlay/Stack pin se usse fixed rakhte hain.
-  // Approach: CustomScrollView + SliverToBoxAdapter + StickyHeader nahi chahiye.
-  // Simplest correct fix: body ko Stack mein rakhna —
-  //   - Scrollable content mein buffer ki jagah sirf SizedBox placeholder
-  //   - Actual RotateBufferBox ko Stack ke upar Positioned mein fix karna
-  // Lekin buffer ka exact Y position screen pe depend karta hai axle count pe.
-  // Sabse reliable: RotateBufferBox ko _SingleAxleRotateRow mein hi rakho (jaise abhi hai),
-  // lekin poori screen ke liye Stack + scrollable child use karo, aur buffer wali
-  // row ko non-scrollable overlay mein NAHI rakhenge — woh layout tod dega.
-  //
-  // ✅ ACTUAL CLEAN FIX:
-  // body = Stack:
-  //   child 1 = SingleChildScrollView (saara content — diagram, buttons sab)
-  //   child 2 = Positioned(right, top) = RotateBufferBox (always visible)
-  //
-  // _SingleAxleRotateRow mein axleNo==1 ke liye buffer HATA do (Spacer + RotateBufferBox remove),
-  // woh ab Stack ke upar float karega.
-  // Buffer ka vertical position: AppBar + account card + header + row1 center tak.
-  // Isko dynamic rakhne ke liye GlobalKey + WidgetsBinding use karo.
+
 
   final GlobalKey _bufferAnchorKey = GlobalKey();
   double _bufferTop = 160.0; // fallback default
@@ -170,11 +150,6 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                   ),
                 ),
 
-                // ── Vehicle diagram
-                // Buffer ka anchor yahan measure hoga (axle-1 row ki height ke beech mein)
-                // VehicleDiagramRotateTyres ab buffer NAHI dikhayega (uska axleNo==1 block
-                // mein Spacer+RotateBufferBox hata diya gaya hai — vehicle_diagram_rotate_tyres.dart
-                // mein _SingleAxleRotateRow ka axleNo==1 block ab sirf anchor SizedBox deta hai)
                 NotificationListener<ScrollNotification>(
                   onNotification: (_) {
                     // Scroll hone pe buffer position re-measure karo

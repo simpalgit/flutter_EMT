@@ -72,11 +72,9 @@ class EditTyreController extends GetxController {
   void setStatusList(List<String> list, List<int> idList) {
     statusList.assignAll(list);
     statusIdList.assignAll(idList);
-    if (statusList.isNotEmpty) {
-      selectedstatus.value = statusIdList.last;
-    }
+    // ✅ FIX: Default auto-select REMOVED — loadTyreDetails khud set karega
+    // Pehle yahan statusIdList.last set hota tha jo tyre ka actual status override karta tha
   }
-
   void nextStep() {
     if (!formKey.currentState!.validate()) {
       Get.snackbar(
@@ -301,18 +299,47 @@ class EditTyreController extends GetxController {
       }
 
       // ─── ✅ OFFLINE STATUS INDEX PRE-FILL CORRECTION ───
+// ─── ✅ OFFLINE STATUS INDEX PRE-FILL CORRECTION ───
       if (tyre.tireStatusId != null) {
         final targetStatusId = int.tryParse(tyre.tireStatusId.toString()) ?? 0;
-        if (targetStatusId > 0 && statusIdList.contains(targetStatusId)) {
-          selectedstatus.value = targetStatusId;
-          setDropdownById(
-            id: targetStatusId,
-            idList: statusIdList,
-            nameList: statusList,
-            controller: tireStatusId,
-          );
+        if (targetStatusId > 0) {
+          if (statusIdList.contains(targetStatusId)) {
+            // ✅ ID match mila — directly set karo
+            selectedstatus.value = targetStatusId;
+            setDropdownById(
+              id: targetStatusId,
+              idList: statusIdList,
+              nameList: statusList,
+              controller: tireStatusId,
+            );
+          } else if (tyre.tireStatusName != null &&
+              tyre.tireStatusName!.isNotEmpty) {
+            // ✅ ID list mein nahi — name se fallback try karo
+            final matchedIdx = statusList.indexWhere(
+                  (s) =>
+              s.toLowerCase().trim() ==
+                  tyre.tireStatusName!.toLowerCase().trim(),
+            );
+            if (matchedIdx != -1) {
+              selectedstatus.value = statusIdList[matchedIdx];
+              tireStatusId.text = statusList[matchedIdx];
+            }
+          }
         }
       } else if (tyre.tireStatusName != null &&
+          tyre.tireStatusName!.isNotEmpty) {
+        // ✅ ID null hai — sirf name se try karo
+        final matchedIdx = statusList.indexWhere(
+              (s) =>
+          s.toLowerCase().trim() ==
+              tyre.tireStatusName!.toLowerCase().trim(),
+        );
+        if (matchedIdx != -1) {
+          selectedstatus.value = statusIdList[matchedIdx];
+          tireStatusId.text = statusList[matchedIdx];
+        }
+      }
+      else if (tyre.tireStatusName != null &&
           tyre.tireStatusName!.isNotEmpty) {
         final matchedIdx = statusList.indexWhere(
           (s) =>

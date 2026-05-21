@@ -243,6 +243,7 @@ class EditTyreModel {
       poNo: json['poNo']?.toString() ?? '',
       purchaseCost: safeDouble(json['purchaseCost']),
       purchasedTread: safeDouble(json['purchasedTread']),
+      tireStatusName: json['tireStatusName']?.toString(), // ✅ FIX: Yeh line missing thi
       repairCount: safeInt(json['repairCount']),
       repairCost: safeDouble(json['repairCost']),
       registeredDate: json['registeredDate']?.toString() ?? '',

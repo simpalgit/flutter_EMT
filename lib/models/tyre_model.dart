@@ -24,6 +24,7 @@ class TyreModel {
   final String? mileageType;
   final int? dispositionId;
   final String? dispositionName;
+  final int? tireStatusId;       // ✅ FIX: ADD KARO
   final String? tireStatusName;
   final int? dispositionGroupId;
   final bool? isMountToRim;
@@ -42,8 +43,8 @@ class TyreModel {
   final int? starRatingId;
   final int? indCodeId;
   final double? costAdjustment;
-  final double? warrantyAdjustment; // ✅ FIX: missing field added
-  final double? soldAmount;         // ✅ FIX: missing field added
+  final double? warrantyAdjustment;
+  final double? soldAmount;
   final double? purchaseCost;
   final double? casingValue;
   final double? fillCost;
@@ -56,7 +57,7 @@ class TyreModel {
   final int? typeOfTire;
   final String? compoundCode;
   final double? outsideTread;
-  final double? middleTread; // ✅ ADDED
+  final double? middleTread;
   final double? insideTread;
   final String? comments;
   final int? casingConditionId;
@@ -89,6 +90,7 @@ class TyreModel {
     this.mileageType,
     this.dispositionId,
     this.dispositionName,
+    this.tireStatusId,       // ✅ FIX: ADD KARO
     this.tireStatusName,
     this.dispositionGroupId,
     this.isMountToRim,
@@ -107,8 +109,8 @@ class TyreModel {
     this.starRatingId,
     this.indCodeId,
     this.costAdjustment,
-    this.warrantyAdjustment, // ✅ FIX
-    this.soldAmount,         // ✅ FIX
+    this.warrantyAdjustment,
+    this.soldAmount,
     this.purchaseCost,
     this.casingValue,
     this.fillCost,
@@ -121,7 +123,7 @@ class TyreModel {
     this.typeOfTire,
     this.compoundCode,
     this.outsideTread,
-    this.middleTread, // ✅ ADDED
+    this.middleTread,
     this.insideTread,
     this.comments,
     this.casingConditionId,
@@ -156,6 +158,7 @@ class TyreModel {
       mileageType:         json['mileageType']?.toString(),
       dispositionId:       _toInt(json['dispositionId']),
       dispositionName:     json['dispositionName']?.toString(),
+      tireStatusId:        _toInt(json['tireStatusId']),   // ✅ FIX: ADD KARO
       tireStatusName:      json['tireStatusName']?.toString(),
       dispositionGroupId:  _toInt(json['dispositionGroupId']),
       isMountToRim:        json['isMountToRim'] as bool?,
@@ -175,8 +178,8 @@ class TyreModel {
       starRatingId:        _toInt(json['starRatingId']),
       indCodeId:           _toInt(json['indCodeId']),
       costAdjustment:      _toDouble(json['costAdjustment']),
-      warrantyAdjustment:  _toDouble(json['warrantyAdjustment']), // ✅ FIX
-      soldAmount:          _toDouble(json['soldAmount']),          // ✅ FIX
+      warrantyAdjustment:  _toDouble(json['warrantyAdjustment']),
+      soldAmount:          _toDouble(json['soldAmount']),
       purchaseCost:        _toDouble(json['purchaseCost']),
       casingValue:         _toDouble(json['casingValue']),
       fillCost:            _toDouble(json['fillCost']),
@@ -188,7 +191,7 @@ class TyreModel {
       fillTypeId:          _toInt(json['fillTypeId']),
       typeOfTire:          _toInt(json['typeOfTire']),
       outsideTread:        _toDouble(json['outsideTread']),
-      middleTread:         _toDouble(json['middleTread']), // ✅ ADDED
+      middleTread:         _toDouble(json['middleTread']),
       insideTread:         _toDouble(json['insideTread']),
       comments:            json['comments']?.toString(),
       casingConditionId:   _toInt(json['casingConditionId']),
