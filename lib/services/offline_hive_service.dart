@@ -794,6 +794,12 @@ class OfflineHiveService {
             updated['currentTreadDepth'] = payload['currentTreadDepth'];
           if (payload['currentPressure'] != null)
             updated['currentPressure'] = payload['currentPressure'];
+          // ✅ FIX: Offline edit ke baad hours/miles bhi inspection cache mein update karo
+          // Pehle yeh 2 fields missing the — isliye vehicle screen pe purani values dikhti thin
+          if (payload['currentHours'] != null)
+            updated['currentHours'] = payload['currentHours'];
+          if (payload['currentMiles'] != null)
+            updated['currentMiles'] = payload['currentMiles'];
 
           tires[i] = updated;
           changed = true;

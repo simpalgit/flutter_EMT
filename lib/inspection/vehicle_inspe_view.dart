@@ -417,10 +417,9 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                           },
                           icon: const Icon(Icons.sync, color: Colors.red),
                           label: Text(
-                            t.rotateTyres,
+                            'Rotate ${LocaleHelper.tyreName(context)}s',
                             style: const TextStyle(color: Colors.red),
-                          ),
-                        ),
+                          ),                        ),
                       ],
                     )
                         : const SizedBox.shrink();

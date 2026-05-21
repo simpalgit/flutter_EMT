@@ -4,7 +4,10 @@ import 'package:emtrack/l10n/sa.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:get/get_core/src/get_main.dart';
+import 'package:get/get_navigation/src/extension_navigation.dart';
 
+import '../utils/local_helper.dart';
 import 'app_language_es.dart';
 import 'app_localization_it.dart';
 import 'app_localization_pt.dart';
@@ -446,7 +449,7 @@ abstract class AppLocalizations {
   String get tireSerialNo;
   String get inspectedTire;
   String get notInspectedTire;
-  String get rotateTyres;
+  String get rotateTyres => 'Rotate ${LocaleHelper.tyreName(Get.context!)}s';
   String get uploadedImages;
   String get confirmRemoveImg;
   String get viewOnlyDisabled;
