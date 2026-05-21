@@ -15,6 +15,7 @@ import '../utils/local_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/mesurment_helper_class.dart'; // ✅ Mapping logic safety line sync
+import '../inspection/vehicle_inspe_controller.dart'; // ✅ FIX: Installed tire hours/miles sync
 
 class EditTyreController extends GetxController {
   final RxInt currentStep = 0.obs;
@@ -184,7 +185,7 @@ class EditTyreController extends GetxController {
       final now = DateTime.now();
       registeredDate.text = LocaleHelper.formatDate(now);
       registeredDateApi =
-          "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
+      "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
     }
 
     if (model.dispositionId == null || model.dispositionId == 0) {
@@ -290,12 +291,12 @@ class EditTyreController extends GetxController {
         final date = DateTime(year, month, day);
         registeredDate.text = LocaleHelper.formatDate(date);
         registeredDateApi =
-            "$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}T00:00:00";
+        "$year-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}T00:00:00";
       } catch (_) {
         final now = DateTime.now();
         registeredDate.text = LocaleHelper.formatDate(now);
         registeredDateApi =
-            "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
+        "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}T00:00:00";
       }
 
       // ─── ✅ OFFLINE STATUS INDEX PRE-FILL CORRECTION ───
@@ -342,8 +343,8 @@ class EditTyreController extends GetxController {
       else if (tyre.tireStatusName != null &&
           tyre.tireStatusName!.isNotEmpty) {
         final matchedIdx = statusList.indexWhere(
-          (s) =>
-              s.toLowerCase().trim() ==
+              (s) =>
+          s.toLowerCase().trim() ==
               tyre.tireStatusName!.toLowerCase().trim(),
         );
         if (matchedIdx != -1) {
@@ -390,7 +391,7 @@ class EditTyreController extends GetxController {
         // Validation check for strict UI options index mapping array boundaries [1 to 5]
         if (parsedStarRatingId <= 0 || parsedStarRatingId > 5) {
           parsedStarRatingId =
-              1; // Default fallback to first option '**' instead of keeping it empty
+          1; // Default fallback to first option '**' instead of keeping it empty
         }
 
         starRating.value = parsedStarRatingId;
@@ -421,10 +422,10 @@ class EditTyreController extends GetxController {
         Map<String, dynamic>? sizeEntry;
         try {
           sizeEntry =
-              allTireSizes.firstWhere(
-                    (e) => e['tireSizeId'] == (tyre.sizeId ?? 0),
-                  )
-                  as Map<String, dynamic>?;
+          allTireSizes.firstWhere(
+                (e) => e['tireSizeId'] == (tyre.sizeId ?? 0),
+          )
+          as Map<String, dynamic>?;
         } catch (_) {
           sizeEntry = null;
         }
@@ -680,7 +681,7 @@ class EditTyreController extends GetxController {
         if (Get.isRegistered<AllTyreController>()) {
           final allTyreCtrl = Get.find<AllTyreController>();
           final idx = allTyreCtrl.allTyres.indexWhere(
-            (t) => t.tireId == tireId,
+                (t) => t.tireId == tireId,
           );
           if (idx != -1) {
             final old = allTyreCtrl.allTyres[idx];
@@ -718,7 +719,7 @@ class EditTyreController extends GetxController {
                     : tireStatusId.text;
               }(),
               vehicleId:
-                  model.vehicleId ??
+              model.vehicleId ??
                   old.vehicleId, // Safe sync transfer binding
               vehicleNumber: old.vehicleNumber,
               wheelPosition: old.wheelPosition,
@@ -746,12 +747,12 @@ class EditTyreController extends GetxController {
               poNo: poNo.text.isEmpty ? old.poNo : poNo.text,
               mileageType: old.mileageType,
               currentHours:
-                  double.tryParse(currentHours.text) ?? old.currentHours,
+              double.tryParse(currentHours.text) ?? old.currentHours,
               currentMiles: double.tryParse(currentKm.text) ?? old.currentMiles,
               originalTread:
-                  double.tryParse(originalTread.text) ?? old.originalTread,
+              double.tryParse(originalTread.text) ?? old.originalTread,
               purchasedTread:
-                  double.tryParse(purchasedTread.text) ?? old.purchasedTread,
+              double.tryParse(purchasedTread.text) ?? old.purchasedTread,
               removeAt: double.tryParse(removeAt.text) ?? old.removeAt,
               starRatingId: showStarRating.value
                   ? (starRating.value > 0 ? starRating.value : old.starRatingId)
@@ -759,8 +760,8 @@ class EditTyreController extends GetxController {
               plyId: showStarRating.value
                   ? 0
                   : (selectedPlyRatingId.value > 0
-                        ? selectedPlyRatingId.value
-                        : old.plyId),
+                  ? selectedPlyRatingId.value
+                  : old.plyId),
               compoundId: selectedCompoundId.value > 0
                   ? selectedCompoundId.value
                   : old.compoundId,
@@ -774,13 +775,13 @@ class EditTyreController extends GetxController {
                   ? selectedFillTypeId.value
                   : old.fillTypeId,
               purchaseCost:
-                  double.tryParse(purchaseCost.text) ?? old.purchaseCost,
+              double.tryParse(purchaseCost.text) ?? old.purchaseCost,
               casingValue: double.tryParse(casingValue.text) ?? old.casingValue,
               fillCost: double.tryParse(fillCost.text) ?? old.fillCost,
               repairCost: double.tryParse(repairCost.text) ?? old.repairCost,
               retreadCost: double.tryParse(retreadCost.text) ?? old.retreadCost,
               costAdjustment:
-                  double.tryParse(costAdjustment.text) ?? old.costAdjustment,
+              double.tryParse(costAdjustment.text) ?? old.costAdjustment,
               netCost: double.tryParse(netCost.text) ?? old.netCost,
             );
             allTyreCtrl.allTyres.refresh();
@@ -792,6 +793,32 @@ class EditTyreController extends GetxController {
         print('⚠️ AllTyre local update error: $e');
       }
 
+      // ✅ FIX: Agar yeh tire kisi vehicle pe installed hai, toh VehicleInspeController
+      // ke tires list mein bhi hours aur miles update karo — warna vehicle screen pe
+      // purana data dikhta rehta tha
+      try {
+        if (Get.isRegistered<VehicleInspeController>()) {
+          final vehicleCtrl = Get.find<VehicleInspeController>();
+          final updatedHours = double.tryParse(currentHours.text) ?? 0.0;
+          final updatedMiles = double.tryParse(currentKm.text) ?? 0.0;
+
+          final tireIdx = vehicleCtrl.tires.indexWhere(
+                (t) => t.tireId == tireId,
+          );
+          if (tireIdx != -1) {
+            final old = vehicleCtrl.tires[tireIdx];
+            vehicleCtrl.tires[tireIdx] = old.copyWith(
+              currentHours: updatedHours,
+              currentMiles: updatedMiles,
+            );
+            vehicleCtrl.tires.refresh();
+            print('✅ VehicleInspeController tires updated: tireId=$tireId hours=$updatedHours miles=$updatedMiles');
+          }
+        }
+      } catch (e) {
+        print('⚠️ VehicleInspe local update error: $e');
+      }
+
       isSubmitting.value = false;
 
       String title = "Tyre Updated Successfully";
@@ -799,7 +826,7 @@ class EditTyreController extends GetxController {
           "Tyre with serial no: ${tireSerialNo.text} updated successfully.";
 
       Get.offAll(
-        () => HomeView(),
+            () => HomeView(),
         arguments: {
           "showSuccess": true,
           "serialNo": tireSerialNo.text,
@@ -961,8 +988,8 @@ class EditTyreController extends GetxController {
     Map<String, dynamic>? sizeEntry;
     try {
       sizeEntry =
-          allTireSizes.firstWhere((e) => e['tireSizeId'] == tireSizeId)
-              as Map<String, dynamic>?;
+      allTireSizes.firstWhere((e) => e['tireSizeId'] == tireSizeId)
+      as Map<String, dynamic>?;
     } catch (_) {
       sizeEntry = null;
     }
