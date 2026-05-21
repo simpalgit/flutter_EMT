@@ -55,5 +55,5 @@ flutter:
     assets:
         - assets/images/
         - assets/svgImage/
-        - assets/svgImage/TIRE.svg
+#        - assets/svgImage/TIRE.svg
 

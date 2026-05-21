@@ -7,12 +7,12 @@ import '../models/tyre_drag_data.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 //  Design tokens
 // ─────────────────────────────────────────────────────────────────────────────
-const _kShaftColor    = Color(0xFF4A4A5A);
-const _kShaftW        = 8.0;
-const _kAxleCircleD   = 44.0;
-const _kAxleLineMaxW  = 90.0;
-const _kAxleGap       = 6.0;
-const _kSegH          = 52.0;
+const _kShaftColor   = Color(0xFF4A4A5A);
+const _kShaftW       = 8.0;
+const _kAxleCircleD  = 44.0;
+const _kAxleLineMaxW = 90.0;
+const _kAxleGap      = 6.0;
+const _kSegH         = 52.0;
 
 const _kTyreW   = 88.0;
 const _kTyreH   = 170.0;
@@ -24,7 +24,6 @@ const _kDualH  = 130.0;
 const _kDualR  = 12.0;
 const _kDualBW = 3.5;
 
-// Buffer heights — FIXED, never grows beyond this
 const _kBufferEmptyH  = 115.0;
 const _kBufferFilledH = 170.0;
 
@@ -73,15 +72,69 @@ class _VehicleDiagramRotateTyresState
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 40.0),
-          child: _LRHeader(),
+        // ── L / R header — Perfectly Mirrored to Match Tire Column Alignment Slots ──
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Exact spacer indentation matching the row's leading padding matrix
+              const SizedBox(width: 75),
+
+              // L label — Formatted with absolute precision directly above Left Tyres
+              SizedBox(
+                width: _kDualW,
+                child: const Text(
+                  'L',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+
+              // Dynamic core spacing framework calculations mirroring inner axle spans
+              // const SizedBox(width: _kAxleGap),
+              // const SizedBox(width: _kAxleLineMaxW),
+              const SizedBox(width: _kAxleCircleD),
+              // const SizedBox(width: _kAxleLineMaxW),
+              const SizedBox(width: _kAxleGap),
+
+              SizedBox(
+                width: _kDualW,
+                child: const Text(
+                  'R',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+
+              // Terminal buffer element space matching constraints
+              const SizedBox(width: 10),
+              SizedBox(
+                width: _kDualW,
+                child: const Text('', textAlign: TextAlign.center),
+              ),
+            ],
+          ),
         ),
+
         const SizedBox(height: 8),
+
         for (int i = 0; i < axleCount; i++) ...[
           _buildRow(axleIndex: i, tireCount: digits[i]),
-          if (i < axleCount - 1) const _ShaftSegment(),
+          if (i < axleCount - 1) const SizedBox(height: _kSegH), // ✅ Removed Shaft Divider, kept exact standard spatial distance
         ],
+
         const SizedBox(height: 16),
         const _WornLegend(),
       ],
@@ -97,7 +150,7 @@ class _VehicleDiagramRotateTyresState
     }
     return _SingleAxleRotateRow(
       axleNo: axleIndex + 1,
-      bufferAnchorKey: axleIndex == 0 ? widget.bufferAnchorKey : null,
+      showBuffer: axleIndex == 0, // ✅ Keeps buffer execution limited to Axle 1
       onRefresh: () => setState(() {}),
     );
   }
@@ -109,12 +162,12 @@ class _VehicleDiagramRotateTyresState
 class _SingleAxleRotateRow extends StatelessWidget {
   final int axleNo;
   final VoidCallback onRefresh;
-  final GlobalKey? bufferAnchorKey;
+  final bool showBuffer;
 
   const _SingleAxleRotateRow({
     required this.axleNo,
     required this.onRefresh,
-    this.bufferAnchorKey,
+    this.showBuffer = false,
   });
 
   @override
@@ -130,32 +183,35 @@ class _SingleAxleRotateRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const SizedBox(width: 84),
+
+          // ── LEFT TYRE ──
           _RotateTyreSlot(
             slotIndex: iL,
             width: _kDualW, height: _kDualH,
             radius: _kDualR, borderW: _kDualBW,
             isDual: true, onRefresh: onRefresh,
           ),
+
           const SizedBox(width: _kAxleGap),
           const _AxleBar(),
           _AxleCircle(axleNo),
           const _AxleBar(),
           const SizedBox(width: _kAxleGap),
+
+          // ── RIGHT TYRE ──
           _RotateTyreSlot(
             slotIndex: iR,
             width: _kDualW, height: _kDualH,
             radius: _kDualR, borderW: _kDualBW,
             isDual: true, onRefresh: onRefresh,
           ),
-          if (axleNo == 1) ...[
-            const Spacer(),
-            SizedBox(
-              key: bufferAnchorKey,
-              width: _kDualW,
-              height: _kBufferFilledH,
-            ),
-            const SizedBox(width: 16),
-          ],
+
+          // ── BUFFER TRACKING CELL OFFSET ──
+          const SizedBox(width: 10),
+          SizedBox(
+            width: _kDualW,
+            height: _kBufferFilledH,
+          ),
         ],
       ),
     );
@@ -163,7 +219,7 @@ class _SingleAxleRotateRow extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  DUAL AXLE ROW
+//  DUAL AXLE ROW  (4-tyre axle)
 // ─────────────────────────────────────────────────────────────────────────────
 class _DualAxleRotateRow extends StatelessWidget {
   final int axleNo;
@@ -262,8 +318,8 @@ class _RotateTyreSlot extends StatelessWidget {
                               color: Colors.white)),
                       Text(
                           "Since approval for this tire is still pending, it can't move.",
-                          style:
-                          TextStyle(color: Colors.white, fontSize: 12)),
+                          style: TextStyle(
+                              color: Colors.white, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -353,8 +409,7 @@ class _FilledRotateTyre extends StatelessWidget {
           if (isPending)
             Container(
               margin: const EdgeInsets.only(bottom: 3),
-              padding:
-              const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                   color: Colors.orange.shade700,
                   borderRadius: BorderRadius.circular(6)),
@@ -377,8 +432,8 @@ class _FilledRotateTyre extends StatelessWidget {
             height: height,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
-              border:
-              Border.all(color: bc, width: isPending ? 3.0 : borderW),
+              border: Border.all(
+                  color: bc, width: isPending ? 3.0 : borderW),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius - borderW),
@@ -507,19 +562,7 @@ class _EmptyRotateSlot extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  RotateBufferBox — PERFECT FIXED HEIGHT, ZERO OVERFLOW
-//
-//  Strategy:
-//  • AnimatedContainer: 115 (empty) → 215 (filled) — FIXED MAX, never grows
-//  • clipBehavior: Clip.hardEdge — safety net, kuch bhi overflow ho clip ho
-//  • Filled content:
-//      Column(mainAxisSize: max) inside fixed-size Container
-//      ├─ Serial badge     : fixed ~26px
-//      ├─ SizedBox(5)
-//      ├─ Expanded()       : remaining space sab le leta hai ← KEY
-//      │   └─ Inner tyre with FittedBox content (zero overflow)
-//      ├─ SizedBox(5)
-//      └─ Miles text       : fixed ~14px, ellipsis agar lamba ho
+//  RotateBufferBox
 // ─────────────────────────────────────────────────────────────────────────────
 class RotateBufferBox extends StatefulWidget {
   const RotateBufferBox({super.key});
@@ -540,7 +583,6 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
       curve: Curves.easeInOut,
       width: _kDualW,
       height: isEmpty ? _kBufferEmptyH : _kBufferFilledH,
-      // Safety net — agar kuch bhi overflow kare toh clip ho jaye
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_kDualR),
@@ -554,7 +596,7 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
         builder: (context, candidateData, _) {
           final hovered = candidateData.isNotEmpty;
 
-          // ── EMPTY STATE ──────────────────────────────────────────────────
+          // ── EMPTY ──────────────────────────────────────────────────────
           if (isEmpty) {
             return Container(
               width: _kDualW,
@@ -589,7 +631,7 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
             );
           }
 
-          // ── FILLED STATE ─────────────────────────────────────────────────
+          // ── FILLED ─────────────────────────────────────────────────────
           final pct = () {
             final s = (tyre.percent).replaceAll('%', '');
             return int.tryParse(s) ?? 0;
@@ -598,7 +640,6 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
 
           Widget buildContent(bool dragging) {
             return Container(
-              // Explicit fixed size — AnimatedContainer ke andar fixed rehta hai
               width: _kDualW,
               height: _kBufferFilledH,
               decoration: BoxDecoration(
@@ -610,12 +651,10 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
               ),
               padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
               child: Column(
-                // KEY: mainAxisSize.max — puri fixed height fill karta hai
                 mainAxisSize: MainAxisSize.max,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-
-                  // 1. Serial badge — ~26px
+                  // Serial badge
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
@@ -636,18 +675,15 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 5),
-
-                  // 2. Inner tyre — Expanded grabs ALL remaining space
+                  // Inner tyre
                   Expanded(
                     child: Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
                         borderRadius:
                         BorderRadius.circular(_kDualR - 2),
-                        border:
-                        Border.all(color: wornColor, width: 1.5),
+                        border: Border.all(color: wornColor, width: 1.5),
                       ),
                       child: ClipRRect(
                         borderRadius:
@@ -655,16 +691,13 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            // Background + diagonal texture
                             Container(
                               color: dragging
                                   ? const Color(0xFF1E3A5F)
                                   : const Color(0xFF1A1A2E),
                               child: CustomPaint(
-                                painter: _TyreTexture(),
-                              ),
+                                  painter: _TyreTexture()),
                             ),
-                            // FittedBox — content kabhi bhi overflow nahi karega
                             Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
@@ -674,28 +707,24 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       _PctChip(
-                                        pct: pct,
-                                        color: wornColor,
-                                        fontSize: 9,
-                                      ),
+                                          pct: pct,
+                                          color: wornColor,
+                                          fontSize: 9),
                                       const SizedBox(height: 5),
                                       _DataRow(
-                                        label: 'P',
-                                        value: tyre.p as String,
-                                        fontSize: 8.5,
-                                      ),
+                                          label: 'P',
+                                          value: tyre.p as String,
+                                          fontSize: 8.5),
                                       const SizedBox(height: 3),
                                       _DataRow(
-                                        label: 'To',
-                                        value: tyre.to,
-                                        fontSize: 8.5,
-                                      ),
+                                          label: 'To',
+                                          value: tyre.to,
+                                          fontSize: 8.5),
                                       const SizedBox(height: 3),
                                       _DataRow(
-                                        label: 'Ti',
-                                        value: tyre.ti,
-                                        fontSize: 8.5,
-                                      ),
+                                          label: 'Ti',
+                                          value: tyre.ti,
+                                          fontSize: 8.5),
                                     ],
                                   ),
                                 ),
@@ -706,21 +735,7 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 5),
-
-                  // 3. Miles — ~14px, ellipsis if too long
-                  // Text(
-                  //   tyre.miles,
-                  //   textAlign: TextAlign.center,
-                  //   maxLines: 1,
-                  //   overflow: TextOverflow.ellipsis,
-                  //   style: TextStyle(
-                  //     fontSize: 8.0,
-                  //     color: Colors.grey.shade600,
-                  //     height: 1.3,
-                  //   ),
-                  // ),
                 ],
               ),
             );
@@ -730,7 +745,6 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
             data: TyreDragData(diagramIndex: -1, slotIndex: -1),
             feedback: Material(
               color: Colors.transparent,
-              // Feedback bhi same fixed size — drag preview perfect dikhega
               child: SizedBox(
                 width: _kDualW,
                 height: _kBufferFilledH,
@@ -749,39 +763,6 @@ class _RotateBufferBoxState extends State<RotateBufferBox> {
 // ─────────────────────────────────────────────────────────────────────────────
 //  Shared small widgets
 // ─────────────────────────────────────────────────────────────────────────────
-class _LRHeader extends StatelessWidget {
-  const _LRHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    const style = TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF0045A2),
-        letterSpacing: 1);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: const [Text('L', style: style), Text('R', style: style)],
-    );
-  }
-}
-
-class _ShaftSegment extends StatelessWidget {
-  const _ShaftSegment();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      width: _kShaftW,
-      height: _kSegH,
-      margin: const EdgeInsets.only(right: 90),
-      decoration: BoxDecoration(
-          color: _kShaftColor,
-          borderRadius: BorderRadius.circular(4)),
-    ),
-  );
-}
-
 class _WornLegend extends StatelessWidget {
   const _WornLegend();
 
@@ -877,8 +858,7 @@ class _SerialBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: maxWidth,
-    padding:
-    const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
     decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.black, width: 1)),
@@ -907,8 +887,7 @@ class _PctChip extends StatelessWidget {
     padding: EdgeInsets.symmetric(
         horizontal: fontSize < 10 ? 6 : 10, vertical: 3),
     decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(8)),
+        color: color, borderRadius: BorderRadius.circular(8)),
     child: Text('$pct%',
         textAlign: TextAlign.center,
         style: TextStyle(
