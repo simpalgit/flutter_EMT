@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 
 import '../controllers/preferences_controller.dart';
 import '../utils/app_loader.dart';
+import '../utils/local_helper.dart';
 import '../utils/reusable_dialog.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1027,7 +1028,7 @@ class _CvTyreBox extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'No\nTyre',
+            'No ${LocaleHelper.tyreName(context)}\nInstalled',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: dual ? 8 : 9,

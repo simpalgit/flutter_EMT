@@ -125,11 +125,15 @@ class UpdateVehicleController extends GetxController {
   }
 
   // ✅ FIXED CLEAN DECIMAL (NO ROUNDUP)
+// AFTER
+
   String _cleanDecimal(dynamic value) {
     if (value == null) return '0';
-    return value.toString();
+    final d = double.tryParse(value.toString());
+    if (d == null) return value.toString();
+    // Agar decimal part zero hai toh int format, warna as-is
+    return d == d.truncateToDouble() ? d.truncate().toString() : d.toString();
   }
-
   // ✅ UNIVERSAL MATHEMATICS MAPPING CHANNELS
   double _psiToCurrentUnit(double psi) {
     final unit = pressureUnit.value.toUpperCase();

@@ -67,7 +67,9 @@ String _fmt(dynamic val, {String? unitType}) {
   // BAR fields require fine decimals (2 decimal places), others look better with 1
   final int fractionDigits = (unitType?.toUpperCase() == 'BAR') ? 2 : 1;
   final s = d.toStringAsFixed(fractionDigits);
-  return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
+  return s.contains('.')
+      ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+      : s;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -268,24 +270,24 @@ class _WornLegend extends StatelessWidget {
       children: items
           .map(
             (e) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: e.$1,
-                shape: BoxShape.circle,
-              ),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: e.$1,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  e.$2,
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                ),
+              ],
             ),
-            const SizedBox(width: 4),
-            Text(
-              e.$2,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-            ),
-          ],
-        ),
-      )
+          )
           .toList(),
     );
   }
@@ -386,19 +388,19 @@ class _SingleAxleRow extends StatelessWidget {
         children: [
           L != null
               ? _FilledTyre(
-            tire: L,
-            canInspect: canInspect,
-            userRole: userRole,
-            onTap: () => onInspect(L),
-          )
+                  tire: L,
+                  canInspect: canInspect,
+                  userRole: userRole,
+                  onTap: () => onInspect(L),
+                )
               : _EmptyTyre(
-            position: '${axleNo}L',
-            canInstall: canInstall,
-            userRole: userRole,
-            vehicleId: vehicleId,
-            vehicleNumber: vehicleNumber,
-            isEditMode: isEditMode, // ✅ NEW
-          ),
+                  position: '${axleNo}L',
+                  canInstall: canInstall,
+                  userRole: userRole,
+                  vehicleId: vehicleId,
+                  vehicleNumber: vehicleNumber,
+                  isEditMode: isEditMode, // ✅ NEW
+                ),
           const SizedBox(width: _kAxleGap),
           const _AxleBar(),
           _AxleCircle(axleNo),
@@ -406,19 +408,19 @@ class _SingleAxleRow extends StatelessWidget {
           const SizedBox(width: _kAxleGap),
           R != null
               ? _FilledTyre(
-            tire: R,
-            canInspect: canInspect,
-            userRole: userRole,
-            onTap: () => onInspect(R),
-          )
+                  tire: R,
+                  canInspect: canInspect,
+                  userRole: userRole,
+                  onTap: () => onInspect(R),
+                )
               : _EmptyTyre(
-            position: '${axleNo}R',
-            canInstall: canInstall,
-            userRole: userRole,
-            vehicleId: vehicleId,
-            vehicleNumber: vehicleNumber,
-            isEditMode: isEditMode, // ✅ NEW
-          ),
+                  position: '${axleNo}R',
+                  canInstall: canInstall,
+                  userRole: userRole,
+                  vehicleId: vehicleId,
+                  vehicleNumber: vehicleNumber,
+                  isEditMode: isEditMode, // ✅ NEW
+                ),
         ],
       ),
     );
@@ -459,19 +461,19 @@ class _DualAxleRow extends StatelessWidget {
 
     Widget dualSlot(String pos, InstalledTire? t) => t != null
         ? _FilledTyreDual(
-      tire: t,
-      canInspect: canInspect,
-      userRole: userRole,
-      onTap: () => onInspect(t),
-    )
+            tire: t,
+            canInspect: canInspect,
+            userRole: userRole,
+            onTap: () => onInspect(t),
+          )
         : _EmptyTyreDual(
-      position: pos,
-      canInstall: canInstall,
-      userRole: userRole,
-      vehicleId: vehicleId,
-      vehicleNumber: vehicleNumber,
-      isEditMode: isEditMode, // ✅ NEW
-    );
+            position: pos,
+            canInstall: canInstall,
+            userRole: userRole,
+            vehicleId: vehicleId,
+            vehicleNumber: vehicleNumber,
+            isEditMode: isEditMode, // ✅ NEW
+          );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -535,7 +537,10 @@ class _FilledTyre extends StatelessWidget {
       activeUnit = Get.find<PreferencesController>().selectedPressure.value;
     }
 
-    double convertedPressure = _convertPressure(tire.currentPressure ?? 0.0, activeUnit);
+    double convertedPressure = _convertPressure(
+      tire.currentPressure ?? 0.0,
+      activeUnit,
+    );
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -580,7 +585,10 @@ class _FilledTyre extends StatelessWidget {
                             const SizedBox(height: 8),
                             _DataRow(
                               label: 'P',
-                              value: _fmt(convertedPressure, unitType: activeUnit), // ✅ CALCULATION FIX BINDED
+                              value: _fmt(
+                                convertedPressure,
+                                unitType: activeUnit,
+                              ), // ✅ CALCULATION FIX BINDED
                               fontSize: 11,
                             ),
                             const SizedBox(height: 4),
@@ -657,7 +665,10 @@ class _FilledTyreDual extends StatelessWidget {
       activeUnit = Get.find<PreferencesController>().selectedPressure.value;
     }
 
-    double convertedPressure = _convertPressure(tire.currentPressure ?? 0.0, activeUnit);
+    double convertedPressure = _convertPressure(
+      tire.currentPressure ?? 0.0,
+      activeUnit,
+    );
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -702,7 +713,10 @@ class _FilledTyreDual extends StatelessWidget {
                             const SizedBox(height: 5),
                             _DataRow(
                               label: 'P',
-                              value: _fmt(convertedPressure, unitType: activeUnit), // ✅ CALCULATION FIX BINDED
+                              value: _fmt(
+                                convertedPressure,
+                                unitType: activeUnit,
+                              ), // ✅ CALCULATION FIX BINDED
                               fontSize: 9,
                             ),
                             const SizedBox(height: 3),
@@ -777,21 +791,19 @@ class _EmptyTyre extends StatelessWidget {
     // ✅ Edit mode mein grey color, normal mode mein original logic
     final accentColor = isEditMode
         ? Colors.grey.shade400
-        : (canInstall
-        ? Colors.black.withOpacity(0.55)
-        : Colors.grey.shade300);
+        : (canInstall ? Colors.black.withOpacity(0.55) : Colors.grey.shade300);
 
     return GestureDetector(
       // ✅ Edit mode mein tap disable — install screen nahi jayega
       onTap: (!isEditMode && canInstall)
           ? () => Get.to(
-            () => SearchInstallView(),
-        arguments: {
-          'vehicleNumber': vehicleNumber,
-          'vehicleId': vehicleId,
-          'wheelPosition': position,
-        },
-      )
+              () => SearchInstallView(),
+              arguments: {
+                'vehicleNumber': vehicleNumber,
+                'vehicleId': vehicleId,
+                'wheelPosition': position,
+              },
+            )
           : null,
       child: SizedBox(
         width: _kTyreW,
@@ -820,7 +832,9 @@ class _EmptyTyre extends StatelessWidget {
                 borderRadius: BorderRadius.circular(_kTyreR),
                 border: Border.all(color: accentColor, width: 1.8),
                 color: isEditMode
-                    ? Colors.grey.shade100 // ✅ Edit mode mein light grey bg
+                    ? Colors
+                          .grey
+                          .shade100 // ✅ Edit mode mein light grey bg
                     : Colors.white,
               ),
               child: Center(
@@ -833,8 +847,8 @@ class _EmptyTyre extends StatelessWidget {
                       isEditMode
                           ? Icons.do_not_disturb_alt_outlined
                           : (locked
-                          ? Icons.lock_outline
-                          : Icons.add_circle_outline),
+                                ? Icons.lock_outline
+                                : Icons.add_circle_outline),
                       size: 28,
                       color: accentColor,
                     ),
@@ -842,7 +856,7 @@ class _EmptyTyre extends StatelessWidget {
                     Text(
                       // ✅ Edit mode mein "No Installed\nTyre"
                       isEditMode
-                          ? 'No Installed\n${LocaleHelper.tyreName(context)}'
+                          ? 'No ${LocaleHelper.tyreName(context)}\nInstalled'
                           : (locked ? 'Locked' : ''),
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -905,13 +919,13 @@ class _EmptyTyreDual extends StatelessWidget {
       // ✅ Edit mode mein tap disable
       onTap: (!isEditMode && canInstall)
           ? () => Get.to(
-            () => SearchInstallView(),
-        arguments: {
-          'vehicleNumber': vehicleNumber,
-          'vehicleId': vehicleId,
-          'wheelPosition': position,
-        },
-      )
+              () => SearchInstallView(),
+              arguments: {
+                'vehicleNumber': vehicleNumber,
+                'vehicleId': vehicleId,
+                'wheelPosition': position,
+              },
+            )
           : null,
       child: SizedBox(
         width: _kDualW,
@@ -940,7 +954,9 @@ class _EmptyTyreDual extends StatelessWidget {
                 borderRadius: BorderRadius.circular(_kDualR),
                 border: Border.all(color: accentColor, width: 1.5),
                 color: isEditMode
-                    ? Colors.grey.shade100 // ✅ Edit mode mein light grey bg
+                    ? Colors
+                          .grey
+                          .shade100 // ✅ Edit mode mein light grey bg
                     : accentColor.withOpacity(0.05),
               ),
               child: Center(
@@ -953,17 +969,15 @@ class _EmptyTyreDual extends StatelessWidget {
                       isEditMode
                           ? Icons.do_not_disturb_alt_outlined
                           : (locked
-                          ? Icons.lock_outline
-                          : Icons.add_circle_outline),
+                                ? Icons.lock_outline
+                                : Icons.add_circle_outline),
                       size: 20,
                       color: accentColor,
                     ),
                     const SizedBox(height: 6),
                     Text(
                       // ✅ Edit mode mein "No Installed\nTyre"
-                      isEditMode
-                          ? 'No\nTyre'
-                          : (locked ? 'Locked' : ''),
+                      isEditMode ? 'No\nTyre' : (locked ? 'Locked' : ''),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 9,
