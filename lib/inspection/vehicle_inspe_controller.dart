@@ -24,7 +24,6 @@ class VehicleInspeController extends GetxController {
   RxList<InstalledTire> tires = <InstalledTire>[].obs;
   VehicleInspectionModel? model;
 
-
   final TextEditingController commentsCtrl = TextEditingController();
   final TextEditingController vehicleNumberCtrl = TextEditingController();
   final TextEditingController vehicleIdCtrl = TextEditingController();
@@ -206,7 +205,9 @@ class VehicleInspeController extends GetxController {
           ) // ✅ Support http remote server paths
           .toList();
       uploadedImages.assignAll(existing);
-      print("📂 Saved images loaded: ${existing.length} (of ${paths.length} stored)");
+      print(
+        "📂 Saved images loaded: ${existing.length} (of ${paths.length} stored)",
+      );
     } catch (e) {
       print("⚠️ _loadSavedImages error: $e");
     }
@@ -586,19 +587,27 @@ class VehicleInspeController extends GetxController {
         );
       }).toList();
 
-      tires.assignAll(adjustedTires);
-
-      final double currentHoursVal = double.tryParse(hoursCtrl.text) ?? 0.0;
-      final double currentKmVal = double.tryParse(kmCtrl.text) ?? 0.0;
-
-      if (currentHoursVal > _serverHours || currentKmVal > _serverKm) {
-        final hDiff = currentHoursVal - _serverHours;
-        final kDiff = currentKmVal - _serverKm;
-        if (hDiff > 0 || kDiff > 0) {
-          print("Re-applying deltas after sync: H+$hDiff, K+$kDiff");
-          await _applyDeltaToTires(hoursDiff: hDiff, kmDiff: kDiff);
-        }
+      // ✅ FIX 3: Server se jo tires aaye unke saath locally install kiye
+      // (abhi sync pending) tires bhi merge karo — taaki naya tyre UI se
+      // gayab na ho sirf isliye ki server ne abhi usse list mein nahi dikhaya.
+      final serverTireIds = adjustedTires.map((t) => t.tireId).toSet();
+      final localOnlyTires = tires
+          .where((t) => t.tireId != null && !serverTireIds.contains(t.tireId))
+          .toList();
+      if (localOnlyTires.isNotEmpty) {
+        print(
+          '🔗 Preserving ${localOnlyTires.length} local-only tire(s) not yet in server response',
+        );
       }
+      tires.assignAll([...adjustedTires, ...localOnlyTires]);
+
+      // ✅ FIX 2: Online se fresh data aa gaya — purane delta maps stale hain.
+      // Server response mein tire hours already server-updated hain.
+      // Agar wipe nahi karte toh agli fetchInspectionData pe delta DOBARA
+      // add hoga = hours inflate / tyre apne aap hat jayega.
+      await _saveTireHoursDeltaMap({});
+      await _saveTireKmDeltaMap({});
+      print('🧹 Tire delta maps cleared after online fetch');
 
       print("🔄 Hours: ${hours.value}  KM: ${km.value}");
       print("🔄 MileageType: ${mileageType.value}");
@@ -1192,8 +1201,11 @@ class VehicleInspeController extends GetxController {
   }
 
   Future<void> goToUpdateHours() async {
-    final double baseHours = _serverHours;
-    final double baseKm = _serverKm;
+    // ✅ FIX 1: _serverHours stale ho sakta hai agar fetchInspectionData ne
+    // hours already update kar diye ho. Current displayed value ko base banao
+    // taaki double-delta na ho.
+    final double baseHours = double.tryParse(hours.value) ?? _serverHours;
+    final double baseKm = double.tryParse(km.value) ?? _serverKm;
 
     final result = await Get.to(
       () => UpdateHoursView(),

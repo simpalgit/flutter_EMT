@@ -270,24 +270,24 @@ class _WornLegend extends StatelessWidget {
       children: items
           .map(
             (e) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: e.$1,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  e.$2,
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                ),
-              ],
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: e.$1,
+                shape: BoxShape.circle,
+              ),
             ),
-          )
+            const SizedBox(width: 4),
+            Text(
+              e.$2,
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      )
           .toList(),
     );
   }
@@ -388,19 +388,19 @@ class _SingleAxleRow extends StatelessWidget {
         children: [
           L != null
               ? _FilledTyre(
-                  tire: L,
-                  canInspect: canInspect,
-                  userRole: userRole,
-                  onTap: () => onInspect(L),
-                )
+            tire: L,
+            canInspect: canInspect,
+            userRole: userRole,
+            onTap: () => onInspect(L),
+          )
               : _EmptyTyre(
-                  position: '${axleNo}L',
-                  canInstall: canInstall,
-                  userRole: userRole,
-                  vehicleId: vehicleId,
-                  vehicleNumber: vehicleNumber,
-                  isEditMode: isEditMode, // ✅ NEW
-                ),
+            position: '${axleNo}L',
+            canInstall: canInstall,
+            userRole: userRole,
+            vehicleId: vehicleId,
+            vehicleNumber: vehicleNumber,
+            isEditMode: isEditMode, // ✅ NEW
+          ),
           const SizedBox(width: _kAxleGap),
           const _AxleBar(),
           _AxleCircle(axleNo),
@@ -408,19 +408,19 @@ class _SingleAxleRow extends StatelessWidget {
           const SizedBox(width: _kAxleGap),
           R != null
               ? _FilledTyre(
-                  tire: R,
-                  canInspect: canInspect,
-                  userRole: userRole,
-                  onTap: () => onInspect(R),
-                )
+            tire: R,
+            canInspect: canInspect,
+            userRole: userRole,
+            onTap: () => onInspect(R),
+          )
               : _EmptyTyre(
-                  position: '${axleNo}R',
-                  canInstall: canInstall,
-                  userRole: userRole,
-                  vehicleId: vehicleId,
-                  vehicleNumber: vehicleNumber,
-                  isEditMode: isEditMode, // ✅ NEW
-                ),
+            position: '${axleNo}R',
+            canInstall: canInstall,
+            userRole: userRole,
+            vehicleId: vehicleId,
+            vehicleNumber: vehicleNumber,
+            isEditMode: isEditMode, // ✅ NEW
+          ),
         ],
       ),
     );
@@ -461,19 +461,19 @@ class _DualAxleRow extends StatelessWidget {
 
     Widget dualSlot(String pos, InstalledTire? t) => t != null
         ? _FilledTyreDual(
-            tire: t,
-            canInspect: canInspect,
-            userRole: userRole,
-            onTap: () => onInspect(t),
-          )
+      tire: t,
+      canInspect: canInspect,
+      userRole: userRole,
+      onTap: () => onInspect(t),
+    )
         : _EmptyTyreDual(
-            position: pos,
-            canInstall: canInstall,
-            userRole: userRole,
-            vehicleId: vehicleId,
-            vehicleNumber: vehicleNumber,
-            isEditMode: isEditMode, // ✅ NEW
-          );
+      position: pos,
+      canInstall: canInstall,
+      userRole: userRole,
+      vehicleId: vehicleId,
+      vehicleNumber: vehicleNumber,
+      isEditMode: isEditMode, // ✅ NEW
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -797,13 +797,13 @@ class _EmptyTyre extends StatelessWidget {
       // ✅ Edit mode mein tap disable — install screen nahi jayega
       onTap: (!isEditMode && canInstall)
           ? () => Get.to(
-              () => SearchInstallView(),
-              arguments: {
-                'vehicleNumber': vehicleNumber,
-                'vehicleId': vehicleId,
-                'wheelPosition': position,
-              },
-            )
+            () => SearchInstallView(),
+        arguments: {
+          'vehicleNumber': vehicleNumber,
+          'vehicleId': vehicleId,
+          'wheelPosition': position,
+        },
+      )
           : null,
       child: SizedBox(
         width: _kTyreW,
@@ -833,39 +833,45 @@ class _EmptyTyre extends StatelessWidget {
                 border: Border.all(color: accentColor, width: 1.8),
                 color: isEditMode
                     ? Colors
-                          .grey
-                          .shade100 // ✅ Edit mode mein light grey bg
+                    .grey
+                    .shade100 // ✅ Edit mode mein light grey bg
                     : Colors.white,
               ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Icon(
-                      // ✅ Edit mode mein alag icon
-                      isEditMode
-                          ? Icons.do_not_disturb_alt_outlined
-                          : (locked
-                                ? Icons.lock_outline
-                                : Icons.add_circle_outline),
-                      size: 28,
-                      color: accentColor,
+              child: Padding(
+                padding: const EdgeInsets.all(4.0),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Icon(
+                          // ✅ Edit mode mein alag icon
+                          isEditMode
+                              ? Icons.do_not_disturb_alt_outlined
+                              : (locked
+                              ? Icons.lock_outline
+                              : Icons.add_circle_outline),
+                          size: 28,
+                          color: accentColor,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          // ✅ Edit mode mein "No Installed\nTyre"
+                          isEditMode
+                              ? 'No ${LocaleHelper.tyreName(context)}\nInstalled'
+                              : (locked ? 'Locked' : ''),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      // ✅ Edit mode mein "No Installed\nTyre"
-                      isEditMode
-                          ? 'No ${LocaleHelper.tyreName(context)}\nInstalled'
-                          : (locked ? 'Locked' : ''),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: accentColor,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -919,13 +925,13 @@ class _EmptyTyreDual extends StatelessWidget {
       // ✅ Edit mode mein tap disable
       onTap: (!isEditMode && canInstall)
           ? () => Get.to(
-              () => SearchInstallView(),
-              arguments: {
-                'vehicleNumber': vehicleNumber,
-                'vehicleId': vehicleId,
-                'wheelPosition': position,
-              },
-            )
+            () => SearchInstallView(),
+        arguments: {
+          'vehicleNumber': vehicleNumber,
+          'vehicleId': vehicleId,
+          'wheelPosition': position,
+        },
+      )
           : null,
       child: SizedBox(
         width: _kDualW,
@@ -955,37 +961,43 @@ class _EmptyTyreDual extends StatelessWidget {
                 border: Border.all(color: accentColor, width: 1.5),
                 color: isEditMode
                     ? Colors
-                          .grey
-                          .shade100 // ✅ Edit mode mein light grey bg
+                    .grey
+                    .shade100 // ✅ Edit mode mein light grey bg
                     : accentColor.withOpacity(0.05),
               ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Icon(
-                      // ✅ Edit mode mein alag icon
-                      isEditMode
-                          ? Icons.do_not_disturb_alt_outlined
-                          : (locked
-                                ? Icons.lock_outline
-                                : Icons.add_circle_outline),
-                      size: 20,
-                      color: accentColor,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Icon(
+                          // ✅ Edit mode mein alag icon
+                          isEditMode
+                              ? Icons.do_not_disturb_alt_outlined
+                              : (locked
+                              ? Icons.lock_outline
+                              : Icons.add_circle_outline),
+                          size: 20,
+                          color: accentColor,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          // ✅ Edit mode mein "No Installed\nTyre"
+                          isEditMode ? 'No ${LocaleHelper.tyreName(context)}\nInstalled' : (locked ? 'Locked' : ''),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      // ✅ Edit mode mein "No Installed\nTyre"
-                      isEditMode ? 'No\nTyre' : (locked ? 'Locked' : ''),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        color: accentColor,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -178,7 +178,7 @@ class AllTyreController extends GetxController
     }
   }
 
-  // ✅ FIX: vehicleId se VehicleBox mein vehicleNumber lookup karo
+  // ✅ vehicleId se VehicleBox mein vehicleNumber lookup karo
   String? _lookupVehicleNumber(int? vehicleId) {
     if (vehicleId == null || vehicleId == 0) return null;
     final vehicle = OfflineHiveService.getVehicleById(vehicleId);
@@ -197,8 +197,6 @@ class AllTyreController extends GetxController
           ? h.tireStatusName
           : dispositionName;
 
-      // ✅ FIX: VehicleBox se vehicleNumber fetch karo (positive aur negative tempId dono ke liye)
-      // Pehle hardcoded null tha — isliye offline install ke baad card pe vehicle nahi dikhta tha
       final String? vehicleNumber = _lookupVehicleNumber(h.vehicleId);
 
       return TyreModel(
@@ -211,7 +209,7 @@ class AllTyreController extends GetxController
         typeId: h.tireTypeId,
         tireStatusName: statusName,
         vehicleId: h.vehicleId,
-        vehicleNumber: vehicleNumber, // ✅ null se VehicleBox lookup se replace kiya
+        vehicleNumber: vehicleNumber,
         wheelPosition: h.wheelPosition,
         dispositionId: h.dispositionId,
         dispositionName: dispositionName,
@@ -290,11 +288,9 @@ class AllTyreController extends GetxController
     return hasVehicle || hasPosition;
   }
 
-  // ✅ FIX: Offline pending install ke liye bhi _isInstalled sahi kaam kare
   // Negative vehicleId (tempId) wale tyres bhi installed mane jayenge
   bool _isInstalledOffline(TyreModel t) {
     if (_isInstalled(t)) return true;
-    // Negative vehicleId = offline pending install
     if (t.vehicleId != null && t.vehicleId! < 0) return true;
     return false;
   }
@@ -303,19 +299,14 @@ class AllTyreController extends GetxController
     final dispName = (t.dispositionName ?? '').toLowerCase().trim();
     if (dispName.isNotEmpty) return dispName;
 
+    // ✅ FIX: dispositionId se bhi status resolve karo
     switch (t.dispositionId) {
-      case 1:
-        return 'scrap';
-      case 2:
-        return 'repair';
-      case 3:
-        return 'retread';
-      case 4:
-        return 'on hold';
-      case 7:
-        return 'installed';
-      case 8:
-        return 'inventory';
+      case 1: return 'scrap';
+      case 2: return 'repair';
+      case 3: return 'retread';
+      case 4: return 'on hold';
+      case 7: return 'installed';
+      case 8: return 'inventory';
     }
     return '';
   }
@@ -325,11 +316,13 @@ class AllTyreController extends GetxController
     List<TyreModel> filtered;
 
     if (index == 0) {
+      // All
       filtered = List<TyreModel>.from(allTyres);
     } else if (index == 1) {
-      // ✅ FIX: _isInstalledOffline use karo taaki offline pending install wale bhi dikhein
+      // Installed — offline pending install wale bhi dikhein
       filtered = allTyres.where((t) => _isInstalledOffline(t)).toList();
     } else if (index == 2) {
+      // Inventory — baki koi status nahi
       const otherStatuses = [
         'installed',
         'on hold',
@@ -344,24 +337,28 @@ class AllTyreController extends GetxController
         return true;
       }).toList();
     } else if (index == 3) {
+      // ✅ FIX: dispositionName AUR dispositionId 4 dono check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'on hold';
+        return status == 'on hold' || t.dispositionId == 4;
       }).toList();
     } else if (index == 4) {
+      // ✅ FIX: dispositionId 1 bhi check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'scrap';
+        return status == 'scrap' || t.dispositionId == 1;
       }).toList();
     } else if (index == 5) {
+      // ✅ FIX: dispositionId 2 bhi check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'repair';
+        return status == 'repair' || t.dispositionId == 2;
       }).toList();
     } else if (index == 6) {
+      // ✅ FIX: dispositionId 3 bhi check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'retread';
+        return status == 'retread' || t.dispositionId == 3;
       }).toList();
     } else {
       filtered = List<TyreModel>.from(allTyres);
@@ -421,25 +418,10 @@ class AllTyreController extends GetxController
     await fetchData();
   }
 
-  // ✅ FIX: reapplyFilters ab Hive se fresh reload bhi karta hai
-  // Taaki offline install ke baad vehicleNumber aur status turant update ho
+  // ✅ FIX: reapplyFilters sirf in-memory filter apply karta hai
+  // Hive se reload NAHI karta — taaki _refreshAllTyreDisposition ka
+  // in-memory update overwrite na ho.
   void reapplyFilters() {
-    _reloadFromHiveAndApply();
-  }
-
-  Future<void> _reloadFromHiveAndApply() async {
-    try {
-      final String? parentAccountId = await SecureStorage.getParentAccountId();
-      if (parentAccountId == null) return;
-      final int accId = int.parse(parentAccountId);
-      final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
-      if (cached.isNotEmpty) {
-        // ✅ KEY FIX: _hiveToTyreModels ab vehicleNumber VehicleBox se lookup karta hai
-        allTyres.assignAll(_hiveToTyreModels(cached));
-      }
-    } catch (e) {
-      print('reapplyFilters Hive reload error: $e');
-    }
     _applyTabFilter();
   }
 
@@ -461,7 +443,6 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // ✅ FIX: isOfflineTyre check hata diya — offline-installed tyres bhi inspect kar sakte hain
             if (installed && RoleService.canInspectVehicle(role)) ...[
               ListTile(
                 title: const Center(
