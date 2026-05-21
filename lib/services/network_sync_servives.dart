@@ -73,8 +73,8 @@ class ManualSyncService {
               }
             }
           } catch (_) {}
-      }
-    }});
+        }
+      }});
     print('📡 ManualSyncService: Auto-sync listener started');
   }
 
@@ -151,6 +151,24 @@ class ManualSyncService {
     // ── tempId → realId maps (built as we sync) ───────────
     final Map<String, int> vehicleTempToReal = {};
     final Map<String, int> tyreTempToReal = {};
+
+    // ✅ FIX: Persisted tyre mappings load karo (previous sync sessions ke liye)
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final allKeys = prefs.getKeys();
+      for (final key in allKeys) {
+        if (key.startsWith('tyre_real_id_')) {
+          final tempId = key.replaceFirst('tyre_real_id_', '');
+          final realId = prefs.getInt(key);
+          if (realId != null && realId > 0) {
+            tyreTempToReal[tempId] = realId;
+            print('🔑 Loaded persisted tyreId mapping: $tempId → $realId');
+          }
+        }
+      }
+    } catch (e) {
+      print('⚠️ Failed to load persisted tyreId mappings: $e');
+    }
 
     // Persist kiye gaye vehicleId mappings load karo SharedPreferences se
     try {
@@ -283,6 +301,14 @@ class ManualSyncService {
           print('✅ createTyre → realId=$realId (was $tempId)');
           if (tempId != null) {
             tyreTempToReal[tempId] = realId;
+            // ✅ FIX: Tyre mapping persist karo next session ke liye
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setInt('tyre_real_id_$tempId', realId);
+              print('🔑 TyreId mapping persisted: $tempId → $realId');
+            } catch (e) {
+              print('⚠️ TyreId mapping persist error: $e');
+            }
             await OfflineHiveService.replaceTyreTempId(
               tempId: int.tryParse(tempId) ?? 0,
               realId: realId,
@@ -956,6 +982,65 @@ class ManualSyncService {
       } catch (e) {
         print('⚠️ Response parse error: $e');
       }
+    }
+
+    // ✅ FIX: 409 = Duplicate serial number — tyre already exists on server.
+    // Fetch its real ID so we can resolve tempId and sync dependent ops.
+    if (resp.statusCode == 409 && endpoint.contains('/api/Tire')) {
+      final serialNo = payload['tireSerialNo']?.toString() ?? '';
+      final accountId = payload['parentAccountId'];
+      if (serialNo.isNotEmpty && accountId != null) {
+        print('🔄 409 duplicate tyre — fetching existing ID for serial="$serialNo"');
+        final existingId = await _fetchExistingTyreId(
+          serialNo: serialNo,
+          accountId: accountId.toString(),
+          cookie: cookie,
+        );
+        if (existingId != null && existingId > 0) {
+          print('✅ Found existing tyre on server: tireId=$existingId (serial="$serialNo")');
+          return existingId;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  // ─── Fetch existing tyre ID by serial number from server ──
+  static Future<int?> _fetchExistingTyreId({
+    required String serialNo,
+    required String accountId,
+    required String cookie,
+  }) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/api/Tire/GetTiresByAccount/$accountId');
+      final resp = await http.get(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          if (cookie.isNotEmpty) 'Cookie': cookie,
+        },
+      ).timeout(const Duration(seconds: 30));
+
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        final decoded = jsonDecode(resp.body);
+        final List<dynamic> tyres = decoded is Map
+            ? (decoded['model'] as List<dynamic>? ?? [])
+            : (decoded is List ? decoded : []);
+
+        for (final t in tyres) {
+          if (t is Map &&
+              t['tireSerialNo']?.toString().trim().toLowerCase() ==
+                  serialNo.trim().toLowerCase()) {
+            final id = t['tireId'];
+            if (id is int && id > 0) return id;
+            if (id is String) return int.tryParse(id);
+          }
+        }
+        print('⚠️ Serial "$serialNo" not found in account $accountId tyre list');
+      }
+    } catch (e) {
+      print('⚠️ _fetchExistingTyreId error: $e');
     }
     return null;
   }
