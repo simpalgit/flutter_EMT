@@ -463,6 +463,9 @@ class ManualSyncService {
       try {
         final payload = Map<String, dynamic>.from(op.payload);
         payload.remove('isPendingSync');
+        // ✅ FIX: Server-computed read-only fields hata do — API 500 deta hai inpe
+        payload.remove('tireStatusName');
+        payload.remove('dispositionName');
 
         // Resolve tempId if needed
         final rawTireId = payload['tireId'];

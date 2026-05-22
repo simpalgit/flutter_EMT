@@ -85,6 +85,7 @@ class UpdateVehicleView extends StatelessWidget {
             Obx(
                   () => TextField(
                 controller: vc.vehicleNumberCtrl,
+                focusNode: vc.vehicleNumNode,
                 cursorColor: Colors.red,
                 decoration: _dec(
                   hint: '${t.enterPrefix}${t.vehicleNumber}',
@@ -234,10 +235,12 @@ class UpdateVehicleView extends StatelessWidget {
                     context: context,
                     hint: '${t.selectPrefix}${t.manufacturer}',
                     controller: vc.manufacturerCtrl,
+                    focusNode: vc.manufNode,
                     enabled: true,
                     hasError: vc.manufacturerError.value.isNotEmpty,
                     onTap: () => _openDialog(
                       context: context,
+                      focusNode: vc.manufNode,
                       title: '${t.selectPrefix}${t.manufacturer}',
                       selectedValue: vc.manufacturer,
                       items: vc.manufacturerList,
@@ -267,11 +270,13 @@ class UpdateVehicleView extends StatelessWidget {
                     context: context,
                     hint: '${t.selectPrefix}${t.vehicleType}',
                     controller: vc.typeCtrl,
+                    focusNode: vc.typeNode,
                     enabled: vc.manufacturerId.value != 0,
                     hasError: vc.typeError.value.isNotEmpty,
                     onTap: vc.manufacturerId.value != 0
                         ? () => _openDialog(
                       context: context,
+                      focusNode: vc.typeNode,
                       title: '${t.selectPrefix}${t.vehicleType}',
                       selectedValue: vc.type,
                       items: vc.typeList,
@@ -301,10 +306,12 @@ class UpdateVehicleView extends StatelessWidget {
                     context: context,
                     hint: '${t.selectPrefix}${t.model}',
                     controller: vc.modelCtrl,
+                    focusNode: vc.modelNode,
                     enabled: true,
                     hasError: vc.modelError.value.isNotEmpty,
                     onTap: () => _openDialog(
                       context: context,
+                      focusNode: vc.modelNode,
                       title: '${t.selectPrefix}${t.model}',
                       selectedValue: vc.model,
                       items: vc.modelList,
@@ -333,10 +340,12 @@ class UpdateVehicleView extends StatelessWidget {
                     context: context,
                     hint: '${t.selectPrefix}${t.tyreSize}',
                     controller: vc.tyreSizeCtrl,
+                    focusNode: vc.sizeNode,
                     enabled: true,
                     hasError: vc.tyreSizeError.value.isNotEmpty,
                     onTap: () => _openDialog(
                       context: context,
+                      focusNode: vc.sizeNode,
                       title: '${t.selectPrefix}${t.tyreSize}',
                       selectedValue: vc.tyreSize,
                       items: vc.tyreSizeList,
@@ -443,7 +452,7 @@ class UpdateVehicleView extends StatelessWidget {
                         vehicleId: vc.vehicleId.value,
                         vehicleNumber: vc.vehicleNumber.value,
                         axleConfig: vc.axleConfigValue,
-                        isEditMode: true, // ✅ Empty slots = "No Installed Tyre"
+                        isEditMode: true,
                       );
                     }),
                   ),
@@ -752,6 +761,7 @@ class UpdateVehicleView extends StatelessWidget {
     required BuildContext context,
     required String hint,
     required TextEditingController controller,
+    required FocusNode focusNode,
     required bool enabled,
     required bool hasError,
     required VoidCallback? onTap,
@@ -760,6 +770,7 @@ class UpdateVehicleView extends StatelessWidget {
       onTap: enabled ? onTap : null,
       child: AbsorbPointer(
         child: TextFormField(
+          focusNode: focusNode,
           readOnly: true,
           enabled: enabled,
           controller: controller,
@@ -791,6 +802,7 @@ class UpdateVehicleView extends StatelessWidget {
 
   void _openDialog({
     required BuildContext context,
+    required FocusNode focusNode,
     required String title,
     required RxString selectedValue,
     required List<String> items,
@@ -943,6 +955,8 @@ class UpdateVehicleView extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).then((_) {
+      FocusScope.of(context).requestFocus(focusNode);
+    });
   }
 }

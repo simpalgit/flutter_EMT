@@ -846,6 +846,16 @@ class UpdateVehicleController extends GetxController {
     return results.any((r) => r != ConnectivityResult.none);
   }
 
+
+  // UpdateVehicleController.dart mein ye fields add karein
+  final FocusNode vehicleNumNode = FocusNode();
+  final FocusNode manufNode = FocusNode();
+  final FocusNode typeNode = FocusNode();
+  final FocusNode modelNode = FocusNode();
+  final FocusNode sizeNode = FocusNode();
+
+
+
   @override
   void onClose() {
     vehicleIdCtrl.dispose();
@@ -858,6 +868,12 @@ class UpdateVehicleController extends GetxController {
     commentsCtrl.dispose();
     currentHoursCtrl.dispose();
     currentKmCtrl.dispose();
+
+    vehicleNumNode.dispose();
+    manufNode.dispose();
+    typeNode.dispose();
+    modelNode.dispose();
+    sizeNode.dispose();
     for (final ctrl in _pressureControllers) {
       ctrl.dispose();
     }

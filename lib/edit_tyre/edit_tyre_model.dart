@@ -281,8 +281,8 @@ class EditTyreModel {
       "lotNo": (lotNo != null && lotNo!.isNotEmpty) ? lotNo : null,
       "poNo": (poNo != null && poNo!.isNotEmpty) ? poNo : null,
       "tireStatusId": tireStatusId,
-      // ✅ FIX Bug3&4: tireStatusName include karo so API aur offline cache dono mein status update ho
-      "tireStatusName": tireStatusName,
+      // ⚠️ tireStatusName & dispositionName = server-computed read-only fields
+      // Inhe PUT body mein mat bhejo — API 500 deta hai (unhandled server error)
       "dispositionId": dispositionId,
 
       // Tracking
@@ -290,6 +290,7 @@ class EditTyreModel {
       "mileageType": mileageType,
       "currentHours": currentHours,
       "currentMiles": currentMiles,
+      "currentPressure": currentPressure,   // ✅ FIX: Missing tha — 500 error ka cause
 
       // Specifications
       "manufacturerId": manufacturerId,
