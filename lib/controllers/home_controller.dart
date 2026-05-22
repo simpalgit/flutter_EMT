@@ -15,7 +15,6 @@ import '../utils/app_snackbar.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
 
-/// Inspection op types — InspectionService ke saath exact match hona chahiye
 const _homeInspOpTypes = {
   'inspectTyre',
   'vehicleInspect',

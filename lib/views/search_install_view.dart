@@ -105,7 +105,6 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         'dispositionId': tyre.dispositionId ?? 0,
         'dispositionGroupId': tyre.dispositionGroupId ?? 0,
         'isOfflineTyre': isOfflineTyre,
-        // ✅ FIX: originalTread pass karo — percentageWorn calculation ke liye
         'originalTread': tyre.originalTread ?? 0.0,
         'removeAt': tyre.removeAt ?? 0.0,
       },

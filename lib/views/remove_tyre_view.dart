@@ -67,7 +67,6 @@ class RemoveTyreView extends StatelessWidget {
                 // 🔹 Disposition
                 Text(t.updateDisposition),
                 const SizedBox(height: 6),
-                // ✅ Wrap in Obx to handle late data loading
                 Obx(() {
                   final currentM = controller.model.value;
                   final currentDisp = controller.dispositions.firstWhereOrNull(
@@ -365,7 +364,7 @@ class RemoveTyreView extends StatelessWidget {
                                     setDialogState(() => tempSelected = item),
                                 child: Container(
                                   color: isSelected
-                                      ? Colors.grey.withOpacity(0.15)
+                                      ? Colors.grey.withValues(alpha: 0.15)
                                       : Colors.transparent,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 24,

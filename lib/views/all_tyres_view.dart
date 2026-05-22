@@ -9,8 +9,7 @@ import '../controllers/preferences_controller.dart';
 import '../services/role_service.dart';
 import '../utils/app_utils.dart';
 import '../utils/local_helper.dart';
-import 'create_vehicle_view.dart';
-import '../l10n/app_localizations.dart'; // ✅ Localization import added
+import '../l10n/app_localizations.dart';
 
 class AllTyresView extends StatelessWidget {
   AllTyresView({super.key});
@@ -96,7 +95,7 @@ class AllTyresView extends StatelessWidget {
                         return GestureDetector(
                           onTap: () => controller.openBottomSheet(tyre),
                           child: Card(
-                            color: Colors.red.shade50.withOpacity(0.9),
+                            color: Colors.red.shade50.withValues(alpha: 0.9),
                             margin: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 6,

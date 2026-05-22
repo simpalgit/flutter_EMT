@@ -50,7 +50,7 @@ void main() async {
   ManualSyncService.setup(
     baseUrl: ApiConstants.baseUrl,
     getCookie: SecureStorage.getCookie,
-    enableAutoSync: true,   // ✅ Offline → Online aate hi sync trigger hoga
+    enableAutoSync: true,
   );
 
   // ── Global logout handler ─────────────────────────────────

@@ -125,7 +125,6 @@ class UserManagementListView extends StatelessWidget {
   }
 
   Widget _userCard(BuildContext context, UserlListModel user, AppLocalizations t) {
-    // Check if grandparent is already assigned
     final bool hasGrandparent =
         user.grandParentAccountId != null && user.grandParentAccountId! > 0;
 
@@ -137,7 +136,7 @@ class UserManagementListView extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// LEFT DATA
+            /// LEFT — user data
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,24 +180,58 @@ class UserManagementListView extends StatelessWidget {
               ),
             ),
 
-            /// ➕ ASSIGN GRANDPARENT ICON — only show if NOT already assigned
-            if (!hasGrandparent)
-              IconButton(
-                tooltip: "Assign Grandparent Account",
-                icon: const Icon(Icons.person_add, color: Colors.red),
-                onPressed: () => _showAssignGrandparentDialog(context, user, t),
-              ),
+            /// RIGHT — icons + GP ID badge neeche
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Icons row
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    /// ➕ person_add — sirf tab jab assigned nahi
+                    if (!hasGrandparent)
+                      IconButton(
+                        tooltip: "Assign Grandparent Account",
+                        icon: const Icon(Icons.person_add, color: Colors.red),
+                        onPressed: () =>
+                            _showAssignGrandparentDialog(context, user, t),
+                      ),
 
-            /// 🗑 DELETE
-            IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () => AppDialog.showConfirmDialog(
-                title: t.deleteUser,
-                message: t.deleteUserConfirm,
-                onOk: () {
-                  Get.find<UserManagementListController>().deleteUser(user);
-                },
-              ),
+                    /// 🗑 delete
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => AppDialog.showConfirmDialog(
+                        title: t.deleteUser,
+                        message: t.deleteUserConfirm,
+                        onOk: () {
+                          Get.find<UserManagementListController>()
+                              .deleteUser(user);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (hasGrandparent)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      border: Border.all(color: Colors.red.shade300),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      "GP ID: ${user.grandParentAccountId}",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red.shade700,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
@@ -235,7 +268,6 @@ class UserManagementListView extends StatelessWidget {
 
           return Column(
             children: [
-              // ── Search bar ────────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: TextField(
@@ -260,7 +292,6 @@ class UserManagementListView extends StatelessWidget {
                 ),
               ),
 
-              // ── List ──────────────────────────────────────────────────
               Expanded(
                 child: Obx(() {
                   if (filtered.isEmpty) {
@@ -298,7 +329,6 @@ class UserManagementListView extends StatelessWidget {
                 }),
               ),
 
-              // ── Footer buttons ────────────────────────────────────────
               Container(
                 decoration: BoxDecoration(
                     border: Border(

@@ -73,7 +73,6 @@ class _VehicleViewState extends State<VehicleView> {
 
     double convertedValue = _convertFromPsi(parsedPsi, targetUnit);
 
-    // ✅ NO ROUNDUP FIX: Point ke baad jaisi exact floating value hai bina badle dikhayega
     if (targetUnit.toUpperCase() == 'BAR') {
       return convertedValue.toStringAsFixed(2); // BAR handles finer points cleanly
     }

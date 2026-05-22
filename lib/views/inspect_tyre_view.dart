@@ -343,9 +343,14 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
+                // ✅ Fix
                 Row(
                   children: [
-                    const Radio(value: true, groupValue: true, onChanged: null),
+                    RadioGroup<bool>(
+                      groupValue: true,
+                      onChanged: (_) {}, // no-op — read only
+                      child: const Radio<bool>(value: true),
+                    ),
                     Text(t.stillRelevant),
                   ],
                 ),

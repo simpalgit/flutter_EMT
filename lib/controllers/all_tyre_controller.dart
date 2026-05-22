@@ -431,9 +431,6 @@ class AllTyreController extends GetxController
     await fetchData();
   }
 
-  // ✅ FIX: reapplyFilters sirf in-memory filter apply karta hai
-  // Hive se reload NAHI karta — taaki _refreshAllTyreDisposition ka
-  // in-memory update overwrite na ho.
   void reapplyFilters() {
     _applyTabFilter();
   }
@@ -523,25 +520,6 @@ class AllTyreController extends GetxController
     );
   }
 
-  void _confirmDeleteTyre(TyreModel tyre) {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('Delete Tyre'),
-        content: Text(
-          'Are you sure you want to delete tyre "${tyre.tireSerialNo ?? ''}"?',
-        ),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              Get.back();
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   void onClose() {

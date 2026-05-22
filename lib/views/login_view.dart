@@ -153,8 +153,9 @@ class LoginView extends StatelessWidget {
                           onTap: auth.isLoading.value
                               ? null
                               : () async {
-                            if (!_formKey.currentState!.validate())
+                            if (!_formKey.currentState!.validate()) {
                               return;
+                            }
                             await auth.login(
                               _userCtrl.text.trim(),
                               _passCtrl.text.trim(),

@@ -8,8 +8,6 @@ import 'package:get/get.dart';
 
 import '../create_tyre/tyre_rotation_controller.dart';
 import '../l10n/app_localizations.dart';
-import '../models/tyre_data.dart';
-import '../models/tyre_drag_data.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
 import '../utils/reusable_dialog.dart';
@@ -414,7 +412,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   )
@@ -447,7 +445,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor:
-                              Colors.white.withOpacity(0.25),
+                              Colors.white.withValues(alpha: 0.25),
                               foregroundColor: Colors.white,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(

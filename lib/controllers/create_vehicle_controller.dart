@@ -1,4 +1,3 @@
-import 'package:emtrack/controllers/preferences_controller.dart';
 import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/secure_storage.dart';

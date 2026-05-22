@@ -129,7 +129,7 @@ class PreferencesView extends GetView<PreferencesController> {
             border: Border.all(color: Colors.grey.shade300),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 4,
                 offset: const Offset(0, 2),
               ),
@@ -192,7 +192,7 @@ class PreferencesView extends GetView<PreferencesController> {
               itemCount: items.length,
               itemBuilder: (_, i) {
                 final e = items[i];
-                return Obx(() {                          // ✅ Har item ka apna Obx
+                return Obx(() {
                   final isSelected = tempValue.value == e;
                   return InkWell(
                     onTap: () {
@@ -206,7 +206,7 @@ class PreferencesView extends GetView<PreferencesController> {
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? Colors.red.withOpacity(0.08)
+                            ? Colors.red.withValues(alpha: 0.08)
                             : Colors.transparent,
                       ),
                       child: Row(

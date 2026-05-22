@@ -111,7 +111,6 @@ class DownloadController extends GetxController {
       print('✅ MasterData downloaded and saved to Hive');
     } catch (e) {
       print('⚠️ MasterData save error: $e');
-      // Non-fatal: app chalti rahegi
     }
   }
 

@@ -8,11 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-
-import '../controllers/preferences_controller.dart';
-import '../utils/app_loader.dart';
 import '../utils/local_helper.dart';
-import '../utils/reusable_dialog.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Design tokens  (same as vehicle_diagram.dart)
@@ -959,7 +955,7 @@ class _CvAxleRow extends StatelessWidget {
               color: _cvShaftColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 5, offset: const Offset(0, 2),
                 ),
               ],

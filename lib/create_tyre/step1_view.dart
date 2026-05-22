@@ -337,7 +337,7 @@ class _Step1ViewState extends State<Step1View> {
           if (c.isPageLoading.value)
             Positioned.fill(
               child: Container(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
                 child: const Center(
                   child: CircularProgressIndicator(color: Colors.red),
                 ),
@@ -439,7 +439,7 @@ class _Step1ViewState extends State<Step1View> {
                               setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
-                                ? Colors.grey.withOpacity(0.15)
+                                ? Colors.grey.withValues(alpha: 0.15)
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,
@@ -615,7 +615,7 @@ class _Step1ViewState extends State<Step1View> {
                               setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
-                                ? Colors.grey.withOpacity(0.15)
+                                ? Colors.grey.withValues(alpha: 0.15)
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,

@@ -47,17 +47,14 @@ class AuthController extends GetxController {
       await SecureStorage.savePassword(password);
       await SecureStorage.saveToken(loggedUser.token ?? 'session_active');
 
-      // ✅ Pehle global parent/location clear karo — pehle user ka stale data saaf
       await SecureStorage.saveParentAccount(id: '', name: '');
       await SecureStorage.saveLocation(id: '', name: '');
 
-      // ✅ Ab naye user ka last location + parent restore karo
       await _restoreLastLocationForUser(username);
 
       await getUserProfile();
       await _syncUserPreferences();
 
-      // ✅ HomeController ka purana instance delete karo (cached data avoid karne ke liye)
       if (Get.isRegistered<HomeController>()) {
         Get.delete<HomeController>();
       }
