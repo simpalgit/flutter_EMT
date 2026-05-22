@@ -185,7 +185,7 @@ class UserManagementListView extends StatelessWidget {
             if (!hasGrandparent)
               IconButton(
                 tooltip: "Assign Grandparent Account",
-                icon: const Icon(Icons.person_add, color: Colors.blue),
+                icon: const Icon(Icons.person_add, color: Colors.red),
                 onPressed: () => _showAssignGrandparentDialog(context, user, t),
               ),
 
