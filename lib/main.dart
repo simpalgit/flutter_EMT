@@ -4,6 +4,7 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/global_logout_handler.dart';
 import 'package:emtrack/services/network_sync_servives.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
+import 'package:emtrack/utils/app_lifecycle.dart';
 import 'package:emtrack/utils/hive_prefe.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/utils/sync_service.dart';
@@ -32,27 +33,32 @@ void main() async {
   // ── Hive initialize ──────────────────────────────────────
   await Hive.initFlutter();
 
-  // 1. Preferences box (pehle se tha)
-
+  // 1. Preferences box
   await Hive.openBox('preferencesBox');
 
-  // 2. Inspection sync box (pehle se tha — typeId 1)
+  // 2. Inspection sync box (typeId 1)
   await SyncHiveService.init();
 
-  // 3. ✅ NAYA — Offline data boxes (typeId 2-7)
+  // 3. Offline data boxes (typeId 2-7)
   await OfflineHiveService.init();
 
   // ── Secure Storage ────────────────────────────────────────
   await SecureStorage.loadAll();
 
-  // ── Network Sync setup (manual only) ─────────────────────
-  // ✅ NAYA — Sirf setup karo, koi auto-listener nahi
+  // ── Network Sync — auto-listener ON ──────────────────────
+  // enableAutoSync: true  →  connectivity change pe auto sync hoga
   ManualSyncService.setup(
     baseUrl: ApiConstants.baseUrl,
     getCookie: SecureStorage.getCookie,
+    enableAutoSync: true,   // ✅ Offline → Online aate hi sync trigger hoga
   );
 
+  // ── Global logout handler ─────────────────────────────────
   Get.put(GlobalLogoutHandler(), permanent: true);
+
+  // ── App Lifecycle Service ─────────────────────────────────
+  // Background → foreground pe cookie refresh + sync trigger
+  Get.put(AppLifecycleService(), permanent: true);
 
   final savedCode     = HivePref.get<String>('pref_language_code');
   final initialLocale = _localeFromCode(savedCode);
@@ -71,8 +77,8 @@ class YokohamaApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         textSelectionTheme: const TextSelectionThemeData(
-          cursorColor: Colors.red,       // 👈 Sirf cursor red ho jayega
-          selectionHandleColor: Colors.red, // 👈 Cursor ke niche ka bubble bhi red ho jayega
+          cursorColor: Colors.red,
+          selectionHandleColor: Colors.red,
           selectionColor: Colors.red,
         ),
       ),
