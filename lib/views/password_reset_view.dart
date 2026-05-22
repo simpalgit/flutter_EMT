@@ -8,6 +8,30 @@ class ResetPasswordView extends StatelessWidget {
 
   final c = Get.put(ResetPasswordController());
 
+  // Reusable red outline decoration
+  InputDecoration _redInputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: AppColors.textBlack),
+      filled: true,
+      fillColor: Colors.grey.shade100,
+      border: const OutlineInputBorder(),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.red, width: 2),
+      ),
+      floatingLabelStyle: const TextStyle(color: Colors.red),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -34,7 +58,7 @@ class ResetPasswordView extends StatelessWidget {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Obx(
-                    () => c.currentStep.value == 0 ? _stepOne() : _stepTwo(),
+                        () => c.currentStep.value == 0 ? _stepOne() : _stepTwo(),
                   ),
                 ),
               ),
@@ -53,7 +77,7 @@ class ResetPasswordView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             "For security purposes, please input your username and password to proceed.",
             style: TextStyle(color: AppColors.textBlack),
           ),
@@ -62,13 +86,7 @@ class ResetPasswordView extends StatelessWidget {
           TextFormField(
             controller: c.usernameController,
             style: const TextStyle(color: AppColors.textBlack),
-            decoration: InputDecoration(
-              labelText: "Username",
-              labelStyle: TextStyle(color: AppColors.textBlack),
-              border: const OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.grey.shade100,
-            ),
+            decoration: _redInputDecoration("Username"),
             validator: (v) => v == null || v.isEmpty ? "Enter username" : null,
           ),
 
@@ -78,13 +96,7 @@ class ResetPasswordView extends StatelessWidget {
             controller: c.passwordController,
             obscureText: true,
             style: const TextStyle(color: AppColors.textBlack),
-            decoration: InputDecoration(
-              labelText: "Password (optional)",
-              labelStyle: TextStyle(color: AppColors.textBlack),
-              border: const OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.grey.shade100,
-            ),
+            decoration: _redInputDecoration("Password (optional)"),
           ),
 
           Row(
@@ -92,13 +104,13 @@ class ResetPasswordView extends StatelessWidget {
             children: [
               TextButton(
                 onPressed: Get.back,
-                child: const Text(
-                  "CANCEL",
-                  style: TextStyle(color: AppColors.buttonDanger),
-                ),
+                child: const Text("CANCEL", style: TextStyle(color: AppColors.buttonDanger)),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.buttonDanger, foregroundColor: AppColors.textWhite),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.buttonDanger,
+                  foregroundColor: AppColors.textWhite,
+                ),
                 onPressed: c.sendtokenPassword,
                 child: const Text("SUBMIT"),
               ),
@@ -117,7 +129,7 @@ class ResetPasswordView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             "A unique token has been sent to your email. Please enter it below:",
             style: TextStyle(color: AppColors.textBlack),
           ),
@@ -126,19 +138,13 @@ class ResetPasswordView extends StatelessWidget {
           TextFormField(
             controller: c.tokenController,
             style: const TextStyle(color: AppColors.textBlack),
-            decoration: InputDecoration(
-              labelText: "Token Code",
-              labelStyle: TextStyle(color: AppColors.textBlack),
-              border: const OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.grey.shade100,
-            ),
+            decoration: _redInputDecoration("Token Code"),
             validator: (v) => v == null || v.isEmpty ? "Enter token" : null,
           ),
 
           const SizedBox(height: 20),
 
-          Text(
+          const Text(
             "Password must be at least 6 characters with uppercase, lowercase and special character.",
             style: TextStyle(fontSize: 13, color: AppColors.textBlack),
           ),
@@ -149,22 +155,14 @@ class ResetPasswordView extends StatelessWidget {
             controller: c.newPasswordController,
             obscureText: true,
             style: const TextStyle(color: AppColors.textBlack),
-            decoration: InputDecoration(
-              labelText: "New Password",
-              labelStyle: TextStyle(color: AppColors.textBlack),
-              border: const OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.grey.shade100,
-            ),
+            decoration: _redInputDecoration("New Password"),
             validator: (v) {
-              if (v == null || v.length < 6) {
-                return "Minimum 6 characters";
-              }
+              if (v == null || v.length < 6) return "Minimum 6 characters";
               return null;
             },
           ),
 
-          SizedBox(height: 30),
+          const SizedBox(height: 30),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -173,7 +171,10 @@ class ResetPasswordView extends StatelessWidget {
                 child: const Text("BACK", style: TextStyle(color: AppColors.buttonDanger)),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.buttonDanger, foregroundColor: AppColors.textWhite),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.buttonDanger,
+                  foregroundColor: AppColors.textWhite,
+                ),
                 onPressed: c.resetPassword,
                 child: const Text("RESET PASSWORD"),
               ),
@@ -188,7 +189,7 @@ class ResetPasswordView extends StatelessWidget {
     final c = Get.find<ResetPasswordController>();
 
     return Obx(
-      () => Padding(
+          () => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
           children: [
@@ -223,12 +224,12 @@ class ResetPasswordView extends StatelessWidget {
               child: isCompleted
                   ? const Icon(Icons.check, color: Colors.white, size: 18)
                   : Text(
-                      "${step + 1}",
-                      style: TextStyle(
-                        color: isActive ? AppColors.textWhite : Colors.black,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                "${step + 1}",
+                style: TextStyle(
+                  color: isActive ? AppColors.textWhite : Colors.black,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 6),
