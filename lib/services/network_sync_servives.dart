@@ -1152,6 +1152,7 @@ class SyncResult {
   int failCount = 0;
   List<String> failedOps = [];
   String? errorMessage;
+
   bool alreadyRunning;
 
   SyncResult({this.alreadyRunning = false});
