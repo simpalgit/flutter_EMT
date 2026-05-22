@@ -485,6 +485,33 @@ class ManualSyncService {
           }
         }
 
+        // ✅ FIX: vehicleId bhi resolve karo — agar tempId hai toh API 500 deta hai
+        final rawVehicleId = payload['vehicleId'];
+        if (rawVehicleId != null) {
+          final vIdStr = rawVehicleId.toString();
+          if (vIdStr.startsWith('-')) {
+            // In-memory map mein check karo pehle
+            if (vehicleTempToReal.containsKey(vIdStr)) {
+              payload['vehicleId'] = vehicleTempToReal[vIdStr];
+              print('🔄 updateTyre: Resolved vehicleId $vIdStr → ${payload['vehicleId']} (in-memory)');
+            } else {
+              // SharedPrefs se try karo
+              final spKey = 'vehicle_real_id_$vIdStr';
+              final prefs = await SharedPreferences.getInstance();
+              final persistedId = prefs.getInt(spKey);
+              if (persistedId != null) {
+                payload['vehicleId'] = persistedId;
+                vehicleTempToReal[vIdStr] = persistedId;
+                print('🔄 updateTyre: Resolved vehicleId $vIdStr → $persistedId (SharedPrefs)');
+              } else {
+                // vehicleId unresolved — remove it so API uses existing vehicle on server
+                payload.remove('vehicleId');
+                print('⚠️ updateTyre: vehicleId $vIdStr unresolved — removing from payload');
+              }
+            }
+          }
+        }
+
         // Tread null safety (same as EditTyreService)
         final treadKeys = ['removeAt', 'originalTread', 'purchasedTread',
           'outsideTread', 'middleTread', 'insideTread',

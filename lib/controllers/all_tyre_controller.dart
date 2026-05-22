@@ -296,7 +296,10 @@ class AllTyreController extends GetxController
   }
 
   String _getEffectiveStatus(TyreModel t) {
-    final dispName = (t.dispositionName ?? '').toLowerCase().trim();
+    final rawName = (t.dispositionName ?? '').toLowerCase().trim();
+    // "OnHold", "on-hold", "onhold" → sab "on hold" mein normalize karo
+    final dispName = rawName.replaceAll(RegExp(r'[\-_]'), ' ')
+        .replaceAllMapped(RegExp(r'onhold'), (_) => 'on hold');
     if (dispName.isNotEmpty) return dispName;
 
     // ✅ FIX: dispositionId se bhi status resolve karo
@@ -322,18 +325,28 @@ class AllTyreController extends GetxController
       // Installed — offline pending install wale bhi dikhein
       filtered = allTyres.where((t) => _isInstalledOffline(t)).toList();
     } else if (index == 2) {
-      // Inventory — baki koi status nahi
+      // Inventory — sirf wahi tyres jo kisi bhi dusre status mein NA ho
+      // dispositionId AND dispositionName dono check karo
       const otherStatuses = [
         'installed',
         'on hold',
+        'onhold',
         'scrap',
         'repair',
         'retread',
       ];
+      // Non-inventory dispositionIds: 1=Scrap, 2=Repair, 3=Retread, 4=OnHold, 7=Installed
+      const nonInventoryIds = [1, 2, 3, 4, 7];
       filtered = allTyres.where((t) {
+        // Installed check (vehicleId/wheelPosition se bhi)
+        if (_isInstalledOffline(t)) return false;
+        // dispositionId se check karo
+        final dispId = t.dispositionId ?? 0;
+        if (nonInventoryIds.contains(dispId)) return false;
+        // dispositionName se check karo (normalized)
         final status = _getEffectiveStatus(t);
-        if (status == 'installed' || _isInstalledOffline(t)) return false;
-        if (status.isNotEmpty && otherStatuses.contains(status)) return false;
+        final normalizedStatus = status.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+        if (otherStatuses.map((s) => s.replaceAll(' ', '')).contains(normalizedStatus)) return false;
         return true;
       }).toList();
     } else if (index == 3) {
