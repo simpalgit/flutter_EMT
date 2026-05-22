@@ -14,11 +14,11 @@ class UserManagementListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.of(context).size.width;
-    final t = AppLocalizations.of(context)!; // ✅ Localization Instance
+    final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.userManagement), // ✅ Localized "USER MANAGEMENT"
+        title: Text(t.userManagement),
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -43,7 +43,6 @@ class UserManagementListView extends StatelessWidget {
               height: 48,
               child: ElevatedButton(
                 onPressed: () {
-                  // ✅ KEY FIX: .then() se wapas aane par list refresh hogi
                   Get.toNamed(AppPages.USER_MANAGEMENT_VIEW)?.then((_) {
                     c.fetchUsers();
                   });
@@ -55,7 +54,7 @@ class UserManagementListView extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  "+ ${t.createUser.toUpperCase()}", // ✅ Localized "+ CREATE USER"
+                  "+ ${t.createUser.toUpperCase()}",
                   style: const TextStyle(color: Colors.white),
                 ),
               ),
@@ -69,7 +68,7 @@ class UserManagementListView extends StatelessWidget {
               onChanged: c.search,
               cursorColor: Colors.red,
               decoration: InputDecoration(
-                hintText: t.searchUser, // ✅ Localized "Search User"
+                hintText: t.searchUser,
                 prefixIcon: const Icon(Icons.search),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -100,7 +99,7 @@ class UserManagementListView extends StatelessWidget {
               if (c.filteredUsers.isEmpty) {
                 return Center(
                   child: Text(
-                    t.noDataAvailable, // ✅ Localized "No users found" (using generic key)
+                    t.noDataAvailable,
                     style: const TextStyle(color: Colors.grey, fontSize: 16),
                   ),
                 );
@@ -114,7 +113,7 @@ class UserManagementListView extends StatelessWidget {
                   itemCount: c.filteredUsers.length,
                   itemBuilder: (context, index) {
                     final user = c.filteredUsers[index];
-                    return _userCard(user, t); // ✅ Passed t to card
+                    return _userCard(context, user, t);
                   },
                 ),
               );
@@ -125,7 +124,11 @@ class UserManagementListView extends StatelessWidget {
     );
   }
 
-  Widget _userCard(UserlListModel user, AppLocalizations t) { // ✅ Parameter t added
+  Widget _userCard(BuildContext context, UserlListModel user, AppLocalizations t) {
+    // Check if grandparent is already assigned
+    final bool hasGrandparent =
+        user.grandParentAccountId != null && user.grandParentAccountId! > 0;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -170,7 +173,7 @@ class UserManagementListView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        "${t.phone}: ${user.phoneNumber}", // ✅ Localized "Phone:"
+                        "${t.phone}: ${user.phoneNumber}",
                         style: const TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ),
@@ -178,12 +181,20 @@ class UserManagementListView extends StatelessWidget {
               ),
             ),
 
+            /// ➕ ASSIGN GRANDPARENT ICON — only show if NOT already assigned
+            if (!hasGrandparent)
+              IconButton(
+                tooltip: "Assign Grandparent Account",
+                icon: const Icon(Icons.person_add, color: Colors.blue),
+                onPressed: () => _showAssignGrandparentDialog(context, user, t),
+              ),
+
             /// 🗑 DELETE
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),
               onPressed: () => AppDialog.showConfirmDialog(
-                title: t.deleteUser, // ✅ Localized "Delete User"
-                message: t.deleteUserConfirm, // ✅ Localized "Are you sure..."
+                title: t.deleteUser,
+                message: t.deleteUserConfirm,
                 onOk: () {
                   Get.find<UserManagementListController>().deleteUser(user);
                 },
@@ -192,6 +203,156 @@ class UserManagementListView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// Grandparent assign dialog — searchable list
+  void _showAssignGrandparentDialog(
+      BuildContext context, UserlListModel user, AppLocalizations t) {
+    final RxList<Map<String, dynamic>> filtered = <Map<String, dynamic>>[].obs;
+    final RxInt selectedId = 0.obs;
+    final RxString selectedName = ''.obs;
+    final TextEditingController searchCtrl = TextEditingController();
+
+    filtered.assignAll(c.grandparentAccounts);
+
+    Get.dialog(
+      Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            "Assign Grandparent Account",
+            style: TextStyle(color: Colors.white),
+          ),
+          backgroundColor: Colors.black,
+          automaticallyImplyLeading: false,
+        ),
+        body: Obx(() {
+          if (c.grandparentLoading.value) {
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.red),
+            );
+          }
+
+          return Column(
+            children: [
+              // ── Search bar ────────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextField(
+                  controller: searchCtrl,
+                  cursorColor: Colors.red,
+                  decoration: InputDecoration(
+                    hintText: "${t.searchHint}...",
+                    prefixIcon: const Icon(Icons.search, color: Colors.red),
+                    enabledBorder: const OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.grey)),
+                    focusedBorder: const OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.red, width: 2)),
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (q) {
+                    filtered.value = c.grandparentAccounts
+                        .where((e) => "${e['id']} : ${e['name']}"
+                        .toLowerCase()
+                        .contains(q.toLowerCase()))
+                        .toList();
+                  },
+                ),
+              ),
+
+              // ── List ──────────────────────────────────────────────────
+              Expanded(
+                child: Obx(() {
+                  if (filtered.isEmpty) {
+                    return Center(child: Text(t.noDataAvailable));
+                  }
+                  return ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final item = filtered[index];
+                      final display = "${item['id']} : ${item['name']}";
+                      return Obx(() {
+                        final isSelected = selectedId.value == item['id'];
+                        return ListTile(
+                          title: Text(
+                            display,
+                            style: TextStyle(
+                              color: isSelected ? Colors.red : Colors.black,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? const Icon(Icons.check, color: Colors.red)
+                              : null,
+                          onTap: () {
+                            selectedId.value = item['id'] as int;
+                            selectedName.value = item['name'] as String;
+                          },
+                        );
+                      });
+                    },
+                  );
+                }),
+              ),
+
+              // ── Footer buttons ────────────────────────────────────────
+              Container(
+                decoration: BoxDecoration(
+                    border: Border(
+                        top: BorderSide(color: Colors.grey.shade300))),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Get.back(),
+                        style: TextButton.styleFrom(
+                            padding:
+                            const EdgeInsets.symmetric(vertical: 16)),
+                        child: Text(t.cancel,
+                            style: const TextStyle(
+                                color: Colors.red, fontSize: 16)),
+                      ),
+                    ),
+                    Container(
+                        width: 1, height: 50, color: Colors.grey.shade300),
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () {
+                          if (selectedId.value == 0) {
+                            Get.snackbar(
+                              "Required",
+                              "Please select a Grandparent Account",
+                              backgroundColor: Colors.orange,
+                              colorText: Colors.white,
+                            );
+                            return;
+                          }
+                          Get.back();
+                          c.assignGrandparentToUser(user, selectedId.value);
+                        },
+                        style: TextButton.styleFrom(
+                            padding:
+                            const EdgeInsets.symmetric(vertical: 16)),
+                        child: Text(
+                          t.okBtn,
+                          style: const TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }),
+      ),
+      barrierDismissible: false,
     );
   }
 }
