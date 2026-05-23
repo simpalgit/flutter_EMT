@@ -1028,7 +1028,7 @@ class InspectTyreController extends GetxController {
 
         if (e.toString().contains('Saved offline')) {
           AppSnackbar.offlineSuccess(
-            'Tire Serial: ${tire.tireSerialNo} inspected successfully on Vehicle $displayVehicleNo\nWill be synced when you are back online.',
+            'Tire Serial: ${tire.tireSerialNo} inspected successfully on Vehicle $displayVehicleNo',
             title: 'Inspection Successful',
           );
         } else {

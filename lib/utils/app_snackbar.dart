@@ -16,30 +16,78 @@ class AppSnackbar {
     );
   }
 
-  static void offlineSuccess(String message, {String title = "Success"}) {
+  static void offlineSuccess(String message,
+      {String title = "Success"}) {
+
     Get.snackbar(
-      title,
-      message,
-      backgroundColor: const Color(0xFF4CAF50),
-      colorText: Colors.white,
+      "",
+      "",
       snackPosition: SnackPosition.TOP,
-      margin: const EdgeInsets.all(10),
-      borderRadius: 8,
+      backgroundColor: const Color(0xFF0AA52F),
+      borderRadius: 12,
+      margin: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       duration: const Duration(seconds: 5),
 
-      mainButton: TextButton(
-        onPressed: () {},
-        child: Padding(
-          padding: const EdgeInsets.only(top: 30.0),
-          child: const Icon(
-            Icons.signal_wifi_off_rounded,
-            color: Colors.white,
-            size: 26,
-          ),
-        ),
-      ),
+      titleText: const SizedBox(),
+      messageText: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
 
-      icon: const SizedBox.shrink(),
+          /// LEFT TEXT
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 5),
+
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    height: 1.4,
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                const Text(
+                  "Will be synced when you are back online.",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          /// RIGHT ICON
+          Padding(
+            padding: const EdgeInsets.only(top: 65),
+            child: Image.asset(
+              'assets/images/networkOff.png',
+              width: 50,
+              height: 50,
+            ),
+          ),
+        ],
+      ),
     );
   }
   static void error(String message, {String title = "Error"}) {

@@ -242,8 +242,8 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                       if (anyOffline) {
                         AppSnackbar.offlineSuccess(
                           vehicleIdCopy.isNotEmpty
-                              ? '$tyreName rotation updated and saved successful on Vehicle $vehicleIdCopy.\nWill be synced when you are back online.'
-                              : '$tyreName rotation successful.\nWill be synced when you are back online.',
+                              ? '$tyreName rotation updated and saved successful on Vehicle $vehicleIdCopy'
+                              : '$tyreName rotation successful.',
                           title: '$tyreName Rotation Successful',
                         );
                       } else {

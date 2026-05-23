@@ -307,7 +307,7 @@ class RemoveTyreController extends GetxController {
         Get.back();
         Get.back();
         AppSnackbar.offlineSuccess(
-          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}\n\nWill be synced when you are back online.',
+          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}',
           title: 'Tire Removed Successfully',
         );
         return;
