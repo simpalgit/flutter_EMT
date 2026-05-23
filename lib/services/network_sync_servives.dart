@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:emtrack/utils/app_snackbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -55,21 +56,10 @@ class ManualSyncService {
           try {
             if (!result.alreadyRunning && result.errorMessage == null) {
               if (result.successCount > 0) {
-                Get.snackbar(
-                  result.isSuccess ? 'Sync Complete ✅' : 'Sync ⚠️',
-                  result.message,
-                  backgroundColor:
-                  result.isSuccess ? const Color(0xFF4CAF50) : const Color(0xFFFF9800),
-                  colorText: Colors.white,
-                  snackPosition: SnackPosition.TOP,
-                  margin: const EdgeInsets.all(10),
-                  duration: const Duration(seconds: 4),
-                  icon: Icon(
-                    result.isSuccess ? Icons.cloud_done : Icons.sync_problem,
-                    color: Colors.white,
-                  ),
-                );
-              }
+                AppSnackbar.success(
+                  'All Vehicle Inspection Synced successfully.',
+                  title: 'Sync Successful.',
+                );              }
             }
           } catch (_) {}
         }
@@ -1248,8 +1238,6 @@ class SyncResult {
     if (alreadyRunning) return 'Sync already running';
     if (errorMessage != null) return errorMessage!;
     if (totalProcessed == 0) return 'No pending data';
-    if (isSuccess) return '$successCount items synced ✅';
-    if (hasPartialSuccess) return '$successCount synced, $failCount failed ⚠️';
     return '$failCount not sync❌';
   }
 }
