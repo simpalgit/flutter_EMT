@@ -19,13 +19,17 @@ class SearchVehicleTyreView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+    final t = AppLocalizations.of(context)!;
     final SearchVehicleTyreController controller = Get.put(
       SearchVehicleTyreController(),
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text('${t.searchPrefix} ${t.vehicles} / ${LocaleHelper.tyreName(context)}')), // ✅ Localized
+      appBar: AppBar(
+        title: Text(
+          '${t.searchPrefix} ${t.vehicles} / ${LocaleHelper.tyreName(context)}',
+        ),
+      ),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,11 +38,12 @@ class SearchVehicleTyreView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(12),
               child: GestureDetector(
-                onTap: () => _openSearchDialog(context, controller, t), // ✅ Passed t
+                onTap: () => _openSearchDialog(context, controller, t),
                 child: AbsorbPointer(
                   child: TextField(
                     decoration: InputDecoration(
-                      hintText: '${t.searchPrefix} ${t.vehicles} / ${LocaleHelper.tyreName(context)}', // ✅ Localized
+                      hintText:
+                          '${t.searchPrefix} ${t.vehicles} / ${LocaleHelper.tyreName(context)}',
                       prefixIcon: const Icon(Icons.search),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -52,21 +57,21 @@ class SearchVehicleTyreView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(
-                t.recentSearch, // ✅ Localized
+                t.recentSearch,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
 
             // ─── RECENT LIST ───────────────────────────────────────────────
             Obx(
-                  () => Padding(
+              () => Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // ─── RECENT VEHICLES ───
                     Text(
-                      t.vehicles, // ✅ Localized
+                      t.vehicles,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -75,35 +80,36 @@ class SearchVehicleTyreView extends StatelessWidget {
                     const SizedBox(height: 6),
                     controller.recentVehicles.isEmpty
                         ? Text(
-                      t.noRecentVehicleFound, // ✅ Localized
-                      style: const TextStyle(color: Colors.grey),
-                    )
+                            t.noRecentVehicleFound,
+                            style: const TextStyle(color: Colors.grey),
+                          )
                         : Column(
-                      children: controller.recentVehicles
-                          .map<Widget>(
-                            (VehicleItem e) => _recentTile(
-                          t: t, // ✅ Passed t
-                          title:
-                          e.vehicleNumber ??
-                              e.vehicleId.toString(),
-                          onTap: () {
-                            if (Get.isRegistered<
-                                VehicleInspeController
-                            >()) {
-                              Get.delete<VehicleInspeController>(
-                                force: true,
-                              );
-                            }
-                            Get.to(
-                                  () => VehicleInspeView(),
-                              arguments: e.vehicleId,
-                            );
-                          },
-                          onRemove: () => controller.removeRecentVehicle(e), // Direct call
-                        ),
-                      )
-                          .toList(),
-                    ),
+                            children: controller.recentVehicles
+                                .map<Widget>(
+                                  (VehicleItem e) => _recentTile(
+                                    t: t,
+                                    title:
+                                        e.vehicleNumber ??
+                                        e.vehicleId.toString(),
+                                    onTap: () {
+                                      if (Get.isRegistered<
+                                        VehicleInspeController
+                                      >()) {
+                                        Get.delete<VehicleInspeController>(
+                                          force: true,
+                                        );
+                                      }
+                                      Get.to(
+                                        () => VehicleInspeView(),
+                                        arguments: e.vehicleId,
+                                      );
+                                    },
+                                    onRemove: () =>
+                                        controller.removeRecentVehicle(e),
+                                  ),
+                                )
+                                .toList(),
+                          ),
 
                     const SizedBox(height: 16),
 
@@ -116,52 +122,55 @@ class SearchVehicleTyreView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    // ─── RECENT TYRES SECTION ───
                     controller.recentTyres.isEmpty
                         ? Text(
-                      t.noRecentTyreFound, // ✅ Localized
-                      style: const TextStyle(color: Colors.grey),
-                    )
+                            t.noRecentTyreFound,
+                            style: const TextStyle(color: Colors.grey),
+                          )
                         : Column(
-                      children: controller.recentTyres
-                          .map<Widget>(
-                            (TireItem e) => _recentTile(
-                          t: t, // ✅ Passed t
-                          title:
-                          e.tireSerialNo ?? e.tireId.toString(),
-                          onTap: () {
-// LINE ~78 — recent tyres onTap
-                            final installedTire = InstalledTire(
-                              tireId: e.tireId,
-                              tireSerialNo: e.tireSerialNo,
-                              wheelPosition: e.wheelPosition,
-                              currentHours: e.currentHours,
-                              currentMiles: e.currentMiles,
-                              currentTreadDepth: e.currentTreadDepth,
-                              percentageWorn: e.percentageWorn,
-                              vehicleId: (e.vehicleId != null && e.vehicleId! > 0) ? e.vehicleId : 0,
-                              brandNo: e.vehicleNumber,
-                              inspectionDate: e.inspectionDate,
-                              outsideTread: e.outsideTread ?? 0.0,
-                              insideTread: e.insideTread ?? 0.0,
-                              currentPressure: e.currentPressure ?? 0.0,
-                              originalTread: e.originalTread ?? 0.0,
-                              removeAt: e.removeAt ?? 0.0,
-                              // ✅ YEH DO ADD KARO
-                              wearConditionId: e.wearConditionId,
-                              casingConditionId: e.casingConditionId,
-                            );
-                            // Navigate to Inspection with the correct context
-                            Get.to(
-                                  () => InspectTyreView(),
-                              arguments: installedTire,
-                            );
-                          },
-                          onRemove: () => controller.removeRecentTyre(e), // Direct call
-                        ),
-                      )
-                          .toList(),
-                    ),
+                            children: controller.recentTyres
+                                .map<Widget>(
+                                  (TireItem e) => _recentTile(
+                                    t: t,
+                                    title:
+                                        e.tireSerialNo ?? e.tireId.toString(),
+                                    onTap: () {
+                                      final installedTire = InstalledTire(
+                                        tireId: e.tireId,
+                                        tireSerialNo: e.tireSerialNo,
+                                        wheelPosition: e.wheelPosition,
+                                        currentHours: e.currentHours,
+                                        currentMiles: e.currentMiles,
+                                        currentTreadDepth: e.currentTreadDepth,
+                                        percentageWorn: e.percentageWorn,
+                                        vehicleId:
+                                            (e.vehicleId != null &&
+                                                e.vehicleId! > 0)
+                                            ? e.vehicleId
+                                            : 0,
+                                        brandNo: e.vehicleNumber,
+                                        inspectionDate: e.inspectionDate,
+                                        outsideTread: e.outsideTread ?? 0.0,
+                                        middleTread: e.middleTread ?? 0.0,
+                                        insideTread: e.insideTread ?? 0.0,
+                                        currentPressure:
+                                            e.currentPressure ?? 0.0,
+                                        originalTread: e.originalTread ?? 0.0,
+                                        removeAt: e.removeAt ?? 0.0,
+                                        wearConditionId: e.wearConditionId,
+                                        casingConditionId: e.casingConditionId,
+                                      );
+                                      Get.to(
+                                        () => InspectTyreView(),
+                                        arguments: installedTire,
+                                      );
+                                    },
+                                    onRemove: () =>
+                                        controller.removeRecentTyre(e),
+                                  ),
+                                )
+                                .toList(),
+                          ),
                   ],
                 ),
               ),
@@ -173,7 +182,11 @@ class SearchVehicleTyreView extends StatelessWidget {
   }
 
   // ─── SEARCH DIALOG ────────────────────────────────────────────────────────
-  void _openSearchDialog(BuildContext context, SearchVehicleTyreController c, AppLocalizations t) { // ✅ Parameter t added
+  void _openSearchDialog(
+    BuildContext context,
+    SearchVehicleTyreController c,
+    AppLocalizations t,
+  ) {
     c.clearSearch();
     c.switchTab(0);
 
@@ -181,7 +194,9 @@ class SearchVehicleTyreView extends StatelessWidget {
       context: context,
       builder: (_) => Scaffold(
         appBar: AppBar(
-          title: Text('${t.searchPrefix} ${t.vehicles} / ${LocaleHelper.tyreName(context)}'), // ✅ Localized
+          title: Text(
+            '${t.searchPrefix} ${t.vehicles} / ${LocaleHelper.tyreName(context)}',
+          ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Get.back(),
@@ -194,14 +209,13 @@ class SearchVehicleTyreView extends StatelessWidget {
 
           return Column(
             children: [
-              // ─── SEARCH INPUT ───
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: TextField(
                   autofocus: true,
                   onChanged: c.onSearch,
                   decoration: InputDecoration(
-                    hintText: '${t.typeToSearch}...', // ✅ Localized
+                    hintText: '${t.typeToSearch}...',
                     prefixIcon: const Icon(Icons.search),
                     border: const OutlineInputBorder(),
                     focusedBorder: const OutlineInputBorder(
@@ -210,27 +224,26 @@ class SearchVehicleTyreView extends StatelessWidget {
                   ),
                 ),
               ),
-
-              // ─── TABS ───
               Row(
                 children: [
                   _tab(c, t.vehicles.toUpperCase(), 0),
-                  _tab(c, ' ${LocaleHelper.tyreName(context).toUpperCase()}', 1)
+                  _tab(
+                    c,
+                    ' ${LocaleHelper.tyreName(context).toUpperCase()}',
+                    1,
+                  ),
                 ],
               ),
-              // ─── LOADING ───
               if (c.isLoading.value)
                 const Padding(
                   padding: EdgeInsets.all(20),
                   child: CircularProgressIndicator(color: Colors.red),
                 )
               else
-              // ─── RESULTS LIST + CREATE BUTTON ───
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
                       children: [
-                        // ─── NO RESULTS MESSAGE ───
                         if (!hasResults && isSearching)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -244,8 +257,8 @@ class SearchVehicleTyreView extends StatelessWidget {
                                 const SizedBox(height: 8),
                                 Text(
                                   isVehicleTab
-                                      ? "${t.noVehiclesFoundFor} '${c.searchText.value}'" // ✅ Localized
-                                      : "${t.noTyresFoundFor} '${c.searchText.value}'", // ✅ Localized
+                                      ? "${t.noVehiclesFoundFor} '${c.searchText.value}'"
+                                      : "${t.noTyresFoundFor} '${c.searchText.value}'",
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 14,
@@ -255,18 +268,14 @@ class SearchVehicleTyreView extends StatelessWidget {
                               ],
                             ),
                           ),
-
-                        // ─── EMPTY STATE ───
                         if (!hasResults && !isSearching)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 24),
                             child: Text(
-                              '${t.typeToSearch}...', // ✅ Localized
+                              '${t.typeToSearch}...',
                               style: const TextStyle(color: Colors.grey),
                             ),
                           ),
-
-                        // ─── RESULTS LIST ───
                         if (hasResults)
                           ListView.builder(
                             shrinkWrap: true,
@@ -283,10 +292,12 @@ class SearchVehicleTyreView extends StatelessWidget {
                                 final v = item as VehicleItem;
                                 title = v.vehicleNumber ?? 'ID: ${v.vehicleId}';
                                 subtitle =
-                                '${v.manufacturer ?? ''} | ${v.typeName ?? ''} | ${v.modelName ?? ''}';
+                                    '${v.manufacturer ?? ''} | ${v.typeName ?? ''} | ${v.modelName ?? ''}';
                               } else {
                                 final tireItem = item as TireItem;
-                                title = tireItem.tireSerialNo ?? 'ID: ${tireItem.tireId}';
+                                title =
+                                    tireItem.tireSerialNo ??
+                                    'ID: ${tireItem.tireId}';
                                 subtitle = tireItem.wheelPosition ?? '';
                               }
 
@@ -312,12 +323,12 @@ class SearchVehicleTyreView extends StatelessWidget {
                                   ),
                                   subtitle: subtitle.isNotEmpty
                                       ? Text(
-                                    subtitle,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  )
+                                          subtitle,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        )
                                       : null,
                                   trailing: const Icon(
                                     Icons.arrow_forward_ios,
@@ -329,8 +340,6 @@ class SearchVehicleTyreView extends StatelessWidget {
                               );
                             },
                           ),
-
-                        // ✅ CREATE BUTTON — list ke seedha neeche
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: SizedBox(
@@ -346,8 +355,8 @@ class SearchVehicleTyreView extends StatelessWidget {
                               icon: const Icon(Icons.add, color: Colors.white),
                               label: Text(
                                 isVehicleTab
-                                    ? t.createNewVehicle // ✅ Localized
-                                    : t.createNewTyre, // ✅ Localized
+                                    ? t.createNewVehicle
+                                    : t.createNewTyre,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -375,11 +384,10 @@ class SearchVehicleTyreView extends StatelessWidget {
     );
   }
 
-  // ─── TAB WIDGET ───────────────────────────────────────────────────────────
   static Widget _tab(SearchVehicleTyreController c, String title, int index) {
     return Expanded(
       child: Obx(
-            () => GestureDetector(
+        () => GestureDetector(
           onTap: () => c.switchTab(index),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -411,9 +419,8 @@ class SearchVehicleTyreView extends StatelessWidget {
     );
   }
 
-  // ─── RECENT TILE ──────────────────────────────────────────────────────────
   Widget _recentTile({
-    required AppLocalizations t, // ✅ Added t parameter
+    required AppLocalizations t,
     required String title,
     required VoidCallback onRemove,
     required VoidCallback onTap,
@@ -431,7 +438,10 @@ class SearchVehicleTyreView extends StatelessWidget {
               onTap: onTap,
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 12,
+                ),
                 child: Row(
                   children: [
                     const Icon(Icons.history, size: 16, color: Colors.grey),
@@ -446,10 +456,10 @@ class SearchVehicleTyreView extends StatelessWidget {
             icon: const Icon(Icons.close, size: 18, color: Colors.red),
             onPressed: () {
               DialogHelper.showConfirm(
-                title: t.confirmRemoveTitle, // ✅ Localized
-                message: t.confirmRemoveMessage, // ✅ Localized
-                confirmText: t.yes.toUpperCase(), // ✅ Localized
-                cancelText: t.no.toUpperCase(), // ✅ Localized
+                title: t.confirmRemoveTitle,
+                message: t.confirmRemoveMessage,
+                confirmText: t.yes.toUpperCase(),
+                cancelText: t.no.toUpperCase(),
                 onConfirm: onRemove,
               );
             },

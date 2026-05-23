@@ -51,6 +51,34 @@ class _VehicleViewState extends State<VehicleView> {
     }
   }
 
+  // =========================================================
+  // ✅ NEW ADDITION: DYNAMIC CONVERSION MATHEMATICS WITH NO ROUNDUP
+  // =========================================================
+  double _convertFromPsi(double psiValue, String targetUnit) {
+    switch (targetUnit.toUpperCase()) {
+      case 'KPA':
+        return psiValue * 6.89476;
+      case 'BAR':
+        return psiValue * 0.0689476;
+      case 'PSI':
+      default:
+        return psiValue;
+    }
+  }
+
+  String _formatConvertedPressure(dynamic rawPsiValue, String targetUnit) {
+    if (rawPsiValue == null) return '-';
+    final parsedPsi = double.tryParse(rawPsiValue.toString());
+    if (parsedPsi == null) return rawPsiValue.toString();
+
+    double convertedValue = _convertFromPsi(parsedPsi, targetUnit);
+
+    if (targetUnit.toUpperCase() == 'BAR') {
+      return convertedValue.toStringAsFixed(2); // BAR handles finer points cleanly
+    }
+    return convertedValue.toStringAsFixed(1); // PSI/KPA work with standard precision
+  }
+
   Future<void> _loadVehicle() async {
     final t = AppLocalizations.of(Get.context!)!;
     final int? vehicleId = Get.arguments;
@@ -165,11 +193,12 @@ class _VehicleViewState extends State<VehicleView> {
     );
   }
 
+  // ✅ NO ROUNDUP FIX: String serialization directly value retain karegi bina toInt() ya custom fraction drops ke
   String _clean(dynamic val) {
     if (val == null) return '-';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+    return d.toString();
   }
 
   int get parsedVehicleId =>
@@ -210,91 +239,92 @@ class _VehicleViewState extends State<VehicleView> {
           : vehicle == null
           ? Center(child: Text(t.noDataAvailable))
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── Parent account ────────────────────────────────
-                  Text(t.selectedParentAccountLocation),
-                  Obx(
-                    () => Text(
-                      '${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}',
-                      style: TextStyle(
-                        color: AppColors.buttonDanger,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-
-                  _row(t.vehicleId, vehicle!.vehicleNumber ?? '-'),
-                  _row(t.trackingMethod, _getTrackingLabel(t)),
-
-                  if (vehicle!.mileageType == 1 || vehicle!.mileageType == 3)
-                    _row(t.currentHours, _clean(vehicle!.currentHours)),
-
-                  if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
-                    _row(
-                      t.currentKm.replaceAll('{unit}', kmMilesLabel),
-                      _clean(vehicle!.currentMiles),
-                    ),
-
-                  _row(t.manufacturer, vehicle!.manufacturer ?? '-'),
-                  _row(t.vehicleType, vehicle!.typeName ?? '-'),
-                  _row(t.model, vehicle!.modelName ?? '-'),
-                  _row(t.tyreSize, vehicle!.tireSize ?? '-'),
-                  _row(t.removalTread, _clean(vehicle!.removalTread)),
-                  _row(t.vehicleComments, vehicle!.severityComments ?? '-'),
-
-                  const SizedBox(height: 20),
-                  Text(t.vehicleDiagram),
-
-                  // ── Diagram ───────────────────────────────────────
-                  _inspeController == null
-                      ? const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 20),
-                          child: Center(
-                            child: CircularProgressIndicator(color: Colors.red),
-                          ),
-                        )
-                      : Obx(() {
-                          final response =
-                              _inspeController!.inspectionResponse.value;
-                          if (response == null) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 20),
-                              child: Center(
-                                child: Text(
-                                  t.noDataAvailable,
-                                  style: const TextStyle(color: Colors.grey),
-                                ),
-                              ),
-                            );
-                          }
-                          return VehicleDiagramForView(
-                            tires: _inspeController!.tires,
-                            vehicleId: parsedVehicleId,
-                            axleConfig: vehicle?.axleConfig ?? '22',
-                          );
-                        }),
-
-                  const SizedBox(height: 20),
-
-                  if (_pressureValues.isNotEmpty)
-                    ...List.generate(
-                      _pressureValues.length,
-                      (i) => _row(
-                        '${t.recommendedPressure} ${t.axleLabel} ${i + 1}',
-                        '${_pressureValues[i]} $pressureUnit',
-                      ),
-                    )
-                  else
-                    _row(t.recommendedPressure, '-'),
-
-                  const SizedBox(height: 100),
-                ],
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Parent account ────────────────────────────────
+            Text(t.selectedParentAccountLocation),
+            Obx(
+                  () => Text(
+                '${selectedCtrl.parentAccountName.value} - ${selectedCtrl.locationName.value}',
+                style: TextStyle(
+                  color: AppColors.buttonDanger,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
             ),
+
+            _row(t.vehicleId, vehicle!.vehicleNumber ?? '-'),
+            _row(t.trackingMethod, _getTrackingLabel(t)),
+
+            if (vehicle!.mileageType == 1 || vehicle!.mileageType == 3)
+              _row(t.currentHours, _clean(vehicle!.currentHours)),
+
+            if (vehicle!.mileageType == 2 || vehicle!.mileageType == 3)
+              _row(
+                t.currentKm.replaceAll('{unit}', kmMilesLabel),
+                _clean(vehicle!.currentMiles),
+              ),
+
+            _row(t.manufacturer, vehicle!.manufacturer ?? '-'),
+            _row(t.vehicleType, vehicle!.typeName ?? '-'),
+            _row(t.model, vehicle!.modelName ?? '-'),
+            _row(t.tyreSize, vehicle!.tireSize ?? '-'),
+            _row(t.removalTread, _clean(vehicle!.removalTread)),
+            _row(t.vehicleComments, vehicle!.severityComments ?? '-'),
+
+            const SizedBox(height: 20),
+            Text(t.vehicleDiagram),
+
+            // ── Diagram ───────────────────────────────────────
+            _inspeController == null
+                ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: CircularProgressIndicator(color: Colors.red),
+              ),
+            )
+                : Obx(() {
+              final response =
+                  _inspeController!.inspectionResponse.value;
+              if (response == null) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text(
+                      t.noDataAvailable,
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                );
+              }
+              return VehicleDiagramForView(
+                tires: _inspeController!.tires,
+                vehicleId: parsedVehicleId,
+                axleConfig: vehicle?.axleConfig ?? '22',
+              );
+            }),
+
+            const SizedBox(height: 20),
+
+            // ✅ RECOMMENDED PRESSURE LIST CONVERSION WITH PRECISION SYNC ATTACHED
+            if (_pressureValues.isNotEmpty)
+              ...List.generate(
+                _pressureValues.length,
+                    (i) => _row(
+                  '${t.recommendedPressure} ${t.axleLabel} ${i + 1}',
+                  '${_formatConvertedPressure(_pressureValues[i], pressureUnit)} $pressureUnit',
+                ),
+              )
+            else
+              _row(t.recommendedPressure, '-'),
+
+            const SizedBox(height: 100),
+          ],
+        ),
+      ),
       floatingActionButton: SizedBox(
         width: MediaQuery.of(context).size.width - 24,
         height: 56,

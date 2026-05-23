@@ -32,7 +32,6 @@ class ViewInspectionPage extends StatelessWidget {
           onPressed: () {
             _refreshHomeCount();
             Get.back();
-
           },
         ),
         title: Text(
@@ -45,10 +44,11 @@ class ViewInspectionPage extends StatelessWidget {
           preferredSize: const Size.fromHeight(58),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-            child:  _SegmentTabs(
+            child: Obx(() => _SegmentTabs(
               t: t,
               selectedIndex: ctrl.tabController.index,
-
+              unsyncedCount: ctrl.unsyncedCount,
+              syncedCount: ctrl.syncedCount,
               onTabChanged: (idx) {
                 ctrl.tabController.animateTo(idx);
                 (context as Element).markNeedsBuild();
@@ -56,6 +56,7 @@ class ViewInspectionPage extends StatelessWidget {
             )),
           ),
         ),
+      ),
       body: WillPopScope(
         onWillPop: () async {
           _refreshHomeCount();
@@ -361,20 +362,17 @@ class _UserGroupHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 16, 4),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start, // ✅ Top se align kiya taaki bada text layout na bigade
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Username label (Optional, if you want to show it)
-                // Text(username, style: TextStyle(fontSize: 12, color: Colors.grey)),
-
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start, // ✅ Icon ke sath text wrap hoga
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Padding(
-                      padding: EdgeInsets.only(top: 2), // Icon ko text ke sath align karne ke liye
+                      padding: EdgeInsets.only(top: 2),
                       child: Icon(
                         Icons.location_on,
                         color: Colors.black,
@@ -386,13 +384,13 @@ class _UserGroupHeader extends StatelessWidget {
                       child: Text(
                         locationName.isNotEmpty ? locationName : '--',
                         style: const TextStyle(
-                          fontSize: 14, // ✅ Font thoda adjust kiya
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: Colors.black,
-                          height: 1.3, // Line height di taaki wrap hone par saaf dikhe
+                          height: 1.3,
                         ),
-                        softWrap: true, // ✅ Text ko wrap karne ki permission di
-                        maxLines: 3,    // ✅ Max 3 lines tak allow kiya
+                        softWrap: true,
+                        maxLines: 3,
                       ),
                     ),
                   ],
@@ -402,7 +400,7 @@ class _UserGroupHeader extends StatelessWidget {
           ),
 
           if (showSyncAll) ...[
-            const SizedBox(width: 10), // Gap between text and button
+            const SizedBox(width: 10),
             Obx(() => GestureDetector(
               onTap: (ctrl.isOnline.value && !ctrl.isSyncingAll.value)
                   ? onSyncAll
@@ -432,7 +430,7 @@ class _UserGroupHeader extends StatelessWidget {
                       t.syncAll,
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12, // ✅ Font thoda chhota kiya
+                          fontSize: 12,
                           fontWeight: FontWeight.w600),
                     ),
                   ],
@@ -479,7 +477,6 @@ class _InspectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header Row: Ab dynamic ID upar dikhegi ──
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -502,15 +499,13 @@ class _InspectionCard extends StatelessWidget {
               ],
             ),
 
-
-            // ── Reg Number (Vehicle Number) niche small text mein ──
             if (item.vehicleId.isNotEmpty && item.vehicleId != '0') ...[
               const SizedBox(height: 2),
             ],
 
             const SizedBox(height: 6),
 
-            // ── Line: Inspected count ─────────────────────────
+            // 🔥 DYNAMIC UI RENDERING: Card items are strictly binded to patched controller properties
             RichText(
               text: TextSpan(
                 style: const TextStyle(
@@ -525,8 +520,7 @@ class _InspectionCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: Colors.black),
                   ),
-                  if (item.totalTyreCount > 0 &&
-                      item.totalTyreCount != item.inspectedTyreCount) ...[
+                  if (item.totalTyreCount > 0) ...[
                     const TextSpan(text: ' of '),
                     TextSpan(
                       text: '${item.totalTyreCount}',
@@ -545,7 +539,6 @@ class _InspectionCard extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            // ── Buttons row ───────────────────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -602,12 +595,9 @@ class _InspectionCard extends StatelessWidget {
   void _openVehicleInspection(InspectionHiveModel item) async {
     final rawId = int.tryParse(item.vehicleId) ?? 0;
 
-    // ✅ FIX: Agar tempId (negative) hai — SP se realId resolve karo pehle
-    // Yeh purane synced vehicles ke liye bhi kaam karta hai
     if (rawId < 0) {
       final prefs = await SharedPreferences.getInstance();
 
-      // Step 1: SP mapping (naye syncs — fix ke baad)
       final realId = prefs.getInt('vehicle_real_id_${item.vehicleId}');
       if (realId != null && realId > 0) {
         print('🔑 ViewInspection: TempId ${item.vehicleId} → realId $realId (SP)');
@@ -615,8 +605,6 @@ class _InspectionCard extends StatelessWidget {
         return;
       }
 
-      // Step 2: Purane syncs (fix se pehle) — InspectionCache scan karo
-      // vehicleNumber se match karo
       final targetVehicleNo = item.vehicleNumber.trim().toLowerCase();
       final allPositiveIds = OfflineHiveService.getAllCachedPositiveVehicleIds();
       for (final posId in allPositiveIds) {
@@ -625,7 +613,7 @@ class _InspectionCard extends StatelessWidget {
         try {
           final decoded = jsonDecode(cached) as Map<String, dynamic>;
           final model   = decoded['model'] as Map<String, dynamic>?;
-          final vNum    = model?['vehicleNumber']?.toString().trim().toLowerCase() ?? '';
+          final vNum = model?['vehicleNumber']?.toString().trim().toLowerCase() ?? '';
           if (vNum == targetVehicleNo && vNum.isNotEmpty) {
             print('🔑 ViewInspection: TempId ${item.vehicleId} → realId $posId (cache scan)');
             await prefs.setInt('vehicle_real_id_${item.vehicleId}', posId);
@@ -684,7 +672,7 @@ class _InspectionCard extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(t.cancel)),
+              child: Text(t.cancel,style: TextStyle(color: Colors.red),)),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);

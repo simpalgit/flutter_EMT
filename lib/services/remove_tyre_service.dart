@@ -84,14 +84,17 @@ class RemoveTyreService {
     }
   }
 
+  // ✅ FIX: "OnHold", "on hold", "on-hold" sab handle karo
+  // Server "OnHold" bhejta hai (bina space), UI "On Hold" dikhata hai
   int _dispositionNameToId(String name) {
-    switch (name.toLowerCase().trim()) {
-      case 'scrap':     return 1;  // Web portal: dispositionId = 1
-      case 'repair':    return 2;  // Web portal: dispositionId = 2
-      case 'retread':   return 3;  // Web portal: dispositionId = 3
-      case 'on hold':   return 4;  // Web portal: dispositionId = 4
-      case 'installed': return 7;  // Web portal: dispositionId = 7
-      case 'inventory': return 8;  // Web portal: dispositionId = 8
+    final normalized = name.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+    switch (normalized) {
+      case 'scrap':     return 1;
+      case 'repair':    return 2;
+      case 'retread':   return 3;
+      case 'onhold':    return 4;  // ✅ "OnHold", "on hold", "on-hold" → 4
+      case 'installed': return 7;
+      case 'inventory': return 8;
       default:          return 8;
     }
   }
@@ -115,7 +118,6 @@ class RemoveTyreService {
     print('🍪 Cookie present: ${cookies != null && cookies.isNotEmpty}');
     print('📤 RemoveTyre URL: $url');
 
-    // ✅ rimDispositionId string nahi honi chahiye — int fix
     final cleanData = Map<String, dynamic>.from(data);
     final rim = cleanData['rimDispositionId'];
     if (rim == null || rim == '' || rim.toString().isEmpty) {

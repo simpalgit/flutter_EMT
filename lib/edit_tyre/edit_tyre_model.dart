@@ -1,7 +1,7 @@
 class EditTyreModel {
   double? averageTreadDepth;
 
-  int? brandNo;
+  String? brandNo; // ✅ FIX Bug1: API returns brandNo as String (e.g. "BRN-001"), not int
 
   double? casingValue;
 
@@ -98,6 +98,8 @@ class EditTyreModel {
   String? tireSerialNo;
 
   int? tireStatusId;
+  // ✅ FIX Bug3&4: tireStatusName add karo so it gets synced to API and saved offline
+  String? tireStatusName;
 
   int? trackingMethod;
 
@@ -119,14 +121,14 @@ class EditTyreModel {
 
   EditTyreModel({
     this.averageTreadDepth,
-    this.brandNo,
+    this.brandNo,   // ✅ String? — matches API schema
     this.casingValue,
     this.compoundId,
     this.costAdjustment,
     this.currentHours,
     this.currentMiles,
     this.currentPressure,
-    this.currentTreadDepth, 
+    this.currentTreadDepth,
     this.dispositionId,
     this.evaluationNo,
     this.fillTypeId,
@@ -168,6 +170,7 @@ class EditTyreModel {
     this.tireId,
     this.tireSerialNo,
     this.tireStatusId,
+    this.tireStatusName,
     this.trackingMethod = 0,
     this.typeId,
     this.vehicleId,
@@ -205,7 +208,7 @@ class EditTyreModel {
       dispositionName: json['dispositionName']?.toString(),
 
       averageTreadDepth: safeDouble(json['averageTreadDepth']),
-      brandNo: parseBrandNo(json['brandNo']),
+      brandNo: json['brandNo']?.toString(), // ✅ FIX Bug1: keep as String, don't parseInt
       casingValue: safeDouble(json['casingValue']),
       compoundId: safeInt(json['compoundId']),
       costAdjustment: safeDouble(json['costAdjustment']),
@@ -240,6 +243,7 @@ class EditTyreModel {
       poNo: json['poNo']?.toString() ?? '',
       purchaseCost: safeDouble(json['purchaseCost']),
       purchasedTread: safeDouble(json['purchasedTread']),
+      tireStatusName: json['tireStatusName']?.toString(), // ✅ FIX: Yeh line missing thi
       repairCount: safeInt(json['repairCount']),
       repairCost: safeDouble(json['repairCost']),
       registeredDate: json['registeredDate']?.toString() ?? '',
@@ -271,12 +275,14 @@ class EditTyreModel {
       // Basic Info
       "tireId": tireId,
       "tireSerialNo": tireSerialNo,
-      "brandNo": (brandNo != null && brandNo != 0) ? brandNo : null,
+      "brandNo": (brandNo != null && brandNo!.isNotEmpty) ? brandNo : null, // ✅ FIX Bug1: String check
       "registeredDate": registeredDate,
       "evaluationNo": (evaluationNo != null && evaluationNo!.isNotEmpty) ? evaluationNo : null,
       "lotNo": (lotNo != null && lotNo!.isNotEmpty) ? lotNo : null,
       "poNo": (poNo != null && poNo!.isNotEmpty) ? poNo : null,
       "tireStatusId": tireStatusId,
+      // ⚠️ tireStatusName & dispositionName = server-computed read-only fields
+      // Inhe PUT body mein mat bhejo — API 500 deta hai (unhandled server error)
       "dispositionId": dispositionId,
 
       // Tracking
@@ -284,6 +290,7 @@ class EditTyreModel {
       "mileageType": mileageType,
       "currentHours": currentHours,
       "currentMiles": currentMiles,
+      "currentPressure": currentPressure,   // ✅ FIX: Missing tha — 500 error ka cause
 
       // Specifications
       "manufacturerId": manufacturerId,
@@ -299,13 +306,15 @@ class EditTyreModel {
       "speedRatingId": (speedRatingId != null && speedRatingId != 0) ? speedRatingId : null,
 
       // ✅ Tread Depth (Crucial for Edit)
-      "originalTread": originalTread,
-      "removeAt": removeAt,
-      "purchasedTread": purchasedTread,
-      "outsideTread": outsideTread,
-      "insideTread": insideTread,
-      "averageTreadDepth": averageTreadDepth,
-      "currentTreadDepth": currentTreadDepth,
+      // ✅ FIX Bug2: tread fields null nahi bhejo — 0.0 default do
+      // Web portal pe removeAt/tread 0 dikhta tha jab null aata tha, API usse ignore karta tha
+      "originalTread": originalTread ?? 0.0,
+      "removeAt": removeAt ?? 0.0,
+      "purchasedTread": purchasedTread ?? 0.0,
+      "outsideTread": outsideTread ?? 0.0,
+      "insideTread": insideTread ?? 0.0,
+      "averageTreadDepth": averageTreadDepth ?? 0.0,
+      "currentTreadDepth": currentTreadDepth ?? 0.0,
 
       // Mounting
       "mountStatus": mountStatus,

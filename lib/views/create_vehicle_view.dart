@@ -8,10 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-
-import '../controllers/preferences_controller.dart';
-import '../utils/app_loader.dart';
-import '../utils/reusable_dialog.dart';
+import '../utils/local_helper.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Design tokens  (same as vehicle_diagram.dart)
@@ -163,7 +160,11 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
                 child: ListTile(
                   title: Text(_getTrackingMethodLabel(l10n, vc.trackingMethodText.value)),
                   trailing: const Icon(Icons.arrow_drop_down, color: Colors.red),
-                  onTap: () => _showTrackingMethodDialog(context, vc),
+                  onTap: () {
+                    // ✅ पुराने टेक्स्टफील्ड से कर्सर और कीबोर्ड हटाने के लिए
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    _showTrackingMethodDialog(context, vc);
+                  },
                 ),
               ),
               if (vc.trackingMethodError.value.isNotEmpty)
@@ -520,7 +521,13 @@ class _CreateVehicleViewState extends State<CreateVehicleView> {
     required VoidCallback? onTap,
   }) {
     return GestureDetector(
-      onTap: enabled ? onTap : null,
+      onTap: enabled
+          ? () {
+        // ✅ डायलॉग खुलने से पहले करंट फ़ोकस को अनफ़ोकस करें ताकी कर्सर हट जाए
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (onTap != null) onTap();
+      }
+          : null,
       child: AbsorbPointer(
         child: TextFormField(
           readOnly: true,
@@ -948,7 +955,7 @@ class _CvAxleRow extends StatelessWidget {
               color: _cvShaftColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 5, offset: const Offset(0, 2),
                 ),
               ],
@@ -995,23 +1002,50 @@ class _CvTyreBox extends StatelessWidget {
     final r = dual ? _cvDualR : _cvTyreR;
 
     return Container(
-      width: w, height: h,
+      width: w,
+      height: h,
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(r),
-        border: Border.all(color: Colors.grey.shade400, width: 1.5),
+        border: Border.all(
+          color: Colors.grey.shade400,
+          width: 1.5,
+          style: BorderStyle.solid,
+        ),
       ),
       alignment: Alignment.center,
-      child: label != null
-          ? Text(
-        label!,
-        style: TextStyle(
-          fontSize: dual ? 10 : 11,
-          fontWeight: FontWeight.w600,
-          color: Colors.grey.shade600,
-        ),
-      )
-          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.do_not_disturb_alt_outlined,
+            size: dual ? 18 : 22,
+            color: Colors.grey.shade400,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'No ${LocaleHelper.tyreName(context)}\nInstalled',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: dual ? 8 : 9,
+              fontWeight: FontWeight.w500,
+              color: Colors.grey.shade400,
+              height: 1.3,
+            ),
+          ),
+          if (label != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              label!,
+              style: TextStyle(
+                fontSize: dual ? 8 : 9,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

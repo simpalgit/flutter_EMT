@@ -37,6 +37,13 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       final args = Get.arguments;
       if (args == null) return;
 
+      // ── 0. refreshOnly: sirf counts refresh karo, koi snackbar nahi ──
+      // CreateTyre offline save ke baad aata hai — SecureStorage already updated hai
+      if (args["refreshOnly"] == true) {
+        ctrl.refreshCounts();
+        return;
+      }
+
       // ── 1. Naya Logic (For SubmitTyre & SaveAndClone) ──────────────
       if (args["triggerSnackbar"] == true) {
         final bool isOffline = args["isOffline"] == true;
@@ -55,7 +62,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
         ctrl.refreshCounts();
         if (!isOffline) {
-          try { await ctrl.fetchHome(); } catch (_) {}
+          try {
+            await ctrl.fetchHome();
+          } catch (_) {}
         }
         return;
       }
@@ -71,19 +80,19 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
         String title = isTyre
             ? (isUpdate
-            ? "${LocaleHelper.tyreName(context)} Updated"
-            : "New ${LocaleHelper.tyreName(context)} Created")
+                  ? "${LocaleHelper.tyreName(context)} Updated"
+                  : "New ${LocaleHelper.tyreName(context)} Created")
             : (isUpdate ? "Vehicle Updated" : "New Vehicle Created");
 
         String message = "";
         if (isTyre) {
-          message = "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
+          message =
+              "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
               "${isUpdate ? 'updated' : 'created'} successfully.";
           if (savedOffline) {
             message += "\nWill be synced when you are back online.";
           }
         } else {
-          // ✅ Vehicle message — online aur offline dono mein redirect text add karo
           message = isUpdate
               ? "Vehicle: $vehicleNo updated successfully."
               : "Vehicle: $vehicleNo created successfully.";
@@ -92,7 +101,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             message += "\nWill be synced when you are back online.";
           }
 
-          // ✅ Redirect text — sirf vehicle ke liye, online aur offline dono mein
           final int? vehicleId = args["vehicleId"] is int
               ? args["vehicleId"] as int
               : int.tryParse(args["vehicleId"]?.toString() ?? '');
@@ -102,7 +110,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           }
         }
 
-        // ✅ Snackbar — online aur offline dono ke liye
         WidgetsBinding.instance.addPostFrameCallback((_) {
           Future.delayed(const Duration(milliseconds: 600), () {
             if (!Get.isSnackbarOpen) {
@@ -118,8 +125,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         final int? vehicleId = isTyre
             ? null
             : (args["vehicleId"] is int
-            ? args["vehicleId"] as int
-            : int.tryParse(args["vehicleId"]?.toString() ?? ''));
+                  ? args["vehicleId"] as int
+                  : int.tryParse(args["vehicleId"]?.toString() ?? ''));
 
         if (!isTyre && vehicleId != null) {
           Future.delayed(const Duration(seconds: 3), () {
@@ -134,10 +141,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     });
   }
 
-
-
-  String _formatLastInspection(String? raw, AppLocalizations t) { // ✅ Added t
-    if (raw == null || raw.isEmpty) return t.noDataAvailable; // ✅ Localized
+  String _formatLastInspection(String? raw, AppLocalizations t) {
+    if (raw == null || raw.isEmpty) return t.noDataAvailable;
 
     try {
       final dt = DateTime.tryParse(raw);
@@ -177,7 +182,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   String _getLocationText() {
-    final account  = ctrl.homeData.value?.parentAccount.isNotEmpty == true
+    final account = ctrl.homeData.value?.parentAccount.isNotEmpty == true
         ? ctrl.homeData.value!.parentAccount
         : ctrl.selectedParentAccountName.value;
     final location = ctrl.homeData.value?.location.isNotEmpty == true
@@ -186,10 +191,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     return "${account.isNotEmpty ? account : '--'} - ${location.isNotEmpty ? location : '--'}";
   }
 
-
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!; // ✅ Added localization instance
+    final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -216,272 +220,358 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         backgroundColor: Colors.black,
         child: SafeArea(child: HomeDrawer()),
       ),
-      body: Stack(children: [
-        SafeArea(
-          child: RefreshIndicator(
-            onRefresh: () async {
-              await ctrl.refreshHome();
-              ctrl.refreshCounts();
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Obx(() => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-
-                  // ── Dark header block ────────────────────────────────────
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF474747),
-                      image: const DecorationImage(
-                        image: AssetImage('assets/images/map.png'),
-                        fit: BoxFit.fitWidth,
-                        opacity: 0.22,
-                        alignment: Alignment.centerRight,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Welcome
-                        Text(
-                          "${t.greeting} ${ctrl.username.value},", // ✅ Localized
-                          style: const TextStyle(
-                            color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await ctrl.refreshHome();
+                ctrl.refreshCounts();
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Obx(
+                  () => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF474747),
+                          image: const DecorationImage(
+                            image: AssetImage('assets/images/map.png'),
+                            fit: BoxFit.fitWidth,
+                            opacity: 0.22,
+                            alignment: Alignment.centerRight,
                           ),
                         ),
-                        const SizedBox(height: 10),
-
-                        // Account + Location row
-                        Row(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    t.selectedAccountLocation, // ✅ Localized
-                                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                            Text(
+                              "${t.greeting} ${ctrl.username.value},",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(Icons.location_on, color: Colors.white, size: 16),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          _getLocationText(),
-                                          style: const TextStyle(
-                                            color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500,
-                                          ),
+                                      Text(
+                                        t.selectedAccountLocation,
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 13,
                                         ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Icon(
+                                            Icons.location_on,
+                                            color: Colors.white,
+                                            size: 16,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              _getLocationText(),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            GestureDetector(
-                              onTap: () async {
-                                final updated = await Get.to(() => ChangeAccountView());
-                                if (updated == true) {
-                                  await ctrl.refreshHome();
-                                  ctrl.refreshCounts();
-                                }
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: Colors.black,
-                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Text(t.change, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)), // ✅ Localized
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Search
-                        GestureDetector(
-                          onTap: () => Get.to(() => SearchVehicleTyreView()),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.18),
-                              border: Border.all(color: Colors.white),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Row(children: [
-                              const Icon(Icons.search, color: Colors.white, size: 20),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  '${t.searchHint.replaceAll('...', '')} ${t.vehicle} / ${LocaleHelper.tyreName(context)}', // ✅ Localized
-                                  style: const TextStyle(color: Colors.white60, fontSize: 13),
-                                ),
-                              ),
-                            ]),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Tires + Vehicles cards
-                        Row(children: [
-                          Expanded(
-                            child: _DashboardCard(
-                              svgPath: 'assets/svgImage/total-tires-icon.svg',
-                              label: "${t.total} ${LocaleHelper.tyreName(context)}", // ✅ Localized
-                              valueWidget: Text(
-                                ctrl.tyreCount.value.toString(),
-                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w500),
-                              ),
-                              onTap: () => Get.toNamed(AppPages.ALL_TYRE_WIEW),
-                              viewText: t.view, // ✅ Localized
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _DashboardCard(
-                              svgPath: 'assets/svgImage/vehicle-icon.svg',
-                              label: "${t.total} ${t.vehicle}", // ✅ Localized
-                              valueWidget: Text(
-                                ctrl.vehicleCount.value.toString(),
-                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w500),
-                              ),
-                              onTap: () => Get.to(() => AllVehicleListView()),
-                              viewText: t.view, // ✅ Localized
-                            ),
-                          ),
-                        ]),
-                      ],
-                    ),
-                  ),
-
-                  // ── Last Inspection + Sync ───────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(t.lastInspection, style: const TextStyle(fontSize: 14, color: Colors.black54)), // ✅ Localized
-                              const SizedBox(height: 3),
-                              Text(
-                                _formatLastInspection(ctrl.lastInspection, t), // ✅ Localized
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87),
-                              ),                         ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () async {
-                            await ctrl.syncAllData();
-                            ctrl.refreshCounts();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: const Color(0xFFCC0000), width: 1.5),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.sync,
-                                  color: Color(0xFFCC0000),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  t.sync, // ✅ Localized
-                                  style: const TextStyle(
-                                    color: Color(0xFFCC0000),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                const SizedBox(width: 10),
+                                GestureDetector(
+                                  onTap: () async {
+                                    final updated = await Get.to(
+                                      () => ChangeAccountView(),
+                                    );
+                                    if (updated == true) {
+                                      await ctrl.refreshHome();
+                                      ctrl.refreshCounts();
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      t.change,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 12),
+                            GestureDetector(
+                              onTap: () =>
+                                  Get.to(() => SearchVehicleTyreView()),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withOpacity(0.18),
+                                  border: Border.all(color: Colors.white),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.search,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        '${t.searchHint.replaceAll('...', '')} ${t.vehicle} / ${LocaleHelper.tyreName(context)}',
+                                        style: const TextStyle(
+                                          color: Colors.white60,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _DashboardCard(
+                                    svgPath:
+                                        'assets/svgImage/total-tires-icon.svg',
+                                    label:
+                                        "${t.total} ${LocaleHelper.tyreName(context)}",
+                                    valueWidget: Text(
+                                      ctrl.tyreCount.value.toString(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    onTap: () =>
+                                        Get.toNamed(AppPages.ALL_TYRE_WIEW),
+                                    viewText: t.view,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _DashboardCard(
+                                    svgPath: 'assets/svgImage/vehicle-icon.svg',
+                                    label: "${t.total} ${t.vehicle}",
+                                    valueWidget: Text(
+                                      ctrl.vehicleCount.value.toString(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    onTap: () =>
+                                        Get.to(() => AllVehicleListView()),
+                                    viewText: t.view,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t.lastInspection,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    _formatLastInspection(
+                                      ctrl.lastInspection,
+                                      t,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () async {
+                                await ctrl.syncAllData();
+                                ctrl.refreshCounts();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: const Color(0xFFCC0000),
+                                    width: 1.5,
+                                  ),
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.sync,
+                                      color: Color(0xFFCC0000),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      t.sync,
+                                      style: const TextStyle(
+                                        color: Color(0xFFCC0000),
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: Color(0xFFEAEAEA),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                        child: Text(
+                          t.viewInspections,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
                           ),
-                        )
-                      ],
-                    ),
-                  ),
-
-                  const Divider(height: 1, thickness: 1, color: Color(0xFFEAEAEA)),
-
-                  // ── View Inspections ─────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                    child: Text(t.viewInspections, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)), // ✅ Localized
-                  ),
-
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                    child: Row(children: [
-                      // --- UNSYNCED CARD ---
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () async {
-                            await Get.to(() => const ViewInspectionPage(), arguments: 0);
-                            ctrl.refreshCounts(); // Wapas aane par local Hive counts reload honge
-                          },
-                          child: Obx(() => _InspectionCountCard(
-                            label: t.unsyncInspection,
-                            count: ctrl.unsyncedInspectionCount.value.toString(), // Reactive variable
-                            viewText: t.view,
-                          )),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      // --- SYNCED CARD ---
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () async {
-                            await Get.to(() => const ViewInspectionPage(), arguments: 1);
-                            ctrl.refreshCounts();
-                          },
-                          child: Obx(() => _InspectionCountCard(
-                            label: t.syncInspection,
-                            count: ctrl.syncedInspectionCount.value.toString(), // Reactive variable
-                            viewText: t.view,
-                          )),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  await Get.to(
+                                    () => const ViewInspectionPage(),
+                                    arguments: 0,
+                                  );
+                                  ctrl.refreshCounts();
+                                },
+                                child: Obx(
+                                  () => _InspectionCountCard(
+                                    label: t.unsyncInspection,
+                                    count: ctrl.unsyncedInspectionCount.value
+                                        .toString(),
+                                    viewText: t.view,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  await Get.to(
+                                    () => const ViewInspectionPage(),
+                                    arguments: 1,
+                                  );
+                                  ctrl.refreshCounts();
+                                },
+                                child: Obx(
+                                  () => _InspectionCountCard(
+                                    label: t.syncInspection,
+                                    count: ctrl.syncedInspectionCount.value
+                                        .toString(),
+                                    viewText: t.view,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ]),
+                      const SizedBox(height: 80),
+                    ],
                   ),
-                  const SizedBox(height: 80),
-                ],
-              )),
-            ),
-          ),
-        ),
-        // Loading overlay
-        Obx(() {
-          if (!ctrl.isLoading.value) return const SizedBox.shrink();
-          return Positioned.fill(
-            child: IgnorePointer(
-              child: Container(
-                color: Colors.white.withOpacity(0.6),
-                child: Center(
-                  child: Image.asset('assets/images/emtrack_loader.gif', width: 120, height: 120),
                 ),
               ),
             ),
-          );
-        }),
-      ]),
-
+          ),
+          Obx(() {
+            if (!ctrl.isLoading.value) return const SizedBox.shrink();
+            return Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  color: Colors.white.withOpacity(0.6),
+                  child: Center(
+                    child: Image.asset(
+                      'assets/images/emtrack_loader.gif',
+                      width: 120,
+                      height: 120,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
       bottomNavigationBar: InkWell(
         onTap: () async {
           await Get.to(() => SearchVehicleTyreView());
@@ -502,14 +592,19 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 }
 
-// ── Dashboard Card ─────────────────────────────────────────────────────────────
 class _DashboardCard extends StatelessWidget {
   final String svgPath;
   final String label;
   final Widget valueWidget;
   final VoidCallback onTap;
-  final String viewText; // ✅ Added
-  const _DashboardCard({required this.svgPath, required this.label, required this.valueWidget, required this.onTap, required this.viewText});
+  final String viewText;
+  const _DashboardCard({
+    required this.svgPath,
+    required this.label,
+    required this.valueWidget,
+    required this.onTap,
+    required this.viewText,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -520,7 +615,13 @@ class _DashboardCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.black.withOpacity(0.80),
           borderRadius: BorderRadius.circular(6),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 3))],
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black26,
+              blurRadius: 4,
+              offset: Offset(0, 3),
+            ),
+          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -530,9 +631,15 @@ class _DashboardCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SvgPicture.asset(
-                  svgPath, width: 28, height: 28,
-                  colorFilter: const ColorFilter.mode(Colors.red, BlendMode.srcIn),
-                  placeholderBuilder: (_) => const Icon(Icons.circle, color: Colors.red, size: 28),
+                  svgPath,
+                  width: 28,
+                  height: 28,
+                  colorFilter: const ColorFilter.mode(
+                    Colors.red,
+                    BlendMode.srcIn,
+                  ),
+                  placeholderBuilder: (_) =>
+                      const Icon(Icons.circle, color: Colors.red, size: 28),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -540,7 +647,15 @@ class _DashboardCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: const TextStyle(color: Colors.white, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       const SizedBox(height: 3),
                       valueWidget,
                     ],
@@ -551,10 +666,16 @@ class _DashboardCard extends StatelessWidget {
             const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerRight,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(viewText, style: const TextStyle(color: Colors.white, fontSize: 12)), // ✅ Localized
-                const Icon(Icons.chevron_right, color: Colors.red, size: 16),
-              ]),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    viewText,
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                  const Icon(Icons.chevron_right, color: Colors.red, size: 16),
+                ],
+              ),
             ),
           ],
         ),
@@ -563,7 +684,6 @@ class _DashboardCard extends StatelessWidget {
   }
 }
 
-// ── Inspection Count Card ── Ionic app ke jaisa exact same design ─────────────
 class _InspectionCountCard extends StatelessWidget {
   final String label;
   final String count;
@@ -572,13 +692,12 @@ class _InspectionCountCard extends StatelessWidget {
   const _InspectionCountCard({
     required this.label,
     required this.count,
-    required this.viewText
+    required this.viewText,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      // ✅ Fixed height hatakar constraints di hain taaki lamba text overflow na kare
       constraints: const BoxConstraints(minHeight: 100),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       decoration: BoxDecoration(
@@ -587,18 +706,18 @@ class _InspectionCountCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min, // ✅ Content ke hisab se size lega
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
             style: const TextStyle(
-              fontSize: 13, // ✅ Font thoda chhota kiya localization ke liye
+              fontSize: 13,
               color: Colors.black,
               fontWeight: FontWeight.w500,
               height: 1.2,
             ),
-            maxLines: 2, // ✅ Max 2 lines allow hain
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 6),
@@ -610,7 +729,7 @@ class _InspectionCountCard extends StatelessWidget {
               color: Colors.black,
             ),
           ),
-          const SizedBox(height: 8), // ✅ Spacer ki jagah SizedBox taaki layout fix rahe
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
             child: Row(
@@ -624,7 +743,11 @@ class _InspectionCountCard extends StatelessWidget {
                     color: Color(0xFFCC0000),
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Color(0xFFCC0000), size: 14),
+                const Icon(
+                  Icons.chevron_right,
+                  color: Color(0xFFCC0000),
+                  size: 14,
+                ),
               ],
             ),
           ),

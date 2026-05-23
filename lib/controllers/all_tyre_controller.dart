@@ -107,9 +107,15 @@ class AllTyreController extends GetxController
               'wheelPosition': t.wheelPosition,
               'typeName': t.typeName,
               'outsideTread': t.outsideTread,
+              'middleTread': t.middleTread,
               'insideTread': t.insideTread,
               'currentPressure': t.currentPressure,
-              'currentTreadDepth': t.currentTreadDepth,
+              'currentTreadDepth': t.currentTreadDepth ??
+                  (t.middleTread != null && t.middleTread! > 0
+                      ? ((t.outsideTread ?? 0) + t.middleTread! + (t.insideTread ?? 0)) / 3
+                      : (((t.outsideTread ?? 0) + (t.insideTread ?? 0)) > 0
+                      ? ((t.outsideTread ?? 0) + (t.insideTread ?? 0)) / 2
+                      : 0.0)),
               'brandNo': t.brandNo,
               'tireStatusName': t.tireStatusName,
               'evaluationNo': t.evaluationNo,
@@ -143,6 +149,13 @@ class AllTyreController extends GetxController
 
         allTyres.assignAll(tyres);
 
+        // ✅ Web portal se edit ke baad stale Hive detail cache invalidate karo
+        for (final t in tyres) {
+          if (t.tireId != null && t.tireId! > 0) {
+            OfflineHiveService.clearTireDetailCache(t.tireId!);
+          }
+        }
+
         // Background mein saare tyres ka detail cache karo
         _preCacheAllTyres(tyres);
       } else {
@@ -156,13 +169,20 @@ class AllTyreController extends GetxController
         allTyres.assignAll(converted);
       }
 
-      _applyTabFilter(); // ✅ index-based, no string needed
+      _applyTabFilter();
     } catch (e) {
       print("fetchData error: $e");
       await _loadFromHiveFallback();
     } finally {
       isLoading.value = false;
     }
+  }
+
+  // ✅ vehicleId se VehicleBox mein vehicleNumber lookup karo
+  String? _lookupVehicleNumber(int? vehicleId) {
+    if (vehicleId == null || vehicleId == 0) return null;
+    final vehicle = OfflineHiveService.getVehicleById(vehicleId);
+    return vehicle?.vehicleNumber;
   }
 
   List<TyreModel> _hiveToTyreModels(List cached) {
@@ -177,6 +197,8 @@ class AllTyreController extends GetxController
           ? h.tireStatusName
           : dispositionName;
 
+      final String? vehicleNumber = _lookupVehicleNumber(h.vehicleId);
+
       return TyreModel(
         tireId: h.tireId,
         tireSerialNo: h.serialNumber,
@@ -187,15 +209,21 @@ class AllTyreController extends GetxController
         typeId: h.tireTypeId,
         tireStatusName: statusName,
         vehicleId: h.vehicleId,
-        vehicleNumber: null,
+        vehicleNumber: vehicleNumber,
         wheelPosition: h.wheelPosition,
         dispositionId: h.dispositionId,
         dispositionName: dispositionName,
         dispositionGroupId: h.dispositionGroupId,
         manufacturerName: h.manufacturerName,
         manufacturerId: h.manufacturerId,
-        currentTreadDepth: h.currentTreadDepth,
+        currentTreadDepth: h.currentTreadDepth ??
+            (h.middleTread != null && h.middleTread! > 0
+                ? ((h.outsideTread ?? 0) + h.middleTread! + (h.insideTread ?? 0)) / 3
+                : (((h.outsideTread ?? 0) + (h.insideTread ?? 0)) > 0
+                ? ((h.outsideTread ?? 0) + (h.insideTread ?? 0)) / 2
+                : null)),
         outsideTread: h.outsideTread,
+        middleTread: h.middleTread,
         insideTread: h.insideTread,
         currentPressure: h.currentPressure,
         inspectionDate: null,
@@ -232,7 +260,7 @@ class AllTyreController extends GetxController
       final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
       if (cached.isNotEmpty) {
         allTyres.assignAll(_hiveToTyreModels(cached));
-        _applyTabFilter(); // ✅ index-based
+        _applyTabFilter();
         isOffline.value = true;
       } else {
         Get.snackbar(
@@ -260,28 +288,32 @@ class AllTyreController extends GetxController
     return hasVehicle || hasPosition;
   }
 
+  // Negative vehicleId (tempId) wale tyres bhi installed mane jayenge
+  bool _isInstalledOffline(TyreModel t) {
+    if (_isInstalled(t)) return true;
+    if (t.vehicleId != null && t.vehicleId! < 0) return true;
+    return false;
+  }
+
   String _getEffectiveStatus(TyreModel t) {
-    final dispName = (t.dispositionName ?? '').toLowerCase().trim();
+    final rawName = (t.dispositionName ?? '').toLowerCase().trim();
+    // "OnHold", "on-hold", "onhold" → sab "on hold" mein normalize karo
+    final dispName = rawName.replaceAll(RegExp(r'[\-_]'), ' ')
+        .replaceAllMapped(RegExp(r'onhold'), (_) => 'on hold');
     if (dispName.isNotEmpty) return dispName;
 
+    // ✅ FIX: dispositionId se bhi status resolve karo
     switch (t.dispositionId) {
-      case 1:
-        return 'scrap';      // Web portal: dispositionId = 1
-      case 2:
-        return 'repair';     // Web portal: dispositionId = 2
-      case 3:
-        return 'retread';    // Web portal: dispositionId = 3
-      case 4:
-        return 'on hold';    // Web portal: dispositionId = 4
-      case 7:
-        return 'installed';  // Web portal: dispositionId = 7
-      case 8:
-        return 'inventory';  // Web portal: dispositionId = 8
+      case 1: return 'scrap';
+      case 2: return 'repair';
+      case 3: return 'retread';
+      case 4: return 'on hold';
+      case 7: return 'installed';
+      case 8: return 'inventory';
     }
     return '';
   }
 
-  // ✅ KEY FIX: Tab index se compare karo — language-safe
   void _applyTabFilter() {
     final int index = tabController?.index ?? 0;
     List<TyreModel> filtered;
@@ -290,46 +322,56 @@ class AllTyreController extends GetxController
       // All
       filtered = List<TyreModel>.from(allTyres);
     } else if (index == 1) {
-      // Install
-      filtered = allTyres.where((t) => _isInstalled(t)).toList();
+      // Installed — offline pending install wale bhi dikhein
+      filtered = allTyres.where((t) => _isInstalledOffline(t)).toList();
     } else if (index == 2) {
-      // Inventory
+      // Inventory — sirf wahi tyres jo kisi bhi dusre status mein NA ho
+      // dispositionId AND dispositionName dono check karo
       const otherStatuses = [
         'installed',
         'on hold',
+        'onhold',
         'scrap',
         'repair',
         'retread',
       ];
+      // Non-inventory dispositionIds: 1=Scrap, 2=Repair, 3=Retread, 4=OnHold, 7=Installed
+      const nonInventoryIds = [1, 2, 3, 4, 7];
       filtered = allTyres.where((t) {
+        // Installed check (vehicleId/wheelPosition se bhi)
+        if (_isInstalledOffline(t)) return false;
+        // dispositionId se check karo
+        final dispId = t.dispositionId ?? 0;
+        if (nonInventoryIds.contains(dispId)) return false;
+        // dispositionName se check karo (normalized)
         final status = _getEffectiveStatus(t);
-        if (status == 'installed' || _isInstalled(t)) return false;
-        if (status.isNotEmpty && otherStatuses.contains(status)) return false;
+        final normalizedStatus = status.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+        if (otherStatuses.map((s) => s.replaceAll(' ', '')).contains(normalizedStatus)) return false;
         return true;
       }).toList();
     } else if (index == 3) {
-      // On Hold
+      // ✅ FIX: dispositionName AUR dispositionId 4 dono check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'on hold';
+        return status == 'on hold' || t.dispositionId == 4;
       }).toList();
     } else if (index == 4) {
-      // Scrap
+      // ✅ FIX: dispositionId 1 bhi check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'scrap';
+        return status == 'scrap' || t.dispositionId == 1;
       }).toList();
     } else if (index == 5) {
-      // Repair
+      // ✅ FIX: dispositionId 2 bhi check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'repair';
+        return status == 'repair' || t.dispositionId == 2;
       }).toList();
     } else if (index == 6) {
-      // Retread
+      // ✅ FIX: dispositionId 3 bhi check karo
       filtered = allTyres.where((t) {
         final status = _getEffectiveStatus(t);
-        return status == 'retread';
+        return status == 'retread' || t.dispositionId == 3;
       }).toList();
     } else {
       filtered = List<TyreModel>.from(allTyres);
@@ -386,15 +428,15 @@ class AllTyreController extends GetxController
 
   Future<void> refresh() async {
     searchText.value = '';
-    await fetchData(); // ✅ no string argument needed
+    await fetchData();
   }
 
   void reapplyFilters() {
-    _applyTabFilter(); // ✅ index-based
+    _applyTabFilter();
   }
 
   void openBottomSheet(TyreModel tyre) {
-    final bool installed = _isInstalled(tyre);
+    final bool installed = _isInstalledOffline(tyre);
     final bool isOfflineTyre = (tyre.tireId ?? 0) < 0;
 
     final String role = Get.isRegistered<AuthController>()
@@ -411,7 +453,7 @@ class AllTyreController extends GetxController
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (installed && !isOfflineTyre && RoleService.canInspectVehicle(role)) ...[
+            if (installed && RoleService.canInspectVehicle(role)) ...[
               ListTile(
                 title: const Center(
                   child: Text('Inspect', style: TextStyle(color: Colors.red)),
@@ -463,7 +505,10 @@ class AllTyreController extends GetxController
                   Get.back();
                   Get.toNamed(
                     AppPages.CREATE_TYRE,
-                    arguments: {'tireId': tyre.tireId, 'cloneModel': tyre,    'ratingName': tyre.ratingName,
+                    arguments: {
+                      'tireId': tyre.tireId,
+                      'cloneModel': tyre,
+                      'ratingName': tyre.ratingName,
                     },
                   );
                 },
@@ -475,25 +520,6 @@ class AllTyreController extends GetxController
     );
   }
 
-  void _confirmDeleteTyre(TyreModel tyre) {
-    Get.dialog(
-      AlertDialog(
-        title: const Text('Delete Tyre'),
-        content: Text(
-          'Are you sure you want to delete tyre "${tyre.tireSerialNo ?? ''}"?',
-        ),
-        actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              Get.back();
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   void onClose() {

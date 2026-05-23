@@ -109,10 +109,12 @@ class InstallTyreController extends GetxController {
     final double insideTread = (args['insideTread'] as num?)?.toDouble() ?? 0.0;
     final double currentPressure =
         (args['currentPressure'] as num?)?.toDouble() ?? 0.0;
-    final double currentTreadDepth =
-        (args['currentTreadDepth'] as num?)?.toDouble() ?? 0.0;
 
-    // ✅ Tire ka apna hours aur miles args se lo
+    // ✅ SAFE CHECK: `middleTread` ya `currentTreadDepth` dono me se jo bhi data mile use priority do
+    final double currentTreadDepth =
+        (args['currentTreadDepth'] as num?)?.toDouble() ?? middleTread;
+
+    // Tire ka apna hours aur miles args se lo
     final double currentHours =
         (args['currentHours'] as num?)?.toDouble() ?? 0.0;
     final double currentMiles =
@@ -126,12 +128,12 @@ class InstallTyreController extends GetxController {
     final int dispositionId = args['dispositionId'] ?? 0;
     final int dispositionGroupId = args['dispositionGroupId'] ?? 0;
 
-    // ✅ FIX: originalTread aur removeAt args se lo — percentageWorn calculation ke liye
+    // originalTread aur removeAt args se lo — percentageWorn calculation ke liye
     final double originalTread =
         (args['originalTread'] as num?)?.toDouble() ?? 0.0;
     final double removeAt = (args['removeAt'] as num?)?.toDouble() ?? 0.0;
 
-    // ✅ safeOriginalTread aur safeRemoveAt update karo
+    // safeOriginalTread aur safeRemoveAt update karo
     if (originalTread > 0) safeOriginalTread = originalTread;
     if (removeAt > 0) safeRemoveAt = removeAt;
 
@@ -139,18 +141,19 @@ class InstallTyreController extends GetxController {
         args['isOfflineTyre'] ?? (tId <= 0 && serialNo.isNotEmpty);
 
     print(
-      '🔍 InstallTyre Args => tireId: $tId | serialNo: $serialNo | vehicleId: $vId | hours: $currentHours | miles: $currentMiles',
+      '🔍 InstallTyre Args => tireId: $tId | serialNo: $serialNo | vehicleId: $vId | middleTread: $middleTread | currentTreadDepth: $currentTreadDepth',
     );
 
+    // ✅ FIX LOGIC: Agar direct value mili hai to pehle wahi rkho, warna math calculation fallback lagao
     final double avgTreadVal = currentTreadDepth > 0
         ? currentTreadDepth
+        : (middleTread > 0)
+        ? middleTread
         : (outsideTread > 0 || insideTread > 0)
         ? double.parse(
-            (middleTread > 0
-                    ? (outsideTread + middleTread + insideTread) / 3
-                    : (outsideTread + insideTread) / 2)
-                .toStringAsFixed(2),
-          )
+      ((outsideTread + (middleTread > 0 ? middleTread : 0.0) + insideTread) /
+          (middleTread > 0 ? 3 : 2)).toStringAsFixed(2),
+    )
         : 0.0;
 
     vehicleNumber.value = vNumber;
@@ -160,13 +163,13 @@ class InstallTyreController extends GetxController {
       m.wheelPosition = wheelPos;
       m.tireId = tId;
       m.tireSerialNo = serialNo;
-      m.outsideTread = outsideTread;
-      m.middleTread = middleTread;
-      m.insideTread = insideTread;
+      m.outsideTread = outsideTread > 0 ? outsideTread : avgTreadVal; // Fallback agar 0 ho to
+      m.middleTread = middleTread > 0 ? middleTread : avgTreadVal;   // ✅ Middle tread fix for offline display
+      m.insideTread = insideTread > 0 ? insideTread : avgTreadVal;   // Fallback agar 0 ho to
       m.currentPressure = currentPressure;
       m.currentTreadDepth = avgTreadVal;
-      m.currentHours = currentHours; // ✅ tire ka apna
-      m.currentMiles = currentMiles; // ✅ tire ka apna
+      m.currentHours = currentHours;
+      m.currentMiles = currentMiles;
     });
 
     airPressureController.text = clean(currentPressure);
@@ -177,12 +180,13 @@ class InstallTyreController extends GetxController {
         TyreModel(
           tireId: tId > 0 ? tId : null,
           tireSerialNo: serialNo,
-          outsideTread: outsideTread,
-          insideTread: insideTread,
+          outsideTread: model.value.outsideTread,
+          middleTread: model.value.middleTread, // ✅ Model data inject kiya offline display ke liye
+          insideTread: model.value.insideTread,
           currentPressure: currentPressure,
           currentTreadDepth: avgTreadVal,
-          currentHours: currentHours, // ✅
-          currentMiles: currentMiles, // ✅
+          currentHours: currentHours,
+          currentMiles: currentMiles,
           manufacturerName: manufacturerName,
           sizeName: sizeName,
           typeName: typeName,
@@ -190,27 +194,22 @@ class InstallTyreController extends GetxController {
           dispositionName: dispositionName,
           dispositionId: dispositionId,
           dispositionGroupId: dispositionGroupId,
-          // ✅ FIX: originalTread set karo — percentageWorn sahi calculate hoga
           originalTread: originalTread > 0 ? originalTread : null,
           removeAt: removeAt > 0 ? removeAt : null,
         ),
       ]);
       print(
-        '✅ tyreList populated: tireId=$tId serial=$serialNo hours=$currentHours miles=$currentMiles',
+        '✅ tyreList populated offline: tireId=$tId serial=$serialNo middleTread=${model.value.middleTread}',
       );
     } else {
       print('⚠️ tireId=0 aur serialNo empty — args check karo!');
     }
 
-    if (inspectionDate.isNotEmpty) {
-      lastInspectionDateStr.value = _parseDateStr(inspectionDate);
+    // Ionic logic:
+    if (args['inspectionDate'] == null || inspectionDate.isEmpty) {
+      lastInspectionDateStr.value = _formatDate(DateTime.now());
     } else {
-      final saved = await SecureStorage.getLastInspectionDate();
-      if (saved != null && saved.isNotEmpty) {
-        lastInspectionDateStr.value = _parseDateStr(saved);
-      } else {
-        lastInspectionDateStr.value = 'No Record';
-      }
+      lastInspectionDateStr.value = _parseDateStr(inspectionDate);
     }
 
     loadMasterData();
@@ -219,7 +218,7 @@ class InstallTyreController extends GetxController {
     if (online && tId > 0) {
       _loadTyreFromApi(tId);
     } else if (!online) {
-      print('📴 Offline mode — args data use ho raha hai');
+      print('📴 Offline mode — Arguments fallback data successfully initialized without API.');
     }
 
     Future.microtask(() => model.refresh());
@@ -688,7 +687,7 @@ class InstallTyreController extends GetxController {
       if (Get.isRegistered<AllVehicleController>()) {
         final allVehicleCtrl = Get.find<AllVehicleController>();
         final idx = allVehicleCtrl.vehicleList.indexWhere(
-          (v) => v.vehicleId == vehicleId,
+              (v) => v.vehicleId == vehicleId,
         );
         if (idx != -1) {
           final old = allVehicleCtrl.vehicleList[idx];
@@ -707,8 +706,19 @@ class InstallTyreController extends GetxController {
             locationId: old.locationId,
             isPendingSync: old.isPendingSync,
           );
+          // ✅ BUG FIX: updatedVehicle capture karo pehle
+          final updatedVehicle = allVehicleCtrl.vehicleList[idx];
           allVehicleCtrl.vehicleList.refresh();
-          allVehicleCtrl.filteredList.assignAll(allVehicleCtrl.vehicleList);
+          // ✅ BUG FIX: filteredList.assignAll(vehicleList) se filter/search reset ho jaata
+          // aur galat vehicle ki entry card pe aati thi.
+          // Ab vehicleId se sahi index dhundh ke sirf woh entry update karo.
+          final fidx = allVehicleCtrl.filteredList.indexWhere(
+                (v) => v.vehicleId == vehicleId,
+          );
+          if (fidx != -1) {
+            allVehicleCtrl.filteredList[fidx] = updatedVehicle;
+            allVehicleCtrl.filteredList.refresh();
+          }
           print(
             '✅ AllVehicleController live tireCount updated for vehicleId=$vehicleId',
           );

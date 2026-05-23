@@ -292,7 +292,7 @@ class VehicleHiveModel extends HiveObject {
           : null,
       // ✅ NEW: lastRecordedDate — API key fallback ke saath
       lastRecordedDate:
-          m['lastRecordedDate']?.toString() ??
+      m['lastRecordedDate']?.toString() ??
           m['lastInspectionDate']?.toString(),
     );
   }
@@ -561,7 +561,9 @@ class TyreHiveModel extends HiveObject {
       tireId: _toInt(m['tireId']),
       parentAccountId: _toInt(m['parentAccountId']),
       locationId: _toInt(m['locationId']),
-      serialNumber: m['serialNumber']?.toString(),
+      // ✅ FIX: API raw response mein 'tireSerialNo' key hoti hai,
+      // lekin local payload mein 'serialNumber' — dono support karo
+      serialNumber: (m['serialNumber'] ?? m['tireSerialNo'])?.toString(),
       manufacturerId: m['manufacturerId'] != null
           ? _toInt(m['manufacturerId'])
           : null,

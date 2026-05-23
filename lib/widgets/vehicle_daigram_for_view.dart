@@ -2,6 +2,8 @@ import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../utils/mesurment_helper_class.dart';
+
 class VehicleDiagramForView extends StatefulWidget {
   final RxList<InstalledTire> tires;
   final int vehicleId;
@@ -69,12 +71,14 @@ class VehicleDiagramForView extends StatefulWidget {
 
 class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
 
-  // ✅ .0 hatao helper
+  // ✅ FIX: integer ho toh .0 mat dikha, warna 2 decimal tak (14.678 → 14.68)
   String _clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+    if (d == d.truncateToDouble()) return d.toInt().toString();
+    final s = d.toStringAsFixed(2);
+    return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
   }
 
   @override
@@ -311,6 +315,8 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
   Widget _tyre(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
+    final label = MeasurementHelper.distanceLabel;
+
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -334,8 +340,7 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
             children: [
               VehicleDiagramForView._percent("$percent%", borderColor),
               const SizedBox(height: 10),
-              // ✅ _clean() use kiya — no .0
-              VehicleDiagramForView._value('P',  _clean(tire.currentPressure)),
+              VehicleDiagramForView._value('P',  _clean(tire.currentPressure)), // ✅ FIX: unit nahi dikhna
               VehicleDiagramForView._value('To', _clean(tire.outsideTread)),
               VehicleDiagramForView._value('Ti', _clean(tire.insideTread)),
             ],
@@ -343,7 +348,7 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
         ),
         const SizedBox(height: 8),
         Text(
-          "${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs",
+          "${_clean(tire.currentMiles)} $label\n${_clean(tire.currentHours)} hrs",
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
         ),
@@ -355,6 +360,7 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
   Widget _tyreDual(InstalledTire tire) {
     final percent     = (tire.percentageWorn ?? 0).toInt();
     final borderColor = _borderColor(percent);
+    final distLabel = MeasurementHelper.distanceLabel;  // ✅ FIX: distance unit
 
     return SizedBox(
       width: 60,
@@ -406,8 +412,8 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                // ✅ _clean() use kiya — no .0
-                _dualValue('P',  _clean(tire.currentPressure)),
+                // ✅ FIX: pressure unit ke saath
+                _dualValue('P',  _clean(tire.currentPressure)), // ✅ FIX: unit nahi dikhna
                 _dualValue('To', _clean(tire.outsideTread)),
                 _dualValue('Ti', _clean(tire.insideTread)),
               ],
@@ -415,7 +421,7 @@ class _VehicleDiagramForViewState extends State<VehicleDiagramForView> {
           ),
           const SizedBox(height: 4),
           Text(
-            "${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs",
+            "${_clean(tire.currentMiles)} $distLabel\n${_clean(tire.currentHours)} hrs", // ✅ FIX: dynamic dist label
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 9, color: Colors.grey.shade700),
           ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:emtrack/create_tyre/app_loader.dart';
 import 'package:emtrack/create_tyre/create_tyre_model.dart';
@@ -18,6 +19,7 @@ import '../utils/app_dialog.dart';
 import '../controllers/all_tyre_controller.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
+import '../utils/mesurment_helper_class.dart';
 import '../utils/network_helper.dart';
 
 class CreateTyreController extends GetxController {
@@ -33,6 +35,9 @@ class CreateTyreController extends GetxController {
     final pref = Get.find<PreferencesController>();
     return (pref.selectedMeasurement.value == "Imperial" ? "/32" : "mm").obs;
   }
+
+  final distLabel = MeasurementHelper.distanceLabel;
+
 
   final statusIdList = <int>[].obs;
   final manufacturerIdList = <int>[].obs;
@@ -245,10 +250,13 @@ class CreateTyreController extends GetxController {
               repairCost: hiveModel.repairCost,
               retreadCost: hiveModel.retreadCost,
               costAdjustment: hiveModel.costAdjustment,
+              warrantyAdjustment: hiveModel.warrantyAdjustment, // ✅ FIX
+              soldAmount: hiveModel.soldAmount,                 // ✅ FIX
               netCost: hiveModel.netCost,
               evaluationNo: hiveModel.evaluationNo,
               lotNo: hiveModel.lotNo,
               poNo: hiveModel.poNo,
+              indCodeId: hiveModel.indCodeId,                   // ✅ FIX
               inspectionDate: null,
             );
             await _assignCloneFromTyreModel(fullModel);
@@ -483,6 +491,9 @@ class CreateTyreController extends GetxController {
     model.fillCost = double.tryParse(fillCost.text) ?? 0;
     model.repairCost = double.tryParse(repairCost.text) ?? 0;
     model.retreadCost = double.tryParse(retreadCost.text) ?? 0;
+    model.warrantyAdjustment = double.tryParse(warrantyAdjustment.text) ?? 0; // ✅ FIX: was missing
+    model.costAdjustment = double.tryParse(costAdjustment.text) ?? 0;         // ✅ FIX: was missing
+    model.soldAmount = double.tryParse(soldAmount.text) ?? 0;                 // ✅ FIX: was missing
     model.netCost = double.tryParse(netCost.text) ?? 0;
 
     final parentId = await SecureStorage.getParentAccountId();
@@ -491,15 +502,9 @@ class CreateTyreController extends GetxController {
     model.locationId = int.tryParse(storedLocation ?? "0") ?? 0;
     model.createdBy = await SecureStorage.getUserName() ?? "User";
   }
+
   Future<void> submitTyre() async {
-    if (!formKey.currentState!.validate()) {
-      Get.snackbar(
-        "Invalid Form",
-        "PLEASE fix the errors before submitting.",
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
+    if (!formKey.currentState!.validate()) return;
 
     try {
       AppLoader.show();
@@ -512,7 +517,13 @@ class CreateTyreController extends GetxController {
 
       await bindToModel();
       model.parentAccountId = int.parse(parentAccountId);
+      final String serial = tireSerialNo.text;
+      final ctx = Get.context;
+      AppLoader.hide();
 
+      // ✅ FIX: Pehle save karo (online ya offline Hive mein), PHIR navigate karo.
+      // Warna HomeController load hota hai before Hive mein op save hota hai,
+      // toh _getPendingOfflineTyreCount() = 0 aata hai aur count gayab dikhi tha.
       final bool savedOnline = await CreateTyreService.saveTyre(
         model,
         manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
@@ -521,38 +532,176 @@ class CreateTyreController extends GetxController {
         tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
       );
 
-      final bool savedOffline = !savedOnline;
-      final String serial = tireSerialNo.text;
-      AppLoader.hide();
-
-      // Counts update karein
-      if (Get.isRegistered<HomeController>()) {
-        Get.find<HomeController>().incrementTyreCount();
+      // ✅ Count SecureStorage mein update karo BEFORE navigate
+      // Taaki naya HomeController sahi base count load kare
+      final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
+      final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
+      if (savedOnline) {
+        // Online save: base count increment karo
+        await SecureStorage.saveDashboardCounts(
+          vehicleCount: cachedVehicle,
+          tyreCount: cachedTyre + 1,
+        );
       }
-      if (Get.isRegistered<AllTyreController>()) {
-        await Get.find<AllTyreController>().refresh();
+      // Offline save: Hive mein op save ho gaya hai, _getPendingOfflineTyreCount() sahi count dega
+
+      // Snackbar + navigate
+      if (ctx != null) {
+        final tyreName = LocaleHelper.tyreName(ctx);
+        if (savedOnline) {
+          AppSnackbar.success(
+            "$tyreName with serial no: $serial created successfully.",
+            title: "$tyreName Created Successfully",
+          );
+        } else {
+          AppSnackbar.offlineSuccess(
+            "$tyreName with serial no: $serial saved offline. Will sync when online.",
+            title: "$tyreName Saved Offline",
+          );
+        }
       }
 
-      // 🔥 Navigation with delayed snackbar trigger for HomeView
-      Get.offAll(
-            () => const HomeView(),
-        arguments: {
-          "triggerSnackbar": true, // HomeView isse check karega
-          "isOffline": savedOffline,
-          "serialNo": serial,
-          "module": "tyre",
-          "type": "create",
-          "title": savedOffline
-              ? "${LocaleHelper.tyreName(Get.context!)} Saved Offline"
-              : "${LocaleHelper.tyreName(Get.context!)} Created Successfully",
-          "message": "${LocaleHelper.tyreName(Get.context!)} with serial no: $serial created successfully.",
-        },
-      );
+      // Navigate — ab Hive/cache already updated hai
+      Get.offAllNamed(AppPages.HOME, arguments: {"refreshOnly": true});
+
+      // Background mein AllTyreController refresh karo (non-blocking)
+      unawaited(_postSaveRefresh());
     } catch (e) {
       AppLoader.hide();
       Get.snackbar("Error", e.toString(), snackPosition: SnackPosition.BOTTOM);
     }
   }
+
+  // ✅ FIX: Save ab submitTyre() mein navigate se PEHLE hota hai.
+  // Yeh method sirf AllTyreController refresh ke liye hai (non-blocking background task).
+  Future<void> _postSaveRefresh() async {
+    try {
+      if (Get.isRegistered<AllTyreController>()) {
+        await Get.find<AllTyreController>().refresh();
+      }
+    } catch (e) {
+      print("❌ Post-save refresh error: $e");
+    }
+  }
+
+  // Legacy method — saveAndClone ke liye use hota hai
+  Future<void> _finishSaveAndNotify(String serial, String parentAccountId) async {
+    try {
+      final bool savedOnline = await CreateTyreService.saveTyre(
+        model,
+        manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireStatusName: selectedstatus.value.isNotEmpty ? selectedstatus.value : null,
+        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
+      );
+
+      if (!savedOnline) {
+        final ctx = Get.context;
+        if (ctx != null) {
+          final tyreName = LocaleHelper.tyreName(ctx);
+          AppSnackbar.offlineSuccess(
+            "$tyreName with serial no: $serial saved offline.",
+            title: "$tyreName Saved Offline",
+          );
+        }
+      }
+
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().incrementTyreCount();
+      }
+      if (Get.isRegistered<AllTyreController>()) {
+        unawaited(Get.find<AllTyreController>().refresh());
+      }
+    } catch (e) {
+      print("❌ Background save error: $e");
+    }
+  }
+
+  Future<void> saveAndClone() async {
+    if (!formKey.currentState!.validate()) return;
+
+    try {
+      AppLoader.show();
+      final String? parentAccountId = await SecureStorage.getParentAccountId();
+      if (parentAccountId == null || parentAccountId.isEmpty) {
+        AppLoader.hide();
+        Get.snackbar("Error", "PARENT Account not selected.");
+        return;
+      }
+
+      await bindToModel();
+      model.parentAccountId = int.parse(parentAccountId);
+      final String serial = tireSerialNo.text;
+      final ctx = Get.context;
+      AppLoader.hide();
+
+      // ✅ Snackbar SABSE PEHLE
+      if (ctx != null) {
+        final tyreName = LocaleHelper.tyreName(ctx);
+        AppSnackbar.success(
+          "Serial no: $serial created and fields reset for next tyre.",
+          title: "$tyreName Cloned Successfully",
+        );
+      }
+
+      // ✅ UI reset instantly
+      tireSerialNo.clear();
+      brandNo.clear();
+      autoValidateFields.value = true;
+      tireSerialNoError.value = 'Tire serial number is required.';
+      currentStep.value = 0;
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (pageScrollController.hasClients) {
+          pageScrollController.animateTo(0,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOut);
+        }
+      });
+
+      // ✅ Save + refresh background mein
+      unawaited(_finishCloneNotify(serial, parentAccountId));
+    } catch (e) {
+      AppLoader.hide();
+      Get.snackbar("Error", e.toString(),
+          backgroundColor: Colors.red.withOpacity(0.8),
+          colorText: Colors.white);
+    }
+  }
+
+  Future<void> _finishCloneNotify(String serial, String parentAccountId) async {
+    try {
+      final bool savedOnline = await CreateTyreService.saveTyre(
+        model,
+        manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
+        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
+        tireStatusName: selectedstatus.value.isNotEmpty ? selectedstatus.value : null,
+        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
+      );
+
+      // ✅ Offline tha toh alag snackbar
+      if (!savedOnline) {
+        final ctx = Get.context;
+        if (ctx != null) {
+          final tyreName = LocaleHelper.tyreName(ctx);
+          AppSnackbar.offlineSuccess(
+            "Will be synced when online. Serial no: $serial saved offline.",
+            title: "$tyreName Saved Offline",
+          );
+        }
+      }
+
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().incrementTyreCount();
+      }
+      if (Get.isRegistered<AllTyreController>()) {
+        unawaited(Get.find<AllTyreController>().refresh());
+      }
+    } catch (e) {
+      print("❌ Clone background save error: $e");
+    }
+  }
+
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',
@@ -771,84 +920,7 @@ class CreateTyreController extends GetxController {
     super.onClose();
   }
 
-  Future<void> saveAndClone() async {
-    if (!formKey.currentState!.validate()) {
-      Get.snackbar(
-        "Invalid Form",
-        "PLEASE fix the errors before saving.",
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
-    try {
-      AppLoader.show();
-      final String? parentAccountId = await SecureStorage.getParentAccountId();
-      if (parentAccountId == null || parentAccountId.isEmpty) {
-        AppLoader.hide();
-        Get.snackbar("Error", "PARENT Account not selected.");
-        return;
-      }
-
-      await bindToModel();
-      model.parentAccountId = int.parse(parentAccountId);
-
-      final bool savedOnline = await CreateTyreService.saveTyre(
-        model,
-        manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
-        tireSizeName: sizeId.text.trim().isNotEmpty ? sizeId.text.trim() : null,
-        tireStatusName: selectedstatus.value.isNotEmpty ? selectedstatus.value : null,
-        tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
-      );
-
-      final bool savedOffline = !savedOnline;
-      final String serial = tireSerialNo.text;
-      AppLoader.hide();
-
-      if (Get.isRegistered<HomeController>()) {
-        Get.find<HomeController>().incrementTyreCount();
-      }
-      if (Get.isRegistered<AllTyreController>()) {
-        await Get.find<AllTyreController>().refresh();
-      }
-
-      // UI Reset logic
-      tireSerialNo.clear();
-      brandNo.clear();
-      autoValidateFields.value = true;
-      tireSerialNoError.value = 'Tire serial number is required.';
-      currentStep.value = 0;
-
-      // Scroll to Top animation
-      if (pageScrollController.hasClients) {
-        pageScrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-        );
-      }
-
-      // 🔥 Delay Snackbar to show after UI is reset
-      Future.delayed(const Duration(milliseconds: 600), () {
-        String title = "${LocaleHelper.tyreName(Get.context!)} Cloned Successfully";
-        String message = "Serial no: $serial created and fields reset for next tyre.";
-
-        if (savedOffline) {
-          AppSnackbar.offlineSuccess(
-            "Will be synced when you are back online.\n$message",
-            title: title,
-          );
-        } else {
-          AppSnackbar.success(message, title: title);
-        }
-      });
-
-    } catch (e) {
-      AppLoader.hide();
-      Get.snackbar("Error", e.toString(), backgroundColor: Colors.red.withOpacity(0.8), colorText: Colors.white);
-    }
-  }
-  // ========================== CLONE LOAD ==========================
+   // ========================== CLONE LOAD ==========================
   Future<void> loadTyreForClone(int tyreId) async {
     try {
       final tyre = await TyreService().cloneTyresById(tyreId);
@@ -1037,7 +1109,8 @@ class CreateTyreController extends GetxController {
     // ── Tread ─────────────────────────────────────────────────────
     originalTread.text = formatNum(tyre.originalTread);
     purchasedTread.text = formatNum(tyre.purchasedTread);
-    removeAt.text = formatNum(tyre.removeAt);
+    // ✅ FIX Bug2: removeAt null ya 0 hone pe "0" dikhao — web portal pe 0 aata tha
+    removeAt.text = (tyre.removeAt != null) ? formatNum(tyre.removeAt) : "0";
     outsideTread.text = formatNum(tyre.outsideTread);
     insideTread.text = formatNum(tyre.insideTread);
 
@@ -1189,10 +1262,9 @@ class CreateTyreController extends GetxController {
       currentHours.text = formatNum(tyre.currentHours);
       currentKm.text = formatNum(tyre.currentMiles);
 
-      // ── ✅ FIX: Ind Code — TyreModel mein separate field nahi,
-      //    isliye null pass karo (galti se compoundId ja raha tha pehle)
+      // ── Ind Code ──────────────────────────────────────────────
       setDropdownById(
-        id: null,
+        id: tyre.indCodeId, // ✅ FIX: TyreModel.indCodeId use karo (null nahi)
         idList: indCodeIdList.toList(),
         nameList: indCodeList.toList(),
         controller: indCodeId,
@@ -1248,7 +1320,7 @@ class CreateTyreController extends GetxController {
       purchasedTread.text = formatNum(
         tyre.purchasedTread ?? tyre.currentTreadDepth ?? avg,
       );
-      removeAt.text = formatNum(tyre.removeAt);
+      removeAt.text = (tyre.removeAt != null) ? formatNum(tyre.removeAt) : "0"; // ✅ FIX Bug2
 
       // ── Cost Fields ────────────────────────────────────────────
       purchaseCost.text = formatNum(tyre.purchaseCost);
@@ -1256,9 +1328,9 @@ class CreateTyreController extends GetxController {
       fillCost.text = formatNum(tyre.fillCost);
       repairCost.text = formatNum(tyre.repairCost);
       retreadCost.text = formatNum(tyre.retreadCost);
-      warrantyAdjustment.text = '0';
+      warrantyAdjustment.text = formatNum(tyre.warrantyAdjustment);
       costAdjustment.text = formatNum(tyre.costAdjustment);
-      soldAmount.text = '0';
+      soldAmount.text = formatNum(tyre.soldAmount);
       netCost.text = formatNum(tyre.netCost);
 
       // ── Date — aaj ki ─────────────────────────────────────────

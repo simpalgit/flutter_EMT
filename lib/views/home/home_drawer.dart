@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/search_tyre_vehicle/search_vehicle_tyre_view.dart';
@@ -19,6 +22,25 @@ class HomeDrawer extends StatelessWidget {
   final AuthController auth = Get.find<AuthController>();
 
   HomeDrawer({super.key});
+
+  // Helper method to check connectivity and prevent navigation if offline
+  Future<void> _checkNetworkAndNavigate(VoidCallback onValid) async {
+    final results = await Connectivity().checkConnectivity();
+    final isOnline = results.any((r) => r != ConnectivityResult.none);
+
+    if (!isOnline) {
+      Get.snackbar(
+        "Error",
+        "Failed to load users. Please check your network.",
+        backgroundColor: Colors.red,  // 🔴 Red background
+        colorText: Colors.white,
+        icon: const Icon(Icons.wifi_off, color: Colors.white), // 📶 Network icon
+        duration: const Duration(seconds: 4),
+      );
+      return;
+    }
+    onValid();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -214,20 +236,19 @@ class HomeDrawer extends StatelessWidget {
                         DrawerItem(
                           t.userManagementList,
                           color: AppColors.textWhite, // ✅ Localized
-                          onTap: () => Get.off(() => UserManagementListView()),
+                          onTap: () => _checkNetworkAndNavigate(() => Get.off(() => UserManagementListView())),
                         ),
                       ],
                       if (RoleService.canManageGrandparentAccount(role)) ...[
                         DrawerItem(
                           t.grandparentAccount,
                           color: AppColors.textWhite, // ✅ Localized
-                          onTap: () => Get.off(() => GrandparentAccountView()),
+                          onTap: () => _checkNetworkAndNavigate(() => Get.off(() => GrandparentAccountView())),
                         ),
                         DrawerItem(
                           t.grandparentAccountList,
                           color: AppColors.textWhite, // ✅ Localized
-                          onTap: () =>
-                              Get.off(() => GrandparentAccountListView()),
+                          onTap: () => _checkNetworkAndNavigate(() => Get.off(() => GrandparentAccountListView())),
                         ),
                       ],
                     ],

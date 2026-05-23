@@ -64,10 +64,8 @@ class RemoveTyreController extends GetxController {
   void onInit() {
     super.onInit();
 
-    // 🔥 FIX: Master data load hone ke baad default set karne ka logic dala hai
     _loadMasterData().then((_) {
       if (model.value.dispositionId == 0 && dispositions.isNotEmpty) {
-        // 'Inventory' (8) ko dhundho, nahi toh pehla wala set kar do
         final defaultDisp =
             dispositions.firstWhereOrNull((d) => d.dispositionId == 8) ??
                 dispositions.first;
@@ -83,9 +81,6 @@ class RemoveTyreController extends GetxController {
             args['vehicleId']?.toString() ??
             '';
 
-    // ✅ FIX: vehicleId args se aaye, ya VehicleInspeController se resolve karo
-    // tire.vehicleId API mein null hoti hai (redundant field) —
-    // isliye VehicleInspeController ka vehicleId use karo as fallback
     int resolvedVehicleId = args['vehicleId'] ?? 0;
     if (resolvedVehicleId == 0) {
       try {
@@ -99,7 +94,6 @@ class RemoveTyreController extends GetxController {
       }
     }
 
-    // vehicleNo bhi properly set karo
     if (vehicleNo.value.isEmpty || vehicleNo.value == '0') {
       try {
         if (Get.isRegistered<VehicleInspeController>()) {
@@ -136,9 +130,6 @@ class RemoveTyreController extends GetxController {
 
   void selectDisposition(TireDisposition disposition) {
     model.update((m) {
-      // ✅ FIX: dispositionId aur dispositionName dono save karo.
-      // dispositionId fromJson mein galat parse hoti hai agar server field name alag ho,
-      // isliye name bhi store karo — submit mein name se id re-resolve hoga.
       m!.dispositionId = disposition.dispositionId;
       m.dispositionName = disposition.dispositionName;
     });
@@ -157,33 +148,27 @@ class RemoveTyreController extends GetxController {
   }
 
   // =========================================================
-  // ✅ DispositionName → correct Id
-  // (Guard against TireDisposition.fromJson field-name mismatch)
+  // ✅ FIX: "OnHold" (no space), "on hold" (with space), "onhold"
+  // sab handle karo — server alag format bhej sakta hai
   // =========================================================
   int _resolveDispositionId(String name) {
-    switch (name.toLowerCase().trim()) {
-      case 'scrap':
-        return 1;  // Web portal: dispositionId = 1
-      case 'repair':
-        return 2;  // Web portal: dispositionId = 2
-      case 'retread':
-        return 3;  // Web portal: dispositionId = 3
-      case 'on hold':
-        return 4;  // Web portal: dispositionId = 4
-      case 'installed':
-        return 7;  // Web portal: dispositionId = 7
-      case 'inventory':
-        return 8;  // Web portal: dispositionId = 8
-      default:
-        return 8;
+    // spaces, dashes, underscores hata do aur lowercase karo
+    final normalized = name.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+    switch (normalized) {
+      case 'scrap':     return 1;  // "Scrap", "scrap"
+      case 'repair':    return 2;  // "Repair", "repair"
+      case 'retread':   return 3;  // "Retread", "retread"
+      case 'onhold':    return 4;  // ✅ "OnHold", "on hold", "on-hold" sab → 4
+      case 'installed': return 7;  // "Installed", "installed"
+      case 'inventory': return 8;  // "Inventory", "inventory"
+      default:          return 8;
     }
   }
 
   // =========================================================
-  // SUBMIT — API success → navigate | API fail → Hive save
+  // SUBMIT
   // =========================================================
   Future<void> submit() async {
-    // ✅ FIX: Disposition check
     if (model.value.dispositionId == 0 && model.value.dispositionName.isEmpty) {
       Get.snackbar(
         'Validation Error',
@@ -195,7 +180,6 @@ class RemoveTyreController extends GetxController {
       return;
     }
 
-    // ✅ FIX: Removal Reason check — removalReasonId 0 se submit nahi hona chahiye
     if (model.value.removalReasonId == 0) {
       Get.snackbar(
         'Validation Error',
@@ -207,7 +191,6 @@ class RemoveTyreController extends GetxController {
       return;
     }
 
-    // ✅ tireId zero check — yeh genuinely invalid hai
     if (model.value.tireId == 0) {
       Get.snackbar(
         'Error',
@@ -231,9 +214,6 @@ class RemoveTyreController extends GetxController {
       final locationName = await SecureStorage.getLocationName() ?? '';
       final requestorName = await SecureStorage.getUserProfileName() ?? '';
 
-      // ✅ FIX: model.update() ke bahar direct assignment use karo
-      // GetX ka Rx.update() internally exceptions swallow karta hai — isliye
-      // koi error nahi dikhta tha aur dialog silently band ho jaata tha.
       final m = model.value;
       m.parentAccountId = int.tryParse(parentAccountIdStr ?? '') ?? 0;
       m.locationId = int.tryParse(locationIdStr ?? '') ?? 0;
@@ -242,7 +222,8 @@ class RemoveTyreController extends GetxController {
       m.isMobInstall = true;
       m.createdBy = parentAccountName ?? 'mobile';
 
-      // dispositionName se id re-resolve karo
+      // ✅ FIX: dispositionName se id re-resolve karo
+      // "OnHold" (server format) aur "On Hold" (display format) dono handle hote hain
       if (m.dispositionName.isNotEmpty) {
         final resolvedId = _resolveDispositionId(m.dispositionName);
         if (resolvedId != m.dispositionId) {
@@ -255,7 +236,7 @@ class RemoveTyreController extends GetxController {
         print('⚠️ dispositionId was 0 — defaulting to 8 (Inventory)');
       }
 
-      // ✅ FIX: vehicleId last-resort — agar abhi bhi 0 hai toh VehicleInspeController se lo
+      // vehicleId last-resort
       if (m.vehicleId == 0) {
         try {
           if (Get.isRegistered<VehicleInspeController>()) {
@@ -277,13 +258,11 @@ class RemoveTyreController extends GetxController {
       }
       if (m.originalTread == 0.0) m.originalTread = m.outsideTread;
 
-      model.refresh(); // UI update trigger karo
+      model.refresh();
 
       final payload = model.value.toJson();
       print('📦 REMOVE TYRE PAYLOAD => $payload');
 
-      // ─── API call try karo ────────────────────────────────────────────────
-      // NAYA:
       bool apiSuccess = false;
       bool savedOffline = false;
       try {
@@ -312,13 +291,14 @@ class RemoveTyreController extends GetxController {
       if (savedOffline) {
         _removeFromVehicleController();
         _removeFromInspectionCache(model.value.vehicleId);
-
-        // ✅ FIX 1: AllVehicleController mein tireCount -1 karo (offline)
         _refreshAllVehicleTireCount(model.value.vehicleId);
-
-        // ✅ FIX 2: AllTyreController mein tyre dispositionName update karo (offline)
-        // Taaki Scrap/Repair/etc tab mein tyre turant dikhne lage
         _refreshAllTyreDisposition(
+          tireId: model.value.tireId,
+          dispositionId: model.value.dispositionId,
+          dispositionName: model.value.dispositionName,
+        );
+        await OfflineHiveService.updateVehicleTireCount(model.value.vehicleId, -1);
+        await OfflineHiveService.updateTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
           dispositionName: model.value.dispositionName,
@@ -327,7 +307,7 @@ class RemoveTyreController extends GetxController {
         Get.back();
         Get.back();
         AppSnackbar.offlineSuccess(
-          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}\n\nVehicle with ID: Vehicle ${vehicleNo.value} Inspected successfully\nWill be synced when you are back online.',
+          'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}\n\nWill be synced when you are back online.',
           title: 'Tire Removed Successfully',
         );
         return;
@@ -341,12 +321,7 @@ class RemoveTyreController extends GetxController {
 
         _removeFromVehicleController();
         _removeFromInspectionCache(vehicleId);
-
-        // ✅ FIX: Online remove ke baad bhi AllVehicleController tireCount -1 karo
         _refreshAllVehicleTireCount(vehicleId);
-
-        // ✅ FIX: Online remove ke baad AllTyreController mein disposition update karo
-        // (sirf refresh() call karna naafi tha — list mein tyre installed hi rehta tha)
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
@@ -368,14 +343,12 @@ class RemoveTyreController extends GetxController {
           title: 'Tire Removed Successfully',
         );
       } else {
-        // ── API returned false (non-exception failure) ────────────────────
         final hivePayload = {
           'vehicleId': model.value.vehicleId.toString(),
           'vehicleNumber': vehicleNo.value,
           'accountName': parentAccountName ?? '',
           'locationName': locationName,
           'parentAccountId': model.value.parentAccountId,
-
           'locationId': model.value.locationId,
           'inspectionDate': DateTime.now().toIso8601String(),
           'approverName': '',
@@ -415,7 +388,6 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // ─── Helper: VehicleInspeController se tire remove karo ──────────────────
   void _removeFromVehicleController() {
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
@@ -433,11 +405,8 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // ─── Helper: InspectionCache se tire remove karo ─────────────────────────
   Future<void> _removeFromInspectionCache(int vId) async {
     try {
-      // ✅ FIX: Offline vehicles ka vehicleId negative hota hai — skip mat karo!
-      // Pehle negative tempId se try karo, phir resolvedId se bhi try karo
       final cacheKey = vId.toString();
       String? cached = OfflineHiveService.getInspectionCache(cacheKey);
       if (cached == null) return;
@@ -461,20 +430,16 @@ class RemoveTyreController extends GetxController {
         vId.toString(),
         jsonEncode(jsonData),
       );
-      print(
-        '🔄 InspectionCache: tireId=${model.value.tireId} removed from vehicleId=$vId',
-      );
+      print('🔄 InspectionCache: tireId=${model.value.tireId} removed from vehicleId=$vId');
     } catch (e) {
       print('⚠️ InspectionCache remove error: $e');
     }
   }
 
-  // ─── Helper: AllVehicleController mein tireCount update karo (offline) ───
   void _refreshAllVehicleTireCount(int vehicleId) {
     try {
       if (Get.isRegistered<AllVehicleController>()) {
         final allVehicleCtrl = Get.find<AllVehicleController>();
-        // vehicleList mein uss vehicle ka tireCount -1 karo
         final idx = allVehicleCtrl.vehicleList.indexWhere(
               (v) => v.vehicleId == vehicleId,
         );
@@ -496,18 +461,16 @@ class RemoveTyreController extends GetxController {
             lastRead: v.lastRead,
             isPendingSync: v.isPendingSync,
           );
+          final updatedVehicle = allVehicleCtrl.vehicleList[idx];
           allVehicleCtrl.vehicleList.refresh();
-          // filteredList bhi update karo
           final fidx = allVehicleCtrl.filteredList.indexWhere(
                 (v) => v.vehicleId == vehicleId,
           );
           if (fidx != -1) {
-            allVehicleCtrl.filteredList[fidx] = allVehicleCtrl.vehicleList[idx];
+            allVehicleCtrl.filteredList[fidx] = updatedVehicle;
             allVehicleCtrl.filteredList.refresh();
           }
-          print(
-            '🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount',
-          );
+          print('🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount');
         }
       }
     } catch (e) {
@@ -515,8 +478,6 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // ─── Helper: AllTyreController mein tyre dispositionName update karo ─────
-  // Taaki offline remove ke baad Scrap/Repair/etc tab mein tyre search pe dikhne lage
   void _refreshAllTyreDisposition({
     required int tireId,
     required int dispositionId,
@@ -539,7 +500,7 @@ class RemoveTyreController extends GetxController {
         typeName: old.typeName,
         typeId: old.typeId,
         tireStatusName: dispositionName,
-        vehicleId: null, // removed — no longer installed
+        vehicleId: null,
         vehicleNumber: null,
         wheelPosition: null,
         dispositionId: dispositionId,
@@ -575,11 +536,8 @@ class RemoveTyreController extends GetxController {
         netCost: old.netCost,
       );
       allTyreCtrl.allTyres.refresh();
-
       allTyreCtrl.reapplyFilters();
-      print(
-        '🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName',
-      );
+      print('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
     } catch (e) {
       print('⚠️ AllTyre disposition UI update error: $e');
     }

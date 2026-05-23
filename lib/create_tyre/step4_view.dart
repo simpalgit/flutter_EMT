@@ -36,7 +36,7 @@ class Step4View extends StatelessWidget {
         borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
       ),
       disabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.grey.withOpacity(0.4)),
+        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.4)),
       ),
       errorBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.orange),
@@ -318,7 +318,7 @@ class Step4View extends StatelessWidget {
                                 setDialogState(() => tempSelected = item),
                             child: Container(
                               color: isSelected
-                                  ? Colors.grey.withOpacity(0.15)
+                                  ? Colors.grey.withValues(alpha: 0.15)
                                   : Colors.transparent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,

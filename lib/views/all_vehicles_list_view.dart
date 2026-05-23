@@ -11,7 +11,7 @@ import 'package:get/get.dart';
 
 import '../utils/local_helper.dart';
 import '../l10n/app_localizations.dart';
-import 'Edit_vehicle.dart'; // ✅ Added localization import
+import 'Edit_vehicle.dart';
 
 class AllVehicleListView extends StatelessWidget {
   AllVehicleListView({super.key});
@@ -405,7 +405,7 @@ class AllVehicleListView extends StatelessWidget {
             _buildFilterLabel("${t.vehicleType}:"), // ✅ Localized
             Obx(
               () => DropdownButtonFormField<String>(
-                value: controller.selectedType.value.isEmpty
+                initialValue: controller.selectedType.value.isEmpty
                     ? null
                     : controller.selectedType.value,
                 decoration: const InputDecoration(
@@ -426,9 +426,9 @@ class AllVehicleListView extends StatelessWidget {
             _buildFilterLabel("${t.make}:"), // ✅ Localized
             Obx(
               () => DropdownButtonFormField<String>(
-                value: controller.selectedMake.value.isEmpty
+                initialValue: controller.selectedType.value.isEmpty
                     ? null
-                    : controller.selectedMake.value,
+                    : controller.selectedType.value,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(horizontal: 10),
@@ -447,9 +447,9 @@ class AllVehicleListView extends StatelessWidget {
             _buildFilterLabel("${t.model}:"), // ✅ Localized
             Obx(
               () => DropdownButtonFormField<String>(
-                value: controller.selectedModel.value.isEmpty
+                initialValue: controller.selectedType.value.isEmpty
                     ? null
-                    : controller.selectedModel.value,
+                    : controller.selectedType.value,
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(horizontal: 10),

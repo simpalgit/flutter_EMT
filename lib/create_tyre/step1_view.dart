@@ -31,7 +31,6 @@ class _Step1ViewState extends State<Step1View> {
     super.dispose();
   }
 
-  // ✅ Common red focused border decoration
   InputDecoration _inputDecoration({
     String? hintText,
     Widget? suffixIcon,
@@ -74,7 +73,7 @@ class _Step1ViewState extends State<Step1View> {
                 const SizedBox(height: 15),
                 Text(
                   t.identificationDetails,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 20,
                     color: Colors.black,
                     fontWeight: FontWeight.bold,
@@ -82,15 +81,11 @@ class _Step1ViewState extends State<Step1View> {
                 ),
                 const SizedBox(height: 10),
 
-
-
                 // ── Tire Serial Number ──
                 Row(
                   children: [
                     Text(
-                        t != null
-                            ? t.tyreSerialNumbers(LocaleHelper.tyreName(context))
-                            : "${LocaleHelper.tyreName(context)} Serial Number"
+                      t.tyreSerialNumbers(LocaleHelper.tyreName(context)),
                     ),
                     const Text("*", style: TextStyle(color: Colors.red)),
                   ],
@@ -100,14 +95,14 @@ class _Step1ViewState extends State<Step1View> {
                     padding: const EdgeInsets.only(bottom: 14),
                     child: TextFormField(
                       controller: c.tireSerialNo,
-
-
                       autovalidateMode: c.autoValidateFields.value
                           ? AutovalidateMode.always
-
                           : AutovalidateMode.onUserInteraction,
                       decoration: _inputDecoration(
-                        hintText: t.enterItemSerialNumber(LocaleHelper.tyreName(context)),                        errorText: c.tireSerialNoError.value.isNotEmpty
+                        hintText: t.enterItemSerialNumber(
+                          LocaleHelper.tyreName(context),
+                        ),
+                        errorText: c.tireSerialNoError.value.isNotEmpty
                             ? c.tireSerialNoError.value
                             : null,
                       ),
@@ -132,8 +127,7 @@ class _Step1ViewState extends State<Step1View> {
                                 v.trim().toLowerCase(),
                           );
                           if (isDuplicate) {
-                            c.tireSerialNoError.value =
-                                t.serialAlreadyExists;
+                            c.tireSerialNoError.value = t.serialAlreadyExists;
                           }
                         }
                       },
@@ -155,18 +149,13 @@ class _Step1ViewState extends State<Step1View> {
                   controller: c.registeredDate,
                   onTap: () => pickDate(context),
                   validator: (v) {
-                    if (v == null || v.isEmpty) {
-                      return t.registerDateRequired;
-                    }
+                    if (v == null || v.isEmpty) return t.registerDateRequired;
                     return null;
                   },
                 ),
 
                 Row(children: [Text(t.evaluationNumber)]),
-                _tf(
-                  label: t.enterEvaluationNumber,
-                  controller: c.evaluationNo,
-                ),
+                _tf(label: t.enterEvaluationNumber, controller: c.evaluationNo),
 
                 Row(children: [Text(t.lotNumber)]),
                 _tf(label: t.enterLotNumber, controller: c.lotNo),
@@ -198,14 +187,19 @@ class _Step1ViewState extends State<Step1View> {
                   return _dropdownTFTracking(
                     label: t.trackingMethod,
                     currentValue: c.trackingMethodText.value,
-                    items:  [(t.trackingMethodHours), (t.trackingMethodDistance), (t.trackingMethodBoth)],
+                    items: [
+                      t.trackingMethodHours,
+                      t.trackingMethodDistance,
+                      t.trackingMethodBoth,
+                    ],
                   );
                 }),
 
                 // ✅ Current Hours
                 Obx(() {
                   final method = c.trackingMethodText.value;
-                  if (method == (t.trackingMethodDistance)) return const SizedBox.shrink();
+                  if (method == t.trackingMethodDistance)
+                    return const SizedBox.shrink();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -230,36 +224,28 @@ class _Step1ViewState extends State<Step1View> {
                           ],
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: (v) {
-                            if (c.trackingMethodText.value == (t.trackingMethodDistance))
-                              return null;
-                            if (v == null || v.trim().isEmpty) {
+                            if (c.trackingMethodText.value ==
+                                t.trackingMethodDistance) return null;
+                            if (v == null || v.trim().isEmpty)
                               return t.currentHoursRequired;
-                            }
                             final parsed = double.tryParse(v);
-                            if (parsed == null) {
-                              return t.enterValidNumeric;
-                            }
-                            if (parsed < 0) {
-                              return t.hoursNotNegative;
-                            }
+                            if (parsed == null) return t.enterValidNumeric;
+                            if (parsed < 0) return t.hoursNotNegative;
                             return null;
                           },
                           decoration: _inputDecoration(
                             hintText: t.enterCurrentHours,
-                            suffixIcon:
-                            ValueListenableBuilder<TextEditingValue>(
+                            suffixIcon: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentHours,
                               builder: (context, value, _) {
-                                if (value.text.isEmpty) {
+                                if (value.text.isEmpty)
                                   return const SizedBox.shrink();
-                                }
                                 return IconButton(
                                   icon: const Icon(Icons.close),
                                   onPressed: () {
                                     c.currentHours.clear();
-                                    FocusScope.of(
-                                      context,
-                                    ).requestFocus(_hoursFocusNode);
+                                    FocusScope.of(context)
+                                        .requestFocus(_hoursFocusNode);
                                   },
                                 );
                               },
@@ -271,16 +257,21 @@ class _Step1ViewState extends State<Step1View> {
                   );
                 }),
 
-                // ✅ Current KM
+                // ✅ Current KM / Miles — MeasurementHelper se dynamic label
                 Obx(() {
                   final method = c.trackingMethodText.value;
-                  if (method == (t.trackingMethodHours)) return const SizedBox.shrink();
+                  if (method == t.trackingMethodHours) {
+                    return const SizedBox.shrink();
+                  }
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Text("${t.currentKm.replaceAll('{unit}', 'KM')} "),
+                          Text(
+                            "${t.currentKm.replaceAll('{unit}', c.distLabel)} ",
+                          ),
                           const Text("*", style: TextStyle(color: Colors.red)),
                         ],
                       ),
@@ -299,25 +290,20 @@ class _Step1ViewState extends State<Step1View> {
                           ],
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: (v) {
-                            if (c.trackingMethodText.value == t.trackingMethodHours) {
-                              return null;
-                            }
+                            if (c.trackingMethodText.value ==
+                                t.trackingMethodHours) return null;
                             if (v == null || v.trim().isEmpty) {
-                              return t.currentKmRequired.replaceAll('{unit}', 'KM');
+                              return t.currentKmRequired
+                                  .replaceAll('{unit}', c.distLabel);
                             }
                             final parsed = double.tryParse(v);
-                            if (parsed == null) {
-                              return t.enterValidNumeric;
-                            }
-                            if (parsed < 0) {
-                              return t.kmNotNegative;
-                            }
+                            if (parsed == null) return t.enterValidNumeric;
+                            if (parsed < 0) return t.kmNotNegative;
                             return null;
                           },
                           decoration: _inputDecoration(
                             hintText: t.enterCurrentKm,
-                            suffixIcon:
-                            ValueListenableBuilder<TextEditingValue>(
+                            suffixIcon: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentKm,
                               builder: (context, value, _) {
                                 if (value.text.isEmpty)
@@ -326,9 +312,8 @@ class _Step1ViewState extends State<Step1View> {
                                   icon: const Icon(Icons.close),
                                   onPressed: () {
                                     c.currentKm.clear();
-                                    FocusScope.of(
-                                      context,
-                                    ).requestFocus(_kmFocusNode);
+                                    FocusScope.of(context)
+                                        .requestFocus(_kmFocusNode);
                                   },
                                 );
                               },
@@ -352,7 +337,7 @@ class _Step1ViewState extends State<Step1View> {
           if (c.isPageLoading.value)
             Positioned.fill(
               child: Container(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
                 child: const Center(
                   child: CircularProgressIndicator(color: Colors.red),
                 ),
@@ -378,7 +363,13 @@ class _Step1ViewState extends State<Step1View> {
         initialValue: controller == null ? value : null,
         enabled: enabled,
         readOnly: onTap != null,
-        onTap: onTap,
+        onTap: onTap != null
+            ? () {
+          // ✅ डेट पिकर या किसी भी कस्टम टैप फ़ील्ड से पहले कर्सर हटाएं
+          FocusManager.instance.primaryFocus?.unfocus();
+          onTap();
+        }
+            : null,
         validator: validator,
         decoration: InputDecoration(
           border: const OutlineInputBorder(),
@@ -448,7 +439,7 @@ class _Step1ViewState extends State<Step1View> {
                               setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
-                                ? Colors.grey.withOpacity(0.15)
+                                ? Colors.grey.withValues(alpha: 0.15)
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,
@@ -545,6 +536,9 @@ class _Step1ViewState extends State<Step1View> {
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
+          // ✅ ट्रैकिंग डायलॉग खोलने से पहले फ़ोकस हटाएँ
+          FocusManager.instance.primaryFocus?.unfocus();
+
           final res = await _showTrackingDialog(
             label: label,
             items: items,
@@ -621,7 +615,7 @@ class _Step1ViewState extends State<Step1View> {
                               setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
-                                ? Colors.grey.withOpacity(0.15)
+                                ? Colors.grey.withValues(alpha: 0.15)
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,
@@ -717,6 +711,9 @@ class _Step1ViewState extends State<Step1View> {
         padding: const EdgeInsets.only(bottom: 14),
         child: GestureDetector(
           onTap: () async {
+            // ✅ स्टेटस डायलॉग खोलने से पहले फ़ोकस हटाएँ
+            FocusManager.instance.primaryFocus?.unfocus();
+
             await _showSelectionDialog(
               selectedValue: c.selectedstatus,
               label: label,
@@ -759,7 +756,8 @@ class _Step1ViewState extends State<Step1View> {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -777,22 +775,21 @@ class _Step1ViewState extends State<Step1View> {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+            color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );
 
-
   Future<void> pickDate(BuildContext context) async {
-    // Parse existing text (handles both formats)
-    DateTime initialDate = LocaleHelper.parseDisplayDate(c.registeredDate.text)
-        ?? DateTime.now();
-
+    DateTime initialDate =
+        LocaleHelper.parseDisplayDate(c.registeredDate.text) ?? DateTime.now();
     final result = await showCustomDarkDatePicker(context, initialDate);
     if (result != null) {
       if (result.year == 1900) {
@@ -800,12 +797,14 @@ class _Step1ViewState extends State<Step1View> {
         c.registeredDateApi = null;
       } else {
         c.registeredDate.text = LocaleHelper.formatDate(result);
-        c.registeredDateApi   =
-        "${result.year}-${result.month.toString().padLeft(2,'0')}"
-            "-${result.day.toString().padLeft(2,'0')}T00:00:00";
+        c.registeredDateApi =
+        "${result.year}-${result.month.toString().padLeft(2, '0')}"
+            "-${result.day.toString().padLeft(2, '0')}T00:00:00";
       }
     }
-  }  Future<DateTime?> showCustomDarkDatePicker(
+  }
+
+  Future<DateTime?> showCustomDarkDatePicker(
       BuildContext context,
       DateTime initialDate,
       ) async {
@@ -815,11 +814,11 @@ class _Step1ViewState extends State<Step1View> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => Dialog(
           backgroundColor: const Color(0xFF1E1E1E),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Header Section
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -836,9 +835,7 @@ class _Step1ViewState extends State<Step1View> {
                     Text(
                       "${selectedDate.year}",
                       style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 16,
-                      ),
+                          color: Colors.white70, fontSize: 16),
                     ),
                     const SizedBox(height: 5),
                     Text(
@@ -852,27 +849,26 @@ class _Step1ViewState extends State<Step1View> {
                   ],
                 ),
               ),
-
-              // Calendar Section
               Theme(
                 data: ThemeData.dark().copyWith(
                   colorScheme: const ColorScheme.dark(
                     surface: Color(0xFF1E1E1E),
                     onSurface: Colors.white,
-                    primary: Color(0xFFD32F2F), // Selected date circle color
+                    primary: Color(0xFFD32F2F),
                     onPrimary: Colors.white,
                   ),
-                  // ✅ Modern logic to remove current date highlight
                   datePickerTheme: DatePickerThemeData(
-                    todayBorder: BorderSide.none, // Today ka border hatane ke liye
-                    todayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+                    todayBorder: BorderSide.none,
+                    todayBackgroundColor:
+                    WidgetStateProperty.resolveWith((states) {
                       if (states.contains(WidgetState.selected)) {
-                        return const Color(0xFFD32F2F); // Agar today select ho tabhi color aaye
+                        return const Color(0xFFD32F2F);
                       }
-                      return Colors.transparent; // Default me transparent
+                      return Colors.transparent;
                     }),
-                    todayForegroundColor: WidgetStateProperty.resolveWith((states) {
-                      return Colors.white; // Text hamesha white rahega
+                    todayForegroundColor:
+                    WidgetStateProperty.resolveWith((states) {
+                      return Colors.white;
                     }),
                   ),
                   dividerColor: Colors.transparent,
@@ -887,17 +883,14 @@ class _Step1ViewState extends State<Step1View> {
                   ),
                 ),
               ),
-
-              // Action Buttons
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
+                    horizontal: 10, vertical: 5),
                 child: Row(
                   children: [
                     TextButton(
-                      onPressed: () => Navigator.pop(context, DateTime(1900)),
+                      onPressed: () =>
+                          Navigator.pop(context, DateTime(1900)),
                       child: const Text(
                         "CLEAR",
                         style: TextStyle(
@@ -920,7 +913,8 @@ class _Step1ViewState extends State<Step1View> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.pop(context, selectedDate),
+                      onPressed: () =>
+                          Navigator.pop(context, selectedDate),
                       child: const Text(
                         "SET",
                         style: TextStyle(
@@ -939,20 +933,12 @@ class _Step1ViewState extends State<Step1View> {
       ),
     );
   }
+
   String _getDayName(int day) =>
       ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day - 1];
+
   String _getMonthName(int month) => [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
   ][month - 1];
 }

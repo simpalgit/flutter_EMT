@@ -1,7 +1,5 @@
 import 'package:emtrack/controllers/install_tyre_controller.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
-import 'package:emtrack/routes/app_pages.dart';
-import 'package:emtrack/utils/app_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -85,33 +83,33 @@ class InstallTyreView extends StatelessWidget {
                         tyreData?.tireSerialNo ?? m.tireSerialNo ?? '-',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      if ((tyreData?.manufacturerName ?? '').isNotEmpty) ...[
-                        const Divider(),
-                        Text(
-                          "${t.manufacturer}:", // ✅ Localized
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        Text(
-                          tyreData!.manufacturerName!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                      if ((tyreData?.sizeName ?? '').isNotEmpty) ...[
-                        const Divider(),
-                        Text("${t.tyreSize}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
-                        Text(
-                          tyreData!.sizeName!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                      if ((tyreData?.typeName ?? '').isNotEmpty) ...[
-                        const Divider(),
-                        Text("${t.tyreType}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
-                        Text(
-                          tyreData!.typeName!,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                      // if ((tyreData?.manufacturerName ?? '').isNotEmpty) ...[
+                      //   const Divider(),
+                      //   Text(
+                      //     "${t.manufacturer}:", // ✅ Localized
+                      //     style: const TextStyle(fontSize: 12),
+                      //   ),
+                      //   Text(
+                      //     tyreData!.manufacturerName!,
+                      //     style: const TextStyle(fontWeight: FontWeight.bold),
+                      //   ),
+                      // ],
+                      // if ((tyreData?.sizeName ?? '').isNotEmpty) ...[
+                      //   const Divider(),
+                      //   Text("${t.tyreSize}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
+                      //   Text(
+                      //     tyreData!.sizeName!,
+                      //     style: const TextStyle(fontWeight: FontWeight.bold),
+                      //   ),
+                      // ],
+                      // if ((tyreData?.typeName ?? '').isNotEmpty) ...[
+                      //   const Divider(),
+                      //   Text("${t.tyreType}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
+                      //   Text(
+                      //     tyreData!.typeName!,
+                      //     style: const TextStyle(fontWeight: FontWeight.bold),
+                      //   ),
+                      // ],
                       const Divider(),
                       Text(
                         "${t.wheelPosition}:", // ✅ Localized
@@ -238,10 +236,15 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
+                // ✅ Fix
                 Row(
                   children: [
-                    const Radio(value: true, groupValue: true, onChanged: null),
-                    Text(t.stillRelevant), // ✅ Localized
+                    RadioGroup<bool>(
+                      groupValue: true,
+                      onChanged: (_) {}, // read-only — no-op
+                      child: Radio<bool>(value: true),
+                    ),
+                    Text(t.stillRelevant),
                   ],
                 ),
 
@@ -271,7 +274,7 @@ class InstallTyreView extends StatelessWidget {
                               () => ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
-                              disabledBackgroundColor: Colors.red.withOpacity(
+                              disabledBackgroundColor: Colors.red.withValues(alpha:
                                 0.6,
                               ), // Loading ke waqt thoda light red
                               shape: RoundedRectangleBorder(

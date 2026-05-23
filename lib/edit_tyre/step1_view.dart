@@ -174,11 +174,10 @@ class _Step1ViewState extends State<Step1View> {
                 Obx(() {
                   final method = c.trackingMethodText.value;
                   if (method == "Hours") return const SizedBox.shrink();
-                  final unitLabel = c.measurementUnit.value == 'Imperial' ? 'Miles' : 'KM';
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [Text("${t.currentDistance} $unitLabel "), const Text("*", style: TextStyle(color: Colors.red))]),
+                      Row(children: [Text("${t.currentDistance} ${c.distLabel} "), const Text("*", style: TextStyle(color: Colors.red))]),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 14),
                         child: TextFormField(

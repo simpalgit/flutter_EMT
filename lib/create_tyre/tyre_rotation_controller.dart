@@ -1,6 +1,7 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
+import 'package:emtrack/utils/mesurment_helper_class.dart'; // ✅ FIX: pressure + distance unit
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_data.dart';
@@ -226,11 +227,51 @@ class TyreRotationController {
     }
   }
 
+  // ✅ FIX: integer ho toh .0 mat dikha, warna 2 decimal tak (14.678 → 14.68)
   String _clean(dynamic val) {
     if (val == null) return '0';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
+    if (d == d.truncateToDouble()) return d.toInt().toString();
+    final s = d.toStringAsFixed(2);
+    return s.contains('.') ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '') : s;
+  }
+
+
+  /// Returns true agar koi bhi tyre ka position change hua ho
+  /// ⚠️ applyRotationToInspection() se PEHLE call karo
+  bool hasRotationChanged() {
+    if (!Get.isRegistered<VehicleInspeController>()) return false;
+
+    final inspeController = Get.find<VehicleInspeController>();
+    final originalTireList = inspeController.tires;
+
+    for (int i = 0; i < _originalTires.length; i++) {
+      final tire = _originalTires[i];
+      if (tire == null) continue;
+
+      final newPosition = _indexToPosition(i, _axleConfig);
+
+      // Original list mein same tireId wala tire dhundo
+      InstalledTire? originalTire;
+      for (final t in originalTireList) {
+        if (t.tireId == tire.tireId) {
+          originalTire = t;
+          break;
+        }
+      }
+
+      if (originalTire == null) continue;
+
+      if ((originalTire.wheelPosition ?? '') != newPosition) {
+        print('🔄 Change detected: tireId=${tire.tireId} '
+            '${originalTire.wheelPosition} → $newPosition');
+        return true;
+      }
+    }
+
+    print('ℹ️ No rotation change detected');
+    return false;
   }
 
   TyreData _mapTireToTyreData(InstalledTire tire) {
@@ -259,13 +300,25 @@ class TyreRotationController {
       percent:      percentLabel,
       percentColor: percentColor,
       borderColor:  borderColor,
-      // ✅ _clean() use kiya — no .0
-      p:     _clean(tire.currentPressure),
+      // ✅ FIX: pressure unit ke saath show karo
+      p:     _clean(tire.currentPressure), // ✅ FIX: unit nahi dikhna, sirf value
       to:    _clean(tire.outsideTread),
       ti:    _clean(tire.insideTread),
-      miles: '${_clean(tire.currentMiles)} Miles\n${_clean(tire.currentHours)} hrs',
+      miles: '${_clean(tire.currentMiles)} ${MeasurementHelper.distanceLabel}\n${_clean(tire.currentHours)} hrs', // ✅ FIX: dynamic dist label
     );
   }
+
+  // ── Public accessors needed by VehicleDiagramRotateTyres ─────────────────
+
+  /// Exposes the axle config string (e.g. "224") for the diagram widget
+  String get axleConfig => _axleConfig;
+
+  /// Converts a wheel-position string (e.g. "1L", "2LO") → flat slot index.
+  /// Returns -1 if not found / unmapped.
+  int slotIndexForPosition(String position) =>
+      _positionToIndex(position, _axleConfig);
+
+  // ─────────────────────────────────────────────────────────────────────────
 
   void moveTyre(int from, int to) {
     if (from >= tyres.length || to >= tyres.length) return;

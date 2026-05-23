@@ -27,6 +27,8 @@ class CreateTyreService {
       } catch (e) {
         print('⚠️ Online call failed — saving offline');
         await _saveOffline(
+
+
           model,
           manufacturerName: manufacturerName,
           tireSizeName: tireSizeName,
@@ -111,19 +113,21 @@ class CreateTyreService {
     );
   }
 
-  // 🔥 FIX YAHAN HAI 🔥
+  // ✅ FIX Bug2: Null fields ko proper 0.0 default do — removeAt null hone pe web portal 0 dikhata tha
   static Map<String, dynamic> _sanitizeTyreJson(Map<String, dynamic> json) {
     final sanitized = <String, dynamic>{};
     json.forEach((key, value) {
       if (value == null) {
-        // ✅ "removeAt" aur "purchasedTread" ko explicitly check karo
         sanitized[key] = (key.contains("Id") ||
             key.contains("Miles") ||
             key.contains("Tread") ||
             key.contains("Cost") ||
             key.contains("Adjustment") ||
-            key == "removeAt" ||  // <--- Added specifically
-            key == "purchasedTread") // <--- Added specifically
+            key == "removeAt" ||
+            key == "purchasedTread" ||
+            key == "percentageWorn" ||
+            key == "currentHours" ||
+            key == "currentMiles")
             ? 0.0
             : null;
       } else {

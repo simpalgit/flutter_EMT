@@ -1,8 +1,8 @@
 import 'package:emtrack/color/app_color.dart';
-import 'package:emtrack/models/user_models.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../controllers/auth_controller.dart';
 import '../utils/validators.dart';
 
@@ -14,6 +14,19 @@ class LoginView extends StatelessWidget {
   final auth = Get.put(AuthController());
 
   LoginView({super.key});
+
+  Future<void> _launchSignUpUrl() async {
+    final Uri url = Uri.parse('https://www.yokohamaotr.com/emtrack');
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      Get.snackbar(
+        'Error',
+        'Could not open the sign up page.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,11 +102,12 @@ class LoginView extends StatelessWidget {
                             borderSide: BorderSide(color: Colors.red, width: 2),
                           ),
                         ),
-                      ),                      SizedBox(height: 15),
+                      ),
+                      SizedBox(height: 15),
 
                       // PASSWORD
                       Obx(
-                        () => TextFormField(
+                            () => TextFormField(
                           controller: _passCtrl,
                           obscureText: !auth.showPassword.value,
                           validator: Validators.validatePassword,
@@ -133,33 +147,58 @@ class LoginView extends StatelessWidget {
 
                       SizedBox(height: 20),
 
+                      // LOGIN BUTTON
                       Obx(
-                        () => InkWell(
+                            () => InkWell(
                           onTap: auth.isLoading.value
                               ? null
                               : () async {
-                                  if (!_formKey.currentState!.validate())
-                                    return;
-                                  await auth.login(
-                                    _userCtrl.text.trim(),
-                                    _passCtrl.text.trim(),
-                                  );
-                                },
+                            if (!_formKey.currentState!.validate()) {
+                              return;
+                            }
+                            await auth.login(
+                              _userCtrl.text.trim(),
+                              _passCtrl.text.trim(),
+                            );
+                          },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 10,
-                              horizontal: 20,
-                            ),
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(5),
                               color: Colors.red,
                             ),
                             child: const Text(
                               "Login",
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
                               ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      SizedBox(height: 12),
+
+                      // SIGN UP BUTTON
+                      InkWell(
+                        onTap: _launchSignUpUrl,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: Colors.red, width: 1.5),
+                            color: Colors.transparent,
+                          ),
+                          child: const Text(
+                            "Sign Up",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
@@ -221,8 +260,6 @@ class _AnimatedFooterTextsState extends State<AnimatedFooterTexts> {
   @override
   void initState() {
     super.initState();
-
-    // One-by-one fade-in animation
     Future.delayed(Duration(milliseconds: 300), () => setState(() => op1 = 1));
     Future.delayed(Duration(milliseconds: 900), () => setState(() => op2 = 1));
     Future.delayed(Duration(milliseconds: 1500), () => setState(() => op3 = 1));
@@ -259,7 +296,6 @@ class _BottomText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Split text into word + dot
     final word = text.replaceAll(".", "");
     final dot = ".";
 

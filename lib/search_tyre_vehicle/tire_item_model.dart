@@ -14,12 +14,13 @@ class TireItem {
   final int? vehicleId;
   final String? inspectionDate;
   final double? outsideTread;
+  final double? middleTread;     // ✅ FIX: missing field added
   final double? insideTread;
   final double? currentPressure;
   final double? originalTread;
   final double? removeAt;
-  final int? wearConditionId;    // ✅ Add kiya
-  final int? casingConditionId;  // ✅ Add kiya
+  final int? wearConditionId;
+  final int? casingConditionId;
 
   TireItem({
     required this.tireId,
@@ -37,12 +38,13 @@ class TireItem {
     this.vehicleId,
     this.inspectionDate,
     this.outsideTread,
+    this.middleTread,     // ✅ FIX
     this.insideTread,
     this.currentPressure,
     this.originalTread,
     this.removeAt,
-    this.wearConditionId,    // ✅
-    this.casingConditionId,  // ✅
+    this.wearConditionId,
+    this.casingConditionId,
   });
 
   factory TireItem.fromJson(Map<String, dynamic> json) {
@@ -67,6 +69,8 @@ class TireItem {
       inspectionDate:    json['inspectionDate'] as String?,
       outsideTread:      json['outsideTread'] != null
           ? (json['outsideTread'] as num).toDouble() : null,
+      middleTread:       json['middleTread'] != null        // ✅ FIX
+          ? (json['middleTread'] as num).toDouble() : null,
       insideTread:       json['insideTread'] != null
           ? (json['insideTread'] as num).toDouble() : null,
       currentPressure:   json['currentPressure'] != null
@@ -75,8 +79,8 @@ class TireItem {
           ? (json['originalTread'] as num).toDouble() : null,
       removeAt:          json['removeAt'] != null
           ? (json['removeAt'] as num).toDouble() : null,
-      wearConditionId:   json['wearConditionId'] as int?,   // ✅
-      casingConditionId: json['casingConditionId'] as int?, // ✅
+      wearConditionId:   json['wearConditionId'] as int?,
+      casingConditionId: json['casingConditionId'] as int?,
     );
   }
 
@@ -97,12 +101,13 @@ class TireItem {
       'vehicleId':         vehicleId,
       'inspectionDate':    inspectionDate,
       'outsideTread':      outsideTread,
+      'middleTread':       middleTread,     // ✅ FIX
       'insideTread':       insideTread,
       'currentPressure':   currentPressure,
       'originalTread':     originalTread,
       'removeAt':          removeAt,
-      'wearConditionId':   wearConditionId,   // ✅
-      'casingConditionId': casingConditionId, // ✅
+      'wearConditionId':   wearConditionId,
+      'casingConditionId': casingConditionId,
     };
   }
 }
