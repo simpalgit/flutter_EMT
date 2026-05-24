@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'package:emtrack/utils/app_snackbar.dart';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -12,10 +11,9 @@ import '../utils/sync_service.dart';
 import 'master_data_service.dart';
 import 'offline_hive_service.dart';
 import '../inspection/vehicle_inspe_service.dart';
+// ✅ removeTyre sync ke baad AllTyreController live update ke liye
 import '../controllers/all_tyre_controller.dart';
 import '../models/tyre_model.dart';
-// ✅ FIX: Image upload services import karo sync ke waqt use ke liye
-import 'inspect_tyre_service.dart';
 
 class ManualSyncService {
   static String? _baseUrl;
@@ -53,18 +51,31 @@ class ManualSyncService {
         if (pending > 0 && !_isSyncing) {
           print('🔄 Auto-sync triggered ($pending pending)');
           final result = await syncNow();
+          // ✅ FIX Bug1: Show popup after auto-sync too
           try {
             if (!result.alreadyRunning && result.errorMessage == null) {
+              // ✅ Sirf success ya partial success pe snackbar dikhao
+              // Failed-only pe koi popup nahi
               if (result.successCount > 0) {
-                AppSnackbar.success(
-                  'All Vehicle Inspection Synced successfully.',
-                  title: 'Sync Successful.',
-                );              }
+                Get.snackbar(
+                  result.isSuccess ? 'Sync Complete ✅' : 'Sync ⚠️',
+                  result.message,
+                  backgroundColor:
+                  result.isSuccess ? const Color(0xFF4CAF50) : const Color(0xFFFF9800),
+                  colorText: Colors.white,
+                  snackPosition: SnackPosition.TOP,
+                  margin: const EdgeInsets.all(10),
+                  duration: const Duration(seconds: 4),
+                  icon: Icon(
+                    result.isSuccess ? Icons.cloud_done : Icons.sync_problem,
+                    color: Colors.white,
+                  ),
+                );
+              }
             }
           } catch (_) {}
         }
-      }
-    });
+      }});
     print('📡 ManualSyncService: Auto-sync listener started');
   }
 
@@ -87,10 +98,14 @@ class ManualSyncService {
         return result;
       }
 
+      // ── Ordered sync with tempId resolution ──────────────
+
       await _pushPendingOperations(result);
 
+      // ── SyncHiveService inspections ───────────────────────
       await _pushPendingInspections(result);
 
+      // ── Master data refresh ───────────────────────────────
       try {
         await MasterDataService().refreshMasterData();
         print('✅ MasterData refreshed');
@@ -104,7 +119,7 @@ class ManualSyncService {
     } catch (e) {
       result.errorMessage = e.toString();
       print('⚠️ syncNow error: $e');
-    } finally {
+    } finally { // 🔥 FIXED: Changed 'final' to 'finally'
       _isSyncing = false;
     }
     return result;
@@ -121,6 +136,7 @@ class ManualSyncService {
     print('📋 ${allOps.length} pending operations — syncing in order...');
     final cookie = await _getCookie?.call() ?? '';
 
+    // ── Separate by type ──────────────────────────────────
     final createVehicleOps = allOps
         .where((op) => op.opType == 'createVehicle')
         .toList();
@@ -133,10 +149,11 @@ class ManualSyncService {
     )
         .toList();
 
+    // ── tempId → realId maps (built as we sync) ───────────
     final Map<String, int> vehicleTempToReal = {};
     final Map<String, int> tyreTempToReal = {};
 
-    // ✅ Persisted tyre mappings load karo
+    // ✅ FIX: Persisted tyre mappings load karo (previous sync sessions ke liye)
     try {
       final prefs = await SharedPreferences.getInstance();
       final allKeys = prefs.getKeys();
@@ -154,7 +171,7 @@ class ManualSyncService {
       print('⚠️ Failed to load persisted tyreId mappings: $e');
     }
 
-    // Persist kiye gaye vehicleId mappings load karo
+    // Persist kiye gaye vehicleId mappings load karo SharedPreferences se
     try {
       final prefs = await SharedPreferences.getInstance();
       final allKeys = prefs.getKeys();
@@ -208,6 +225,21 @@ class ManualSyncService {
 
             await _persistVehicleIdMapping(tempId: tempId, realId: realId);
 
+            // ✅ FIX: _migrateDeltaKeys HAMESHA call karo — controller alive ho ya na ho.
+            // Pehle sirf live controller ke andar call hota tha → controller delete ho
+            // chuka hota tha → vehicle_images_ key kabhi migrate nahi hoti thi →
+            // sync ke baad image_key naye realId se load hoti thi jo empty hoti thi →
+            // images nahi dikhti thi.
+            await _migrateDeltaKeys(
+              tempId: tempId,
+              realId: realId.toString(),
+            );
+            await _migrateInspectionCache(
+              tempId: tempId,
+              realId: realId.toString(),
+            );
+            print('🔑 Delta + InspectionCache migrated: $tempId → $realId');
+
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
                 final ctrl = Get.find<VehicleInspeController>();
@@ -216,14 +248,6 @@ class ManualSyncService {
                   print(
                     '🔄 Live VehicleInspeController vehicleId updated: $tempId → $realId',
                   );
-                  _migrateDeltaKeys(
-                    tempId: tempId,
-                    realId: realId.toString(),
-                  ).catchError((_) {});
-                  _migrateInspectionCache(
-                    tempId: tempId,
-                    realId: realId.toString(),
-                  ).catchError((_) {});
                   ctrl.fetchInspectionData();
                 }
               }
@@ -257,10 +281,12 @@ class ManualSyncService {
         final payload = Map<String, dynamic>.from(op.payload);
         final tempId = payload['tireId']?.toString();
 
+        // Safe cleanup
         payload.remove('tireId');
         payload.remove('mountedRimId');
         payload.remove('isPendingSync');
 
+        // Dynamic check if vehicleId inside tyre payload is a tempId
         final rawVehicleId = payload['vehicleId']?.toString() ?? '';
         if (rawVehicleId.startsWith('-')) {
           final resolvedVehicleId = vehicleTempToReal[rawVehicleId];
@@ -283,6 +309,7 @@ class ManualSyncService {
           print('✅ createTyre → realId=$realId (was $tempId)');
           if (tempId != null) {
             tyreTempToReal[tempId] = realId;
+            // ✅ FIX: Tyre mapping persist karo next session ke liye
             try {
               final prefs = await SharedPreferences.getInstance();
               await prefs.setInt('tyre_real_id_$tempId', realId);
@@ -336,7 +363,7 @@ class ManualSyncService {
     }
 
     // ════════════════════════════════════════════════════════
-    // PASS 2.5: updateVehicle
+    // ─── PASS 2.5: updateVehicle ────────────────────────────────────────────
     // ════════════════════════════════════════════════════════
     final updateVehicleOps = otherOps
         .where((op) => op.opType == 'updateVehicle')
@@ -431,6 +458,8 @@ class ManualSyncService {
     }
 
     // ─── PASS 2.6: updateTyre ────────────────────────────────────────────────
+    // ✅ FIX: updateTyre ops pehle sync hone chahiye taaki PASS 3 (installTyre/inspect)
+    // mein updated serial number aur fields ka use ho sake.
     final updateTyreOps = remainingOps
         .where((op) => op.opType == 'updateTyre')
         .toList();
@@ -442,9 +471,11 @@ class ManualSyncService {
       try {
         final payload = Map<String, dynamic>.from(op.payload);
         payload.remove('isPendingSync');
+        // ✅ FIX: Server-computed read-only fields hata do — API 500 deta hai inpe
         payload.remove('tireStatusName');
         payload.remove('dispositionName');
 
+        // Resolve tempId if needed
         final rawTireId = payload['tireId'];
         if (rawTireId != null) {
           final tireIdStr = rawTireId.toString();
@@ -462,14 +493,17 @@ class ManualSyncService {
           }
         }
 
+        // ✅ FIX: vehicleId bhi resolve karo — agar tempId hai toh API 500 deta hai
         final rawVehicleId = payload['vehicleId'];
         if (rawVehicleId != null) {
           final vIdStr = rawVehicleId.toString();
           if (vIdStr.startsWith('-')) {
+            // In-memory map mein check karo pehle
             if (vehicleTempToReal.containsKey(vIdStr)) {
               payload['vehicleId'] = vehicleTempToReal[vIdStr];
               print('🔄 updateTyre: Resolved vehicleId $vIdStr → ${payload['vehicleId']} (in-memory)');
             } else {
+              // SharedPrefs se try karo
               final spKey = 'vehicle_real_id_$vIdStr';
               final prefs = await SharedPreferences.getInstance();
               final persistedId = prefs.getInt(spKey);
@@ -478,6 +512,7 @@ class ManualSyncService {
                 vehicleTempToReal[vIdStr] = persistedId;
                 print('🔄 updateTyre: Resolved vehicleId $vIdStr → $persistedId (SharedPrefs)');
               } else {
+                // vehicleId unresolved — remove it so API uses existing vehicle on server
                 payload.remove('vehicleId');
                 print('⚠️ updateTyre: vehicleId $vIdStr unresolved — removing from payload');
               }
@@ -485,6 +520,7 @@ class ManualSyncService {
           }
         }
 
+        // Tread null safety (same as EditTyreService)
         final treadKeys = ['removeAt', 'originalTread', 'purchasedTread',
           'outsideTread', 'middleTread', 'insideTread',
           'averageTreadDepth', 'currentTreadDepth'];
@@ -506,19 +542,24 @@ class ManualSyncService {
           final tId = payload['tireId'];
           print('✅ Synced [updateTyre] — tireId=$tId');
 
+          // ✅ FIX: Hive TyreBox update karo so AllTyres screen fresh data dikhaaye
           if (tId != null) {
             final tIdInt = tId is int ? tId : (int.tryParse(tId.toString()) ?? 0);
             if (tIdInt > 0) {
               await OfflineHiveService.updateTyreInBox(tIdInt, payload);
+              // ✅ FIX: TireDetailCache bhi update karo (TyreView ke liye)
               await OfflineHiveService.saveTireDetailCache(
                 tIdInt,
                 jsonEncode({'didError': false, 'model': payload}),
               );
+              // ✅ FIX: Inspection cache mein bhi tire ka serialNo aur fields patch karo
+              // Taaki VehicleInspect screen pe updated data dikhe
               await OfflineHiveService.patchTireInAllInspectionCaches(tIdInt, payload);
               print('💾 TyreBox + TireDetailCache + InspectionCache updated post-sync: tireId=$tIdInt');
             }
           }
 
+          // AllTyreController live update
           if (Get.isRegistered<AllTyreController>()) {
             try {
               Get.find<AllTyreController>().reapplyFilters();
@@ -594,48 +635,7 @@ class ManualSyncService {
           }
         }
 
-        // ════════════════════════════════════════════════════
-        // ✅ FIX: inspectTyre — image upload PEHLE karo, phir API call
-        // Offline submit ke waqt localImagePaths payload mein save the
-        // Ab sync ke waqt un paths se images upload karke imagesLocation set karo
-        // ════════════════════════════════════════════════════
         if (op.opType == 'inspectTyre') {
-          final rawPaths = payload['localImagePaths'];
-          if (rawPaths is List && rawPaths.isNotEmpty) {
-            try {
-              final tId = payload['tireId'];
-              final tireIdInt = tId is int
-                  ? tId
-                  : (int.tryParse(tId?.toString() ?? '0') ?? 0);
-
-              final physicalFiles = (rawPaths as List)
-                  .map((p) => File(p.toString()))
-                  .where((f) => f.existsSync())
-                  .toList();
-
-              if (physicalFiles.isNotEmpty && tireIdInt > 0) {
-                final inspService = InspectTyreService();
-                final uploadedLocation = await inspService.uploadTireImages(
-                  images: physicalFiles,
-                  tireId: tireIdInt,
-                );
-                if (uploadedLocation.isNotEmpty) {
-                  payload['imagesLocation'] = uploadedLocation;
-                  print('📸 inspectTyre sync: Images uploaded: $uploadedLocation');
-                } else {
-                  print('⚠️ inspectTyre sync: Image upload returned empty — proceeding without images');
-                }
-              } else if (physicalFiles.isEmpty) {
-                print('⚠️ inspectTyre sync: Local image files no longer exist — skipping upload');
-              }
-            } catch (e) {
-              print('⚠️ inspectTyre sync: Image upload error: $e — proceeding without images');
-            }
-          }
-          // ✅ localImagePaths server payload se remove karo — API isse nahi samjhega
-          payload.remove('localImagePaths');
-
-          // vehicleId null check (existing code)
           final vId = payload['vehicleId'];
           if (vId == null || vId == 0 || vId.toString() == 'null') {
             final tId = payload['tireId'];
@@ -693,45 +693,68 @@ class ManualSyncService {
           }
         }
 
-        // ════════════════════════════════════════════════════
-        // ✅ FIX: vehicleInspect — image upload PEHLE karo, phir API call
-        // ════════════════════════════════════════════════════
+        // ════════════════════════════════════════════════════════
+        // ✅ FIX: vehicleInspect — offline pe locally saved images
+        //    ko sync ke waqt server par upload karo, tab payload
+        //    mein imagesLocation fill karo.
+        //    Pehle: offline inspect → imagesLocation='' → API ko
+        //    bhi '' milta tha → server pe images kabhi save nahi
+        //    hoti thi → sync ke baad bhi images nahi dikhti thi.
+        //    Ab:   sync loop mein pehle images upload → location
+        //    milti hai → payload mein set → API call → server pe
+        //    images store → view mein sahi dikhti hain.
+        // ════════════════════════════════════════════════════════
         if (op.opType == 'vehicleInspect') {
-          final rawPaths = payload['localImagePaths'];
-          if (rawPaths is List && rawPaths.isNotEmpty) {
+          final currentImagesLocation =
+              payload['imagesLocation']?.toString() ?? '';
+          if (currentImagesLocation.isEmpty) {
             try {
-              final vId = payload['vehicleId'];
-              final vIdStr = vId?.toString() ?? '';
+              final prefs = await SharedPreferences.getInstance();
+              final vIdForImages = payload['vehicleId']?.toString() ?? '';
+              if (vIdForImages.isNotEmpty) {
+                final localPaths =
+                    prefs.getStringList('vehicle_images_$vIdForImages') ?? [];
+                final localFiles = localPaths
+                    .map((p) => File(p))
+                    .where(
+                        (f) => !f.path.startsWith('http') && f.existsSync())
+                    .toList();
 
-              final physicalFiles = (rawPaths as List)
-                  .map((p) => File(p.toString()))
-                  .where((f) => f.existsSync())
-                  .toList();
-
-              if (physicalFiles.isNotEmpty && vIdStr.isNotEmpty) {
-                final vInspeService = VehicleInspeService();
-                final uploadedLocation = await vInspeService.uploadInspectionImages(
-                  images: physicalFiles,
-                  vehicleId: vIdStr,
-                );
-                if (uploadedLocation.isNotEmpty) {
-                  payload['imagesLocation'] = uploadedLocation;
-                  print('📸 vehicleInspect sync: Images uploaded: $uploadedLocation');
-                } else {
-                  print('⚠️ vehicleInspect sync: Image upload returned empty — proceeding without images');
+                if (localFiles.isNotEmpty) {
+                  print(
+                    '📸 vehicleInspect sync: ${localFiles.length} local image(s) found — uploading...',
+                  );
+                  final inspeService = VehicleInspeService();
+                  final uploadedLocation =
+                  await inspeService.uploadInspectionImages(
+                    images: localFiles,
+                    vehicleId: vIdForImages,
+                  );
+                  if (uploadedLocation.isNotEmpty) {
+                    payload['imagesLocation'] = uploadedLocation;
+                    print(
+                      '📸 vehicleInspect sync: Images uploaded → $uploadedLocation',
+                    );
+                    // ✅ Local image paths ab server pe hain — prefs se clear karo
+                    await prefs.remove('vehicle_images_$vIdForImages');
+                    print(
+                      '🗑️ vehicleInspect sync: Local image prefs cleared for vehicleId=$vIdForImages',
+                    );
+                  } else {
+                    print(
+                      '⚠️ vehicleInspect sync: Image upload returned empty — will retry next sync',
+                    );
+                  }
                 }
-              } else if (physicalFiles.isEmpty) {
-                print('⚠️ vehicleInspect sync: Local image files no longer exist — skipping upload');
               }
             } catch (e) {
-              print('⚠️ vehicleInspect sync: Image upload error: $e — proceeding without images');
+              print('⚠️ vehicleInspect sync image upload error: $e');
             }
           }
-          // ✅ localImagePaths server payload se remove karo
-          payload.remove('localImagePaths');
         }
+        // ════════════════════════════════════════════════════════
 
-        // Mandatory cleanup parameters
+        // Mandatory cleanup parameters mapping structure before serialization
         if (op.opType == 'installTyre' ||
             op.opType == 'inspectTyre' ||
             op.opType == 'vehicleInspect' ||
@@ -742,20 +765,17 @@ class ManualSyncService {
             payload['rimDispositionId'] = 0;
           }
           payload.remove('isPendingSync');
-          // ✅ Safety: ensure localImagePaths removed from all op types
-          payload.remove('localImagePaths');
         } else if (op.opType == 'updateHours') {
           if (payload['inspectionDate'] is DateTime) {
             payload['inspectionDate'] = (payload['inspectionDate'] as DateTime)
                 .toIso8601String();
           }
           payload.remove('isPendingSync');
-          payload.remove('localImagePaths');
         } else {
           payload.remove('isPendingSync');
-          payload.remove('localImagePaths');
         }
 
+        // Dynamic List Object wrapping for strict API payload structures
         final apiBody =
         (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
             ? jsonEncode([payload])
@@ -962,7 +982,7 @@ class ManualSyncService {
         if (success) {
           await SyncHiveService.markAsSynced(ins.id);
           result.successCount++;
-          print('✅ Inspection synced: ${ins.vehicleNumber}');
+          print('fake Inspection synced: ${ins.vehicleNumber}');
         } else {
           result.failCount++;
           result.failedOps.add('inspection:${ins.vehicleNumber}');
@@ -1063,6 +1083,8 @@ class ManualSyncService {
       }
     }
 
+    // ✅ FIX: 409 = Duplicate serial number — tyre already exists on server.
+    // Fetch its real ID so we can resolve tempId and sync dependent ops.
     if (resp.statusCode == 409 && endpoint.contains('/api/Tire')) {
       final serialNo = payload['tireSerialNo']?.toString() ?? '';
       final accountId = payload['parentAccountId'];
@@ -1083,6 +1105,7 @@ class ManualSyncService {
     return null;
   }
 
+  // ─── Fetch existing tyre ID by serial number from server ──
   static Future<int?> _fetchExistingTyreId({
     required String serialNo,
     required String accountId,
@@ -1217,6 +1240,7 @@ class ManualSyncService {
           SyncHiveService.unsyncedCount();
 
   static bool get isSyncing => _isSyncing;
+
 }
 
 class SyncResult {
@@ -1238,6 +1262,8 @@ class SyncResult {
     if (alreadyRunning) return 'Sync already running';
     if (errorMessage != null) return errorMessage!;
     if (totalProcessed == 0) return 'No pending data';
+    if (isSuccess) return '$successCount items synced ✅';
+    if (hasPartialSuccess) return '$successCount synced, $failCount failed ⚠️';
     return '$failCount not sync❌';
   }
 }
