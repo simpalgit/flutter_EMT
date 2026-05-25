@@ -40,7 +40,7 @@ class AllVehicleListView extends StatelessWidget {
               controller: controller.searchController,
               onChanged: (value) => controller.onSearch(value),
               decoration: InputDecoration(
-                hintText: t.searchVehicles,
+                hintText: 'Search...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.filter_alt, color: Colors.red),
@@ -58,6 +58,14 @@ class AllVehicleListView extends StatelessWidget {
           // 📋 LIST
           Expanded(
             child: Obx(() {
+              // Loading indicator — jab tak vehicles load ho rahe hain
+              if (controller.isLoading.value) {
+                return const Center(
+                  child: CircularProgressIndicator(color: Colors.red),
+                );
+              }
+
+              // Filter lagaya hai aur koi result nahi
               if (controller.filteredList.isEmpty &&
                   controller.isFilterApplied.value) {
                 return Center(
@@ -71,6 +79,22 @@ class AllVehicleListView extends StatelessWidget {
                   ),
                 );
               }
+
+              // Offline + no data at all
+              if (controller.filteredList.isEmpty &&
+                  controller.isOffline.value) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.wifi_off, size: 50, color: Colors.grey),
+                      const SizedBox(height: 8),
+                      Text(t.noDataAvailable),
+                    ],
+                  ),
+                );
+              }
+
               return RefreshIndicator(
                 onRefresh: () async => controller.refreshVehicles(),
                 child: ListView.builder(
@@ -352,6 +376,7 @@ class AllVehicleListView extends StatelessWidget {
                 ),
                 const Spacer(),
                 Obx(() {
+                  // ✅ FIX: .value seedha Obx builder ke andar read karo
                   final hasFilter =
                       controller.selectedType.value.isNotEmpty ||
                           controller.selectedMake.value.isNotEmpty ||
@@ -372,49 +397,61 @@ class AllVehicleListView extends StatelessWidget {
 
             // ── Vehicle Type ─────────────────────────────────────────────
             _buildFilterLabel("${t.vehicleType}:"),
-            Obx(() => _searchableFilterField(
-              hint: t.vehicleType,
-              selectedValue: controller.selectedType.value,
-              onTap: () => _openFilterDialog(
-                context: context,
-                title: t.vehicleType,
-                items: controller.typeList,
-                selectedValue: controller.selectedType,
-                t: t,
-              ),
-            )),
+            // ✅ FIX: .value Obx builder ke andar local variable mein capture karo
+            Obx(() {
+              final selected = controller.selectedType.value;
+              return _searchableFilterField(
+                hint: t.vehicleType,
+                selectedValue: selected,
+                onTap: () => _openFilterDialog(
+                  context: context,
+                  title: t.vehicleType,
+                  items: controller.typeList,
+                  selectedValue: controller.selectedType,
+                  t: t,
+                ),
+              );
+            }),
 
             const SizedBox(height: 12),
 
             // ── Make ─────────────────────────────────────────────────────
             _buildFilterLabel("${t.make}:"),
-            Obx(() => _searchableFilterField(
-              hint: t.make,
-              selectedValue: controller.selectedMake.value,
-              onTap: () => _openFilterDialog(
-                context: context,
-                title: t.make,
-                items: controller.makeList,
-                selectedValue: controller.selectedMake,
-                t: t,
-              ),
-            )),
+            // ✅ FIX: same pattern
+            Obx(() {
+              final selected = controller.selectedMake.value;
+              return _searchableFilterField(
+                hint: t.make,
+                selectedValue: selected,
+                onTap: () => _openFilterDialog(
+                  context: context,
+                  title: t.make,
+                  items: controller.makeList,
+                  selectedValue: controller.selectedMake,
+                  t: t,
+                ),
+              );
+            }),
 
             const SizedBox(height: 12),
 
             // ── Model ────────────────────────────────────────────────────
             _buildFilterLabel("${t.model}:"),
-            Obx(() => _searchableFilterField(
-              hint: t.model,
-              selectedValue: controller.selectedModel.value,
-              onTap: () => _openFilterDialog(
-                context: context,
-                title: t.model,
-                items: controller.modelList,
-                selectedValue: controller.selectedModel,
-                t: t,
-              ),
-            )),
+            // ✅ FIX: same pattern
+            Obx(() {
+              final selected = controller.selectedModel.value;
+              return _searchableFilterField(
+                hint: t.model,
+                selectedValue: selected,
+                onTap: () => _openFilterDialog(
+                  context: context,
+                  title: t.model,
+                  items: controller.modelList,
+                  selectedValue: controller.selectedModel,
+                  t: t,
+                ),
+              );
+            }),
 
             const SizedBox(height: 24),
 
@@ -448,7 +485,6 @@ class AllVehicleListView extends StatelessWidget {
   }
 
   // ── Searchable field — exact same look as CreateVehicleView ──────────────
-  // Selected value field mein dikhti hai, arrow_drop_down icon rahta hai
   Widget _searchableFilterField({
     required String hint,
     required String selectedValue,
@@ -463,7 +499,6 @@ class AllVehicleListView extends StatelessWidget {
       child: AbsorbPointer(
         child: TextFormField(
           readOnly: true,
-          // initialValue se selected text field mein dikhta hai
           key: ValueKey(selectedValue),
           initialValue: hasValue ? selectedValue : null,
           decoration: InputDecoration(
@@ -487,7 +522,7 @@ class AllVehicleListView extends StatelessWidget {
     );
   }
 
-  // ── Full-screen searchable dialog — EXACT copy of CreateVehicleView ───────
+  // ── Full-screen searchable dialog ─────────────────────────────────────────
   void _openFilterDialog({
     required BuildContext context,
     required String title,
@@ -495,14 +530,12 @@ class AllVehicleListView extends StatelessWidget {
     required RxString selectedValue,
     required AppLocalizations t,
   }) {
-    // ✅ Items ki snapshot lo — dialog open hote waqt RxList freeze karo
+    // ✅ Dialog open hone se PEHLE snapshot + filteredList tayar karo
     final List<String> snapshot = List<String>.from(items);
-    final RxList<String> filteredList = <String>[].obs;
+    final RxList<String> filteredList = RxList<String>.from(snapshot);
     final TextEditingController searchCtrl = TextEditingController();
     final RxString tempSelected = selectedValue.value.obs;
-    filteredList.assignAll(snapshot);
 
-    // ✅ Get.context! use karo — bottomSheet ke context se bahar wala fresh context
     showDialog(
       context: Get.context!,
       barrierDismissible: false,
@@ -519,9 +552,10 @@ class AllVehicleListView extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: TextField(
                 controller: searchCtrl,
+                autofocus: false,
                 cursorColor: Colors.red,
                 decoration: InputDecoration(
-                  hintText: '${t.searchHint}...',
+                  hintText: 'Search...',
                   prefixIcon: const Icon(Icons.search, color: Colors.red),
                   enabledBorder: const OutlineInputBorder(
                       borderSide: BorderSide(color: Colors.grey)),
@@ -530,17 +564,22 @@ class AllVehicleListView extends StatelessWidget {
                   border: const OutlineInputBorder(),
                 ),
                 onChanged: (v) {
-                  filteredList.value = snapshot
-                      .where(
-                          (e) => e.toLowerCase().contains(v.toLowerCase()))
+                  final query = v.toLowerCase();
+                  filteredList.value = query.isEmpty
+                      ? List<String>.from(snapshot)
+                      : snapshot
+                      .where((e) => e.toLowerCase().contains(query))
                       .toList();
                 },
               ),
             ),
 
-            // List — exact same as CreateVehicleView
+            // List
             Expanded(
               child: Obx(() {
+                if (snapshot.isEmpty) {
+                  return Center(child: Text(t.noDataAvailable));
+                }
                 if (filteredList.isEmpty) {
                   return Center(child: Text(t.noDataAvailable));
                 }
@@ -549,6 +588,7 @@ class AllVehicleListView extends StatelessWidget {
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
                     return Obx(() {
+                      // ✅ .value Obx ke andar directly read ho raha hai — correct
                       final isSelected = tempSelected.value == item;
                       return ListTile(
                         tileColor: isSelected
@@ -557,8 +597,7 @@ class AllVehicleListView extends StatelessWidget {
                         title: Text(
                           item,
                           style: TextStyle(
-                            color:
-                            isSelected ? Colors.red : Colors.black,
+                            color: isSelected ? Colors.red : Colors.black,
                             fontWeight: isSelected
                                 ? FontWeight.bold
                                 : FontWeight.normal,
@@ -575,7 +614,7 @@ class AllVehicleListView extends StatelessWidget {
               }),
             ),
 
-            // Cancel / OK row — exact same as CreateVehicleView
+            // Cancel / OK row
             Container(
               decoration: BoxDecoration(
                   border: Border(
@@ -598,7 +637,6 @@ class AllVehicleListView extends StatelessWidget {
                   Expanded(
                     child: TextButton(
                       onPressed: () {
-                        // OK tap pe value save — empty bhi allow (clear ke liye)
                         selectedValue.value = tempSelected.value;
                         Navigator.of(dialogContext).pop();
                       },

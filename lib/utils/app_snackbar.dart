@@ -160,7 +160,7 @@ class AppSnackbar {
 
                 /// RIGHT — Custom icon (replaces Image.asset networkOff.png)
                 const Padding(
-                  padding: EdgeInsets.only(top: 30),
+                  padding: EdgeInsets.only(top: 70),
                   child: _NetworkOffIcon(),
                 ),
               ],

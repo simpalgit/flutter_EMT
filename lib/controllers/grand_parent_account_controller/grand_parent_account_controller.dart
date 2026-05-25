@@ -126,7 +126,7 @@ class GrandparentAccountController extends GetxController {
       Get.snackbar(
         "Required",
         "Please select both Parent and Grandparent accounts",
-        backgroundColor: Colors.orange,
+        backgroundColor: Colors.red,
         colorText: Colors.white,
       );
       return;

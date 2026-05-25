@@ -1,3 +1,4 @@
+import 'package:emtrack/utils/app_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:emtrack/models/role/profile_model.dart';
 import 'package:emtrack/models/user_models.dart';
@@ -67,15 +68,14 @@ class AuthController extends GetxController {
     } catch (e) {
       LoadingHelper.hideLoading();
       Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
-      return null;
+      AppSnackbar.error(
+        '$errorMessage',
+        title: 'Error',
+      );      return null;
     }
   }
 
-  /// ✅ FIXED: User-specific location AND parent account dono restore karo
-  /// Cache fresh reload karo taaki multi-user switching pe stale data na aaye
   Future<void> _restoreLastLocationForUser(String username) async {
-    // ✅ KEY FIX: SecureStorage cache ko fresh reload karo — jab user switch karta hai
-    // toh purana user ka cache memory mein hota hai, fresh load se sahi data milega
     await SecureStorage.loadAll();
 
     final lastLocId      = await SecureStorage.getLocationIdForUser(username);
