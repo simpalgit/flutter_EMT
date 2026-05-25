@@ -560,7 +560,7 @@ class InstallTyreController extends GetxController {
           Get.back();
 
           AppSnackbar.offlineSuccess(
-            'Tire with Serial No: $tireSerialNo Installed successfully on Vehicle $vehicleNumber\nWill be synced when you are back online.',
+            'Tire with Serial No: $tireSerialNo Installed successfully on Vehicle $vehicleNumber',
             title: 'Tire Installed Successfully',
           );
         } else {

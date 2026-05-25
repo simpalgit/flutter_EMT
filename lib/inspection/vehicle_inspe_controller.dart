@@ -967,7 +967,7 @@ class VehicleInspeController extends GetxController {
 
       if (anyOffline) {
         AppSnackbar.offlineSuccess(
-          'Vehicle ${vehicleNumberCtrl.text} inspected successfully.\nWill be synced when you are back online.',
+          'Vehicle ${vehicleNumberCtrl.text} inspected successfully.',
           title: 'Vehicle Inspection Successful.',
         );
       } else {

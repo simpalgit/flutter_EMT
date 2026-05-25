@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -224,6 +225,21 @@ class ManualSyncService {
 
             await _persistVehicleIdMapping(tempId: tempId, realId: realId);
 
+            // ✅ FIX: _migrateDeltaKeys HAMESHA call karo — controller alive ho ya na ho.
+            // Pehle sirf live controller ke andar call hota tha → controller delete ho
+            // chuka hota tha → vehicle_images_ key kabhi migrate nahi hoti thi →
+            // sync ke baad image_key naye realId se load hoti thi jo empty hoti thi →
+            // images nahi dikhti thi.
+            await _migrateDeltaKeys(
+              tempId: tempId,
+              realId: realId.toString(),
+            );
+            await _migrateInspectionCache(
+              tempId: tempId,
+              realId: realId.toString(),
+            );
+            print('🔑 Delta + InspectionCache migrated: $tempId → $realId');
+
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
                 final ctrl = Get.find<VehicleInspeController>();
@@ -232,14 +248,6 @@ class ManualSyncService {
                   print(
                     '🔄 Live VehicleInspeController vehicleId updated: $tempId → $realId',
                   );
-                  _migrateDeltaKeys(
-                    tempId: tempId,
-                    realId: realId.toString(),
-                  ).catchError((_) {});
-                  _migrateInspectionCache(
-                    tempId: tempId,
-                    realId: realId.toString(),
-                  ).catchError((_) {});
                   ctrl.fetchInspectionData();
                 }
               }
@@ -684,6 +692,67 @@ class ManualSyncService {
             }
           }
         }
+
+        // ════════════════════════════════════════════════════════
+        // ✅ FIX: vehicleInspect — offline pe locally saved images
+        //    ko sync ke waqt server par upload karo, tab payload
+        //    mein imagesLocation fill karo.
+        //    Pehle: offline inspect → imagesLocation='' → API ko
+        //    bhi '' milta tha → server pe images kabhi save nahi
+        //    hoti thi → sync ke baad bhi images nahi dikhti thi.
+        //    Ab:   sync loop mein pehle images upload → location
+        //    milti hai → payload mein set → API call → server pe
+        //    images store → view mein sahi dikhti hain.
+        // ════════════════════════════════════════════════════════
+        if (op.opType == 'vehicleInspect') {
+          final currentImagesLocation =
+              payload['imagesLocation']?.toString() ?? '';
+          if (currentImagesLocation.isEmpty) {
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              final vIdForImages = payload['vehicleId']?.toString() ?? '';
+              if (vIdForImages.isNotEmpty) {
+                final localPaths =
+                    prefs.getStringList('vehicle_images_$vIdForImages') ?? [];
+                final localFiles = localPaths
+                    .map((p) => File(p))
+                    .where(
+                        (f) => !f.path.startsWith('http') && f.existsSync())
+                    .toList();
+
+                if (localFiles.isNotEmpty) {
+                  print(
+                    '📸 vehicleInspect sync: ${localFiles.length} local image(s) found — uploading...',
+                  );
+                  final inspeService = VehicleInspeService();
+                  final uploadedLocation =
+                  await inspeService.uploadInspectionImages(
+                    images: localFiles,
+                    vehicleId: vIdForImages,
+                  );
+                  if (uploadedLocation.isNotEmpty) {
+                    payload['imagesLocation'] = uploadedLocation;
+                    print(
+                      '📸 vehicleInspect sync: Images uploaded → $uploadedLocation',
+                    );
+                    // ✅ Local image paths ab server pe hain — prefs se clear karo
+                    await prefs.remove('vehicle_images_$vIdForImages');
+                    print(
+                      '🗑️ vehicleInspect sync: Local image prefs cleared for vehicleId=$vIdForImages',
+                    );
+                  } else {
+                    print(
+                      '⚠️ vehicleInspect sync: Image upload returned empty — will retry next sync',
+                    );
+                  }
+                }
+              }
+            } catch (e) {
+              print('⚠️ vehicleInspect sync image upload error: $e');
+            }
+          }
+        }
+        // ════════════════════════════════════════════════════════
 
         // Mandatory cleanup parameters mapping structure before serialization
         if (op.opType == 'installTyre' ||

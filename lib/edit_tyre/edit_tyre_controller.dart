@@ -839,7 +839,7 @@ class EditTyreController extends GetxController {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (savedOffline) {
           AppSnackbar.offlineSuccess(
-            "$message\nWill be synced when you are back online.",
+            message,
             title: title,
           );
         } else {

@@ -551,12 +551,13 @@ class CreateTyreController extends GetxController {
         if (savedOnline) {
           AppSnackbar.success(
             "$tyreName with serial no: $serial created successfully.",
-            title: "$tyreName Created Successfully",
+            title: "New $tyreName Created Successfully",
           );
         } else {
           AppSnackbar.offlineSuccess(
-            "$tyreName with serial no: $serial saved offline. Will sync when online.",
-            title: "$tyreName Saved Offline",
+            "$tyreName with serial no: $serial created successfully.",
+
+            title: "New $tyreName created successfully.",
           );
         }
       }
@@ -600,8 +601,8 @@ class CreateTyreController extends GetxController {
         if (ctx != null) {
           final tyreName = LocaleHelper.tyreName(ctx);
           AppSnackbar.offlineSuccess(
-            "$tyreName with serial no: $serial saved offline.",
-            title: "$tyreName Saved Offline",
+            "$tyreName with serial no: $serial created successfully.",
+            title: "$tyreName cloned successfully.",
           );
         }
       }
@@ -632,19 +633,11 @@ class CreateTyreController extends GetxController {
       await bindToModel();
       model.parentAccountId = int.parse(parentAccountId);
       final String serial = tireSerialNo.text;
-      final ctx = Get.context;
       AppLoader.hide();
 
-      // ✅ Snackbar SABSE PEHLE
-      if (ctx != null) {
-        final tyreName = LocaleHelper.tyreName(ctx);
-        AppSnackbar.success(
-          "Serial no: $serial created and fields reset for next tyre.",
-          title: "$tyreName Cloned Successfully",
-        );
-      }
+      // ✅ Snackbar HATA diya — _finishCloneNotify mein result ke baad dikhega
 
-      // ✅ UI reset instantly
+      // ── UI reset instantly ──
       tireSerialNo.clear();
       brandNo.clear();
       autoValidateFields.value = true;
@@ -659,7 +652,7 @@ class CreateTyreController extends GetxController {
         }
       });
 
-      // ✅ Save + refresh background mein
+      // ✅ Save + snackbar background mein
       unawaited(_finishCloneNotify(serial, parentAccountId));
     } catch (e) {
       AppLoader.hide();
@@ -668,7 +661,6 @@ class CreateTyreController extends GetxController {
           colorText: Colors.white);
     }
   }
-
   Future<void> _finishCloneNotify(String serial, String parentAccountId) async {
     try {
       final bool savedOnline = await CreateTyreService.saveTyre(
@@ -679,14 +671,19 @@ class CreateTyreController extends GetxController {
         tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
       );
 
-      // ✅ Offline tha toh alag snackbar
-      if (!savedOnline) {
-        final ctx = Get.context;
-        if (ctx != null) {
-          final tyreName = LocaleHelper.tyreName(ctx);
+      final ctx = Get.context;
+      if (ctx != null) {
+        final tyreName = LocaleHelper.tyreName(ctx);
+
+        if (savedOnline) {
+          AppSnackbar.success(
+            "$tyreName with Serial no: $serial created successfully.",
+            title: "$tyreName Cloned Successfully",
+          );
+        } else {
           AppSnackbar.offlineSuccess(
-            "Will be synced when online. Serial no: $serial saved offline.",
-            title: "$tyreName Saved Offline",
+            "$tyreName with serial no. $serial created successfully",
+            title: "$tyreName cloned successfully.",
           );
         }
       }
@@ -701,7 +698,6 @@ class CreateTyreController extends GetxController {
       print("❌ Clone background save error: $e");
     }
   }
-
   void cancelDialog() {
     AppDialog.showConfirmDialog(
       title: 'Cancel Request',

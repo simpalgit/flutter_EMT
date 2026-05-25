@@ -5,6 +5,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import '../models/preferences_model.dart';
 import '../services/preferences_service.dart';
 import '../services/master_data_service.dart';
+import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
 
 class PreferencesController extends GetxController {
@@ -29,8 +30,7 @@ class PreferencesController extends GetxController {
   String get tyreName =>
       selectedLanguage.value == 'English(uk/Australia)' ? 'Tyre' : 'Tire';
 
-  bool get isDayFirst =>
-      selectedLanguage.value == 'English(uk/Australia)';
+  bool get isDayFirst => selectedLanguage.value == 'English(uk/Australia)';
 
   String formatDate(DateTime date) {
     final d = date.day.toString().padLeft(2, '0');
@@ -42,9 +42,11 @@ class PreferencesController extends GetxController {
   String formatApiDate(String? apiDate) {
     if (apiDate == null || apiDate.isEmpty) return '-';
     try {
-      final raw      = apiDate.trim();
-      final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
-      final parts    = datePart.split('-');
+      final raw = apiDate.trim();
+      final datePart = raw.contains('T')
+          ? raw.split('T')[0]
+          : raw.split(' ')[0];
+      final parts = datePart.split('-');
       if (parts.length < 3) return raw;
       return isDayFirst
           ? '${parts[2]}/${parts[1]}/${parts[0]}'
@@ -97,18 +99,18 @@ class PreferencesController extends GetxController {
   // Hindi (hi) removed. serbian (ser) → en fallback. en-uk → en fallback.
   Locale _mapDisplayToLocale(String displayName) {
     const map = {
-      'English (US/Canada)'    : Locale('en'),
-      'English(uk/Australia)'  : Locale('en'),
-      'Español'                : Locale('es'),
-      'Deutsche'               : Locale('de'),
-      'Italiano'               : Locale('it'),
-      'français'               : Locale('fr'),
-      '中文'                   : Locale('zh'),
-      'русский'                : Locale('ru'),
-      'português'              : Locale('pt'),
-      'polski'                 : Locale('pl'),
-      'serbian'                : Locale('en'),
-      'Arabic'                 : Locale('ar'),
+      'English (US/Canada)': Locale('en'),
+      'English(uk/Australia)': Locale('en'),
+      'Español': Locale('es'),
+      'Deutsche': Locale('de'),
+      'Italiano': Locale('it'),
+      'français': Locale('fr'),
+      '中文': Locale('zh'),
+      'русский': Locale('ru'),
+      'português': Locale('pt'),
+      'polski': Locale('pl'),
+      'serbian': Locale('en'),
+      'Arabic': Locale('ar'),
     };
     return map[displayName] ?? const Locale('en');
   }
@@ -164,8 +166,10 @@ class PreferencesController extends GetxController {
       selectedPressure.value = pressure;
     }
 
-    print('✅ Hive preferences loaded: lang=${selectedLanguage.value}, '
-        'measure=${selectedMeasurement.value}, pressure=${selectedPressure.value}');
+    print(
+      '✅ Hive preferences loaded: lang=${selectedLanguage.value}, '
+      'measure=${selectedMeasurement.value}, pressure=${selectedPressure.value}',
+    );
   }
 
   // ─── Sync from API, then save to Hive ────────────────────
@@ -196,8 +200,10 @@ class PreferencesController extends GetxController {
         Get.updateLocale(locale);
       });
 
-      print('✅ Preferences synced from API: lang=${prefs.language}, '
-          'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}');
+      print(
+        '✅ Preferences synced from API: lang=${prefs.language}, '
+        'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}',
+      );
     } catch (e) {
       print('⚠️ syncFromApi failed (using Hive cache): $e');
     }
@@ -219,9 +225,18 @@ class PreferencesController extends GetxController {
       debugPrint('⚠️ _loadMasterLists error: $e');
       if (languages.isEmpty) {
         languages.assignAll([
-          'English (US/Canada)', 'Español', 'English(uk/Australia)',
-          'Deutsche', 'Italiano', 'français', '中文', 'русский',
-          'português', 'polski', 'serbian', 'Arabic',
+          'English (US/Canada)',
+          'Español',
+          'English(uk/Australia)',
+          'Deutsche',
+          'Italiano',
+          'français',
+          '中文',
+          'русский',
+          'português',
+          'polski',
+          'serbian',
+          'Arabic',
         ]);
       }
       if (measurementSystems.isEmpty) {
@@ -276,32 +291,20 @@ class PreferencesController extends GetxController {
       }
 
       if (savedToServer) {
-        Get.snackbar(
-          'Success',
+        AppSnackbar.success(
           'User Preference Updated Successfully.',
-          snackPosition: SnackPosition.TOP,
-          backgroundColor: const Color(0xFF4CAF50),
-          colorText: const Color(0xFFFFFFFF),
-          duration: const Duration(seconds: 2),
+          title: 'Success',
         );
       } else {
-        Get.snackbar(
-          'Saved Offline',
-          'Preferences saved locally. Will sync when internet is available.',
-          snackPosition: SnackPosition.TOP,
-          backgroundColor: Colors.orange.shade700,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 3),
+        AppSnackbar.offlineSuccess(
+          'Preferences saved locally.',
+          title: 'Success',
         );
       }
 
       Get.offAllNamed(AppPages.HOME);
     } catch (e) {
-      Get.snackbar(
-        'Error',
-        e.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      Get.snackbar('Error', e.toString(), snackPosition: SnackPosition.BOTTOM);
     } finally {
       isLoading.value = false;
     }

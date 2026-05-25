@@ -569,7 +569,7 @@ class TyreHiveModel extends HiveObject {
           : null,
       manufacturerName: m['manufacturerName']?.toString(),
       tireSizeId: m['tireSizeId'] != null ? _toInt(m['tireSizeId']) : null,
-      tireSizeName: m['tireSizeName']?.toString(),
+      tireSizeName: (m['tireSizeName'] ?? m['sizeName'])?.toString(),
       tireTypeId: m['tireTypeId'] != null ? _toInt(m['tireTypeId']) : null,
       tireTypeName: m['tireTypeName']?.toString(),
       dispositionId: m['dispositionId'] != null

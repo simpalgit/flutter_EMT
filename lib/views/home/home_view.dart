@@ -37,8 +37,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       final args = Get.arguments;
       if (args == null) return;
 
-      // ── 0. refreshOnly: sirf counts refresh karo, koi snackbar nahi ──
-      // CreateTyre offline save ke baad aata hai — SecureStorage already updated hai
+      // ── 0. refreshOnly ──
       if (args["refreshOnly"] == true) {
         ctrl.refreshCounts();
         return;
@@ -73,33 +72,24 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       if (args["showSuccess"] == true) {
         final bool isTyre = args["module"] == "tyre";
         final bool isUpdate = args["type"] == "update";
-        final bool savedOffline = args["savedOffline"] == true;
         final String serialNo = (args["serialNo"] ?? '-').toString();
         final String vehicleNo = (args["vehicleNo"] ?? '-').toString();
-        final String vehicleIdStr = (args["vehicleId"] ?? '').toString();
 
         String title = isTyre
             ? (isUpdate
-                  ? "${LocaleHelper.tyreName(context)} Updated"
-                  : "New ${LocaleHelper.tyreName(context)} Created")
+            ? "${LocaleHelper.tyreName(context)} Updated"
+            : "New ${LocaleHelper.tyreName(context)} Created")
             : (isUpdate ? "Vehicle Updated" : "New Vehicle Created");
 
         String message = "";
         if (isTyre) {
           message =
-              "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
+          "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
               "${isUpdate ? 'updated' : 'created'} successfully.";
-          if (savedOffline) {
-            message += "\nWill be synced when you are back online.";
-          }
         } else {
           message = isUpdate
               ? "Vehicle: $vehicleNo updated successfully."
               : "Vehicle: $vehicleNo created successfully.";
-
-          if (savedOffline) {
-            message += "\nWill be synced when you are back online.";
-          }
 
           final int? vehicleId = args["vehicleId"] is int
               ? args["vehicleId"] as int
@@ -113,7 +103,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           Future.delayed(const Duration(milliseconds: 600), () {
             if (!Get.isSnackbarOpen) {
-              if (savedOffline) {
+              // Note: Agar yahan "savedOffline" flag ke base par logic hai,
+              // toh bas woh line nahi aayegi, snackbar type wahi rahega.
+              if (args["savedOffline"] == true) {
                 AppSnackbar.offlineSuccess(message, title: title);
               } else {
                 AppSnackbar.success(message, title: title);
@@ -125,8 +117,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         final int? vehicleId = isTyre
             ? null
             : (args["vehicleId"] is int
-                  ? args["vehicleId"] as int
-                  : int.tryParse(args["vehicleId"]?.toString() ?? ''));
+            ? args["vehicleId"] as int
+            : int.tryParse(args["vehicleId"]?.toString() ?? ''));
 
         if (!isTyre && vehicleId != null) {
           Future.delayed(const Duration(seconds: 3), () {
@@ -140,7 +132,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
     });
   }
-
   String _formatLastInspection(String? raw, AppLocalizations t) {
     if (raw == null || raw.isEmpty) return t.noDataAvailable;
 

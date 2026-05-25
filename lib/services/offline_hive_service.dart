@@ -827,37 +827,11 @@ class OfflineHiveService {
   static Future<void> saveTyres(List<Map<String, dynamic>> list) async {
     final box = Hive.box<TyreHiveModel>(_tyreBox);
 
-    // ✅ FIX Bug1 (serial number offline): Server se aaye real IDs collect karo
-    final serverTireIds = list
-        .map((e) => e['tireId'])
-        .where((id) => id != null)
-        .toSet();
-
-    // ✅ FIX Bug1: Pending offline tyres bachao — woh jo server list mein NAHI aaye
-    // (vehicles ki tarah — isPendingSync wale tyres clear ke baad bhi restore hone chahiye)
-    final pendingTyres = box.toMap().entries.where((e) {
-      final t = e.value;
-      if (t.isPendingSync != true) return false;
-      // Agar server ne is tyre ko real ID de diya (sync ho gaya) toh restore mat karo
-      if (serverTireIds.contains(t.tireId)) return false;
-      return true;
-    }).toList();
-
     await box.clear();
 
     final items = list.map((e) => TyreHiveModel.fromMap(e)).toList();
-    await box.addAll(items);
 
-    // ✅ FIX Bug1: Pending (unsynced offline) tyres wapas restore karo
-    // Inhe clear nahi karna tha — ye woh tyres hain jo abhi sync pending hain
-    for (final entry in pendingTyres) {
-      final pending = entry.value;
-      final alreadyExists = box.values.any((t) => t.tireId == pending.tireId);
-      if (!alreadyExists) {
-        await box.put(entry.key, pending);
-        print('📦 Restored pending tyre: tireId=${pending.tireId}, serial=${pending.serialNumber}');
-      }
-    }
+    await box.addAll(items);
   }
 
   /// Saare tyres by account (All Tyres screen ke liye)

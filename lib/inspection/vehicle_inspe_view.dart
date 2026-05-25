@@ -483,7 +483,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
             ),
             const SizedBox(height: 20),
 
-            // ─── IMAGE LIST (LOCAL Preview + Synced Cloud Network Image URLs safely parsed) ───
+            // ─── IMAGE LIST (tyre inspection jaisa — sirf Image.file) ───
             Obx(() {
               if (c.uploadedImages.isEmpty) return const SizedBox();
               return SizedBox(
@@ -493,7 +493,6 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                   itemCount: c.uploadedImages.length,
                   itemBuilder: (_, i) {
                     final imageFile = c.uploadedImages[i];
-                    final isNetworkImage = imageFile.path.startsWith('http'); // ✅ Dynamic checking
 
                     return Padding(
                       padding: const EdgeInsets.only(right: 8.0),
@@ -515,20 +514,12 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(12),
-                              child: isNetworkImage
-                                  ? Image.network(
-                                imageFile.path, // ✅ Directly shows network images after sync
+                              child: Image.file(
+                                imageFile,
                                 width: 200,
                                 height: 250,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 50),
-                              )
-                                  : Image.file(
-                                imageFile, // ✅ Instantly shows offline uploaded images locally
-                                width: 200,
-                                height: 250,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Column( // ✅ FIX: error state for local files
+                                errorBuilder: (_, __, ___) => const Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(Icons.image_not_supported_outlined, size: 40, color: Colors.grey),
@@ -539,7 +530,7 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                               ),
                             ),
                           ),
-                          if (!isNetworkImage)
+                          if (true)
                             Positioned(
                               top: 0,
                               right: -10,
