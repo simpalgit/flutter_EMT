@@ -473,7 +473,59 @@ class AllVehicleListView extends StatelessWidget {
                     color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
-          ],
+            const SizedBox(height: 10),
+// ── Reset Filters ────────────────────────────────────────────
+            Obx(() {
+              // Sirf tab dikhega jab controller mein filter applied status 'true' ho
+              if (!controller.isFilterApplied.value) {
+                return const SizedBox.shrink();
+              }
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    elevation: 0,
+                    minimumSize: const Size(double.infinity, 45),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: const BorderSide(color: Colors.red, width: 2),
+                    ),
+                  ),
+
+                  onPressed: () {
+                    controller.clearFilter(); // Isse isFilterApplied false ho jayega
+                    Get.back();
+                  },
+                  child: const Text(
+                    "Reset Filters",
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+// ── Cancel ───────────────────────────────────────────────────
+            Center(
+              child: InkWell(
+                onTap: () => Get.back(),
+                child: Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Text(
+                    t.cancel,
+                    style: const TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),          ],
         ),
       ),
       backgroundColor: Colors.white,
@@ -588,11 +640,10 @@ class AllVehicleListView extends StatelessWidget {
                   itemBuilder: (_, index) {
                     final item = filteredList[index];
                     return Obx(() {
-                      // ✅ .value Obx ke andar directly read ho raha hai — correct
                       final isSelected = tempSelected.value == item;
                       return ListTile(
                         tileColor: isSelected
-                            ? Colors.red.withOpacity(0.08)
+                            ? Colors.red.withValues(alpha: 0.08)
                             : Colors.transparent,
                         title: Text(
                           item,

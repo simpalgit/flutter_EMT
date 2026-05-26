@@ -346,15 +346,24 @@ class InspectTyreView extends StatelessWidget {
                 // ✅ Fix
                 Row(
                   children: [
-                    RadioGroup<bool>(
-                      groupValue: true,
-                      onChanged: (_) {}, // no-op — read only
-                      child: const Radio<bool>(value: true),
+                    RadioTheme(
+                      data: RadioThemeData(
+                        fillColor: WidgetStateProperty.resolveWith<Color>((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return Colors.red; // Selected (Inner)
+                          }
+                          return Colors.black; // Unselected (Outer)
+                        }),
+                      ),
+                      child: RadioGroup<bool>(
+                        groupValue: true,
+                        onChanged: (value) {},
+                        child: const Radio<bool>(value: true),
+                      ),
                     ),
                     Text(t.stillRelevant),
                   ],
-                ),
-                const SizedBox(height: 12),
+                ),                const SizedBox(height: 12),
 
                 _textBox(
                   t.commentsLabel,
