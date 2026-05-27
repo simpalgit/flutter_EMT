@@ -52,11 +52,9 @@ class SearchInstallTireController extends GetxController {
       List<TyreModel> inventoryTyres;
 
       if (online) {
-        // ONLINE: API se fetch + Hive mein cache
         isOffline.value = false;
         final tyres = await service.getTyresByAccount(accId);
 
-        // Hive cache update (saare tyres save karo)
         await OfflineHiveService.saveTyres(
           tyres.map((t) => {
             'tireId':            t.tireId ?? 0,
@@ -73,6 +71,7 @@ class SearchInstallTireController extends GetxController {
             'wheelPosition':     t.wheelPosition,
             'typeName':          t.typeName,
             'outsideTread':      t.outsideTread,
+            'middleTread':       t.middleTread,       // ✅ FIX: middleTread save karo
             'insideTread':       t.insideTread,
             'currentPressure':   t.currentPressure,
             'currentTreadDepth': t.currentTreadDepth,
@@ -80,12 +79,11 @@ class SearchInstallTireController extends GetxController {
             'tireStatusName':    t.tireStatusName,
             'percentageWorn':    t.percentageWorn,
             'originalTread':     t.originalTread,
-            // ✅ YEH DO ADD KARO
             'currentHours':      t.currentHours,
             'currentMiles':      t.currentMiles,
           }).toList(),
         );
-        // Inventory filter apply karo
+
         inventoryTyres = tyres.where((t) {
           final groupId  = t.dispositionGroupId ?? 0;
           final dispId   = t.dispositionId ?? 0;
@@ -97,8 +95,6 @@ class SearchInstallTireController extends GetxController {
 
         print("API inventory tyres: ${inventoryTyres.length}");
 
-        // ✅ FIX: Offline pending tyres bhi inventory mein add karo (jab online ho tab bhi)
-        // Ye woh tyres hain jo offline create hue the aur abhi sync nahi hue
         final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
         final pendingTyres = cached.where((h) => h.isPendingSync == true).toList();
         if (pendingTyres.isNotEmpty) {
@@ -119,27 +115,29 @@ class SearchInstallTireController extends GetxController {
             manufacturerName:  h.manufacturerName,
             currentTreadDepth: h.currentTreadDepth,
             outsideTread:      h.outsideTread,
+            middleTread:       h.middleTread ?? h.currentTreadDepth, // ✅ FIX
             insideTread:       h.insideTread,
             currentPressure:   h.currentPressure,
             percentageWorn:    h.percentageWorn,
             originalTread:     h.originalTread,
+            currentHours:      h.currentHours,
+            currentMiles:      h.currentMiles,
             inspectionDate:    null,
           )).toList();
-          // Duplicate avoid karo (tireId ke basis pe)
           final existingIds = inventoryTyres.map((t) => t.tireId).toSet();
-          final newPending = pendingConverted.where((t) => !existingIds.contains(t.tireId)).toList();
+          final newPending = pendingConverted
+              .where((t) => !existingIds.contains(t.tireId))
+              .toList();
           inventoryTyres = [...inventoryTyres, ...newPending];
           print("Total inventory tyres (with pending): ${inventoryTyres.length}");
         }
       } else {
-        // OFFLINE: Hive se load
         isOffline.value = true;
         print("SearchInstall: Offline — Hive se load...");
 
         final cached = OfflineHiveService.getInventoryTyres(parentAccountId: accId);
         print("Hive inventory tyres: ${cached.length}");
 
-// ✅ NAYA — currentHours, currentMiles, currentTreadDepth bhi add karo
         inventoryTyres = cached.map((h) => TyreModel(
           tireId:            h.tireId,
           tireSerialNo:      h.serialNumber,
@@ -160,30 +158,20 @@ class SearchInstallTireController extends GetxController {
           manufacturerName:  h.manufacturerName,
           currentTreadDepth: h.currentTreadDepth,
           outsideTread:      h.outsideTread,
+          middleTread:       h.middleTread ?? h.currentTreadDepth, // ✅ FIX
           insideTread:       h.insideTread,
           currentPressure:   h.currentPressure,
           percentageWorn:    h.percentageWorn,
           originalTread:     h.originalTread,
-          // ✅ YEH DO ADD KARO
           currentHours:      h.currentHours,
           currentMiles:      h.currentMiles,
           inspectionDate:    null,
         )).toList();
-        // Get.snackbar(
-        //   cached.isEmpty ? "Offline" : "Offline Mode",
-        //   cached.isEmpty
-        //       ? "No cached data. Connect to internet first."
-        //       : "Showing cached data (${cached.length} inventory tyres)",
-        //   backgroundColor: Colors.orange.shade700,
-        //   colorText: Colors.white,
-        //   duration: const Duration(seconds: 2),
-        // );
       }
 
       allTyres.assignAll(inventoryTyres);
       visibleTyres.assignAll(inventoryTyres);
 
-      // Search maintain karo
       if (searchText.value.isNotEmpty) {
         onSearch(searchText.value);
       }
@@ -206,8 +194,8 @@ class SearchInstallTireController extends GetxController {
         final converted = cached.map((h) => TyreModel(
           tireId:            h.tireId,
           tireSerialNo:      h.serialNumber,
-          brandNo:           h.brandNo,            // ✅ FIX: brandNo
-          sizeName:          h.tireSizeName,        // ✅ FIX: tireSizeName → sizeName
+          brandNo:           h.brandNo,
+          sizeName:          h.tireSizeName,
           typeName:          h.tireTypeName ?? h.typeName,
           tireStatusName:    (h.tireStatusName != null && h.tireStatusName!.isNotEmpty)
               ? h.tireStatusName
@@ -223,6 +211,7 @@ class SearchInstallTireController extends GetxController {
           manufacturerName:  h.manufacturerName,
           currentTreadDepth: h.currentTreadDepth,
           outsideTread:      h.outsideTread,
+          middleTread:       h.middleTread ?? h.currentTreadDepth, // ✅ FIX
           insideTread:       h.insideTread,
           currentPressure:   h.currentPressure,
           percentageWorn:    h.percentageWorn,
@@ -234,14 +223,16 @@ class SearchInstallTireController extends GetxController {
         allTyres.assignAll(converted);
         visibleTyres.assignAll(converted);
         isOffline.value = true;
-
       } else {
-        Get.snackbar("Error", "Failed to load inventory. Check your connection.",
-            backgroundColor: Colors.red, colorText: Colors.white);
+        Get.snackbar(
+          "Error",
+          "Failed to load inventory. Check your connection.",
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
       }
     } catch (_) {}
   }
-
   void onSearch(String value) {
     searchText.value = value;
     if (value.trim().isEmpty) {
