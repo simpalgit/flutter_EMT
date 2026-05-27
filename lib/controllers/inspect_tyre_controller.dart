@@ -13,6 +13,7 @@ import 'package:emtrack/services/master_data_service.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/remove_tyre_view.dart';
+import 'package:emtrack/inspection/vehicle_inspe_view.dart'; // ✅ SearchVehicleTyre navigation ke liye
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -717,7 +718,7 @@ class InspectTyreController extends GetxController {
   void removeTyre(int tireId) {
     model.value = InspectTyreModel(tireId: tireId);
     Get.to(
-      () => RemoveTyreView(),
+          () => RemoveTyreView(),
       arguments: {
         'vehicleId': tire.vehicleId ?? 0,
         'vehicleNo': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
@@ -1014,7 +1015,20 @@ class InspectTyreController extends GetxController {
           await Get.find<AllVehicleController>().refreshVehicles();
         }
 
-        Get.back(result: true);
+        // ✅ FIX: Agar SearchVehicleTyreView se aaya tha, toh VehicleInspeView pe jao
+        if (tire.isFromSearch && resolvedVehicleId != null && resolvedVehicleId! > 0) {
+          if (Get.isRegistered<VehicleInspeController>()) {
+            Get.delete<VehicleInspeController>(force: true);
+          }
+          // Get.off: InspectTyreView ko replace karo — clean navigation, no double dispose
+          Get.off(
+                () => VehicleInspeView(),
+            arguments: resolvedVehicleId,
+            preventDuplicates: false,
+          );
+        } else {
+          Get.back(result: true);
+        }
         AppSnackbar.success(
           'Tire Serial: ${tire.tireSerialNo} inspected successfully on Vehicle $displayVehicleNo',
           title: 'Inspection Successful',
@@ -1078,7 +1092,17 @@ class InspectTyreController extends GetxController {
         }
         lastInspectionDateStr.value = _formatDate(DateTime.now());
 
-        Get.back(result: true);
+        // ✅ FIX: Offline case mein bhi SearchVehicleTyreView se aaya tha toh VehicleInspeView pe jao
+        if (tire.isFromSearch && resolvedVehicleId != null && resolvedVehicleId > 0) {
+          // Get.off: InspectTyreView replace hoga VehicleInspeView se
+          Get.off(
+                () => VehicleInspeView(),
+            arguments: resolvedVehicleId,
+            preventDuplicates: false,
+          );
+        } else {
+          Get.back(result: true);
+        }
 
         if (e.toString().contains('Saved offline')) {
           AppSnackbar.offlineSuccess(
@@ -1118,7 +1142,7 @@ class InspectTyreController extends GetxController {
 
       final vehicleCtrl = Get.find<VehicleInspeController>();
       final idx = vehicleCtrl.tires.indexWhere(
-        (t) => t.wheelPosition == wheelPosition,
+            (t) => t.wheelPosition == wheelPosition,
       );
 
       if (idx == -1) return;

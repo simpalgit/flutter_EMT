@@ -505,14 +505,16 @@ class HomeController extends GetxController {
       if (result.failCount > 0 && result.successCount == 0) {
         AppSnackbar.success(
           "ALL Vehicle inspection unsynced successful.",
+
           title: 'Syncing UnSuccessful.',
         );        } else {
         AppSnackbar.success(
-          "ALL Vehicle inspection synced successful.",
+          "No data Pending!",
           title: 'Syncing Successful.',
         );        }
     } catch (e) {
       print(e);
+
       AppSnackbar.success(
         "ALL Vehicle inspection unsynced successful.",
         title: 'Syncing UnSuccessful.',

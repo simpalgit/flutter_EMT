@@ -86,18 +86,18 @@ class SearchVehicleTyreController extends GetxController {
     vehicles.value = hiveVehicles
         .map(
           (h) => VehicleItem(
-            vehicleId: h.vehicleId,
-            vehicleNumber: h.vehicleNumber,
-            parentAccountId: accountId,
-            manufacturer: h.manufacturerName,
-            typeName: h.typeName,
-            modelName: h.modelName,
-            tireSize: null,
-            mileageType: null,
-            currentHours: null,
-            currentMiles: null,
-          ),
-        )
+        vehicleId: h.vehicleId,
+        vehicleNumber: h.vehicleNumber,
+        parentAccountId: accountId,
+        manufacturer: h.manufacturerName,
+        typeName: h.typeName,
+        modelName: h.modelName,
+        tireSize: null,
+        mileageType: null,
+        currentHours: null,
+        currentMiles: null,
+      ),
+    )
         .toList();
     print("📦 Hive vehicles: ${vehicles.length}");
 
@@ -107,33 +107,33 @@ class SearchVehicleTyreController extends GetxController {
 
     // ✅ FIX: Change logic parameter check from '> 0' to '!= 0' to support temporary negative vehicle bindings
     final installedHiveTyres = hiveTyres.where(
-      (h) => h.vehicleId != null && h.vehicleId != 0,
+          (h) => h.vehicleId != null && h.vehicleId != 0,
     );
 
     tyres.value = installedHiveTyres
         .map(
           (h) => TireItem(
-            tireId: h.tireId,
-            tireSerialNo: h.serialNumber ?? '',
-            manufacturerName: h.manufacturerName ?? '',
-            sizeName: h.tireSizeName ?? '',
-            typeName: h.tireTypeName ?? h.typeName ?? '',
-            currentHours: h.currentHours ?? 0.0,
-            currentMiles: h.currentMiles ?? 0.0,
-            currentTreadDepth: h.currentTreadDepth ?? 0.0,
-            percentageWorn: 0.0,
-            wheelPosition: h.wheelPosition ?? '',
-            dispositionName: h.dispositionName ?? '',
-            vehicleNumber: '',
-            vehicleId: h.vehicleId,
-            outsideTread: h.outsideTread,
-            middleTread: h.middleTread,
-            insideTread: h.insideTread,
-            currentPressure: h.currentPressure,
-            wearConditionId: h.wearConditionId,
-            casingConditionId: h.casingConditionId,
-          ),
-        )
+        tireId: h.tireId,
+        tireSerialNo: h.serialNumber ?? '',
+        manufacturerName: h.manufacturerName ?? '',
+        sizeName: h.tireSizeName ?? '',
+        typeName: h.tireTypeName ?? h.typeName ?? '',
+        currentHours: h.currentHours ?? 0.0,
+        currentMiles: h.currentMiles ?? 0.0,
+        currentTreadDepth: h.currentTreadDepth ?? 0.0,
+        percentageWorn: 0.0,
+        wheelPosition: h.wheelPosition ?? '',
+        dispositionName: h.dispositionName ?? '',
+        vehicleNumber: '',
+        vehicleId: h.vehicleId,
+        outsideTread: h.outsideTread,
+        middleTread: h.middleTread,
+        insideTread: h.insideTread,
+        currentPressure: h.currentPressure,
+        wearConditionId: h.wearConditionId,
+        casingConditionId: h.casingConditionId,
+      ),
+    )
         .toList();
 
     print("📦 Hive installed tyres: ${tyres.length}");
@@ -232,7 +232,7 @@ class SearchVehicleTyreController extends GetxController {
         }
 
         Get.to(
-          () => VehicleInspeView(),
+              () => VehicleInspeView(),
           arguments: vehicle.vehicleId,
         )?.then((_) => _isNavigating = false);
       }
@@ -249,8 +249,8 @@ class SearchVehicleTyreController extends GetxController {
 
         InstalledTire passingData;
         final hiveT =
-            (tyre.tireId != null &&
-                tyre.tireId! != 0) // ✅ Updated check compatibility
+        (tyre.tireId != null &&
+            tyre.tireId! != 0) // ✅ Updated check compatibility
             ? OfflineHiveService.getTyreById(tyre.tireId!)
             : null;
 
@@ -262,7 +262,7 @@ class SearchVehicleTyreController extends GetxController {
             currentHours: hiveT.currentHours ?? tyre.currentHours,
             currentMiles: hiveT.currentMiles ?? tyre.currentMiles,
             currentTreadDepth:
-                hiveT.currentTreadDepth ?? tyre.currentTreadDepth,
+            hiveT.currentTreadDepth ?? tyre.currentTreadDepth,
             percentageWorn: tyre.percentageWorn,
             vehicleId: hiveT.vehicleId ?? tyre.vehicleId ?? 0,
             brandNo: tyre.vehicleNumber,
@@ -271,12 +271,13 @@ class SearchVehicleTyreController extends GetxController {
             middleTread: hiveT.middleTread ?? tyre.middleTread ?? 0.0,
             insideTread: hiveT.insideTread ?? tyre.insideTread ?? 0.0,
             currentPressure:
-                hiveT.currentPressure ?? tyre.currentPressure ?? 0.0,
+            hiveT.currentPressure ?? tyre.currentPressure ?? 0.0,
             originalTread: hiveT.originalTread ?? tyre.originalTread ?? 0.0,
             removeAt: hiveT.removeAt ?? tyre.removeAt ?? 0.0,
             wearConditionId: hiveT.wearConditionId ?? tyre.wearConditionId,
             casingConditionId:
-                hiveT.casingConditionId ?? tyre.casingConditionId,
+            hiveT.casingConditionId ?? tyre.casingConditionId,
+            isFromSearch: true, // ✅ Search se aaya hai
           );
         } else {
           passingData = InstalledTire(
@@ -298,6 +299,7 @@ class SearchVehicleTyreController extends GetxController {
             removeAt: tyre.removeAt ?? 0.0,
             wearConditionId: tyre.wearConditionId,
             casingConditionId: tyre.casingConditionId,
+            isFromSearch: true, // ✅ Search se aaya hai
           );
         }
 
