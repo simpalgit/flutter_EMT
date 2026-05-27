@@ -129,21 +129,8 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
         if (pending > 0) {
           print('🔄 AppResume: $pending pending items — triggering sync');
           final result = await ManualSyncService.syncNow();
-          if (result.successCount > 0) {
-            try {
-              Get.snackbar(
-                result.isSuccess ? 'Sync Complete ✅' : 'Sync ⚠️',
-                result.message,
-                backgroundColor: result.isSuccess
-                    ? const Color(0xFF4CAF50)
-                    : const Color(0xFFFF9800),
-                colorText: const Color(0xFFFFFFFF),
-                snackPosition: SnackPosition.TOP,
-                margin: const EdgeInsets.all(10),
-                duration: const Duration(seconds: 3),
-              );
-            } catch (_) {}
-          }
+          // ✅ OLD APP STYLE: auto-sync pe koi toast nahi — silent background sync
+          print('🔄 AppResume sync done: ${result.successCount} synced');
         } else {
           print('ℹ️ AppResume: No pending sync items');
         }
