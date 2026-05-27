@@ -1,11 +1,12 @@
 import 'package:emtrack/controllers/install_tyre_controller.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../utils/local_helper.dart';
 import '../utils/reusable_dialog.dart';
-import '../l10n/app_localizations.dart'; // ✅ Added localization import
+import '../l10n/app_localizations.dart';
 
 class InstallTyreView extends StatelessWidget {
   InstallTyreView({super.key});
@@ -22,14 +23,14 @@ class InstallTyreView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!; // ✅ Localization Instance added
+    final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.black,
         title: Text(
-          "${t.install} ${LocaleHelper.tyreName(context)}", // ✅ Localized "Install [Tyre Name]"
+          "${t.install} ${LocaleHelper.tyreName(context)}",
           style: const TextStyle(color: Colors.white),
         ),
         leading: const BackButton(color: Colors.white),
@@ -46,7 +47,7 @@ class InstallTyreView extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 🔹 INFO CARD
+                // ─── INFO CARD ─────────────────────────────────────────────
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -57,7 +58,7 @@ class InstallTyreView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "${t.selectedAccountLocation}:", // ✅ Localized
+                        "${t.selectedAccountLocation}:",
                         style: const TextStyle(fontSize: 12),
                       ),
                       const SizedBox(height: 4),
@@ -69,50 +70,23 @@ class InstallTyreView extends StatelessWidget {
                         ),
                       ),
                       const Divider(),
-                      Text("${t.vehicleId}:"), // ✅ Localized
+                      Text("${t.vehicleId}:"),
                       Text(
                         "${controller.vehicleNumber}",
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const Divider(),
                       Text(
-                        t.tyreSerialNumber, // ✅ Localized
+                        t.tyreSerialNumber,
                         style: const TextStyle(fontSize: 12),
                       ),
                       Text(
                         tyreData?.tireSerialNo ?? m.tireSerialNo ?? '-',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      // if ((tyreData?.manufacturerName ?? '').isNotEmpty) ...[
-                      //   const Divider(),
-                      //   Text(
-                      //     "${t.manufacturer}:", // ✅ Localized
-                      //     style: const TextStyle(fontSize: 12),
-                      //   ),
-                      //   Text(
-                      //     tyreData!.manufacturerName!,
-                      //     style: const TextStyle(fontWeight: FontWeight.bold),
-                      //   ),
-                      // ],
-                      // if ((tyreData?.sizeName ?? '').isNotEmpty) ...[
-                      //   const Divider(),
-                      //   Text("${t.tyreSize}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
-                      //   Text(
-                      //     tyreData!.sizeName!,
-                      //     style: const TextStyle(fontWeight: FontWeight.bold),
-                      //   ),
-                      // ],
-                      // if ((tyreData?.typeName ?? '').isNotEmpty) ...[
-                      //   const Divider(),
-                      //   Text("${t.tyreType}:", style: const TextStyle(fontSize: 12)), // ✅ Localized
-                      //   Text(
-                      //     tyreData!.typeName!,
-                      //     style: const TextStyle(fontWeight: FontWeight.bold),
-                      //   ),
-                      // ],
                       const Divider(),
                       Text(
-                        "${t.wheelPosition}:", // ✅ Localized
+                        "${t.wheelPosition}:",
                         style: const TextStyle(fontSize: 12),
                       ),
                       Text(
@@ -121,7 +95,7 @@ class InstallTyreView extends StatelessWidget {
                       ),
                       const Divider(),
                       Text(
-                        "${t.lastInspection}:", // ✅ Localized
+                        "${t.lastInspection}:",
                         style: const TextStyle(fontSize: 12),
                       ),
                       Obx(
@@ -136,45 +110,50 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 20),
 
-                // 🔹 Outside Tread Depth — ✅ _clean() use kiya
-                // Outside Tread Depth
-                _counter32(
-                  title: "${t.outside} ${t.treadDepth}", // ✅ Localized
-                  value:
-                  "${_clean(m.outsideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                // ─── OUTSIDE TREAD ─────────────────────────────────────────
+                _counterWithTextField(
+                  title: "${t.outside} ${t.treadDepth}",
+                  unit: controller.measurementUnit.value == "Imperial"
+                      ? "/32"
+                      : "mm",
+                  textCtrl: controller.outsideTreadController,
+                  onChanged: controller.onOutsideTreadChanged,
                   onMinus: controller.decOutside,
                   onPlus: controller.incOutside,
                 ),
-
                 const SizedBox(height: 16),
 
-                // 🔹 Middle Tread Depth — NEW
-                _counter32(
+                // ─── MIDDLE TREAD ──────────────────────────────────────────
+                _counterWithTextField(
                   title: "Middle ${t.treadDepth}",
-                  value:
-                  "${_clean(m.middleTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                  unit: controller.measurementUnit.value == "Imperial"
+                      ? "/32"
+                      : "mm",
+                  textCtrl: controller.middleTreadController,
+                  onChanged: controller.onMiddleTreadChanged,
                   onMinus: controller.decMiddle,
                   onPlus: controller.incMiddle,
                 ),
-
                 const SizedBox(height: 16),
 
-                // Inside Tread Depth
-                _counter32(
-                  title: "${t.inside} ${t.treadDepth}", // ✅ Localized
-                  value:
-                  "${_clean(m.insideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                // ─── INSIDE TREAD ──────────────────────────────────────────
+                _counterWithTextField(
+                  title: "${t.inside} ${t.treadDepth}",
+                  unit: controller.measurementUnit.value == "Imperial"
+                      ? "/32"
+                      : "mm",
+                  textCtrl: controller.insideTreadController,
+                  onChanged: controller.onInsideTreadChanged,
                   onMinus: controller.decInside,
                   onPlus: controller.incInside,
                 ),
-
                 const SizedBox(height: 16),
 
-                // 🔹 Average Tread (Readonly) — ✅ _clean() use kiya
+                // ─── AVERAGE TREAD (readonly) ──────────────────────────────
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.averageTread), // ✅ Localized
+                    Text(t.averageTread),
                     const SizedBox(height: 6),
                     Container(
                       height: 48,
@@ -193,22 +172,26 @@ class InstallTyreView extends StatelessWidget {
                   ],
                 ),
 
-                const SizedBox(height: 11),
+                const SizedBox(height: 16),
 
-                // 🔹 Air Pressure counter call update
-                _counter(
-                  t.airPressure, // ✅ Localized
-                  "${t.airPressure} (${controller.pressureUnit.value}):",
-                  controller.decAir,
-                  controller.incAir,
-                  controller.airPressureController,
-                  controller.onAirPressureChanged,
+                // ─── AIR PRESSURE ──────────────────────────────────────────
+                Obx(
+                      () => _counterWithTextField(
+                    title:
+                    "${t.airPressure} (${controller.pressureUnit.value}):",
+                    unit: controller.pressureUnit.value,
+                    textCtrl: controller.airPressureController,
+                    onChanged: controller.onAirPressureChanged,
+                    onMinus: controller.decAir,
+                    onPlus: controller.incAir,
+                  ),
                 ),
 
                 const SizedBox(height: 16),
 
+                // ─── WEAR CONDITION ────────────────────────────────────────
                 searchDropdownDialog(
-                  hintText: t.wearCondition, // ✅ Localized
+                  hintText: t.wearCondition,
                   controller: controller.wearConditionsId,
                   nameList: controller.wearConditionsList,
                   idList: controller.wearConditionsIdList,
@@ -216,20 +199,22 @@ class InstallTyreView extends StatelessWidget {
                   context: context,
                   t: t,
                 ),
+
+                // ─── CASING CONDITION ──────────────────────────────────────
                 searchDropdownDialog(
-                  hintText: t.casingCondition, // ✅ Localized
+                  hintText: t.casingCondition,
                   controller: controller.casingConditionsId,
                   nameList: controller.casingConditionList,
                   idList: controller.casingConditionIdList,
                   selectedId: controller.selectedCasingConditionId,
                   context: context,
-                  t: t, // ✅ Pass localization instance
+                  t: t,
                 ),
 
                 const SizedBox(height: 12),
 
                 _textBox(
-                  t.listOfPreviousComments, // ✅ Localized
+                  t.listOfPreviousComments,
                   controller.previousCommentController,
                   enabled: false,
                 ),
@@ -240,11 +225,12 @@ class InstallTyreView extends StatelessWidget {
                   children: [
                     RadioTheme(
                       data: RadioThemeData(
-                        fillColor: WidgetStateProperty.resolveWith<Color>((states) {
+                        fillColor:
+                        WidgetStateProperty.resolveWith<Color>((states) {
                           if (states.contains(WidgetState.selected)) {
-                            return Colors.red; // Selected (Inner)
+                            return Colors.red;
                           }
-                          return Colors.black; // Unselected (Outer)
+                          return Colors.black;
                         }),
                       ),
                       child: RadioGroup<bool>(
@@ -260,16 +246,15 @@ class InstallTyreView extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 _textBox(
-                  t.commentsLabel, // ✅ Localized
+                  t.commentsLabel,
                   controller.commentsController,
                   onChanged: (v) =>
                       controller.model.update((m) => m!.comments = v),
                 ),
 
-                const SizedBox(height: 16),
-                const SizedBox(height: 12),
                 const SizedBox(height: 25),
 
+                // ─── SUBMIT / CANCEL BUTTONS ───────────────────────────────
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(
@@ -282,9 +267,8 @@ class InstallTyreView extends StatelessWidget {
                               () => ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
-                              disabledBackgroundColor: Colors.red.withValues(alpha:
-                                0.6,
-                              ),
+                              disabledBackgroundColor:
+                              Colors.red.withValues(alpha: 0.6),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -302,8 +286,9 @@ class InstallTyreView extends StatelessWidget {
                               ),
                             )
                                 : Text(
-                              t.install, // ✅ Localized
-                              style: const TextStyle(color: Colors.white),
+                              t.install,
+                              style:
+                              const TextStyle(color: Colors.white),
                             ),
                           ),
                         ),
@@ -312,16 +297,18 @@ class InstallTyreView extends StatelessWidget {
                       TextButton(
                         onPressed: () {
                           DialogHelper.showConfirm(
-                            title: t.cancelRequestTitle, // ✅ Localized
-                            message: t.cancelRequestMessage, // ✅ Localized
+                            title: t.cancelRequestTitle,
+                            message: t.cancelRequestMessage,
                             onConfirm: () {
                               Get.back(closeOverlays: true);
-                              Future.delayed(const Duration(milliseconds: 200), () => Get.back());
+                              Future.delayed(
+                                  const Duration(milliseconds: 200),
+                                      () => Get.back());
                             },
                           );
                         },
                         child: Text(
-                          t.cancel, // ✅ Localized
+                          t.cancel,
                           style: const TextStyle(color: Colors.red),
                         ),
                       ),
@@ -336,6 +323,80 @@ class InstallTyreView extends StatelessWidget {
     );
   }
 
+  // =========================================================
+  // ✅ UNIFIED COUNTER + TEXTFIELD WIDGET
+  // User directly type bhi kar sakta hai, ya +/- buttons se bhi change kar sakta hai
+  // =========================================================
+  Widget _counterWithTextField({
+    required String title,
+    required String unit,
+    required TextEditingController textCtrl,
+    required Function(String) onChanged,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            _redBtn("-", onMinus),
+            Expanded(
+              child: Container(
+                height: 44,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: textCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*')),
+                        ],
+                        textAlign: TextAlign.center,
+                        onChanged: onChanged,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        unit,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _redBtn("+", onPlus),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget searchDropdownDialog({
     required String hintText,
     required TextEditingController controller,
@@ -343,7 +404,7 @@ class InstallTyreView extends StatelessWidget {
     required List<int> idList,
     required RxInt selectedId,
     required BuildContext context,
-    required AppLocalizations t, // ✅ Parameter for localized strings
+    required AppLocalizations t,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -353,11 +414,7 @@ class InstallTyreView extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hintText,
           prefixIcon: const Icon(Icons.search),
-
-          // Normal Border jab khali ho
           border: const OutlineInputBorder(),
-
-          // Jab value select ho jaye toh border red dikhane ke liye
           enabledBorder: OutlineInputBorder(
             borderSide: BorderSide(
               color: controller.text.isNotEmpty
@@ -366,13 +423,9 @@ class InstallTyreView extends StatelessWidget {
               width: controller.text.isNotEmpty ? 1.5 : 1,
             ),
           ),
-
-          // Jab click karein ya focus ho
           focusedBorder: const OutlineInputBorder(
             borderSide: BorderSide(color: Colors.red, width: 2),
           ),
-
-          // Error states (Safety ke liye)
           focusedErrorBorder: const OutlineInputBorder(
             borderSide: BorderSide(color: Colors.red, width: 2),
           ),
@@ -387,20 +440,16 @@ class InstallTyreView extends StatelessWidget {
             builder: (_) {
               List<String> filteredList = List.from(nameList);
               TextEditingController searchController = TextEditingController();
-
-              String? tempSelectedName = controller.text.isEmpty
-                  ? null
-                  : controller.text;
-
-              int? tempSelectedId = selectedId.value == 0
-                  ? null
-                  : selectedId.value;
+              String? tempSelectedName =
+              controller.text.isEmpty ? null : controller.text;
+              int? tempSelectedId =
+              selectedId.value == 0 ? null : selectedId.value;
 
               return StatefulBuilder(
                 builder: (context, setState) {
                   return Scaffold(
                     appBar: AppBar(
-                      title: Text("${t.selectPrefix} $hintText"), // ✅ Localized "Select [Hint]"
+                      title: Text("${t.selectPrefix} $hintText"),
                       automaticallyImplyLeading: false,
                     ),
                     body: Column(
@@ -410,18 +459,16 @@ class InstallTyreView extends StatelessWidget {
                           child: TextField(
                             controller: searchController,
                             decoration: InputDecoration(
-                              hintText: "${t.searchHint}...", // ✅ Localized
+                              hintText: "${t.searchHint}...",
                               prefixIcon: const Icon(Icons.search),
                               border: const OutlineInputBorder(),
                             ),
                             onChanged: (value) {
                               setState(() {
                                 filteredList = nameList
-                                    .where(
-                                      (item) => item.toLowerCase().contains(
-                                    value.toLowerCase(),
-                                  ),
-                                )
+                                    .where((item) => item
+                                    .toLowerCase()
+                                    .contains(value.toLowerCase()))
                                     .toList();
                               });
                             },
@@ -429,15 +476,15 @@ class InstallTyreView extends StatelessWidget {
                         ),
                         Expanded(
                           child: filteredList.isEmpty
-                              ? Center(child: Text(t.noDataAvailable)) // ✅ Localized
+                              ? Center(child: Text(t.noDataAvailable))
                               : ListView.builder(
                             itemCount: filteredList.length,
                             itemBuilder: (context, index) {
                               final item = filteredList[index];
-                              final originalIndex = nameList.indexOf(
-                                item,
-                              );
-                              final isSelected = tempSelectedName == item;
+                              final originalIndex =
+                              nameList.indexOf(item);
+                              final isSelected =
+                                  tempSelectedName == item;
 
                               return ListTile(
                                 title: Text(
@@ -453,10 +500,8 @@ class InstallTyreView extends StatelessWidget {
                                   ),
                                 ),
                                 trailing: isSelected
-                                    ? const Icon(
-                                  Icons.check,
-                                  color: Colors.red,
-                                )
+                                    ? const Icon(Icons.check,
+                                    color: Colors.red)
                                     : null,
                                 onTap: () {
                                   setState(() {
@@ -472,7 +517,8 @@ class InstallTyreView extends StatelessWidget {
                         Container(
                           height: 60,
                           decoration: const BoxDecoration(
-                            border: Border(top: BorderSide(color: Colors.grey)),
+                            border:
+                            Border(top: BorderSide(color: Colors.grey)),
                           ),
                           child: Row(
                             children: [
@@ -481,11 +527,9 @@ class InstallTyreView extends StatelessWidget {
                                   onTap: () => Navigator.pop(context),
                                   child: Center(
                                     child: Text(
-                                      t.cancel, // ✅ Localized
+                                      t.cancel,
                                       style: const TextStyle(
-                                        color: Colors.red,
-                                        fontSize: 16,
-                                      ),
+                                          color: Colors.red, fontSize: 16),
                                     ),
                                   ),
                                 ),
@@ -503,7 +547,7 @@ class InstallTyreView extends StatelessWidget {
                                   },
                                   child: Center(
                                     child: Text(
-                                      t.okBtn, // ✅ Localized
+                                      t.okBtn,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         color: Colors.red,
@@ -525,107 +569,6 @@ class InstallTyreView extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-
-  Widget _counter(
-      String title,
-      String label,
-      VoidCallback minus,
-      VoidCallback plus,
-      TextEditingController textCtrl,
-      Function(String) onChanged,
-      ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            _redBtn("-", minus),
-            Expanded(
-              child: Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                ),
-                child: Obx(
-                      () => Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // ✅ Pehle value, phir unit
-                      IntrinsicWidth(
-                        child: TextField(
-                          controller: textCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          textAlign: TextAlign.center,
-                          onChanged: onChanged,
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                            isDense: true,
-                          ),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                      // ✅ Unit baad mein
-                      Text(
-                        ' ${controller.pressureUnit.value}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            _redBtn("+", plus),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _counter32({
-    required String title,
-    required String value,
-    required VoidCallback onMinus,
-    required VoidCallback onPlus,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            _redBtn("-", onMinus),
-            Expanded(
-              child: Container(
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                ),
-                // ✅ "0 mm" ki jagah "0 mm" dikhao — value as-is
-                child: Text(
-                  value,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            _redBtn("+", onPlus),
-          ],
-        ),
-      ],
     );
   }
 
@@ -663,18 +606,15 @@ class InstallTyreView extends StatelessWidget {
           onChanged: onChanged,
           decoration: InputDecoration(
             border: const OutlineInputBorder(),
-
             focusedBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Colors.red, width: 2),
             ),
-
             focusedErrorBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Colors.red, width: 2),
             ),
             errorBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Colors.red, width: 1),
             ),
-
             enabledBorder: OutlineInputBorder(
               borderSide: BorderSide(color: Colors.grey.shade400),
             ),

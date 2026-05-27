@@ -182,6 +182,7 @@ class InstalledTire {
   int? vehicleId;
   String? vehicleNumber;
   dynamic removalReasonId;
+  bool isFromSearch; // ✅ SearchVehicleTyreView se aaya hai ya nahi
 
   InstalledTire({
     this.tireId,
@@ -221,6 +222,7 @@ class InstalledTire {
     this.vehicleId,
     this.vehicleNumber,
     this.removalReasonId,
+    this.isFromSearch = false, // ✅ default false
   });
 
   factory InstalledTire.fromJson(Map<String, dynamic> json) {

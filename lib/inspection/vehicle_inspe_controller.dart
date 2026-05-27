@@ -47,7 +47,7 @@ class VehicleInspeController extends GetxController {
   final ImagePicker _picker = ImagePicker();
 
   Rxn<VehicleInspectionResponse> inspectionResponse =
-      Rxn<VehicleInspectionResponse>();
+  Rxn<VehicleInspectionResponse>();
 
   String get _prefsKey => 'vehicle_images_${vehicleId.value}';
   // ─── Persistent delta keys ───────────────────────────────────────────────
@@ -65,15 +65,15 @@ class VehicleInspeController extends GetxController {
 
   bool get showHours =>
       mileageType.value == '1' ||
-      mileageType.value == '3' ||
-      mileageType.value == 'Hours' ||
-      mileageType.value == 'Both';
+          mileageType.value == '3' ||
+          mileageType.value == 'Hours' ||
+          mileageType.value == 'Both';
 
   bool get showKm =>
       mileageType.value == '2' ||
-      mileageType.value == '3' ||
-      mileageType.value == 'Distance' ||
-      mileageType.value == 'Both';
+          mileageType.value == '3' ||
+          mileageType.value == 'Distance' ||
+          mileageType.value == 'Both';
 
   @override
   void onInit() {
@@ -202,7 +202,7 @@ class VehicleInspeController extends GetxController {
           .map((p) => File(p))
           .where(
             (f) => f.path.startsWith('http') || f.existsSync(),
-          ) // ✅ Support http remote server paths
+      ) // ✅ Support http remote server paths
           .toList();
       uploadedImages.assignAll(existing);
       print(
@@ -310,6 +310,10 @@ class VehicleInspeController extends GetxController {
   // FETCH INSPECTION DATA
   // =========================================================
   Future<void> fetchInspectionData() async {
+    // ✅ FIX: Agar controller already delete/dispose ho chuka hai toh return karo
+    // isClosed GetxController ka built-in property hai — true hota hai jab onDelete() call ho
+    if (isClosed) return;
+
     final currentId = int.tryParse(vehicleId.value);
     if (currentId != null && currentId < 0) {
       final stillTemp = OfflineHiveService.getVehicleById(currentId);
@@ -500,6 +504,9 @@ class VehicleInspeController extends GetxController {
         }
       }
 
+      // ✅ FIX: Async ke baad dobara check karo — controller dispose ho sakta hai
+      if (isClosed) return;
+
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
       mileageType.value = model?.vehicleMileageType ?? 'Both';
 
@@ -648,7 +655,7 @@ class VehicleInspeController extends GetxController {
   void addInstalledTyreLocally(TyreModel tyreModel) {
     try {
       tires.removeWhere(
-        (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
+            (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
       final installedTire = InstalledTire(
@@ -881,7 +888,7 @@ class VehicleInspeController extends GetxController {
 
         print(
           '🔧 Tire ${tire.tireSerialNo} | '
-          'hours: $tireHours | km: $tireKm | pos: ${tire.wheelPosition}',
+              'hours: $tireHours | km: $tireKm | pos: ${tire.wheelPosition}',
         );
 
         final vehicleData = {
@@ -1026,39 +1033,39 @@ class VehicleInspeController extends GetxController {
       final List<Map<String, dynamic>> removeList = tires
           .map(
             (tire) => {
-              "action": "Remove",
-              "inspectionDate": now,
-              "locationId": locId,
-              "parentAccountId": parentId,
-              "vehicleId": vId,
-              "inspectionId": 0,
-              "tireId": tire.tireId ?? 0,
-              "currentHours": currentHours,
-              "currentMiles": currentKm,
-              "tireSerialNo": tire.tireSerialNo ?? "",
-              "brandNumber": tire.brandNo ?? "",
-              "originalTread": tire.originalTread ?? 0.0,
-              "removeAt": tire.removeAt ?? 0.0,
-              "outsideTread": tire.outsideTread ?? 0.0,
-              "middleTread": tire.middleTread ?? 0.0,
-              "insideTread": tire.insideTread ?? 0.0,
-              "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
-              "currentPressure": tire.currentPressure ?? 0.0,
-              "pressureUnitId": 1,
-              "casingConditionId": tire.casingConditionId ?? 0,
-              "wearConditionId": tire.wearConditionId ?? 0,
-              "comments": "",
-              "removalReasonId": tire.removalReasonId ?? 0,
-              "dispositionId": tire.dispositionId ?? 7,
-              "rimDispositionId": tire.dispositionId ?? 7,
-              "wheelPosition": tire.wheelPosition ?? "",
-              "mountedRimId": tire.mountedRimId ?? 0,
-              "pressureType": "",
-              "hoursAdjustToTire": 0.0,
-              "milesAdjustToTire": 0.0,
-              "isMobInstall": true,
-            },
-          )
+          "action": "Remove",
+          "inspectionDate": now,
+          "locationId": locId,
+          "parentAccountId": parentId,
+          "vehicleId": vId,
+          "inspectionId": 0,
+          "tireId": tire.tireId ?? 0,
+          "currentHours": currentHours,
+          "currentMiles": currentKm,
+          "tireSerialNo": tire.tireSerialNo ?? "",
+          "brandNumber": tire.brandNo ?? "",
+          "originalTread": tire.originalTread ?? 0.0,
+          "removeAt": tire.removeAt ?? 0.0,
+          "outsideTread": tire.outsideTread ?? 0.0,
+          "middleTread": tire.middleTread ?? 0.0,
+          "insideTread": tire.insideTread ?? 0.0,
+          "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
+          "currentPressure": tire.currentPressure ?? 0.0,
+          "pressureUnitId": 1,
+          "casingConditionId": tire.casingConditionId ?? 0,
+          "wearConditionId": tire.wearConditionId ?? 0,
+          "comments": "",
+          "removalReasonId": tire.removalReasonId ?? 0,
+          "dispositionId": tire.dispositionId ?? 7,
+          "rimDispositionId": tire.dispositionId ?? 7,
+          "wheelPosition": tire.wheelPosition ?? "",
+          "mountedRimId": tire.mountedRimId ?? 0,
+          "pressureType": "",
+          "hoursAdjustToTire": 0.0,
+          "milesAdjustToTire": 0.0,
+          "isMobInstall": true,
+        },
+      )
           .toList();
 
       bool removeOk = false;
@@ -1208,7 +1215,7 @@ class VehicleInspeController extends GetxController {
     final double baseKm = double.tryParse(km.value) ?? _serverKm;
 
     final result = await Get.to(
-      () => UpdateHoursView(),
+          () => UpdateHoursView(),
       arguments: int.parse(vehicleId.value),
     );
 

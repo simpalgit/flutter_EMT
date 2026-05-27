@@ -13,6 +13,7 @@ import 'package:emtrack/services/master_data_service.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/remove_tyre_view.dart';
+import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -35,6 +36,12 @@ class InspectTyreController extends GetxController {
   final RxBool isSubmitting = false.obs;
 
   final airPressureController = TextEditingController();
+
+  // ✅ NEW: Tread TextEditingControllers — user directly type kar sake
+  final outsideTreadController = TextEditingController();
+  final middleTreadController = TextEditingController();
+  final insideTreadController = TextEditingController();
+
   final RxBool isHotPressure = false.obs;
 
   final RxString pressureUnit = 'PSI'.obs;
@@ -105,7 +112,7 @@ class InspectTyreController extends GetxController {
   }
 
   // =========================================================
-  // ✅ UNIVERSAL MATHEMATICS & ROUNDING SYNC CONFIGURATION FIXED
+  // UNIT CONVERSION
   // =========================================================
   double convertFromPsi(double psiValue, String targetUnit) {
     switch (targetUnit.toUpperCase()) {
@@ -142,9 +149,6 @@ class InspectTyreController extends GetxController {
     return d.toStringAsFixed(2);
   }
 
-  /// ✅ DIAGRAM PRECISION SYNCHRONIZER LOCK
-  /// Diagram hamesha BAR ke liye 2 decimals aur PSI/KPA ke liye 1 decimal use karta hai.
-  /// Hum strict display values ko normalize kar rahe hain taaki calculation string exact match ho.
   String cleanPressure(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
@@ -205,17 +209,10 @@ class InspectTyreController extends GetxController {
         persistedComment.toLowerCase() != 'rotation') {
       return persistedComment;
     }
-
     final api = (apiComment ?? '').trim();
-    if (api.isNotEmpty && api.toLowerCase() != 'rotation') {
-      return api;
-    }
-
+    if (api.isNotEmpty && api.toLowerCase() != 'rotation') return api;
     final tc = (tireComment ?? '').trim();
-    if (tc.isNotEmpty && tc.toLowerCase() != 'rotation') {
-      return tc;
-    }
-
+    if (tc.isNotEmpty && tc.toLowerCase() != 'rotation') return tc;
     return '';
   }
 
@@ -240,15 +237,12 @@ class InspectTyreController extends GetxController {
     if (savedPressure != null && savedPressure.isNotEmpty) {
       pressureUnit.value = savedPressure.toUpperCase();
     }
-
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
-      measurementUnit.value = savedMeasurement.toLowerCase() == 'metric'
-          ? 'mm'
-          : '/32nds';
-      kmMilesLabel.value = savedMeasurement.toLowerCase() == 'metric'
-          ? 'KM'
-          : 'Miles';
+      measurementUnit.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'mm' : '/32nds';
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
   }
 
@@ -259,9 +253,8 @@ class InspectTyreController extends GetxController {
     final persistedComment = await _loadPersistedComment();
 
     final rawTireComment = (tire.comments ?? '').trim();
-    final tireComment = rawTireComment.toLowerCase() == 'rotation'
-        ? ''
-        : rawTireComment;
+    final tireComment =
+    rawTireComment.toLowerCase() == 'rotation' ? '' : rawTireComment;
 
     final resolvedComment = _resolveComment(
       tireComment: tireComment,
@@ -292,14 +285,16 @@ class InspectTyreController extends GetxController {
       m.originalTread = tire.originalTread;
       m.removeAt = tire.removeAt;
       m.comments = resolvedComment;
-
       _calcAverage(m);
     });
 
-    double initialDisplayValue = convertFromPsi(
-      tire.currentPressure ?? 0.0,
-      pressureUnit.value,
-    );
+    // ✅ Tread TextControllers initial values
+    outsideTreadController.text = clean(tire.outsideTread ?? 0.0);
+    middleTreadController.text = clean(tire.middleTread ?? 0.0);
+    insideTreadController.text = clean(tire.insideTread ?? 0.0);
+
+    double initialDisplayValue =
+    convertFromPsi(tire.currentPressure ?? 0.0, pressureUnit.value);
     airPressureController.text = cleanPressure(initialDisplayValue);
 
     if (tire.wearConditionId != null && tire.wearConditionId! > 0) {
@@ -341,9 +336,8 @@ class InspectTyreController extends GetxController {
 
     if (selectedCasingConditionId.value > 0 &&
         casingConditionIdList.isNotEmpty) {
-      final idx = casingConditionIdList.indexOf(
-        selectedCasingConditionId.value,
-      );
+      final idx =
+      casingConditionIdList.indexOf(selectedCasingConditionId.value);
       if (idx >= 0 && idx < casingConditionList.length) {
         casingConditionsId.text = casingConditionList[idx];
       } else {
@@ -433,9 +427,6 @@ class InspectTyreController extends GetxController {
               vehicleId: int.tryParse(tire.vehicleId?.toString() ?? '0'),
             );
             if (serverPaths.isNotEmpty && localImages.isEmpty) {
-              print(
-                '📷 Server images injected dynamically into memory list view',
-              );
               for (var remoteUrl in serverPaths) {
                 _injectRemoteImageUrl(remoteUrl);
               }
@@ -466,10 +457,13 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        double apiDisplayValue = convertFromPsi(
-          model.value.airPressure ?? 0.0,
-          pressureUnit.value,
-        );
+        // ✅ API load ke baad tread controllers update karo
+        outsideTreadController.text = clean(model.value.outsideTread);
+        middleTreadController.text = clean(model.value.middleTread);
+        insideTreadController.text = clean(model.value.insideTread);
+
+        double apiDisplayValue =
+        convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
         airPressureController.text = cleanPressure(apiDisplayValue);
       } catch (e) {
         print('❌ API load failed — arg/Hive se values use kar rahe hain');
@@ -484,14 +478,12 @@ class InspectTyreController extends GetxController {
             final hiveInside = hiveTyre.insideTread ?? 0.0;
             final hivePressure = hiveTyre.currentPressure ?? 0.0;
 
-            m!.outsideTread = hiveOutside > argOutside
-                ? hiveOutside
-                : argOutside;
+            m!.outsideTread =
+            hiveOutside > argOutside ? hiveOutside : argOutside;
             m.middleTread = hiveMiddle > argMiddle ? hiveMiddle : argMiddle;
             m.insideTread = hiveInside > argInside ? hiveInside : argInside;
-            m.airPressure = hivePressure > argPressure
-                ? hivePressure
-                : argPressure;
+            m.airPressure =
+            hivePressure > argPressure ? hivePressure : argPressure;
             m.currentPressure = m.airPressure!;
           } else {
             m!.outsideTread = argOutside;
@@ -503,11 +495,14 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
+        // ✅ Offline/Hive load ke baad bhi controllers update karo
+        outsideTreadController.text = clean(model.value.outsideTread);
+        middleTreadController.text = clean(model.value.middleTread);
+        insideTreadController.text = clean(model.value.insideTread);
+
         if (model.value.airPressure != null && model.value.airPressure! > 0) {
           double localDisplayValue = convertFromPsi(
-            model.value.airPressure!,
-            pressureUnit.value,
-          );
+              model.value.airPressure!, pressureUnit.value);
           airPressureController.text = cleanPressure(localDisplayValue);
         }
       }
@@ -555,8 +550,6 @@ class InspectTyreController extends GetxController {
   void onAirPressureChanged(String value) {
     final parsed = double.tryParse(value);
     if (parsed != null) {
-      // ✅ STSTRICT PRE-ROUND SYNC SYSTEM FIXED:
-      // Diagram round mechanics ko protect karne ke liye yahan clean rounded baseline freeze kiya jata hai.
       double displayValue = double.parse(cleanPressure(parsed));
       double originalPsi = convertToPsi(displayValue, pressureUnit.value);
       model.value.airPressure = originalPsi;
@@ -571,23 +564,15 @@ class InspectTyreController extends GetxController {
     } else if (pressureUnit.value.toUpperCase() == 'BAR') {
       nativeStep = 0.05;
     }
+    if (isHotPressure.value) nativeStep = nativeStep * 2;
 
-    if (isHotPressure.value) {
-      nativeStep = nativeStep * 2;
-    }
-
-    double currentDisplayValue = convertFromPsi(
-      model.value.airPressure ?? 0.0,
-      pressureUnit.value,
-    );
+    double currentDisplayValue =
+    convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
     double targetedDisplayValue = currentDisplayValue + nativeStep;
 
-    // ✅ STRICT PRE-ROUND SYNC SYSTEM FIXED
     targetedDisplayValue = double.parse(cleanPressure(targetedDisplayValue));
-    double transformedPsiValue = convertToPsi(
-      targetedDisplayValue,
-      pressureUnit.value,
-    );
+    double transformedPsiValue =
+    convertToPsi(targetedDisplayValue, pressureUnit.value);
 
     model.update((m) {
       m!.airPressure = transformedPsiValue;
@@ -603,26 +588,16 @@ class InspectTyreController extends GetxController {
     } else if (pressureUnit.value.toUpperCase() == 'BAR') {
       nativeStep = 0.05;
     }
+    if (isHotPressure.value) nativeStep = nativeStep * 2;
 
-    if (isHotPressure.value) {
-      nativeStep = nativeStep * 2;
-    }
+    double currentDisplayValue =
+    convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
+    double targetedDisplayValue =
+    (currentDisplayValue - nativeStep).clamp(0.0, double.infinity);
 
-    double currentDisplayValue = convertFromPsi(
-      model.value.airPressure ?? 0.0,
-      pressureUnit.value,
-    );
-    double targetedDisplayValue = (currentDisplayValue - nativeStep).clamp(
-      0.0,
-      double.infinity,
-    );
-
-    // ✅ STRICT PRE-ROUND SYNC SYSTEM FIXED
     targetedDisplayValue = double.parse(cleanPressure(targetedDisplayValue));
-    double transformedPsiValue = convertToPsi(
-      targetedDisplayValue,
-      pressureUnit.value,
-    );
+    double transformedPsiValue =
+    convertToPsi(targetedDisplayValue, pressureUnit.value);
 
     model.update((m) {
       m!.airPressure = transformedPsiValue;
@@ -631,28 +606,69 @@ class InspectTyreController extends GetxController {
     airPressureController.text = cleanPressure(targetedDisplayValue);
   }
 
+  // =========================================================
+  // ✅ TREAD onChange HANDLERS — user type kare toh model update ho
+  // =========================================================
+  void onOutsideTreadChanged(String value) {
+    final val = double.tryParse(value) ?? 0.0;
+    model.update((m) {
+      m!.outsideTread = val;
+      _calcAverage(m);
+    });
+  }
+
+  void onMiddleTreadChanged(String value) {
+    final val = double.tryParse(value) ?? 0.0;
+    model.update((m) {
+      m!.middleTread = val;
+      _calcAverage(m);
+    });
+  }
+
+  void onInsideTreadChanged(String value) {
+    final val = double.tryParse(value) ?? 0.0;
+    model.update((m) {
+      m!.insideTread = val;
+      _calcAverage(m);
+    });
+  }
+
+  // =========================================================
+  // ✅ INC/DEC — button press pe controller text bhi sync ho
+  // =========================================================
   void incOutside() => model.update((m) {
     m!.outsideTread++;
+    outsideTreadController.text = clean(m.outsideTread);
     _calcAverage(m);
   });
+
   void decOutside() => model.update((m) {
     if (m!.outsideTread > 0) m.outsideTread--;
+    outsideTreadController.text = clean(m.outsideTread);
     _calcAverage(m);
   });
+
   void incMiddle() => model.update((m) {
     m!.middleTread++;
+    middleTreadController.text = clean(m.middleTread);
     _calcAverage(m);
   });
+
   void decMiddle() => model.update((m) {
     if (m!.middleTread > 0) m.middleTread--;
+    middleTreadController.text = clean(m.middleTread);
     _calcAverage(m);
   });
+
   void incInside() => model.update((m) {
     m!.insideTread++;
+    insideTreadController.text = clean(m.insideTread);
     _calcAverage(m);
   });
+
   void decInside() => model.update((m) {
     if (m!.insideTread > 0) m.insideTread--;
+    insideTreadController.text = clean(m.insideTread);
     _calcAverage(m);
   });
 
@@ -695,7 +711,7 @@ class InspectTyreController extends GetxController {
         'tire_${tireId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
     final destPath = p.join(imagesDir.path, fileName);
     final copiedFile = await File(tempPath).copy(destPath);
-    print('?? Image permanently saved: $destPath');
+    print('📷 Image permanently saved: $destPath');
     return copiedFile;
   }
 
@@ -717,7 +733,7 @@ class InspectTyreController extends GetxController {
   void removeTyre(int tireId) {
     model.value = InspectTyreModel(tireId: tireId);
     Get.to(
-      () => RemoveTyreView(),
+          () => RemoveTyreView(),
       arguments: {
         'vehicleId': tire.vehicleId ?? 0,
         'vehicleNo': tire.vehicleNumber ?? tire.vehicleId?.toString() ?? '',
@@ -784,9 +800,8 @@ class InspectTyreController extends GetxController {
       }
 
       String imagesLocation = '';
-      final realPhysicalFiles = localImages
-          .where((f) => !f.path.startsWith('http'))
-          .toList();
+      final realPhysicalFiles =
+      localImages.where((f) => !f.path.startsWith('http')).toList();
       if (realPhysicalFiles.isNotEmpty) {
         imagesLocation = await service.uploadTireImages(
           images: realPhysicalFiles,
@@ -841,8 +856,7 @@ class InspectTyreController extends GetxController {
                         (e) => e.key == 'installedTires',
                     orElse: () => const MapEntry('', null),
                   )
-                      .value
-                  as List?;
+                      .value as List?;
                   if (tires != null &&
                       tires.any(
                             (t) =>
@@ -902,7 +916,6 @@ class InspectTyreController extends GetxController {
         'pressureType': isHotPressure.value ? 'H' : 'C',
       };
 
-      // ─── SHARED HELPER: InspectionCache patch ────────────────────────────
       Future<void> patchInspectionCache() async {
         if (resolvedVehicleId == null || resolvedVehicleId! <= 0) return;
         try {
@@ -946,7 +959,6 @@ class InspectTyreController extends GetxController {
           print('⚠️ patchInspectionCache error: $e');
         }
       }
-      // ─────────────────────────────────────────────────────────────────────
 
       try {
         await service.submitInspection(payload);
@@ -976,9 +988,6 @@ class InspectTyreController extends GetxController {
           casingConditionId: selectedCasingConditionId.value,
         );
 
-        // ✅ FIX: VehicleInspeController register ho ya na ho —
-        // InspectionCache hamesha patch hoga taaki VehicleInspeView
-        // dobara kholne par fresh data mile
         await patchInspectionCache();
 
         _updateParentTireLocally(
@@ -996,8 +1005,7 @@ class InspectTyreController extends GetxController {
 
         lastInspectionDateStr.value = _formatDate(DateTime.now());
         await SecureStorage.saveLastInspectionDate(
-          DateTime.now().toIso8601String(),
-        );
+            DateTime.now().toIso8601String());
 
         if (resolvedVehicleId != null && resolvedVehicleId! > 0) {
           await OfflineHiveService.updateTireInInspectionCache(
@@ -1014,7 +1022,21 @@ class InspectTyreController extends GetxController {
           await Get.find<AllVehicleController>().refreshVehicles();
         }
 
-        Get.back(result: true);
+        if (tire.isFromSearch &&
+            resolvedVehicleId != null &&
+            resolvedVehicleId! > 0) {
+          if (Get.isRegistered<VehicleInspeController>()) {
+            Get.delete<VehicleInspeController>(force: true);
+          }
+          Get.off(
+                () => VehicleInspeView(),
+            arguments: resolvedVehicleId,
+            preventDuplicates: false,
+          );
+        } else {
+          Get.back(result: true);
+        }
+
         AppSnackbar.success(
           'Tire Serial: ${tire.tireSerialNo} inspected successfully on Vehicle $displayVehicleNo',
           title: 'Inspection Successful',
@@ -1045,7 +1067,6 @@ class InspectTyreController extends GetxController {
           casingConditionId: selectedCasingConditionId.value,
         );
 
-        // ✅ FIX: Offline case mein bhi InspectionCache patch karo
         await patchInspectionCache();
 
         _updateParentTireLocally(
@@ -1062,8 +1083,7 @@ class InspectTyreController extends GetxController {
         );
 
         await SecureStorage.saveLastInspectionDate(
-          DateTime.now().toIso8601String(),
-        );
+            DateTime.now().toIso8601String());
 
         if (resolvedVehicleId != null && resolvedVehicleId > 0) {
           await OfflineHiveService.updateTireInInspectionCache(
@@ -1078,7 +1098,17 @@ class InspectTyreController extends GetxController {
         }
         lastInspectionDateStr.value = _formatDate(DateTime.now());
 
-        Get.back(result: true);
+        if (tire.isFromSearch &&
+            resolvedVehicleId != null &&
+            resolvedVehicleId > 0) {
+          Get.off(
+                () => VehicleInspeView(),
+            arguments: resolvedVehicleId,
+            preventDuplicates: false,
+          );
+        } else {
+          Get.back(result: true);
+        }
 
         if (e.toString().contains('Saved offline')) {
           AppSnackbar.offlineSuccess(
@@ -1087,9 +1117,7 @@ class InspectTyreController extends GetxController {
           );
         } else {
           Get.snackbar(
-            'Sync Note',
-            'Data updated locally. Server sync will retry.',
-          );
+              'Sync Note', 'Data updated locally. Server sync will retry.');
         }
       }
     } catch (e) {
@@ -1098,6 +1126,7 @@ class InspectTyreController extends GetxController {
       isSubmitting.value = false;
     }
   }
+
   // =========================================================
   // _updateParentTireLocally
   // =========================================================
@@ -1117,9 +1146,8 @@ class InspectTyreController extends GetxController {
       if (!Get.isRegistered<VehicleInspeController>()) return;
 
       final vehicleCtrl = Get.find<VehicleInspeController>();
-      final idx = vehicleCtrl.tires.indexWhere(
-        (t) => t.wheelPosition == wheelPosition,
-      );
+      final idx = vehicleCtrl.tires
+          .indexWhere((t) => t.wheelPosition == wheelPosition);
 
       if (idx == -1) return;
 
@@ -1217,7 +1245,8 @@ class InspectTyreController extends GetxController {
       innerModel['pressureType'] = isHotPressure.value ? 'H' : 'C';
       decoded['model'] = innerModel;
 
-      await OfflineHiveService.saveTireDetailCache(tireId, jsonEncode(decoded));
+      await OfflineHiveService.saveTireDetailCache(
+          tireId, jsonEncode(decoded));
     } catch (e) {
       print('⚠️ _updateTireDetailCache error: $e');
     }
@@ -1238,6 +1267,9 @@ class InspectTyreController extends GetxController {
   void onClose() {
     _isDisposed = true;
     airPressureController.dispose();
+    outsideTreadController.dispose();
+    middleTreadController.dispose();
+    insideTreadController.dispose();
     commentCtrl.dispose();
     wearConditionsId.dispose();
     casingConditionsId.dispose();

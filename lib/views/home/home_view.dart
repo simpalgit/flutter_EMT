@@ -221,7 +221,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: Obx(
-                  () => Column(
+                      () => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
@@ -254,7 +254,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         t.selectedAccountLocation,
@@ -266,7 +266,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                       const SizedBox(height: 5),
                                       Row(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        CrossAxisAlignment.start,
                                         children: [
                                           const Icon(
                                             Icons.location_on,
@@ -293,7 +293,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 GestureDetector(
                                   onTap: () async {
                                     final updated = await Get.to(
-                                      () => ChangeAccountView(),
+                                          () => ChangeAccountView(),
                                     );
                                     if (updated == true) {
                                       await ctrl.refreshHome();
@@ -362,9 +362,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 Expanded(
                                   child: _DashboardCard(
                                     svgPath:
-                                        'assets/svgImage/total-tires-icon.svg',
+                                    'assets/svgImage/total-tires-icon.svg',
                                     label:
-                                        "${t.total} ${LocaleHelper.tyreName(context)}",
+                                    "${t.total} ${LocaleHelper.tyreName(context)}",
                                     valueWidget: Text(
                                       ctrl.tyreCount.value.toString(),
                                       style: const TextStyle(
@@ -433,44 +433,67 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 ],
                               ),
                             ),
-                            GestureDetector(
-                              onTap: () async {
-                                await ctrl.syncAllData();
-                                ctrl.refreshCounts();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: const Color(0xFFCC0000),
-                                    width: 1.5,
+                            // ✅ OLD APP STYLE: sync button with spinner during sync
+                            Obx(() {
+                              final syncing = ctrl.isSyncing.value;
+                              return GestureDetector(
+                                onTap: syncing
+                                    ? null
+                                    : () async {
+                                  await ctrl.syncAllData();
+                                  ctrl.refreshCounts();
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
                                   ),
-                                  borderRadius: BorderRadius.circular(30),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.sync,
-                                      color: Color(0xFFCC0000),
-                                      size: 20,
+                                  decoration: BoxDecoration(
+                                    color: syncing
+                                        ? const Color(0xFFCC0000)
+                                        : Colors.transparent,
+                                    border: Border.all(
+                                      color: const Color(0xFFCC0000),
+                                      width: 1.5,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      t.sync,
-                                      style: const TextStyle(
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      syncing
+                                          ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                          AlwaysStoppedAnimation<Color>(
+                                              Colors.white),
+                                        ),
+                                      )
+                                          : const Icon(
+                                        Icons.sync,
                                         color: Color(0xFFCC0000),
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
+                                        size: 20,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        syncing ? 'Syncing...' : t.sync,
+                                        style: TextStyle(
+                                          color: syncing
+                                              ? Colors.white
+                                              : const Color(0xFFCC0000),
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            }),
                           ],
                         ),
                       ),
@@ -498,13 +521,13 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                               child: GestureDetector(
                                 onTap: () async {
                                   await Get.to(
-                                    () => const ViewInspectionPage(),
+                                        () => const ViewInspectionPage(),
                                     arguments: 0,
                                   );
                                   ctrl.refreshCounts();
                                 },
                                 child: Obx(
-                                  () => _InspectionCountCard(
+                                      () => _InspectionCountCard(
                                     label: t.unsyncInspection,
                                     count: ctrl.unsyncedInspectionCount.value
                                         .toString(),
@@ -518,13 +541,13 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                               child: GestureDetector(
                                 onTap: () async {
                                   await Get.to(
-                                    () => const ViewInspectionPage(),
+                                        () => const ViewInspectionPage(),
                                     arguments: 1,
                                   );
                                   ctrl.refreshCounts();
                                 },
                                 child: Obx(
-                                  () => _InspectionCountCard(
+                                      () => _InspectionCountCard(
                                     label: t.syncInspection,
                                     count: ctrl.syncedInspectionCount.value
                                         .toString(),
@@ -629,7 +652,7 @@ class _DashboardCard extends StatelessWidget {
                     BlendMode.srcIn,
                   ),
                   placeholderBuilder: (_) =>
-                      const Icon(Icons.circle, color: Colors.red, size: 28),
+                  const Icon(Icons.circle, color: Colors.red, size: 28),
                 ),
                 const SizedBox(width: 8),
                 Expanded(

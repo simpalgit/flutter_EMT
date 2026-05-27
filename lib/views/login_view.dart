@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/views/sign_up_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,17 +16,8 @@ class LoginView extends StatelessWidget {
 
   LoginView({super.key});
 
-  Future<void> _launchSignUpUrl() async {
-    final Uri url = Uri.parse('https://www.yokohamaotr.com/emtrack');
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      Get.snackbar(
-        'Error',
-        'Could not open the sign up page.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-      );
-    }
+  void _launchSignUpUrl() {
+    Get.to(() => const SignUpWebView());
   }
 
   @override

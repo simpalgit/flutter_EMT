@@ -596,6 +596,10 @@ class _FilledTyre extends StatelessWidget {
                               label: 'To',
                               value: _fmt(tire.outsideTread),
                               fontSize: 11,
+                            ),_DataRow(
+                              label: 'Tm',
+                              value: _fmt(tire.middleTread),
+                              fontSize: 11,
                             ),
                             const SizedBox(height: 4),
                             _DataRow(

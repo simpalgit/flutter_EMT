@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 import '../l10n/app_localizations.dart';
 import '../models/vehicle_model.dart';
 import '../utils/hive_prefe.dart';
+import '../widgets/vehicle_daigram.dart';
 
 class VehicleView extends StatefulWidget {
   const VehicleView({super.key});
@@ -300,16 +301,17 @@ class _VehicleViewState extends State<VehicleView> {
                   ),
                 );
               }
-              return VehicleDiagramForView(
+              return VehicleDiagram(
                 tires: _inspeController!.tires,
                 vehicleId: parsedVehicleId,
+                vehicleNumber: vehicle?.vehicleNumber ?? '',
                 axleConfig: vehicle?.axleConfig ?? '22',
+                isEditMode: true,
               );
             }),
 
             const SizedBox(height: 20),
 
-            // ✅ RECOMMENDED PRESSURE LIST CONVERSION WITH PRECISION SYNC ATTACHED
             if (_pressureValues.isNotEmpty)
               ...List.generate(
                 _pressureValues.length,
