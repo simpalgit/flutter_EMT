@@ -11,6 +11,7 @@ import '../services/home_service.dart';
 import '../services/master_data_service.dart';
 import '../services/network_sync_servives.dart';
 import '../services/offline_hive_service.dart';
+import '../utils/app_snackbar.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
 
@@ -25,7 +26,6 @@ const _homeInspOpTypes = {
 
 class HomeController extends GetxController {
   var isLoading = false.obs;
-  var isSyncing = false.obs; // ✅ OLD APP STYLE: alag sync loading state
   var username = ''.obs;
   RxBool isCreateOpen = false.obs;
   RxBool isUserMenuOpen = false.obs;
@@ -41,11 +41,11 @@ class HomeController extends GetxController {
   RxString selectedLocationName = ''.obs;
   RxInt pendingCount = 0.obs;
 
-  // Inspection count cards
+  // Dedicated reactive counters for Home inspection count cards
   RxInt unsyncedInspectionCount = 0.obs;
   RxInt syncedInspectionCount = 0.obs;
 
-  // Last inspection date
+  // Reactive lastInspection
   RxString lastInspectionDate = ''.obs;
 
   String get role => homeData.value?.role ?? '';
@@ -87,34 +87,45 @@ class HomeController extends GetxController {
     await _backgroundRefresh();
   }
 
+  // ── NEW HELPER: Fetch pending offline tyres calculation ──
   int _getPendingOfflineTyreCount() {
     try {
-      return OfflineHiveService.getAllPendingOps()
-          .where((op) =>
-      !op.isSynced &&
-          (op.opType == 'createTyre' ||
-              op.opType == 'addTyre' ||
-              op.opType == 'submitTyre'))
+      final pendingTyres = OfflineHiveService.getAllPendingOps()
+          .where(
+            (op) =>
+        !op.isSynced &&
+            (op.opType == 'createTyre' ||
+                op.opType == 'addTyre' ||
+                op.opType == 'submitTyre'),
+      )
           .length;
+      return pendingTyres;
     } catch (e) {
+      print('⚠️ Error calculating pending offline tyres: $e');
       return 0;
     }
   }
 
+  // ── NEW HELPER: Fetch pending offline vehicles calculation ──
   int _getPendingOfflineVehicleCount() {
     try {
-      return OfflineHiveService.getAllPendingOps()
-          .where((op) =>
-      !op.isSynced &&
-          (op.opType == 'createVehicle' ||
-              op.opType == 'addVehicle' ||
-              op.opType == 'submitVehicle'))
+      final pendingVehicles = OfflineHiveService.getAllPendingOps()
+          .where(
+            (op) =>
+        !op.isSynced &&
+            (op.opType == 'createVehicle' ||
+                op.opType == 'addVehicle' ||
+                op.opType == 'submitVehicle'),
+      )
           .length;
+      return pendingVehicles;
     } catch (e) {
+      print('⚠️ Error calculating pending offline vehicles: $e');
       return 0;
     }
   }
 
+  // OfflineHiveService se grouped count — ek vehicle pe ek hi count
   void _refreshInspectionCounts() {
     final allOps = OfflineHiveService.getAllPendingOps()
         .where((op) => _homeInspOpTypes.contains(op.opType))
@@ -126,7 +137,9 @@ class HomeController extends GetxController {
     for (final op in allOps) {
       final p = Map<String, dynamic>.from(op.payload);
       final vid = p['vehicleId']?.toString() ?? '';
+
       if (vid.isEmpty || vid == '0') continue;
+
       if (op.isSynced) {
         syncedVehicleIds.add(vid);
       } else {
@@ -137,20 +150,27 @@ class HomeController extends GetxController {
     final legacyUnsynced = SyncHiveService.unsyncedCount();
     final legacySynced = SyncHiveService.syncedCount();
 
-    unsyncedInspectionCount.value = unsyncedVehicleIds.length + legacyUnsynced;
-    syncedInspectionCount.value = syncedVehicleIds.length + legacySynced;
+    final totalUnsynced = unsyncedVehicleIds.length + legacyUnsynced;
+    final totalSynced = syncedVehicleIds.length + legacySynced;
 
-    print('🏠 HomeController counts — Unsynced: ${unsyncedInspectionCount.value}, Synced: ${syncedInspectionCount.value}');
+    unsyncedInspectionCount.value = totalUnsynced;
+    syncedInspectionCount.value = totalSynced;
+
+    print(
+      '🏠 HomeController counts — Unsynced: $totalUnsynced, Synced: $totalSynced',
+    );
 
     if (homeData.value != null) {
       homeData.value = homeData.value!.copyWith(
-        unsyncedInspections: unsyncedInspectionCount.value,
-        syncedInspections: syncedInspectionCount.value,
+        unsyncedInspections: totalUnsynced,
+        syncedInspections: totalSynced,
       );
     }
+
     homeData.refresh();
   }
 
+  // refreshCounts — called from HomeView & ViewInspectionPage
   void refreshCounts() {
     loadTyreCountByAccount();
     loadVehicleCountByAccount();
@@ -158,6 +178,7 @@ class HomeController extends GetxController {
     _refreshLastInspectionDate();
   }
 
+  // Pull latest inspection date from SecureStorage
   Future<void> _refreshLastInspectionDate() async {
     final saved = await SecureStorage.getLastInspectionDate();
     if (saved != null && saved.isNotEmpty) {
@@ -217,6 +238,7 @@ class HomeController extends GetxController {
       appVersion: '1.0',
       imageUrl: '',
     );
+
     homeData.refresh();
   }
 
@@ -243,13 +265,15 @@ class HomeController extends GetxController {
 
         vehicleCount.value = baseVehicle + _getPendingOfflineVehicleCount();
         tyreCount.value = baseTyre + _getPendingOfflineTyreCount();
+
         _updateHomeDataCounts();
       }
 
       await _refreshLastInspectionDate();
 
-      // ✅ OLD APP STYLE: background mein non-blocking
-      MasterDataService().fetchMasterData(forceRefresh: true).catchError((_) {});
+      MasterDataService()
+          .fetchMasterData(forceRefresh: true)
+          .catchError((_) {});
       _silentFullPreCache().catchError((_) {});
     } catch (e) {
       print('❌ Background refresh ERROR: $e');
@@ -261,13 +285,18 @@ class HomeController extends GetxController {
   Future<void> _silentFullPreCache() async {
     if (_isCaching) return;
     _isCaching = true;
+
     try {
       final results = await Connectivity().checkConnectivity();
       final online = results.any((r) => r != ConnectivityResult.none);
-      if (!online) return;
+      if (!online) {
+        print('📶 SilentPreCache: Offline — skip');
+        return;
+      }
 
       final parentIdStr = await SecureStorage.getParentAccountId();
-      if (parentIdStr == null || parentIdStr.isEmpty || parentIdStr == '0') return;
+      if (parentIdStr == null || parentIdStr.isEmpty || parentIdStr == '0')
+        return;
       final parentId = int.tryParse(parentIdStr);
       if (parentId == null) return;
 
@@ -279,13 +308,22 @@ class HomeController extends GetxController {
       final vehicleApiSvc = AllVehicleService();
 
       try {
-        final vehicles = await vehicleApiSvc.getVehiclesByAccount(parentAccountId: parentId);
-        await OfflineHiveService.saveVehicles(
-          vehicles.map((v) => v.toJson()..['parentAccountId'] = parentId).toList(),
+        final vehicles = await vehicleApiSvc.getVehiclesByAccount(
+          parentAccountId: parentId,
         );
-      } catch (e) {}
+        await OfflineHiveService.saveVehicles(
+          vehicles
+              .map((v) => v.toJson()..['parentAccountId'] = parentId)
+              .toList(),
+        );
+        print('  ✅ Vehicles refreshed: ${vehicles.length}');
+      } catch (e) {
+        print('  ⚠️ Vehicle fetch failed: $e');
+      }
 
-      final hivVehicles = OfflineHiveService.getVehicles(parentAccountId: parentId);
+      final hivVehicles = OfflineHiveService.getVehicles(
+        parentAccountId: parentId,
+      );
       for (final v in hivVehicles) {
         if (v.vehicleId <= 0) continue;
         try {
@@ -294,10 +332,14 @@ class HomeController extends GetxController {
             await vehicleService.getVehicleById(v.vehicleId);
           }
           await Future.delayed(const Duration(milliseconds: 200));
-        } catch (e) {}
+        } catch (e) {
+          print('  ⚠️ Vehicle cache failed: vehicleId=${v.vehicleId}: $e');
+        }
       }
 
-      final hivTyres = OfflineHiveService.getAllTyres(parentAccountId: parentId);
+      final hivTyres = OfflineHiveService.getAllTyres(
+        parentAccountId: parentId,
+      );
       for (final t in hivTyres) {
         if (t.tireId <= 0) continue;
         try {
@@ -305,7 +347,9 @@ class HomeController extends GetxController {
             await tyreViewService.fetchTyreDetailsById(t.tireId);
           }
           await Future.delayed(const Duration(milliseconds: 200));
-        } catch (e) {}
+        } catch (e) {
+          print('  ⚠️ Tyre cache failed: tireId=${t.tireId}: $e');
+        }
       }
 
       print('✅ SilentPreCache: Complete');
@@ -326,6 +370,7 @@ class HomeController extends GetxController {
     try {
       vehicleCount.value = 0;
       tyreCount.value = 0;
+
       selectedParentAccountName.value = newAccountName;
       selectedLocationName.value = newLocationName;
 
@@ -356,12 +401,15 @@ class HomeController extends GetxController {
       if (dash != null) {
         final baseVehicle = dash.vehicleCount ?? 0;
         final baseTyre = dash.totalTiresCount ?? 0;
+
         await SecureStorage.saveDashboardCounts(
           vehicleCount: baseVehicle,
           tyreCount: baseTyre,
         );
+
         vehicleCount.value = baseVehicle + _getPendingOfflineVehicleCount();
         tyreCount.value = baseTyre + _getPendingOfflineTyreCount();
+
         _updateHomeDataCounts();
       }
 
@@ -398,6 +446,8 @@ class HomeController extends GetxController {
   void incrementVehicleCount() {
     vehicleCount.value = vehicleCount.value + 1;
     _updateHomeDataCounts();
+    // ✅ FIX: SecureStorage mein bhi save karo
+    // Warna Get.offAll() ke baad naya HomeController purani count load karta tha
     final pendingV = _getPendingOfflineVehicleCount();
     final pendingT = _getPendingOfflineTyreCount();
     final baseV = (vehicleCount.value - pendingV).clamp(0, 999999);
@@ -408,6 +458,8 @@ class HomeController extends GetxController {
   void incrementTyreCount() {
     tyreCount.value = tyreCount.value + 1;
     _updateHomeDataCounts();
+    // ✅ FIX: SecureStorage mein bhi save karo
+    // Warna Get.offAll() ke baad naya HomeController purani count load karta tha
     final pendingV = _getPendingOfflineVehicleCount();
     final pendingT = _getPendingOfflineTyreCount();
     final baseV = (vehicleCount.value - pendingV).clamp(0, 999999);
@@ -462,7 +514,10 @@ class HomeController extends GetxController {
           tyreCount: baseCount,
         );
       }
-    } catch (e) {}
+    } catch (e) {
+      print('📶 Tyre Count API Offline (Using Cached): $e');
+    }
+
     tyreCount.value = baseCount + _getPendingOfflineTyreCount();
     _updateHomeDataCounts();
   }
@@ -478,77 +533,65 @@ class HomeController extends GetxController {
           tyreCount: SecureStorage.getLastTyreCount() ?? 0,
         );
       }
-    } catch (e) {}
+    } catch (e) {
+      print('📶 Vehicle Count API Offline (Using Cached): $e');
+    }
+
     vehicleCount.value = baseCount + _getPendingOfflineVehicleCount();
     _updateHomeDataCounts();
   }
 
   Future<void> clearLocalStorage() async {}
 
-  // ✅ EXACT OLD APP STYLE: sirf sync karo aur "Syncing Successful." / "Syncing UnSuccessful." dikhao
-  // Old app mein koi count nahi tha, koi extra info nahi thi
   Future<void> syncAllData() async {
-    if (isSyncing.value) return;
-    isSyncing.value = true;
+    if (isLoading.value) return;
+    isLoading.value = true;
     try {
       final result = await ManualSyncService.syncNow();
+
+      // ✅ FIX Bug1: Always refresh counts after sync so unsynced IDs disappear
       refreshCounts();
 
-      if (result.errorMessage != null) {
-        // No internet
-        _showOldAppToast('Syncing UnSuccessful.', isSuccess: false);
+      if (result.alreadyRunning) {
+        AppSnackbar.success('Sync is already in progress. Please wait.');
         return;
       }
 
-      if (result.alreadyRunning) return;
-
-      // ✅ EXACT OLD APP: "Syncing Successful." ya "Syncing UnSuccessful." — bas itna
-      if (result.failCount > 0 && result.successCount == 0) {
-        _showOldAppToast('Syncing UnSuccessful.', isSuccess: false);
-      } else {
-        _showOldAppToast('Syncing Successful.', isSuccess: true);
+      if (result.errorMessage != null) {
+        AppSnackbar.error(result.errorMessage!, title: 'Sync Failed');
+        return;
       }
+
+      // ✅ FIX Bug1 & Bug2: Show popup after every sync attempt
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!Get.isSnackbarOpen) {
+          if (result.totalProcessed == 0) {
+            // AppSnackbar.info('No pending data to sync.', title: 'Sync');
+          } else if (result.isSuccess) {
+            AppSnackbar.success(
+              '${result.successCount} item(s) synced successfully ✅',
+              title: 'Sync Complete',
+            );
+          } else if (result.hasPartialSuccess) {
+            AppSnackbar.info(
+              '${result.successCount} synced, ${result.failCount} failed ⚠️',
+              title: 'Sync Partial',
+            );
+          } else {
+            AppSnackbar.error(
+              '${result.failCount} item(s) could not be synced ❌',
+              title: 'Sync Failed',
+            );
+          }
+        }
+      });
     } catch (e) {
       print(e);
-      _showOldAppToast('Syncing UnSuccessful.', isSuccess: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        AppSnackbar.error(e.toString(), title: 'Sync Error');
+      });
     } finally {
-      isSyncing.value = false;
+      isLoading.value = false;
     }
-  }
-
-  // ✅ EXACT OLD APP STYLE: green/red box, top position, sirf ek line, 3 second, X button
-  // Old app CSS: background-color: #3e9337, position absolute, left/right 15px, border-radius 6px
-  static void _showOldAppToast(String header, {required bool isSuccess}) {
-    try {
-      if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
-      Get.rawSnackbar(
-        messageText: Text(
-          header,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        backgroundColor: isSuccess
-            ? const Color(0xFF3E9337) // exact old app green
-            : const Color(0xFFCC0000),
-        borderRadius: 6,
-        margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-        padding: const EdgeInsets.fromLTRB(17, 10, 25, 10),
-        snackPosition: SnackPosition.TOP, // ✅ EXACT OLD APP: top position
-        duration: const Duration(seconds: 3),
-        isDismissible: true,
-        dismissDirection: DismissDirection.horizontal,
-        animationDuration: const Duration(milliseconds: 200),
-        boxShadows: const [
-          BoxShadow(
-            color: Color(0x29000000),
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
-      );
-    } catch (_) {}
   }
 }

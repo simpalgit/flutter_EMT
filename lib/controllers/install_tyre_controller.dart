@@ -158,20 +158,20 @@ class InstallTyreController extends GetxController {
 
     vehicleNumber.value = vNumber;
 
-    void _avg(InstallTireModel m) {
-      final outside = m.outsideTread;
-      final middle = m.middleTread;
-      final inside = m.insideTread;
+    model.update((m) {
+      m!.vehicleId = vId;
+      m.wheelPosition = wheelPos;
+      m.tireId = tId;
+      m.tireSerialNo = serialNo;
+      m.outsideTread = outsideTread > 0 ? outsideTread : avgTreadVal; // Fallback agar 0 ho to
+      m.middleTread = middleTread > 0 ? middleTread : avgTreadVal;   // ✅ Middle tread fix for offline display
+      m.insideTread = insideTread > 0 ? insideTread : avgTreadVal;   // Fallback agar 0 ho to
+      m.currentPressure = currentPressure;
+      m.currentTreadDepth = avgTreadVal;
+      m.currentHours = currentHours;
+      m.currentMiles = currentMiles;
+    });
 
-      final avg = middle > 0
-          ? (outside + middle + inside) / 3
-          : (outside + inside) / 2;
-
-      m.currentTreadDepth = double.parse(avg.toStringAsFixed(2));
-      m.middleTread = middle > 0
-          ? double.parse(middle.toStringAsFixed(2))
-          : double.parse(((outside + inside) / 2).toStringAsFixed(2));
-    }
     airPressureController.text = clean(currentPressure);
     commentsController.text = model.value.comments ?? '';
 
@@ -287,18 +287,11 @@ class InstallTyreController extends GetxController {
   });
 
   void _avg(InstallTireModel m) {
-    final outside = m.outsideTread;
-    final middle = m.middleTread;
-    final inside = m.insideTread;
-
-    final avg = middle > 0
-        ? (outside + middle + inside) / 3
-        : (outside + inside) / 2;
-
+    final mid = m.middleTread;
+    final avg = mid > 0
+        ? (m.outsideTread + mid + m.insideTread) / 3
+        : (m.outsideTread + m.insideTread) / 2;
     m.currentTreadDepth = double.parse(avg.toStringAsFixed(2));
-    m.middleTread = middle > 0
-        ? double.parse(middle.toStringAsFixed(2))
-        : double.parse(((outside + inside) / 2).toStringAsFixed(2));
   }
 
   Future<void> _loadTyreFromApi(int tireId) async {
@@ -716,9 +709,6 @@ class InstallTyreController extends GetxController {
           // ✅ BUG FIX: updatedVehicle capture karo pehle
           final updatedVehicle = allVehicleCtrl.vehicleList[idx];
           allVehicleCtrl.vehicleList.refresh();
-          // ✅ BUG FIX: filteredList.assignAll(vehicleList) se filter/search reset ho jaata
-          // aur galat vehicle ki entry card pe aati thi.
-          // Ab vehicleId se sahi index dhundh ke sirf woh entry update karo.
           final fidx = allVehicleCtrl.filteredList.indexWhere(
                 (v) => v.vehicleId == vehicleId,
           );
