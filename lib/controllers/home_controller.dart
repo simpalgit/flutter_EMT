@@ -486,8 +486,6 @@ class HomeController extends GetxController {
 
   Future<void> clearLocalStorage() async {}
 
-  // ✅ EXACT OLD APP STYLE: sirf sync karo aur "Syncing Successful." / "Syncing UnSuccessful." dikhao
-  // Old app mein koi count nahi tha, koi extra info nahi thi
   Future<void> syncAllData() async {
     if (isSyncing.value) return;
     isSyncing.value = true;
@@ -504,7 +502,6 @@ class HomeController extends GetxController {
 
       if (result.alreadyRunning) return;
 
-      // ✅ EXACT OLD APP: "Syncing Successful." ya "Syncing UnSuccessful." — bas itna
       if (result.failCount > 0 && result.successCount == 0) {
         AppSnackbar.success(
           "ALL Vehicle inspection unsynced successful.",
