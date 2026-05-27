@@ -15,16 +15,30 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 Locale _localeFromCode(String? code) {
   if (code == null || code.isEmpty) return const Locale('en');
+
   const supported = {
-    'en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'zh', 'ar', 'pl',
+    'en',
+    'es',
+    'de',
+    'fr',
+    'it',
+    'pt',
+    'ru',
+    'zh',
+    'ar',
+    'pl',
   };
+
   final normalized = code
       .toLowerCase()
       .replaceAll('en-us', 'en')
       .replaceAll('en-uk', 'en')
       .split('-')
       .first;
-  return supported.contains(normalized) ? Locale(normalized) : const Locale('en');
+
+  return supported.contains(normalized)
+      ? Locale(normalized)
+      : const Locale('en');
 }
 
 void main() async {
@@ -36,17 +50,16 @@ void main() async {
   // 1. Preferences box
   await Hive.openBox('preferencesBox');
 
-  // 2. Inspection sync box (typeId 1)
+  // 2. Inspection sync box
   await SyncHiveService.init();
 
-  // 3. Offline data boxes (typeId 2-7)
+  // 3. Offline data boxes
   await OfflineHiveService.init();
 
   // ── Secure Storage ────────────────────────────────────────
   await SecureStorage.loadAll();
 
-  // ── Network Sync — auto-listener ON ──────────────────────
-  // enableAutoSync: true  →  connectivity change pe auto sync hoga
+  // ── Network Sync ──────────────────────────────────────────
   ManualSyncService.setup(
     baseUrl: ApiConstants.baseUrl,
     getCookie: SecureStorage.getCookie,
@@ -57,10 +70,9 @@ void main() async {
   Get.put(GlobalLogoutHandler(), permanent: true);
 
   // ── App Lifecycle Service ─────────────────────────────────
-  // Background → foreground pe cookie refresh + sync trigger
   Get.put(AppLifecycleService(), permanent: true);
 
-  final savedCode     = HivePref.get<String>('pref_language_code');
+  final savedCode = HivePref.get<String>('pref_language_code');
   final initialLocale = _localeFromCode(savedCode);
 
   runApp(YokohamaApp(initialLocale: initialLocale));
@@ -68,26 +80,53 @@ void main() async {
 
 class YokohamaApp extends StatelessWidget {
   final Locale initialLocale;
-  const YokohamaApp({super.key, required this.initialLocale});
+
+  const YokohamaApp({
+    super.key,
+    required this.initialLocale,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
       title: 'EMTrack Mobile',
       debugShowCheckedModeBanner: false,
+
+      // ✅ GLOBAL FIX
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.0),
+          ),
+          child: SafeArea(
+            child: child ?? const SizedBox(),
+          ),
+        );
+      },
+
       theme: ThemeData(
+        scaffoldBackgroundColor: Colors.white,
+
         textSelectionTheme: const TextSelectionThemeData(
           cursorColor: Colors.red,
           selectionHandleColor: Colors.red,
           selectionColor: Colors.red,
         ),
       ),
+
       locale: initialLocale,
       fallbackLocale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+
+      localizationsDelegates:
+      AppLocalizations.localizationsDelegates,
+
+      supportedLocales:
+      AppLocalizations.supportedLocales,
+
       initialRoute: AppPages.SPLASH,
+
       initialBinding: AppBindings(),
+
       getPages: AppPages.pages,
     );
   }

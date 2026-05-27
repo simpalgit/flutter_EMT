@@ -363,7 +363,8 @@ class InspectTyreView extends StatelessWidget {
                     ),
                     Text(t.stillRelevant),
                   ],
-                ),                const SizedBox(height: 12),
+                ),
+                const SizedBox(height: 12),
 
                 _textBox(
                   t.commentsLabel,
