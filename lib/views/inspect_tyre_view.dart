@@ -132,33 +132,46 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 20),
 
-                _counter32(
+                // ─── OUTSIDE TREAD ─────────────────────────────────────────
+                _counterWithTextField(
                   title: "${t.outside} ${t.treadDepth}:",
-                  value:
-                  "${_clean(m.outsideTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                  unit: controller.measurementUnit.value == "Imperial"
+                      ? "/32"
+                      : "mm",
+                  textCtrl: controller.outsideTreadController,
+                  onChanged: controller.onOutsideTreadChanged,
                   onMinus: controller.decOutside,
                   onPlus: controller.incOutside,
                 ),
                 const SizedBox(height: 16),
 
-                _counter32(
+                // ─── MIDDLE TREAD ──────────────────────────────────────────
+                _counterWithTextField(
                   title: "Middle ${t.treadDepth}:",
-                  value:
-                  "${_clean(m.middleTread)} ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                  unit: controller.measurementUnit.value == "Imperial"
+                      ? "/32"
+                      : "mm",
+                  textCtrl: controller.middleTreadController,
+                  onChanged: controller.onMiddleTreadChanged,
                   onMinus: controller.decMiddle,
                   onPlus: controller.incMiddle,
                 ),
                 const SizedBox(height: 16),
 
-                _counter32(
+                // ─── INSIDE TREAD ──────────────────────────────────────────
+                _counterWithTextField(
                   title: "${t.inside} ${t.treadDepth}:",
-                  value:
-                  "${_clean(m.insideTread)}  ${controller.measurementUnit.value == "Imperial" ? "/32" : "mm"}",
+                  unit: controller.measurementUnit.value == "Imperial"
+                      ? "/32"
+                      : "mm",
+                  textCtrl: controller.insideTreadController,
+                  onChanged: controller.onInsideTreadChanged,
                   onMinus: controller.decInside,
                   onPlus: controller.incInside,
                 ),
                 const SizedBox(height: 16),
 
+                // ─── AVERAGE TREAD (readonly) ──────────────────────────────
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -184,6 +197,7 @@ class InspectTyreView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
+                // ─── HOT / COLD TOGGLE ─────────────────────────────────────
                 Text("${t.airPressureType}:"),
                 const SizedBox(height: 8),
                 Obx(
@@ -242,77 +256,22 @@ class InspectTyreView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
+
+                // ─── AIR PRESSURE ──────────────────────────────────────────
                 Obx(
-                      () => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "${t.airPressure}:",
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w400,
-                          color: Colors.black,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          _redBtn("-", controller.decAir),
-                          Expanded(
-                            child: Container(
-                              height: 48,
-                              decoration: BoxDecoration(
-                                border: Border.all(color: Colors.grey.shade300),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  IntrinsicWidth(
-                                    child: TextField(
-                                      controller:
-                                      controller.airPressureController,
-                                      keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.allow(
-                                          RegExp(r'^\d*\.?\d*'),
-                                        ),
-                                      ],
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      decoration: const InputDecoration(
-                                        border: InputBorder.none,
-                                        contentPadding: EdgeInsets.zero,
-                                        isDense: true,
-                                      ),
-                                      onChanged:
-                                      controller.onAirPressureChanged,
-                                    ),
-                                  ),
-                                  Text(
-                                    " ${controller.pressureUnit.value}",
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          _redBtn("+", controller.incAir),
-                        ],
-                      ),
-                    ],
+                      () => _counterWithTextField(
+                    title: "${t.airPressure} (${controller.pressureUnit.value}):",
+                    unit: controller.pressureUnit.value,
+                    textCtrl: controller.airPressureController,
+                    onChanged: controller.onAirPressureChanged,
+                    onMinus: controller.decAir,
+                    onPlus: controller.incAir,
+                    showUnitSuffix: true,
                   ),
                 ),
                 const SizedBox(height: 16),
 
+                // ─── WEAR CONDITION ────────────────────────────────────────
                 searchDropdownDialog(
                   hintText: t.wearCondition,
                   controller: controller.wearConditionsId,
@@ -323,6 +282,7 @@ class InspectTyreView extends StatelessWidget {
                   t: t,
                 ),
 
+                // ─── CASING CONDITION ──────────────────────────────────────
                 searchDropdownDialog(
                   hintText: t.casingCondition,
                   controller: controller.casingConditionsId,
@@ -343,16 +303,16 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                // ✅ Fix
                 Row(
                   children: [
                     RadioTheme(
                       data: RadioThemeData(
-                        fillColor: WidgetStateProperty.resolveWith<Color>((states) {
+                        fillColor:
+                        WidgetStateProperty.resolveWith<Color>((states) {
                           if (states.contains(WidgetState.selected)) {
-                            return Colors.red; // Selected (Inner)
+                            return Colors.red;
                           }
-                          return Colors.black; // Unselected (Outer)
+                          return Colors.black;
                         }),
                       ),
                       child: RadioGroup<bool>(
@@ -375,6 +335,7 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 16),
 
+                // ─── IMAGE UPLOAD ──────────────────────────────────────────
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -397,7 +358,6 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                // ─── LOCAL / SERVER IMAGE CONTAINER ──────────────────────────
                 Obx(() {
                   if (controller.localImages.isEmpty) return const SizedBox();
                   return Column(
@@ -406,9 +366,7 @@ class InspectTyreView extends StatelessWidget {
                       Text(
                         t.images,
                         style: const TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey,
-                        ),
+                            fontSize: 13, color: Colors.grey),
                       ),
                       const SizedBox(height: 8),
                       SizedBox(
@@ -418,16 +376,12 @@ class InspectTyreView extends StatelessWidget {
                           itemCount: controller.localImages.length,
                           itemBuilder: (_, i) {
                             final imageFile = controller.localImages[i];
-                            final isNetworkImage = imageFile.path.startsWith(
-                              'http',
-                            );
+                            final isNetworkImage =
+                            imageFile.path.startsWith('http');
 
                             return Padding(
                               padding: const EdgeInsets.only(
-                                right: 10,
-                                top: 12,
-                                left: 4,
-                              ),
+                                  right: 10, top: 12, left: 4),
                               child: Stack(
                                 clipBehavior: Clip.none,
                                 children: [
@@ -435,9 +389,7 @@ class InspectTyreView extends StatelessWidget {
                                     padding: const EdgeInsets.all(5),
                                     decoration: BoxDecoration(
                                       border: Border.all(
-                                        color: Colors.red,
-                                        width: 2,
-                                      ),
+                                          color: Colors.red, width: 2),
                                       borderRadius: BorderRadius.circular(14),
                                       color: Colors.white,
                                     ),
@@ -451,9 +403,8 @@ class InspectTyreView extends StatelessWidget {
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, __, ___) =>
                                         const Icon(
-                                          Icons.broken_image,
-                                          size: 50,
-                                        ),
+                                            Icons.broken_image,
+                                            size: 50),
                                       )
                                           : Image.file(
                                         imageFile,
@@ -463,7 +414,6 @@ class InspectTyreView extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  // Server network image handle protection delete disable restriction
                                   if (!isNetworkImage)
                                     Positioned(
                                       top: -10,
@@ -475,8 +425,8 @@ class InspectTyreView extends StatelessWidget {
                                             message: t.areYouSureRemoveImage,
                                             confirmText: t.yes,
                                             cancelText: t.no,
-                                            onConfirm: () =>
-                                                controller.removeLocalImage(i),
+                                            onConfirm: () => controller
+                                                .removeLocalImage(i),
                                           );
                                         },
                                         child: Container(
@@ -485,11 +435,8 @@ class InspectTyreView extends StatelessWidget {
                                             color: Colors.red,
                                             shape: BoxShape.circle,
                                           ),
-                                          child: const Icon(
-                                            Icons.delete,
-                                            size: 18,
-                                            color: Colors.white,
-                                          ),
+                                          child: const Icon(Icons.delete,
+                                              size: 18, color: Colors.white),
                                         ),
                                       ),
                                     ),
@@ -528,6 +475,7 @@ class InspectTyreView extends StatelessWidget {
                 }),
                 const SizedBox(height: 25),
 
+                // ─── SUBMIT / CANCEL BUTTONS ───────────────────────────────
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(
@@ -559,7 +507,8 @@ class InspectTyreView extends StatelessWidget {
                             )
                                 : Text(
                               t.submit,
-                              style: const TextStyle(color: Colors.white),
+                              style:
+                              const TextStyle(color: Colors.white),
                             ),
                           ),
                         ),
@@ -592,6 +541,81 @@ class InspectTyreView extends StatelessWidget {
     );
   }
 
+  // =========================================================
+  // ✅ UNIFIED COUNTER + TEXTFIELD WIDGET
+  // User directly type bhi kar sakta hai, ya +/- buttons se bhi change kar sakta hai
+  // =========================================================
+  Widget _counterWithTextField({
+    required String title,
+    required String unit,
+    required TextEditingController textCtrl,
+    required Function(String) onChanged,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+    bool showUnitSuffix = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            _redBtn("-", onMinus),
+            Expanded(
+              child: Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: textCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*')),
+                        ],
+                        textAlign: TextAlign.center,
+                        onChanged: onChanged,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        unit,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _redBtn("+", onPlus),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _redBtn(String t, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
@@ -609,43 +633,6 @@ class InspectTyreView extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _counter32({
-    required String title,
-    required String value,
-    required VoidCallback onMinus,
-    required VoidCallback onPlus,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            _redBtn("-", onMinus),
-            Expanded(
-              child: Container(
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                ),
-                child: Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-            _redBtn("+", onPlus),
-          ],
-        ),
-      ],
     );
   }
 
@@ -745,9 +732,8 @@ class InspectTyreView extends StatelessWidget {
                   List<String> filteredList = List.from(list);
                   TextEditingController searchController =
                   TextEditingController();
-                  String? selectedValue = controller.text.isEmpty
-                      ? null
-                      : controller.text;
+                  String? selectedValue =
+                  controller.text.isEmpty ? null : controller.text;
 
                   return StatefulBuilder(
                     builder: (context, setState) {
@@ -772,9 +758,7 @@ class InspectTyreView extends StatelessWidget {
                                   border: const OutlineInputBorder(),
                                   focusedBorder: const OutlineInputBorder(
                                     borderSide: BorderSide(
-                                      color: Colors.red,
-                                      width: 2,
-                                    ),
+                                        color: Colors.red, width: 2),
                                   ),
                                 ),
                                 onChanged: (value) {
@@ -782,12 +766,9 @@ class InspectTyreView extends StatelessWidget {
                                     filteredList = value.isEmpty
                                         ? List.from(list)
                                         : list
-                                        .where(
-                                          (item) =>
-                                          item.toLowerCase().contains(
-                                            value.toLowerCase(),
-                                          ),
-                                    )
+                                        .where((item) => item
+                                        .toLowerCase()
+                                        .contains(value.toLowerCase()))
                                         .toList();
                                   });
                                 },
@@ -814,14 +795,11 @@ class InspectTyreView extends StatelessWidget {
                                       ),
                                     ),
                                     trailing: isSelected
-                                        ? const Icon(
-                                      Icons.check,
-                                      color: Colors.red,
-                                    )
+                                        ? const Icon(Icons.check,
+                                        color: Colors.red)
                                         : null,
                                     onTap: () => setState(
-                                          () => selectedValue = item,
-                                    ),
+                                            () => selectedValue = item),
                                   );
                                 },
                               ),
@@ -830,8 +808,7 @@ class InspectTyreView extends StatelessWidget {
                               height: 56,
                               decoration: const BoxDecoration(
                                 border: Border(
-                                  top: BorderSide(color: Colors.grey),
-                                ),
+                                    top: BorderSide(color: Colors.grey)),
                               ),
                               child: Row(
                                 children: [
@@ -842,9 +819,7 @@ class InspectTyreView extends StatelessWidget {
                                         child: Text(
                                           t.cancel,
                                           style: const TextStyle(
-                                            color: Colors.red,
-                                            fontSize: 16,
-                                          ),
+                                              color: Colors.red, fontSize: 16),
                                         ),
                                       ),
                                     ),
@@ -854,9 +829,8 @@ class InspectTyreView extends StatelessWidget {
                                     child: InkWell(
                                       onTap: () {
                                         if (selectedValue != null) {
-                                          final index = list.indexOf(
-                                            selectedValue!,
-                                          );
+                                          final index =
+                                          list.indexOf(selectedValue!);
                                           controller.text = selectedValue!;
                                           if (selectedId != null &&
                                               idList != null &&
@@ -912,10 +886,8 @@ class InspectTyreView extends StatelessWidget {
           children: [
             ListTile(
               title: Center(
-                child: Text(
-                  t.takePhoto,
-                  style: const TextStyle(color: Colors.black),
-                ),
+                child: Text(t.takePhoto,
+                    style: const TextStyle(color: Colors.black)),
               ),
               onTap: () {
                 Get.back();
@@ -924,10 +896,8 @@ class InspectTyreView extends StatelessWidget {
             ),
             ListTile(
               title: Center(
-                child: Text(
-                  t.chooseFromGallery,
-                  style: const TextStyle(color: Colors.black),
-                ),
+                child: Text(t.chooseFromGallery,
+                    style: const TextStyle(color: Colors.black)),
               ),
               onTap: () {
                 Get.back();
@@ -936,10 +906,8 @@ class InspectTyreView extends StatelessWidget {
             ),
             ListTile(
               title: Center(
-                child: Text(
-                  t.cancel,
-                  style: const TextStyle(color: Colors.black),
-                ),
+                child: Text(t.cancel,
+                    style: const TextStyle(color: Colors.black)),
               ),
               onTap: () => Get.back(),
             ),

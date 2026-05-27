@@ -490,38 +490,42 @@ class HomeController extends GetxController {
     if (isSyncing.value) return;
     isSyncing.value = true;
     try {
-      final result = await ManualSyncService.syncNow();
+      final result = await ManualSyncService.syncNow(); // no timeout
+
+      // Sync ke baad turant count refresh karo
+      _refreshInspectionCounts(); // ye count turant update karega UI mein
       refreshCounts();
+
+      if (result.alreadyRunning) return;
 
       if (result.errorMessage != null) {
         AppSnackbar.success(
           "ALL Vehicle inspection unsynced successful.",
           title: 'Syncing UnSuccessful.',
-        );        return;
+        );
+        return;
       }
-
-      if (result.alreadyRunning) return;
 
       if (result.failCount > 0 && result.successCount == 0) {
         AppSnackbar.success(
           "ALL Vehicle inspection unsynced successful.",
-
           title: 'Syncing UnSuccessful.',
-        );        } else {
+        );
+      } else {
         AppSnackbar.success(
-          "No data Pending!",
+          "ALL Vehicle inspection synced successful",
           title: 'Syncing Successful.',
-        );        }
+        );
+      }
     } catch (e) {
       print(e);
-
       AppSnackbar.success(
         "ALL Vehicle inspection unsynced successful.",
         title: 'Syncing UnSuccessful.',
-      );      } finally {
+      );
+    } finally {
       isSyncing.value = false;
     }
   }
-
 
 }
