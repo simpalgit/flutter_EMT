@@ -37,7 +37,7 @@ class _SignUpWebViewState extends State<SignUpWebView> {
             },
           ),
           if (isLoading)
-            const Center(child: CircularProgressIndicator()),
+            const Center(child: CircularProgressIndicator(color: Colors.red,)),
         ],
       ),
     );
