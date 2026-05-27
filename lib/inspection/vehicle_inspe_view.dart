@@ -39,14 +39,13 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
       final existing = Get.find<VehicleInspeController>();
       if (existing.vehicleId.value == args.toString()) {
         c = existing;
-        c.tires.refresh();
+        c.fetchInspectionData();
       } else {
         Get.delete<VehicleInspeController>(force: true);
         c = Get.put(VehicleInspeController());
       }
     }
   }
-
 
   @override
   void dispose() {

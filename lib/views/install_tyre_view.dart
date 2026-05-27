@@ -214,7 +214,7 @@ class InstallTyreView extends StatelessWidget {
                   idList: controller.wearConditionsIdList,
                   selectedId: controller.selectedWearConditionsId,
                   context: context,
-                  t: t, // ✅ Pass localization instance
+                  t: t,
                 ),
                 searchDropdownDialog(
                   hintText: t.casingCondition, // ✅ Localized
@@ -236,13 +236,22 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                // ✅ Fix
                 Row(
                   children: [
-                    RadioGroup<bool>(
-                      groupValue: true,
-                      onChanged: (_) {}, // read-only — no-op
-                      child: Radio<bool>(value: true),
+                    RadioTheme(
+                      data: RadioThemeData(
+                        fillColor: WidgetStateProperty.resolveWith<Color>((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return Colors.red; // Selected (Inner)
+                          }
+                          return Colors.black; // Unselected (Outer)
+                        }),
+                      ),
+                      child: RadioGroup<bool>(
+                        groupValue: true,
+                        onChanged: (value) {},
+                        child: const Radio<bool>(value: true),
+                      ),
                     ),
                     Text(t.stillRelevant),
                   ],
@@ -269,19 +278,17 @@ class InstallTyreView extends StatelessWidget {
                       SizedBox(
                         width: MediaQuery.of(context).size.width - 32,
                         height: 54,
-                        // ✅ Obx add kiya loader dikhane ke liye
                         child: Obx(
                               () => ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
                               disabledBackgroundColor: Colors.red.withValues(alpha:
                                 0.6,
-                              ), // Loading ke waqt thoda light red
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            // ✅ Loading ke waqt click disable
                             onPressed: controller.isSubmitting.value
                                 ? null
                                 : controller.submit,

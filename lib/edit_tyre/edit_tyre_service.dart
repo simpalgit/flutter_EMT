@@ -165,6 +165,7 @@ class EditTyreService {
           tireStatusId:       hiveTyre.tireStatusId,    // ✅ FIX: ADD KARO
           tireStatusName:     hiveTyre.tireStatusName,  // ✅ FIX: ADD KARO
           starRatingId:       hiveTyre.starRatingId,    // ✅ FIX: Star rating prefill offline ke liye
+          mileageType:        hiveTyre.mileageType,     // ✅ FIX: Tracking Method offline edit me sahi aaye (Distance/Both/Hours)
         );
       }
       throw Exception('Offline tyre data not found for tempId=$tireId');

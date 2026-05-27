@@ -81,7 +81,6 @@ class AllTyreController extends GetxController
       final online = await NetworkHelper.hasInternet();
 
       if (online) {
-        // ONLINE: API se fetch + Hive mein cache
         isOffline.value = false;
         final tyres = await service.getTyresByAccount(accId);
         print("API tyres: ${tyres.length}");
@@ -110,12 +109,17 @@ class AllTyreController extends GetxController
               'middleTread': t.middleTread,
               'insideTread': t.insideTread,
               'currentPressure': t.currentPressure,
-              'currentTreadDepth': t.currentTreadDepth ??
-                  (t.middleTread != null && t.middleTread! > 0
-                      ? ((t.outsideTread ?? 0) + t.middleTread! + (t.insideTread ?? 0)) / 3
-                      : (((t.outsideTread ?? 0) + (t.insideTread ?? 0)) > 0
-                      ? ((t.outsideTread ?? 0) + (t.insideTread ?? 0)) / 2
-                      : 0.0)),
+              'currentTreadDepth': t.currentTreadDepth != null
+                  ? double.parse(t.currentTreadDepth!.toStringAsFixed(2))
+                  : (t.middleTread != null && t.middleTread! > 0
+                  ? double.parse(
+                  (((t.outsideTread ?? 0) + t.middleTread! + (t.insideTread ?? 0)) / 3)
+                      .toStringAsFixed(2))
+                  : (((t.outsideTread ?? 0) + (t.insideTread ?? 0)) > 0
+                  ? double.parse(
+                  (((t.outsideTread ?? 0) + (t.insideTread ?? 0)) / 2)
+                      .toStringAsFixed(2))
+                  : 0.0)),
               'brandNo': t.brandNo,
               'tireStatusName': t.tireStatusName,
               'evaluationNo': t.evaluationNo,
@@ -149,17 +153,14 @@ class AllTyreController extends GetxController
 
         allTyres.assignAll(tyres);
 
-        // ✅ Web portal se edit ke baad stale Hive detail cache invalidate karo
         for (final t in tyres) {
           if (t.tireId != null && t.tireId! > 0) {
             OfflineHiveService.clearTireDetailCache(t.tireId!);
           }
         }
 
-        // Background mein saare tyres ka detail cache karo
         _preCacheAllTyres(tyres);
       } else {
-        // OFFLINE: Hive cache se load
         isOffline.value = true;
         print("Offline — Hive se load...");
         final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
@@ -177,7 +178,6 @@ class AllTyreController extends GetxController
       isLoading.value = false;
     }
   }
-
   // ✅ vehicleId se VehicleBox mein vehicleNumber lookup karo
   String? _lookupVehicleNumber(int? vehicleId) {
     if (vehicleId == null || vehicleId == 0) return null;
@@ -216,12 +216,17 @@ class AllTyreController extends GetxController
         dispositionGroupId: h.dispositionGroupId,
         manufacturerName: h.manufacturerName,
         manufacturerId: h.manufacturerId,
-        currentTreadDepth: h.currentTreadDepth ??
-            (h.middleTread != null && h.middleTread! > 0
-                ? ((h.outsideTread ?? 0) + h.middleTread! + (h.insideTread ?? 0)) / 3
-                : (((h.outsideTread ?? 0) + (h.insideTread ?? 0)) > 0
-                ? ((h.outsideTread ?? 0) + (h.insideTread ?? 0)) / 2
-                : null)),
+        currentTreadDepth: h.currentTreadDepth != null
+            ? double.parse(h.currentTreadDepth!.toStringAsFixed(2))
+            : (h.middleTread != null && h.middleTread! > 0
+            ? double.parse(
+            (((h.outsideTread ?? 0) + h.middleTread! + (h.insideTread ?? 0)) / 3)
+                .toStringAsFixed(2))
+            : (((h.outsideTread ?? 0) + (h.insideTread ?? 0)) > 0
+            ? double.parse(
+            (((h.outsideTread ?? 0) + (h.insideTread ?? 0)) / 2)
+                .toStringAsFixed(2))
+            : null)),
         outsideTread: h.outsideTread,
         middleTread: h.middleTread,
         insideTread: h.insideTread,
@@ -251,7 +256,6 @@ class AllTyreController extends GetxController
       );
     }).toList();
   }
-
   Future<void> _loadFromHiveFallback() async {
     try {
       final String? parentAccountId = await SecureStorage.getParentAccountId();

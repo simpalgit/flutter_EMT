@@ -553,7 +553,7 @@ class HomeController extends GetxController {
       refreshCounts();
 
       if (result.alreadyRunning) {
-        AppSnackbar.info('Sync is already in progress. Please wait.');
+        AppSnackbar.success('Sync is already in progress. Please wait.');
         return;
       }
 

@@ -770,8 +770,8 @@ class InspectTyreController extends GetxController {
       final int? resolvedTireId = (tire.tireId != null && tire.tireId != 0)
           ? tire.tireId
           : (model.value.tireId != null && model.value.tireId != 0
-                ? model.value.tireId
-                : null);
+          ? model.value.tireId
+          : null);
 
       if (resolvedTireId == null || resolvedTireId == 0) {
         Get.snackbar(
@@ -836,17 +836,17 @@ class InspectTyreController extends GetxController {
                 try {
                   final jd = jsonDecode(cached) as Map<String, dynamic>;
                   final tires =
-                      (jd['model'] as Map?)?.entries
-                              .firstWhere(
-                                (e) => e.key == 'installedTires',
-                                orElse: () => const MapEntry('', null),
-                              )
-                              .value
-                          as List?;
+                  (jd['model'] as Map?)?.entries
+                      .firstWhere(
+                        (e) => e.key == 'installedTires',
+                    orElse: () => const MapEntry('', null),
+                  )
+                      .value
+                  as List?;
                   if (tires != null &&
                       tires.any(
-                        (t) =>
-                            t is Map &&
+                            (t) =>
+                        t is Map &&
                             t['tireId']?.toString() ==
                                 resolvedTireId.toString(),
                       )) {
@@ -902,6 +902,52 @@ class InspectTyreController extends GetxController {
         'pressureType': isHotPressure.value ? 'H' : 'C',
       };
 
+      // ─── SHARED HELPER: InspectionCache patch ────────────────────────────
+      Future<void> patchInspectionCache() async {
+        if (resolvedVehicleId == null || resolvedVehicleId! <= 0) return;
+        try {
+          final cachedJson = OfflineHiveService.getInspectionCache(
+            resolvedVehicleId.toString(),
+          );
+          if (cachedJson == null) return;
+          final jsonData = jsonDecode(cachedJson) as Map<String, dynamic>;
+          final modelMap = jsonData['model'] as Map<String, dynamic>?;
+          if (modelMap == null) return;
+          final tireList = modelMap['installedTires'] as List? ?? [];
+          for (final t in tireList) {
+            final ct = t as Map<String, dynamic>;
+            if (ct['tireId'] == resolvedTireId) {
+              ct['outsideTread'] = outside.toDouble();
+              ct['middleTread'] = middle.toDouble();
+              ct['insideTread'] = inside.toDouble();
+              ct['currentTreadDepth'] = avgTread.toDouble();
+              ct['currentPressure'] = pressure;
+              ct['wearConditionId'] = selectedWearConditionsId.value;
+              ct['casingConditionId'] = selectedCasingConditionId.value;
+              ct['comments'] = finalComment;
+              ct['inspectionDate'] = DateTime.now().toIso8601String();
+              ct['pressureType'] = isHotPressure.value ? 'H' : 'C';
+              if (imagesLocation.isNotEmpty) {
+                ct['imagesLocation'] = imagesLocation;
+              }
+              break;
+            }
+          }
+          modelMap['installedTires'] = tireList;
+          jsonData['model'] = modelMap;
+          await OfflineHiveService.saveInspectionCache(
+            resolvedVehicleId.toString(),
+            jsonEncode(jsonData),
+          );
+          print(
+            '✅ InspectionCache patched: tireId=$resolvedTireId vehicleId=$resolvedVehicleId',
+          );
+        } catch (e) {
+          print('⚠️ patchInspectionCache error: $e');
+        }
+      }
+      // ─────────────────────────────────────────────────────────────────────
+
       try {
         await service.submitInspection(payload);
 
@@ -929,6 +975,11 @@ class InspectTyreController extends GetxController {
           wearConditionId: selectedWearConditionsId.value,
           casingConditionId: selectedCasingConditionId.value,
         );
+
+        // ✅ FIX: VehicleInspeController register ho ya na ho —
+        // InspectionCache hamesha patch hoga taaki VehicleInspeView
+        // dobara kholne par fresh data mile
+        await patchInspectionCache();
 
         _updateParentTireLocally(
           wheelPosition: tire.wheelPosition ?? '',
@@ -994,6 +1045,9 @@ class InspectTyreController extends GetxController {
           casingConditionId: selectedCasingConditionId.value,
         );
 
+        // ✅ FIX: Offline case mein bhi InspectionCache patch karo
+        await patchInspectionCache();
+
         _updateParentTireLocally(
           wheelPosition: tire.wheelPosition ?? '',
           outsideTread: outside.toDouble(),
@@ -1011,9 +1065,9 @@ class InspectTyreController extends GetxController {
           DateTime.now().toIso8601String(),
         );
 
-        if (resolvedVehicleId != null && resolvedVehicleId! > 0) {
+        if (resolvedVehicleId != null && resolvedVehicleId > 0) {
           await OfflineHiveService.updateTireInInspectionCache(
-            resolvedVehicleId!.toString(),
+            resolvedVehicleId.toString(),
             {
               'tireId': resolvedTireId,
               'wheelPosition': tire.wheelPosition ?? '',
@@ -1044,7 +1098,6 @@ class InspectTyreController extends GetxController {
       isSubmitting.value = false;
     }
   }
-
   // =========================================================
   // _updateParentTireLocally
   // =========================================================

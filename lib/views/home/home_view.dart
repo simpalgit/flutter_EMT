@@ -12,7 +12,6 @@ import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/local_helper.dart';
-import '../../utils/sync_service.dart';
 import 'home_drawer.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -575,7 +574,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Image.asset('assets/images/Start-Insp.png', height: 47),
-            const SizedBox(width: 10),
+            const SizedBox(height: 20),
           ],
         ),
       ),
