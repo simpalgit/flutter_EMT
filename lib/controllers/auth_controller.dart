@@ -39,8 +39,12 @@ class AuthController extends GetxController {
 
       if (loggedUser == null) {
         LoadingHelper.hideLoading();
-        Get.snackbar('Login Failed', 'Invalid username or password',
-            backgroundColor: Colors.redAccent, colorText: Colors.white);
+        Get.snackbar(
+          'Login Failed',
+          'Invalid username or password',
+          backgroundColor: Colors.redAccent,
+          colorText: Colors.white,
+        );
         return null;
       }
 
@@ -53,7 +57,12 @@ class AuthController extends GetxController {
 
       await _restoreLastLocationForUser(username);
 
-      await getUserProfile();
+      try {
+        await getUserProfile();
+      } catch (e) {
+        debugPrint("PROFILE ERROR => $e");
+      }
+
       await _syncUserPreferences();
 
       if (Get.isRegistered<HomeController>()) {
@@ -65,42 +74,67 @@ class AuthController extends GetxController {
       LoadingHelper.hideLoading();
 
       return loggedUser;
-    } catch (e) {
+    } catch (e, stackTrace) {
       LoadingHelper.hideLoading();
-      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
-      AppSnackbar.error(
-        '$errorMessage',
-        title: 'Error',
-      );      return null;
+
+      debugPrint("❌ LOGIN ERROR => ${e.toString()}");
+      debugPrint("❌ STACKTRACE => $stackTrace");
+
+      Get.snackbar(
+        'Error',
+        e.toString().isEmpty ? 'Unknown Error' : e.toString(),
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 5),
+      );
+
+      return null;
     }
   }
 
   Future<void> _restoreLastLocationForUser(String username) async {
     await SecureStorage.loadAll();
 
-    final lastLocId      = await SecureStorage.getLocationIdForUser(username);
-    final lastLocName    = await SecureStorage.getLocationNameForUser(username);
-    final lastParentId   = await SecureStorage.getParentAccountIdForUser(username);
-    final lastParentName = await SecureStorage.getParentAccountNameForUser(username);
+    final lastLocId = await SecureStorage.getLocationIdForUser(username);
+    final lastLocName = await SecureStorage.getLocationNameForUser(username);
+    final lastParentId = await SecureStorage.getParentAccountIdForUser(
+      username,
+    );
+    final lastParentName = await SecureStorage.getParentAccountNameForUser(
+      username,
+    );
 
     if (lastLocId != null && lastLocId.isNotEmpty) {
       await SecureStorage.saveLocation(id: lastLocId, name: lastLocName ?? '');
-      print('✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
+      print(
+        '✅ Restored last location for $username: $lastLocName (id: $lastLocId)',
+      );
     } else {
-      print('ℹ️ No saved location found for $username — global location already cleared');
+      print(
+        'ℹ️ No saved location found for $username — global location already cleared',
+      );
     }
 
     if (lastParentId != null && lastParentId.isNotEmpty) {
-      await SecureStorage.saveParentAccount(id: lastParentId, name: lastParentName ?? '');
-      print('✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
+      await SecureStorage.saveParentAccount(
+        id: lastParentId,
+        name: lastParentName ?? '',
+      );
+      print(
+        '✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)',
+      );
     } else {
-      print('ℹ️ No saved parent account found for $username — global parent already cleared');
+      print(
+        'ℹ️ No saved parent account found for $username — global parent already cleared',
+      );
     }
   }
 
   Future<void> _syncUserPreferences() async {
     try {
-      final PreferencesController prefCtrl = Get.isRegistered<PreferencesController>()
+      final PreferencesController prefCtrl =
+          Get.isRegistered<PreferencesController>()
           ? Get.find<PreferencesController>()
           : Get.put(PreferencesController());
       await prefCtrl.syncFromApi();
@@ -116,11 +150,12 @@ class AuthController extends GetxController {
 
       await SecureStorage.saveUserProfileRole(userData.userRole ?? '');
       await SecureStorage.saveUserProfileName(
-          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim());
+        '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim(),
+      );
 
       userRole.value = userData.userRole ?? '';
-      userName.value =
-          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
+      userName.value = '${userData.firstName ?? ''} ${userData.lastName ?? ''}'
+          .trim();
 
       return userData;
     } catch (e) {

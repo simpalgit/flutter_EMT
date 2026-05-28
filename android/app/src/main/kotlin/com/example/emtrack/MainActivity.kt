@@ -1,5 +1,14 @@
-package com.example.emtrack
+package com.yokohama.emtrack
 
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
+import androidx.core.view.WindowCompat
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        
+        // Enable edge-to-edge support for Android 15
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+    }
+}

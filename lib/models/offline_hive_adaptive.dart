@@ -221,13 +221,15 @@ class TyreHiveModelAdapter extends TypeAdapter<TyreHiveModel> {
       // ✅ FIX: plyId (field 54) aur middleTread (field 55) — new fields, safely null for old records
       plyId: f[54] as int?,
       middleTread: f[55] == null ? null : (f[55] as num).toDouble(),
+      // ✅ FIX: comments (field 56)
+      comments: f[56] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TyreHiveModel obj) {
     writer
-      ..writeByte(37) // ✅ updated total field count (was 35, now 37 with plyId + middleTread)
+      ..writeByte(38) // ✅ updated total field count (was 35, now 38 with plyId + middleTread + comments)
       ..writeByte(0)
       ..write(obj.tireId)
       ..writeByte(1)
@@ -298,11 +300,14 @@ class TyreHiveModelAdapter extends TypeAdapter<TyreHiveModel> {
       ..write(obj.percentageWorn)
       ..writeByte(34)
       ..write(obj.averageTreadDepth)
-      // ✅ FIX: plyId aur middleTread write
+    // ✅ FIX: plyId aur middleTread write
       ..writeByte(54)
       ..write(obj.plyId)
       ..writeByte(55)
-      ..write(obj.middleTread);
+      ..write(obj.middleTread)
+    // ✅ FIX: comments write
+      ..writeByte(56)
+      ..write(obj.comments);
   }
 }
 

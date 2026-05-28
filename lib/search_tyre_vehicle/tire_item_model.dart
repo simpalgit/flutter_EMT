@@ -21,6 +21,8 @@ class TireItem {
   final double? removeAt;
   final int? wearConditionId;
   final int? casingConditionId;
+  // ✅ FIX: comments field add kiya
+  final String? comments;
 
   TireItem({
     required this.tireId,
@@ -45,6 +47,7 @@ class TireItem {
     this.removeAt,
     this.wearConditionId,
     this.casingConditionId,
+    this.comments,        // ✅ FIX
   });
 
   factory TireItem.fromJson(Map<String, dynamic> json) {
@@ -81,6 +84,7 @@ class TireItem {
           ? (json['removeAt'] as num).toDouble() : null,
       wearConditionId:   json['wearConditionId'] as int?,
       casingConditionId: json['casingConditionId'] as int?,
+      comments:          json['comments'] as String?,  // ✅ FIX
     );
   }
 
@@ -108,6 +112,7 @@ class TireItem {
       'removeAt':          removeAt,
       'wearConditionId':   wearConditionId,
       'casingConditionId': casingConditionId,
+      'comments':          comments,        // ✅ FIX
     };
   }
 }

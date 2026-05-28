@@ -132,6 +132,7 @@ class SearchVehicleTyreController extends GetxController {
         currentPressure: h.currentPressure,
         wearConditionId: h.wearConditionId,
         casingConditionId: h.casingConditionId,
+        comments: h.comments,           // ✅ FIX
       ),
     )
         .toList();
@@ -253,16 +254,16 @@ class SearchVehicleTyreController extends GetxController {
             : null;
 
         // ✅ FIX: vehicleId aur vehicleNumber dono resolve karo
-        int resolvedVehicleId = (hiveT?.vehicleId != null && hiveT!.vehicleId! > 0)
+        int resolvedVehicleId = (hiveT?.vehicleId != null && hiveT!.vehicleId! != 0)
             ? hiveT.vehicleId!
-            : (tyre.vehicleId != null && tyre.vehicleId! > 0)
+            : (tyre.vehicleId != null && tyre.vehicleId! != 0)
             ? tyre.vehicleId!
             : 0;
 
         String resolvedVehicleNumber = tyre.vehicleNumber ?? '';
 
         // ✅ FIX: vehicleNumber empty hai toh InspectionCache se resolve karo
-        if (resolvedVehicleNumber.isEmpty && resolvedVehicleId > 0) {
+        if (resolvedVehicleNumber.isEmpty && resolvedVehicleId != 0) {
           try {
             final cached = OfflineHiveService.getInspectionCache(
               resolvedVehicleId.toString(),
@@ -288,8 +289,8 @@ class SearchVehicleTyreController extends GetxController {
             currentTreadDepth:
             hiveT.currentTreadDepth ?? tyre.currentTreadDepth,
             percentageWorn: tyre.percentageWorn,
-            vehicleId: resolvedVehicleId,           // ✅ FIXED
-            brandNo: resolvedVehicleNumber,          // ✅ FIXED
+            vehicleId: resolvedVehicleId,
+            brandNo: resolvedVehicleNumber,
             inspectionDate: tyre.inspectionDate,
             outsideTread: hiveT.outsideTread ?? tyre.outsideTread ?? 0.0,
             middleTread: hiveT.middleTread ?? tyre.middleTread ?? 0.0,
@@ -301,6 +302,7 @@ class SearchVehicleTyreController extends GetxController {
             wearConditionId: hiveT.wearConditionId ?? tyre.wearConditionId,
             casingConditionId:
             hiveT.casingConditionId ?? tyre.casingConditionId,
+            comments: hiveT.comments ?? tyre.comments,  // ✅ FIX
             isFromSearch: true,
           );
         } else {
@@ -312,8 +314,8 @@ class SearchVehicleTyreController extends GetxController {
             currentMiles: tyre.currentMiles,
             currentTreadDepth: tyre.currentTreadDepth,
             percentageWorn: tyre.percentageWorn,
-            vehicleId: resolvedVehicleId,           // ✅ FIXED
-            brandNo: resolvedVehicleNumber,          // ✅ FIXED
+            vehicleId: resolvedVehicleId,
+            brandNo: resolvedVehicleNumber,
             inspectionDate: tyre.inspectionDate,
             outsideTread: tyre.outsideTread ?? 0.0,
             middleTread: tyre.middleTread ?? 0.0,
@@ -323,6 +325,7 @@ class SearchVehicleTyreController extends GetxController {
             removeAt: tyre.removeAt ?? 0.0,
             wearConditionId: tyre.wearConditionId,
             casingConditionId: tyre.casingConditionId,
+            comments: tyre.comments,                    // ✅ FIX
             isFromSearch: true,
           );
         }

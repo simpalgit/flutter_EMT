@@ -677,14 +677,11 @@ class InspectTyreController extends GetxController {
     final avg = mid > 0
         ? (m.outsideTread + mid + m.insideTread) / 3
         : (m.outsideTread + m.insideTread) / 2;
-    if (avg == avg.truncateToDouble()) {
-      m.averageTread = avg.toInt().toString();
-    } else {
-      m.averageTread = avg.toStringAsFixed(2);
-    }
-  }
 
-  // =========================================================
+    String formatted = avg.toStringAsFixed(2);
+
+    m.averageTread = formatted.replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
+  }  // =========================================================
   // IMAGE PICK
   // =========================================================
   Future<void> pickImage(ImageSource source) async {
@@ -917,7 +914,7 @@ class InspectTyreController extends GetxController {
       };
 
       Future<void> patchInspectionCache() async {
-        if (resolvedVehicleId == null || resolvedVehicleId! <= 0) return;
+        if (resolvedVehicleId == null || resolvedVehicleId == 0) return;
         try {
           final cachedJson = OfflineHiveService.getInspectionCache(
             resolvedVehicleId.toString(),
@@ -1007,7 +1004,7 @@ class InspectTyreController extends GetxController {
         await SecureStorage.saveLastInspectionDate(
             DateTime.now().toIso8601String());
 
-        if (resolvedVehicleId != null && resolvedVehicleId! > 0) {
+        if (resolvedVehicleId != null && resolvedVehicleId != 0) {
           await OfflineHiveService.updateTireInInspectionCache(
             resolvedVehicleId!.toString(),
             {
@@ -1024,7 +1021,7 @@ class InspectTyreController extends GetxController {
 
         if (tire.isFromSearch &&
             resolvedVehicleId != null &&
-            resolvedVehicleId! > 0) {
+            resolvedVehicleId != 0) {
           if (Get.isRegistered<VehicleInspeController>()) {
             Get.delete<VehicleInspeController>(force: true);
           }
@@ -1085,7 +1082,7 @@ class InspectTyreController extends GetxController {
         await SecureStorage.saveLastInspectionDate(
             DateTime.now().toIso8601String());
 
-        if (resolvedVehicleId != null && resolvedVehicleId > 0) {
+        if (resolvedVehicleId != null && resolvedVehicleId != 0) {
           await OfflineHiveService.updateTireInInspectionCache(
             resolvedVehicleId.toString(),
             {
@@ -1100,7 +1097,7 @@ class InspectTyreController extends GetxController {
 
         if (tire.isFromSearch &&
             resolvedVehicleId != null &&
-            resolvedVehicleId > 0) {
+            resolvedVehicleId != 0) {
           Get.off(
                 () => VehicleInspeView(),
             arguments: resolvedVehicleId,

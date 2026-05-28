@@ -891,19 +891,24 @@ class VehicleInspeController extends GetxController {
               'hours: $tireHours | km: $tireKm | pos: ${tire.wheelPosition}',
         );
 
+        // ✅ FIX: tempId → realId resolve karo before submit
+        final int resolvedVehicleIdForInsp = await _resolveVehicleId(model!.vehicleId ?? 0);
+        final int resolvedTireIdForInsp = await _resolveTyreId(tire.tireId ?? 0);
+        print('🔑 submitInspection: vehicleId ${model!.vehicleId} → $resolvedVehicleIdForInsp | tireId ${tire.tireId} → $resolvedTireIdForInsp');
+
         final vehicleData = {
           "action": action,
           "inspectionDate": DateTime.now().toIso8601String(),
           "locationId": int.tryParse(locationId ?? "0") ?? 0,
           "parentAccountId": int.tryParse(parentAccountId ?? "0") ?? 0,
-          "vehicleId": model!.vehicleId ?? 0,
+          "vehicleId": resolvedVehicleIdForInsp,
           "vehicleNumber": model!.vehicleNumber?.toString() ?? '',
           "locationName": locationName,
           "accountName": parentAccountName ?? '',
           "requestorName": requestorName,
           "inspectedTyreCount": tires.length,
           "totalTyreCount": tires.length,
-          "tireId": tire.tireId ?? 0,
+          "tireId": resolvedTireIdForInsp,
           "currentHours": submittedHours,
           "currentMiles": submittedKm,
           "tireCurrentHours": tireHours,
@@ -1030,43 +1035,55 @@ class VehicleInspeController extends GetxController {
           ? (double.tryParse(kmCtrl.text) ?? 0.0)
           : (model?.lastRecordedMiles ?? 0.0);
 
-      final List<Map<String, dynamic>> removeList = tires
-          .map(
-            (tire) => {
-          "action": "Remove",
-          "inspectionDate": now,
-          "locationId": locId,
-          "parentAccountId": parentId,
-          "vehicleId": vId,
-          "inspectionId": 0,
-          "tireId": tire.tireId ?? 0,
-          "currentHours": currentHours,
-          "currentMiles": currentKm,
-          "tireSerialNo": tire.tireSerialNo ?? "",
-          "brandNumber": tire.brandNo ?? "",
-          "originalTread": tire.originalTread ?? 0.0,
-          "removeAt": tire.removeAt ?? 0.0,
-          "outsideTread": tire.outsideTread ?? 0.0,
-          "middleTread": tire.middleTread ?? 0.0,
-          "insideTread": tire.insideTread ?? 0.0,
-          "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
-          "currentPressure": tire.currentPressure ?? 0.0,
-          "pressureUnitId": 1,
-          "casingConditionId": tire.casingConditionId ?? 0,
-          "wearConditionId": tire.wearConditionId ?? 0,
-          "comments": "",
-          "removalReasonId": tire.removalReasonId ?? 0,
-          "dispositionId": tire.dispositionId ?? 7,
-          "rimDispositionId": tire.dispositionId ?? 7,
-          "wheelPosition": tire.wheelPosition ?? "",
-          "mountedRimId": tire.mountedRimId ?? 0,
-          "pressureType": "",
-          "hoursAdjustToTire": 0.0,
-          "milesAdjustToTire": 0.0,
-          "isMobInstall": true,
+      // ✅ FIX: tempId → realId resolve karo BEFORE payload banao
+      final int resolvedVId = await _resolveVehicleId(vId);
+      print('🔑 submitRotationOnly: vehicleId $vId → $resolvedVId');
+
+      // Har tire ka tireId bhi resolve karo (parallel)
+      final List<int> resolvedTireIds = await Future.wait(
+        tires.map((tire) => _resolveTyreId(tire.tireId ?? 0)),
+      );
+
+      final List<Map<String, dynamic>> removeList = List.generate(
+        tires.length,
+            (i) {
+          final tire = tires[i];
+          final resolvedTireId = resolvedTireIds[i];
+          return {
+            "action": "Remove",
+            "inspectionDate": now,
+            "locationId": locId,
+            "parentAccountId": parentId,
+            "vehicleId": resolvedVId,
+            "inspectionId": 0,
+            "tireId": resolvedTireId,
+            "currentHours": currentHours,
+            "currentMiles": currentKm,
+            "tireSerialNo": tire.tireSerialNo ?? "",
+            "brandNumber": tire.brandNo ?? "",
+            "originalTread": tire.originalTread ?? 0.0,
+            "removeAt": tire.removeAt ?? 0.0,
+            "outsideTread": tire.outsideTread ?? 0.0,
+            "middleTread": tire.middleTread ?? 0.0,
+            "insideTread": tire.insideTread ?? 0.0,
+            "currentTreadDepth": tire.currentTreadDepth ?? 0.0,
+            "currentPressure": tire.currentPressure ?? 0.0,
+            "pressureUnitId": 1,
+            "casingConditionId": tire.casingConditionId ?? 0,
+            "wearConditionId": tire.wearConditionId ?? 0,
+            "comments": "",
+            "removalReasonId": tire.removalReasonId ?? 0,
+            "dispositionId": tire.dispositionId ?? 7,
+            "rimDispositionId": tire.dispositionId ?? 7,
+            "wheelPosition": tire.wheelPosition ?? "",
+            "mountedRimId": tire.mountedRimId ?? 0,
+            "pressureType": "",
+            "hoursAdjustToTire": 0.0,
+            "milesAdjustToTire": 0.0,
+            "isMobInstall": true,
+          };
         },
-      )
-          .toList();
+      );
 
       bool removeOk = false;
       bool removeSavedOffline = false;
@@ -1099,15 +1116,17 @@ class VehicleInspeController extends GetxController {
 
       bool allInstalled = true;
       bool installSavedOffline = false;
-      for (var tire in tires) {
+      for (int i = 0; i < tires.length; i++) {
+        final tire = tires[i];
+        final resolvedTireId = resolvedTireIds[i];
         final installData = {
           "action": "Install",
           "inspectionDate": DateTime.now().toIso8601String(),
           "locationId": locId,
           "parentAccountId": parentId,
-          "vehicleId": vId,
+          "vehicleId": resolvedVId,
           "inspectionId": 0,
-          "tireId": tire.tireId ?? 0,
+          "tireId": resolvedTireId,
           "currentHours": currentHours,
           "currentMiles": currentKm,
           "tireSerialNo": tire.tireSerialNo ?? "",
@@ -1158,8 +1177,8 @@ class VehicleInspeController extends GetxController {
 
       final savedOffline = removeSavedOffline || installSavedOffline;
 
-      if (allInstalled && vId > 0) {
-        _updateRotationInCache(vId);
+      if (allInstalled && resolvedVId > 0) {
+        _updateRotationInCache(resolvedVId);
       }
 
       return {'success': allInstalled, 'savedOffline': savedOffline};
@@ -1424,6 +1443,40 @@ class VehicleInspeController extends GetxController {
     } catch (e) {
       print('⚠️ patchTireInCache error: $e');
     }
+  }
+
+  // ─── TempId → RealId resolvers ───────────────────────────────────────────
+  /// Agar tireId negative (tempId) hai toh SP se realId lookup karo.
+  /// Agar mapping nahi mili toh tempId as-is return — sync service baad mein resolve karega.
+  Future<int> _resolveTyreId(int tireId) async {
+    if (tireId > 0) return tireId; // already real
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final realId = prefs.getInt('tyre_real_id_$tireId');
+      if (realId != null && realId > 0) {
+        print('🔑 _resolveTyreId: $tireId → $realId (SP)');
+        return realId;
+      }
+    } catch (e) {
+      print('⚠️ _resolveTyreId error: $e');
+    }
+    return tireId; // fallback — sync service will resolve later
+  }
+
+  /// Agar vehicleId negative (tempId) hai toh SP se realId lookup karo.
+  Future<int> _resolveVehicleId(int vehId) async {
+    if (vehId > 0) return vehId; // already real
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final realId = prefs.getInt('vehicle_real_id_$vehId');
+      if (realId != null && realId > 0) {
+        print('🔑 _resolveVehicleId: $vehId → $realId (SP)');
+        return realId;
+      }
+    } catch (e) {
+      print('⚠️ _resolveVehicleId error: $e');
+    }
+    return vehId; // fallback
   }
 
   @override
