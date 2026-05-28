@@ -910,6 +910,19 @@ class OfflineHiveService {
     required String dispositionName,
     String? wheelPosition,
     int? vehicleId,
+    // ✅ FIX: Install ke baad measurement fields bhi update karo
+    // Taaki SearchVehicleTyreController se inspect karne pe latest values milein
+    double? outsideTread,
+    double? middleTread,
+    double? insideTread,
+    double? currentTreadDepth,
+    double? currentPressure,
+    double? currentHours,
+    double? currentMiles,
+    // ✅ FIX: wear/casing condition aur comments bhi save karo
+    int? wearConditionId,
+    int? casingConditionId,
+    String? comments,
   }) async {
     // ✅ FIX: keys are auto-increment ints (addAll), not tireId strings
     TyreHiveModel? t;
@@ -922,6 +935,20 @@ class OfflineHiveService {
     t.dispositionName = dispositionName;
     t.wheelPosition = wheelPosition;
     t.vehicleId = vehicleId;
+
+    // ✅ FIX: Measurement fields update karo agar pass kiye gaye hain
+    if (outsideTread != null && outsideTread > 0) t.outsideTread = outsideTread;
+    if (middleTread != null && middleTread > 0) t.middleTread = middleTread;
+    if (insideTread != null && insideTread > 0) t.insideTread = insideTread;
+    if (currentTreadDepth != null && currentTreadDepth > 0) t.currentTreadDepth = currentTreadDepth;
+    if (currentPressure != null && currentPressure > 0) t.currentPressure = currentPressure;
+    if (currentHours != null && currentHours > 0) t.currentHours = currentHours;
+    if (currentMiles != null && currentMiles > 0) t.currentMiles = currentMiles;
+    // ✅ FIX: wear/casing/comments update karo
+    if (wearConditionId != null && wearConditionId > 0) t.wearConditionId = wearConditionId;
+    if (casingConditionId != null && casingConditionId > 0) t.casingConditionId = casingConditionId;
+    if (comments != null && comments.isNotEmpty) t.comments = comments;
+
     await t.save();
     print('🔄 Tyre disposition updated: $tireId → $dispositionName');
 

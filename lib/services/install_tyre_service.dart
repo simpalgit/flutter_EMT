@@ -33,11 +33,23 @@ class InstallTyreService {
           final vehicleId = data['vehicleId'];
           if (tireId != null && tireId is int && tireId > 0) {
             await OfflineHiveService.updateTyreDisposition(
-              tireId:          tireId,
-              dispositionId:   data['dispositionId'] ?? 7,
-              dispositionName: 'Installed',
-              wheelPosition:   data['wheelPosition']?.toString(),
-              vehicleId:       vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
+              tireId:           tireId,
+              dispositionId:    data['dispositionId'] ?? 7,
+              dispositionName:  'Installed',
+              wheelPosition:    data['wheelPosition']?.toString(),
+              vehicleId:        vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
+              // ✅ FIX: Measurement fields bhi update karo
+              outsideTread:     (data['outsideTread'] as num?)?.toDouble(),
+              middleTread:      (data['middleTread'] as num?)?.toDouble(),
+              insideTread:      (data['insideTread'] as num?)?.toDouble(),
+              currentTreadDepth:(data['currentTreadDepth'] as num?)?.toDouble(),
+              currentPressure:  (data['currentPressure'] as num?)?.toDouble(),
+              currentHours:     (data['currentHours'] as num?)?.toDouble(),
+              currentMiles:     (data['currentMiles'] as num?)?.toDouble(),
+              // ✅ FIX: wear/casing/comments bhi save karo
+              wearConditionId:  data['wearConditionId'] is int ? data['wearConditionId'] : int.tryParse(data['wearConditionId']?.toString() ?? ''),
+              casingConditionId:data['casingConditionId'] is int ? data['casingConditionId'] : int.tryParse(data['casingConditionId']?.toString() ?? ''),
+              comments:         data['comments']?.toString(),
             );
           }
           if (vehicleId != null) {
@@ -67,11 +79,23 @@ class InstallTyreService {
     final vehicleId = data['vehicleId'];
     if (tireId != null && tireId is int && tireId > 0) {
       await OfflineHiveService.updateTyreDisposition(
-        tireId:          tireId,
-        dispositionId:   data['dispositionId'] ?? 7,
-        dispositionName: 'Installed',
-        wheelPosition:   data['wheelPosition']?.toString(),
-        vehicleId:       vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
+        tireId:           tireId,
+        dispositionId:    data['dispositionId'] ?? 7,
+        dispositionName:  'Installed',
+        wheelPosition:    data['wheelPosition']?.toString(),
+        vehicleId:        vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
+        // ✅ FIX: Measurement fields bhi update karo
+        outsideTread:     (data['outsideTread'] as num?)?.toDouble(),
+        middleTread:      (data['middleTread'] as num?)?.toDouble(),
+        insideTread:      (data['insideTread'] as num?)?.toDouble(),
+        currentTreadDepth:(data['currentTreadDepth'] as num?)?.toDouble(),
+        currentPressure:  (data['currentPressure'] as num?)?.toDouble(),
+        currentHours:     (data['currentHours'] as num?)?.toDouble(),
+        currentMiles:     (data['currentMiles'] as num?)?.toDouble(),
+        // ✅ FIX: wear/casing/comments bhi save karo
+        wearConditionId:  data['wearConditionId'] is int ? data['wearConditionId'] : int.tryParse(data['wearConditionId']?.toString() ?? ''),
+        casingConditionId:data['casingConditionId'] is int ? data['casingConditionId'] : int.tryParse(data['casingConditionId']?.toString() ?? ''),
+        comments:         data['comments']?.toString(),
       );
     }
 
