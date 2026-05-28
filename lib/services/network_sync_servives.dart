@@ -735,6 +735,13 @@ class ManualSyncService {
               try {
                 final vId2 = payload['vehicleId'];
                 if (vId2 != null && vId2.toString().isNotEmpty) {
+                  // ✅ FIX: Sync ke baad isOffline reset karo — vehicle offline nahi dikhna chahiye
+                  if (Get.isRegistered<VehicleInspeController>()) {
+                    final ctrl = Get.find<VehicleInspeController>();
+                    if (ctrl.vehicleId.value == vId2.toString()) {
+                      ctrl.isOffline.value = false;
+                    }
+                  }
                   VehicleInspeService()
                       .getInspectionRecord(vId2.toString())
                       .catchError((_) {});
@@ -1024,8 +1031,17 @@ class ManualSyncService {
   }
 
   static Future<bool> isOnline() async {
+    // Step 1: Fast connectivity check
     final r = await Connectivity().checkConnectivity();
-    return r.any((r) => r != ConnectivityResult.none);
+    if (!r.any((r) => r != ConnectivityResult.none)) return false;
+    // Step 2: Real DNS ping — taaki sync ka pehla step fail na ho WiFi-but-no-internet pe
+    try {
+      final result = await InternetAddress.lookup('google.com')
+          .timeout(const Duration(seconds: 4));
+      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   static int pendingCount() =>
@@ -1048,12 +1064,4 @@ class SyncResult {
   bool get hasPartialSuccess => successCount > 0 && failCount > 0;
   int get totalProcessed => successCount + failCount;
 
-  String get message {
-    if (alreadyRunning) return 'Sync already running';
-    if (errorMessage != null) return errorMessage!;
-    if (totalProcessed == 0) return 'No pending data';
-    if (isSuccess) return '$successCount items synced successfully ✅';
-    if (hasPartialSuccess) return '$successCount synced, $failCount failed ⚠️';
-    return '$failCount item(s) could not be synced ❌';
-  }
 }
