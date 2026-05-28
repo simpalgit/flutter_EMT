@@ -253,16 +253,16 @@ class SearchVehicleTyreController extends GetxController {
             : null;
 
         // ✅ FIX: vehicleId aur vehicleNumber dono resolve karo
-        int resolvedVehicleId = (hiveT?.vehicleId != null && hiveT!.vehicleId! > 0)
+        int resolvedVehicleId = (hiveT?.vehicleId != null && hiveT!.vehicleId! != 0)
             ? hiveT.vehicleId!
-            : (tyre.vehicleId != null && tyre.vehicleId! > 0)
+            : (tyre.vehicleId != null && tyre.vehicleId! != 0)
             ? tyre.vehicleId!
             : 0;
 
         String resolvedVehicleNumber = tyre.vehicleNumber ?? '';
 
         // ✅ FIX: vehicleNumber empty hai toh InspectionCache se resolve karo
-        if (resolvedVehicleNumber.isEmpty && resolvedVehicleId > 0) {
+        if (resolvedVehicleNumber.isEmpty && resolvedVehicleId != 0) {
           try {
             final cached = OfflineHiveService.getInspectionCache(
               resolvedVehicleId.toString(),
