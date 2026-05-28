@@ -1,30 +1,31 @@
-import 'package:emtrack/create_tyre/create_tyre_controller.dart';
-import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
+import 'package:emtrack/utils/secure_storage.dart'; // ✅ Currency ke liye
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+
 import '../l10n/app_localizations.dart';
 
 class Step4View extends StatelessWidget {
   Step4View({super.key});
 
-  final CreateTyreController c = Get.find<CreateTyreController>();
+  final EditTyreController c = Get.find<EditTyreController>();
   final FocusNode _focusNode = FocusNode();
 
-  // ✅ Currency label - INR, USD etc.
+  // ✅ Currency label - INR, USD etc. (create tyre jaisa)
   String get _currencyLabel {
     final curr = SecureStorage.getCurrency();
     return curr.isNotEmpty ? curr : '0';
   }
 
-  // ✅ Common red focused border decoration
-  InputDecoration _inputDecoration({
-    String? hintText,
+  // ✅ Common red focused border
+  InputDecoration _dec({
+    String? hint,
     Widget? suffixIcon,
     bool enabled = true,
   }) {
     return InputDecoration(
-      hintText: hintText,
+      hintText: hint,
       suffixIcon: suffixIcon,
       border: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.grey),
@@ -33,10 +34,10 @@ class Step4View extends StatelessWidget {
         borderSide: BorderSide(color: Colors.grey),
       ),
       focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+        borderSide: BorderSide(color: Colors.red, width: 2),
       ),
       disabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.4)),
+        borderSide: BorderSide(color: Colors.grey.withOpacity(0.4)),
       ),
       errorBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.orange),
@@ -50,6 +51,7 @@ class Step4View extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
+
     return Column(
       children: [
         Row(
@@ -61,6 +63,7 @@ class Step4View extends StatelessWidget {
 
         Row(children: [Text(t.purchaseCostA)]),
         _tf(
+          hintText: "0",
           controller: c.purchaseCost,
           focusNode: _focusNode,
           clearIcon: true,
@@ -68,18 +71,27 @@ class Step4View extends StatelessWidget {
         ),
 
         Row(children: [Text(t.casingValueB)]),
-        _tf(controller: c.casingValue, onChanged: (_) => c.calculateNetCost()),
+        _tf(
+          hintText: "0",
+          controller: c.casingValue,
+          onChanged: (_) => c.calculateNetCost(),
+        ),
 
-        Row(children: [Text(t.selectFillType)]),
+        Row(children: [Text(t.fillType)]),
         _dropdownTF(
-          hintText: t.selectFillType,
+          hintText: t.fillType,
           controller: c.fillTypeId,
-          onTap: () => _fillTypeDialog(
-            context: context,
-            title: "Select ${t.selectFillType}",
-            list: c.fillTypeList,
-            controller: c.fillTypeId,
-          ),
+          onTap: () {
+            _fillTypeDialog(
+              context: context,
+              title: "${t.selectPrefix}${t.fillType}",
+              list: c.fillTypeList.toList(),
+              controller: c.fillTypeId,
+              selectedId: c.selectedFillTypeId,
+              idList: c.fillTypeIdList.toList(),
+              t: t,
+            );
+          },
         ),
 
         Row(children: [Text(t.fillCostC)]),
@@ -90,60 +102,46 @@ class Step4View extends StatelessWidget {
         ),
 
         Row(children: [Text(t.repairCost)]),
-        _tf(
-          hintText: t.repairCost,
-          controller: c.repairCost,
-          enabled: false,
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) return t.requiredField;
-            if (num.tryParse(v) == null) return t.onlyNumeric;
-            return null;
-          },
-        ),
+        _tf(hintText: "0", controller: c.repairCost, enabled: false),
 
         Row(children: [Text(t.repairsCostD)]),
         _tf(
-          hintText: t.repairsCostD,
+          hintText: "0",
           controller: c.repairCost,
           enabled: false,
-          validator: (v) {
-            if (v == null || v.trim().isEmpty) return t.requiredField;
-            if (num.tryParse(v) == null) return t.onlyNumeric;
-            return null;
-          },
         ),
 
         Row(children: [Text(t.numberOfRetreads)]),
         _tf(
-          hintText: t.numberOfRetreads,
+          hintText: "0",
           value: c.numberOfRetreadsVal.value,
           enabled: false,
         ),
 
         Row(children: [Text(t.retreadCostE)]),
         _tf(
-          hintText: t.retreadCostE,
+          hintText: "0",
           controller: c.retreadCost,
           enabled: false,
         ),
 
         Row(children: [Text(t.warrantyAdjustmentF)]),
         _tf(
-          hintText: t.warrantyAdjustmentF,
+          hintText: "0",
           controller: c.warrantyAdjustment,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
         Row(children: [Text(t.costAdjustmentG)]),
         _tf(
-          hintText: t.costAdjustmentG,
+          hintText: "0",
           controller: c.costAdjustment,
           onChanged: (_) => c.calculateNetCost(),
         ),
 
         Row(children: [Text(t.soldAmountH)]),
         _tf(
-          hintText: t.soldAmountH,
+          hintText: "0",
           controller: c.soldAmount,
           onChanged: (_) => c.calculateNetCost(),
         ),
@@ -162,17 +160,11 @@ class Step4View extends StatelessWidget {
             ),
           ],
         ),
-
         _tf(hintText: t.netCost, controller: c.netCost, enabled: false),
 
         const SizedBox(height: 24),
-
         _primaryBtn(t.submit, () async {
-          if (c.formKey.currentState!.validate()) await c.submitTyre();
-        }),
-        const SizedBox(height: 12),
-        _outlineBtn(t.saveAndClone, () async {
-          if (c.formKey.currentState!.validate()) await c.saveAndClone();
+          if (c.formKey.currentState!.validate()) await c.updateTyre();
         }),
         const SizedBox(height: 12),
         _outlineBtn(t.previousBtn, c.previousStep),
@@ -181,7 +173,6 @@ class Step4View extends StatelessWidget {
       ],
     );
   }
-
 
   Widget _tf({
     String? hintText,
@@ -199,14 +190,13 @@ class Step4View extends StatelessWidget {
         controller: controller,
         initialValue: controller == null ? value?.toString() : null,
         enabled: enabled,
-        // 1. Numeric keyboard dikhane ke liye
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         focusNode: focusNode,
         validator: validator,
         onChanged: onChanged,
-        decoration: _inputDecoration(
-          hintText: hintText,
+        decoration: _dec(
+          hint: hintText,
           enabled: enabled,
           suffixIcon: clearIcon && controller != null
               ? IntrinsicWidth(
@@ -216,14 +206,18 @@ class Step4View extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 25, left: 10),
                   child: Text(
-                    _currencyLabel,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    _currencyLabel, // ✅ Currency label
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
                   ),
                 ),
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: controller,
                   builder: (context, val, _) {
-                    if (val.text.trim().isEmpty) return const SizedBox.shrink();
+                    if (val.text.trim().isEmpty)
+                      return const SizedBox.shrink();
                     return IconButton(
                       icon: const Icon(Icons.close),
                       onPressed: () {
@@ -238,9 +232,9 @@ class Step4View extends StatelessWidget {
             ),
           )
               : Padding(
-            padding: const EdgeInsets.only(top: 13),
+            padding: const EdgeInsets.only(top: 10),
             child: Text(
-              _currencyLabel,
+              _currencyLabel, // ✅ Currency label
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: enabled && !clearIcon ? Colors.black : Colors.grey,
@@ -251,6 +245,7 @@ class Step4View extends StatelessWidget {
       ),
     );
   }
+
   Widget _dropdownTF({
     required String hintText,
     required TextEditingController controller,
@@ -262,8 +257,8 @@ class Step4View extends StatelessWidget {
         controller: controller,
         readOnly: true,
         onTap: onTap,
-        decoration: _inputDecoration(
-          hintText: hintText,
+        decoration: _dec(
+          hint: hintText,
           suffixIcon: const Icon(Icons.arrow_drop_down),
         ),
       ),
@@ -275,6 +270,9 @@ class Step4View extends StatelessWidget {
     required String title,
     required List<String> list,
     required TextEditingController controller,
+    required AppLocalizations t,
+    RxInt? selectedId,
+    List<int>? idList,
   }) {
     final uniqueList = list.toSet().toList();
     String? tempSelected = controller.text.isEmpty ? null : controller.text;
@@ -282,195 +280,172 @@ class Step4View extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              contentPadding: EdgeInsets.zero,
-              titlePadding: const EdgeInsets.symmetric(vertical: 20),
-              title: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                  color: Colors.black,
-                ),
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                height: 300,
-                child: Column(
-                  children: [
-                    const Divider(height: 1, thickness: 1),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: uniqueList.length,
-                        itemBuilder: (context, index) {
-                          final item = uniqueList[index];
-                          final isSelected = tempSelected == item;
-                          return InkWell(
-                            onTap: () =>
-                                setDialogState(() => tempSelected = item),
-                            child: Container(
-                              color: isSelected
-                                  ? Colors.grey.withValues(alpha: 0.15)
-                                  : Colors.transparent,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 16,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          contentPadding: EdgeInsets.zero,
+          titlePadding: const EdgeInsets.symmetric(vertical: 20),
+          title: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 20,
+              color: Colors.black,
+            ),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 300,
+            child: Column(
+              children: [
+                const Divider(height: 1, thickness: 1),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: uniqueList.length,
+                    itemBuilder: (context, index) {
+                      final item = uniqueList[index];
+                      final isSelected = tempSelected == item;
+                      return InkWell(
+                        onTap: () =>
+                            setDialogState(() => tempSelected = item),
+                        child: Container(
+                          color: isSelected
+                              ? Colors.grey.withOpacity(0.15)
+                              : Colors.transparent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 16,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                item,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: isSelected
+                                      ? Colors.red
+                                      : Colors.black,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    item,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      color: isSelected
-                                          ? Colors.red
-                                          : Colors.black,
-                                      fontWeight: isSelected
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                    ),
-                                  ),
-                                  if (isSelected)
-                                    const Icon(
-                                      Icons.check,
-                                      color: Colors.red,
-                                      size: 20,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const Divider(height: 1, thickness: 1),
-                  ],
-                ),
-              ),
-              actionsPadding: EdgeInsets.zero,
-              actions: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: const Text(
-                          "Cancel",
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check,
+                                  color: Colors.red,
+                                  size: 20,
+                                ),
+                            ],
                           ),
                         ),
+                      );
+                    },
+                  ),
+                ),
+                const Divider(height: 1, thickness: 1),
+              ],
+            ),
+          ),
+          actionsPadding: EdgeInsets.zero,
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: Text(
+                      t.cancel,
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Container(
-                      width: 1,
-                      height: 50,
-                      color: Colors.grey.shade300,
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 50,
+                  color: Colors.grey.shade300,
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () {
+                      if (tempSelected != null) {
+                        controller.text = tempSelected!;
+                        if (selectedId != null && idList != null) {
+                          final idx = list.indexOf(tempSelected!);
+                          if (idx != -1 && idx < idList.length)
+                            selectedId.value = idList[idx];
+                        }
+                      }
+                      Navigator.pop(context);
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () {
-                          if (tempSelected != null) {
-                            controller.text = tempSelected!;
-                            final idx = list.indexOf(tempSelected!);
-                            if (idx != -1 && idx < c.fillTypeIdList.length) {
-                              c.selectedFillTypeId.value =
-                              c.fillTypeIdList[idx];
-                            }
-                          }
-                          Navigator.pop(context);
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: const Text(
-                          "OK",
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                    child: Text(
+                      t.okBtn,
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _primaryBtn(String text, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: Colors.red,
-          ),
-          child: Center(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _outlineBtn(String text, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.grey, width: 1),
-          ),
-          child: Center(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.red,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+  Widget _primaryBtn(String text, VoidCallback onTap) => SizedBox(
+    width: double.infinity,
+    height: 48,
+    child: ElevatedButton(
+      onPressed: onTap,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.red,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
         ),
       ),
-    );
-  }
+    ),
+  );
 
-  String? _required(String? v) {
-    if (v == null || v.trim().isEmpty) return "This field is required";
-    if (num.tryParse(v) == null) return "Only numeric values are allowed";
-    return null;
-  }
+  Widget _outlineBtn(String text, VoidCallback onTap) => SizedBox(
+    width: double.infinity,
+    height: 48,
+    child: OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
+        side: const BorderSide(color: Colors.grey),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+            color: Colors.red, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
 }

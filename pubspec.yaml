@@ -2,7 +2,7 @@ name: emtrack
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.8+19
 
 environment:
     sdk: ^3.9.2
@@ -30,7 +30,7 @@ dependencies:
     hive_flutter: ^1.1.0
     path_provider: ^2.1.2
 
-    connectivity_plus: ^6.0.3
+    connectivity_plus: ^7.1.1
     url_launcher: ^6.3.0
     flutter_inappwebview: ^6.0.0
 
@@ -46,9 +46,8 @@ dev_dependencies:
 flutter_launcher_icons:
     android: true
     ios: true
-    image_path: "assets/images/logo_emtrack.png"
-    adaptive_icon_background: "#000000"
-    adaptive_icon_foreground: "assets/images/logo_emtrack_logo.png"
+    image_path: "assets/images/appstore.png"
+    remove_alpha_ios: true
 
 
 
@@ -59,5 +58,4 @@ flutter:
     assets:
         - assets/images/
         - assets/svgImage/
-#        - assets/svgImage/TIRE.svg
-
+        - assets/svgImage/TIRE.svg

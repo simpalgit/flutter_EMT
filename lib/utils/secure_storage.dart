@@ -1,34 +1,62 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SecureStorage {
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
+  static SharedPreferences? _prefs;
 
   static Map<String, String?> _cache = {};
   static bool _cacheLoaded = false;
 
+  static Future<void> _initPrefs() async {
+    _prefs ??= await SharedPreferences.getInstance();
+  }
+
   static Future<void> loadAll() async {
+    await _initPrefs();
     try {
       final all = await _storage.readAll();
       _cache = Map<String, String?>.from(all);
-      _cacheLoaded = true;
-      print('⚡ SecureStorage: Data synchronized from Disk (${_cache.length} keys)');
     } catch (e) {
       print('⚠️ SecureStorage Load Error: $e');
+      // Fallback to shared preferences
+      final keys = _prefs?.getKeys() ?? {};
+      for (final key in keys) {
+        _cache[key] = _prefs?.getString(key);
+      }
     }
+    _cacheLoaded = true;
+    print(
+      '⚡ SecureStorage: Data synchronized from Disk (${_cache.length} keys)',
+    );
   }
 
   static String? _get(String key) => _cache[key];
 
   static Future<void> _write(String key, String value) async {
     _cache[key] = value;
-    await _storage.write(key: key, value: value);
+    await _initPrefs();
+    try {
+      await _storage.write(key: key, value: value);
+    } catch (e) {
+      print('⚠️ SecureStorage Write Error: $e');
+    }
+    // Always write to shared preferences as backup
+    await _prefs?.setString(key, value);
   }
 
   static Future<void> _delete(String key) async {
     _cache.remove(key);
-    await _storage.delete(key: key);
+    await _initPrefs();
+    try {
+      await _storage.delete(key: key);
+    } catch (e) {
+      print('⚠️ SecureStorage Delete Error: $e');
+    }
+    // Always delete from shared preferences too
+    await _prefs?.remove(key);
   }
 
   // ─── USER-SPECIFIC LOCATION ───
@@ -38,7 +66,7 @@ class SecureStorage {
     required String name,
   }) async {
     await Future.wait([
-      _write('location_id_$username',   id),
+      _write('location_id_$username', id),
       _write('location_name_$username', name),
     ]);
   }
@@ -56,7 +84,7 @@ class SecureStorage {
     required String name,
   }) async {
     await Future.wait([
-      _write('parent_account_id_$username',   id),
+      _write('parent_account_id_$username', id),
       _write('parent_account_name_$username', name),
     ]);
   }
@@ -68,8 +96,8 @@ class SecureStorage {
       _get('parent_account_name_$username');
 
   // ─── TOKEN ───
-  static const _tokenKey       = 'auth_token';
-  static const _cookieKey      = 'auth_cookie';
+  static const _tokenKey = 'auth_token';
+  static const _cookieKey = 'auth_cookie';
   static const _accountTypeKey = 'account_type';
 
   static Future<void> saveToken(String token) => _write(_tokenKey, token);
@@ -82,19 +110,22 @@ class SecureStorage {
   static Future<void> clearCookie() => _delete(_cookieKey);
 
   // ─── XSRF TOKEN ───
-  static Future<void> saveXsrfToken(String token) => _write('xsrf_token', token);
+  static Future<void> saveXsrfToken(String token) =>
+      _write('xsrf_token', token);
   static Future<String?> getXsrfToken() async => _get('xsrf_token');
   static Future<void> clearXsrfToken() => _delete('xsrf_token');
 
   // ─── USERNAME ───
-  static Future<void> saveUserName(String username) => _write('username', username);
+  static Future<void> saveUserName(String username) =>
+      _write('username', username);
   static Future<String?> getUserName() async => _get('username');
   static Future<void> clearUserName() => _delete('username');
 
   // ─── PASSWORD ───
   static const _passwordKey = 'auth_password';
 
-  static Future<void> savePassword(String password) => _write(_passwordKey, password);
+  static Future<void> savePassword(String password) =>
+      _write(_passwordKey, password);
   static Future<String?> getPassword() async => _get(_passwordKey);
   static Future<void> clearPassword() => _delete(_passwordKey);
 
@@ -126,7 +157,7 @@ class SecureStorage {
     required String name,
   }) async {
     await Future.wait([
-      _write('parent_account_id',   id),
+      _write('parent_account_id', id),
       _write('parent_account_name', name),
     ]);
   }
@@ -142,20 +173,17 @@ class SecureStorage {
     required String name,
   }) async {
     await Future.wait([
-      _write('location_id',   id),
+      _write('location_id', id),
       _write('location_name', name),
     ]);
   }
 
   static Future<String?> getLocationName() async => _get('location_name');
-  static Future<String?> getLocationId()   async => _get('location_id');
+  static Future<String?> getLocationId() async => _get('location_id');
 
   // ─── CLEAR LOCATION ───
   static Future<void> clearLocation() async {
-    await Future.wait([
-      _delete('location_id'),
-      _delete('location_name'),
-    ]);
+    await Future.wait([_delete('location_id'), _delete('location_name')]);
   }
 
   // ─── CLEAR PARENT ACCOUNT ───  ✅ NEW
@@ -180,10 +208,10 @@ class SecureStorage {
 
   // ─── AUTH HEADERS ───
   static Future<Map<String, String>> authHeaders() async {
-    final cookie = _get(_cookieKey);
+    final cookie = await getCookie();
     return {
       'Content-Type': 'application/json',
-      'Accept':       'application/json',
+      'Accept': 'application/json',
       if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
     };
   }
@@ -194,8 +222,7 @@ class SecureStorage {
   static Future<String?> getVehicle() async => _get('recent_vehicles');
   static Future<void> clearVehicle() => _delete('recent_vehicles');
 
-  static Future<void> saveTyre(String value) =>
-      _write('recent_tyres', value);
+  static Future<void> saveTyre(String value) => _write('recent_tyres', value);
   static Future<String?> getTyre() async => _get('recent_tyres');
   static Future<void> clearTyre() => _delete('recent_tyres');
 
@@ -212,14 +239,13 @@ class SecureStorage {
   static Future<void> saveCurrency(String currency) =>
       _write('pref_currency', currency);
 
-  static String getCurrency() => _get('pref_currency') ?? '';
+  static String getCurrency() => _get('pref_currency') ?? '₹';
 
   // ─── PREFERENCES ───
   static Future<void> savePreference(String key, String value) =>
       _write('pref_$key', value);
 
-  static Future<String?> getPreference(String key) async =>
-      _get('pref_$key');
+  static Future<String?> getPreference(String key) async => _get('pref_$key');
 
   static Future<void> clearPreferences() async {
     await Future.wait([
@@ -237,16 +263,16 @@ class SecureStorage {
   }) async {
     await Future.wait([
       _write('dashboard_vehicle_count', vehicleCount.toString()),
-      _write('dashboard_tyre_count',    tyreCount.toString()),
+      _write('dashboard_tyre_count', tyreCount.toString()),
     ]);
   }
 
-  static int? getLastVehicleCount() {
+  static Future<int?> getLastVehicleCount() async {
     final v = _get('dashboard_vehicle_count');
     return v != null ? int.tryParse(v) : null;
   }
 
-  static int? getLastTyreCount() {
+  static Future<int?> getLastTyreCount() async {
     final v = _get('dashboard_tyre_count');
     return v != null ? int.tryParse(v) : null;
   }
@@ -255,6 +281,13 @@ class SecureStorage {
   static Future<void> clearAll() async {
     _cache.clear();
     _cacheLoaded = false;
-    await _storage.deleteAll();
+    await _initPrefs();
+    try {
+      await _storage.deleteAll();
+    } catch (e) {
+      print('⚠️ SecureStorage Clear All Error: $e');
+    }
+    // Also clear shared preferences
+    await _prefs?.clear();
   }
 }
