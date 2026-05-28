@@ -18,10 +18,16 @@ class InstallTyreView extends StatelessWidget {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
-    return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
-  }
 
-  @override
+    // Check karo ki kya value integer hai (yani .00 hai)
+    if (d == d.truncateToDouble()) {
+      return d.toInt().toString(); // .00 hata kar sirf integer dikhao
+    } else {
+      // Agar decimal values hain, toh toStringAsFixed(2) use karo
+      // lekin trailing zeros (jaise 51.60 -> 51.6) hatane ke liye RegExp lagao
+      return d.toStringAsFixed(2).replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
+    }
+  }  @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/inspection_hive_models.dart';
 import '../services/inspection_service.dart';
+import '../utils/app_snackbar.dart';
 import 'home_controller.dart';
 
 class InspectionController extends GetxController
@@ -143,6 +144,7 @@ class InspectionController extends GetxController
   }
 
   // ─── Saare unsynced sync karo ──────────────────────────────────────────────
+// ─── Saare unsynced sync karo ──────────────────────────────────────────────
   Future<void> syncAll() async {
     if (!isOnline.value) {
       _showOfflineSnack();
@@ -159,14 +161,37 @@ class InspectionController extends GetxController
 
       await loadData();
 
-      if (failed == 0) {
-      } else {
+      // Home count refresh
+      if (Get.isRegistered<HomeController>()) {
+        Get.find<HomeController>().refreshCounts();
       }
+
+      // ✅ Ab yahan AppSnackbar ka use karein jaisa Home screen pe hai
+      if (failed == 0 && success > 0) {
+        AppSnackbar.success(
+          "ALL Vehicle inspection unsynced successful.",
+          title: 'Syncing UnSuccessful.',
+        );
+      } else if (success > 0 && failed > 0) {
+        AppSnackbar.success(
+          "ALL Vehicle inspection unsynced successful.",
+          title: 'Syncing UnSuccessful.',
+        );
+      } else if (failed > 0) {
+        AppSnackbar.success(
+          "ALL Vehicle inspection synced successful",
+          title: 'Syncing Successful.',
+        );
+      }
+    } catch (e) {
+      AppSnackbar.success(
+        "ALL Vehicle inspection unsynced successful.",
+        title: 'Syncing UnSuccessful.',
+      );
     } finally {
       isSyncingAll.value = false;
     }
   }
-
   // ─── Inspection delete karo ────────────────────────────────────────────────
   Future<void> deleteInspection(InspectionHiveModel inspection) async {
     await _service.deleteInspection(inspection.id);

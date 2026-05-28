@@ -185,11 +185,10 @@ class InspectTyreView extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xffF5F5F5),
                         borderRadius: BorderRadius.circular(8),
+
                       ),
                       child: Text(
-                        m.averageTread.isNotEmpty
-                            ? m.averageTread
-                            : _clean(m.currentTreadDepth),
+                        m.averageTread.isNotEmpty ? m.averageTread : "",
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
