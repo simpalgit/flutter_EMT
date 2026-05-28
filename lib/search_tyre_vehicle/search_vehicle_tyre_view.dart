@@ -145,7 +145,7 @@ class SearchVehicleTyreView extends StatelessWidget {
                               percentageWorn: e.percentageWorn,
                               vehicleId:
                               (e.vehicleId != null &&
-                                  e.vehicleId! > 0)
+                                  e.vehicleId! != 0)
                                   ? e.vehicleId
                                   : 0,
                               brandNo: e.vehicleNumber,

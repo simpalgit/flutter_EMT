@@ -497,6 +497,10 @@ class TyreHiveModel extends HiveObject {
   @HiveField(55)
   double? middleTread;
 
+  // ✅ FIX: comments field add kiya — install/inspect ke baad SearchVehicleTyre pe dikhe
+  @HiveField(56)
+  String? comments;
+
   TyreHiveModel({
     required this.tireId,
     required this.parentAccountId,
@@ -554,6 +558,7 @@ class TyreHiveModel extends HiveObject {
     this.casingConditionId,
     this.plyId,
     this.middleTread,
+    this.comments,
   });
 
   factory TyreHiveModel.fromMap(Map<String, dynamic> m) {
@@ -665,6 +670,8 @@ class TyreHiveModel extends HiveObject {
       // ✅ FIX: plyId aur middleTread fromMap
       plyId: m['plyId'] != null ? _toInt(m['plyId']) : null,
       middleTread: m['middleTread'] != null ? _toDouble(m['middleTread']) : null,
+      // ✅ FIX: comments fromMap
+      comments: m['comments']?.toString(),
     );
   }
 
@@ -725,6 +732,8 @@ class TyreHiveModel extends HiveObject {
     // ✅ FIX: plyId aur middleTread toMap
     'plyId': plyId,
     'middleTread': middleTread,
+    // ✅ FIX: comments toMap
+    'comments': comments,
   };
 }
 
