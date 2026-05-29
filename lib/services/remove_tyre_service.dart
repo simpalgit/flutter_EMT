@@ -108,6 +108,8 @@ class RemoveTyreService {
           : int.tryParse(vehicleId.toString());
       if (vId != null && vId > 0) {
         await OfflineHiveService.updateVehicleTireCount(vId, -1);
+        // ✅ FIX: Naya synced vehicle Hive VehicleBox mein nahi hoga — yeh normal hai
+        // UI update AllVehicleController ke through ho jaata hai
       }
     }
   }

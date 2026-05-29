@@ -10,6 +10,7 @@ import 'package:emtrack/services/inspection_service.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/services/remove_tyre_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -364,6 +365,16 @@ class RemoveTyreController extends GetxController {
           print('⚠️ AllTyre refresh error: $e');
         }
 
+        // ✅ FIX: Cache protection clear karo taaki naya VehicleInspeController
+        // fresh server data load kare (jisme removed tyre nahi hoga)
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('cache_protected_$vehicleId');
+          print('🔓 Cache protection cleared after remove: vehicleId=$vehicleId');
+        } catch (e) {
+          print('⚠️ Cache protection clear error: $e');
+        }
+
         // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
         _navigateAfterRemove();
         AppSnackbar.success(
@@ -527,7 +538,10 @@ class RemoveTyreController extends GetxController {
 
       final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
       if (idx == -1) {
-        print('⚠️ tireId=$tireId not found in allTyres list — skipping UI update');
+        // ✅ FIX: Naya synced tyre abhi AllTyre list mein nahi hai (newly synced offline tyre)
+        // Force full refresh karo taaki list update ho jaye
+        print('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
+        allTyreCtrl.fetchData();
         return;
       }
 
