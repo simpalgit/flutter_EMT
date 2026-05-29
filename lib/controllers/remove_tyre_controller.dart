@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
+import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/models/masterDataMobileModel/Tire_remove_reason_model.dart';
 import 'package:emtrack/models/masterDataMobileModel/tire_desposition_model.dart';
 import 'package:emtrack/models/remove_tyre_model.dart';
@@ -147,21 +148,41 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // ✅ FIX: "OnHold" (no space), "on hold" (with space), "onhold"
-  // sab handle karo — server alag format bhej sakta hai
-  // =========================================================
   int _resolveDispositionId(String name) {
-    // spaces, dashes, underscores hata do aur lowercase karo
     final normalized = name.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
     switch (normalized) {
-      case 'scrap':     return 1;  // "Scrap", "scrap"
-      case 'repair':    return 2;  // "Repair", "repair"
-      case 'retread':   return 3;  // "Retread", "retread"
-      case 'onhold':    return 4;  // ✅ "OnHold", "on hold", "on-hold" sab → 4
-      case 'installed': return 7;  // "Installed", "installed"
-      case 'inventory': return 8;  // "Inventory", "inventory"
+      case 'scrap':     return 1;
+      case 'repair':    return 2;
+      case 'retread':   return 3;
+      case 'onhold':    return 4;
+      case 'installed': return 7;
+      case 'inventory': return 8;
       default:          return 8;
+    }
+  }
+
+  // =========================================================
+  // ✅ BUG 1 FIX: Remove ke baad VehicleInspeView pe navigate karo
+  // SearchVehicleTyreView pe wapas nahi jaana chahiye
+  // =========================================================
+  void _navigateAfterRemove() {
+    final vehicleId = model.value.vehicleId;
+    if (vehicleId != 0) {
+      if (Get.isRegistered<VehicleInspeController>()) {
+        Get.delete<VehicleInspeController>(force: true);
+      }
+      // ✅ RemoveTyreView close karo, phir VehicleInspeView pe jaao
+      // Get.off() purani screen (InspectTyreView) replace karke VehicleInspeView dikhata hai
+      Get.back(); // RemoveTyreView close
+      Get.off(
+            () => VehicleInspeView(),
+        arguments: vehicleId,
+        preventDuplicates: false,
+      );
+    } else {
+      // vehicleId pata nahi — safe fallback
+      Get.back(); // RemoveTyreView
+      Get.back(); // InspectTyreView
     }
   }
 
@@ -222,8 +243,6 @@ class RemoveTyreController extends GetxController {
       m.isMobInstall = true;
       m.createdBy = parentAccountName ?? 'mobile';
 
-      // ✅ FIX: dispositionName se id re-resolve karo
-      // "OnHold" (server format) aur "On Hold" (display format) dono handle hote hain
       if (m.dispositionName.isNotEmpty) {
         final resolvedId = _resolveDispositionId(m.dispositionName);
         if (resolvedId != m.dispositionId) {
@@ -289,7 +308,6 @@ class RemoveTyreController extends GetxController {
 
       // ── Offline path ──────────────────────────────────────────────────────
       if (savedOffline) {
-        // ✅ FIX: dispositionName empty ho sakti hai — id se resolve karo
         final resolvedDispName = model.value.dispositionName.isNotEmpty
             ? model.value.dispositionName
             : _dispositionIdToName(model.value.dispositionId);
@@ -307,12 +325,12 @@ class RemoveTyreController extends GetxController {
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
           dispositionName: resolvedDispName,
-          vehicleId: 0,        // ✅ FIX: vehicle se unlink karo
-          wheelPosition: '',   // ✅ FIX: position clear karo
+          vehicleId: 0,
+          wheelPosition: '',
         );
 
-        Get.back();
-        Get.back();
+        // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
+        _navigateAfterRemove();
         AppSnackbar.offlineSuccess(
           'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}',
           title: 'Tire Removed Successfully',
@@ -325,7 +343,6 @@ class RemoveTyreController extends GetxController {
         final serialNo = model.value.tireSerialNo;
         final vehicleId = model.value.vehicleId;
         final vehicleNumber = vehicleNo.value;
-        // ✅ FIX: dispositionName empty ho sakti hai — id se resolve karo
         final resolvedDispName = model.value.dispositionName.isNotEmpty
             ? model.value.dispositionName
             : _dispositionIdToName(model.value.dispositionId);
@@ -347,8 +364,8 @@ class RemoveTyreController extends GetxController {
           print('⚠️ AllTyre refresh error: $e');
         }
 
-        Get.back();
-        Get.back();
+        // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
+        _navigateAfterRemove();
         AppSnackbar.success(
           'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleNumber\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
           title: 'Tire Removed Successfully',
@@ -377,7 +394,8 @@ class RemoveTyreController extends GetxController {
         _removeFromVehicleController();
         _removeFromInspectionCache(model.value.vehicleId);
 
-        Get.back();
+        // ✅ BUG 1 FIX: Single Get.back() → _navigateAfterRemove()
+        _navigateAfterRemove();
         Get.snackbar(
           'Saved Offline',
           'Remove saved locally. Will sync when internet available.',
@@ -495,7 +513,6 @@ class RemoveTyreController extends GetxController {
     required String dispositionName,
   }) {
     try {
-      // ✅ FIX: dispositionName empty hai toh dispositionId se resolve karo
       final resolvedName = dispositionName.isNotEmpty
           ? dispositionName
           : _dispositionIdToName(dispositionId);
@@ -523,12 +540,12 @@ class RemoveTyreController extends GetxController {
         sizeId: old.sizeId,
         typeName: old.typeName,
         typeId: old.typeId,
-        tireStatusName: resolvedName,   // ✅ FIX: resolvedName use karo
+        tireStatusName: resolvedName,
         vehicleId: null,
         vehicleNumber: null,
         wheelPosition: null,
         dispositionId: dispositionId,
-        dispositionName: resolvedName,  // ✅ FIX: resolvedName use karo
+        dispositionName: resolvedName,
         dispositionGroupId: old.dispositionGroupId,
         manufacturerName: old.manufacturerName,
         manufacturerId: old.manufacturerId,
@@ -567,7 +584,6 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // ✅ FIX: dispositionId se name resolve karo (jab dispositionName empty ho)
   String _dispositionIdToName(int id) {
     switch (id) {
       case 1:  return 'Scrap';
