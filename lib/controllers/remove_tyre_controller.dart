@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
+import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/models/masterDataMobileModel/Tire_remove_reason_model.dart';
 import 'package:emtrack/models/masterDataMobileModel/tire_desposition_model.dart';
 import 'package:emtrack/models/remove_tyre_model.dart';
@@ -9,6 +10,7 @@ import 'package:emtrack/services/inspection_service.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/services/remove_tyre_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -147,21 +149,41 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // ✅ FIX: "OnHold" (no space), "on hold" (with space), "onhold"
-  // sab handle karo — server alag format bhej sakta hai
-  // =========================================================
   int _resolveDispositionId(String name) {
-    // spaces, dashes, underscores hata do aur lowercase karo
     final normalized = name.toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
     switch (normalized) {
-      case 'scrap':     return 1;  // "Scrap", "scrap"
-      case 'repair':    return 2;  // "Repair", "repair"
-      case 'retread':   return 3;  // "Retread", "retread"
-      case 'onhold':    return 4;  // ✅ "OnHold", "on hold", "on-hold" sab → 4
-      case 'installed': return 7;  // "Installed", "installed"
-      case 'inventory': return 8;  // "Inventory", "inventory"
+      case 'scrap':     return 1;
+      case 'repair':    return 2;
+      case 'retread':   return 3;
+      case 'onhold':    return 4;
+      case 'installed': return 7;
+      case 'inventory': return 8;
       default:          return 8;
+    }
+  }
+
+  // =========================================================
+  // ✅ BUG 1 FIX: Remove ke baad VehicleInspeView pe navigate karo
+  // SearchVehicleTyreView pe wapas nahi jaana chahiye
+  // =========================================================
+  void _navigateAfterRemove() {
+    final vehicleId = model.value.vehicleId;
+    if (vehicleId != 0) {
+      if (Get.isRegistered<VehicleInspeController>()) {
+        Get.delete<VehicleInspeController>(force: true);
+      }
+      // ✅ RemoveTyreView close karo, phir VehicleInspeView pe jaao
+      // Get.off() purani screen (InspectTyreView) replace karke VehicleInspeView dikhata hai
+      Get.back(); // RemoveTyreView close
+      Get.off(
+            () => VehicleInspeView(),
+        arguments: vehicleId,
+        preventDuplicates: false,
+      );
+    } else {
+      // vehicleId pata nahi — safe fallback
+      Get.back(); // RemoveTyreView
+      Get.back(); // InspectTyreView
     }
   }
 
@@ -222,8 +244,6 @@ class RemoveTyreController extends GetxController {
       m.isMobInstall = true;
       m.createdBy = parentAccountName ?? 'mobile';
 
-      // ✅ FIX: dispositionName se id re-resolve karo
-      // "OnHold" (server format) aur "On Hold" (display format) dono handle hote hain
       if (m.dispositionName.isNotEmpty) {
         final resolvedId = _resolveDispositionId(m.dispositionName);
         if (resolvedId != m.dispositionId) {
@@ -289,23 +309,29 @@ class RemoveTyreController extends GetxController {
 
       // ── Offline path ──────────────────────────────────────────────────────
       if (savedOffline) {
+        final resolvedDispName = model.value.dispositionName.isNotEmpty
+            ? model.value.dispositionName
+            : _dispositionIdToName(model.value.dispositionId);
+
         _removeFromVehicleController();
         _removeFromInspectionCache(model.value.vehicleId);
         _refreshAllVehicleTireCount(model.value.vehicleId);
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
-          dispositionName: model.value.dispositionName,
+          dispositionName: resolvedDispName,
         );
         await OfflineHiveService.updateVehicleTireCount(model.value.vehicleId, -1);
         await OfflineHiveService.updateTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
-          dispositionName: model.value.dispositionName,
+          dispositionName: resolvedDispName,
+          vehicleId: 0,
+          wheelPosition: '',
         );
 
-        Get.back();
-        Get.back();
+        // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
+        _navigateAfterRemove();
         AppSnackbar.offlineSuccess(
           'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}',
           title: 'Tire Removed Successfully',
@@ -318,6 +344,9 @@ class RemoveTyreController extends GetxController {
         final serialNo = model.value.tireSerialNo;
         final vehicleId = model.value.vehicleId;
         final vehicleNumber = vehicleNo.value;
+        final resolvedDispName = model.value.dispositionName.isNotEmpty
+            ? model.value.dispositionName
+            : _dispositionIdToName(model.value.dispositionId);
 
         _removeFromVehicleController();
         _removeFromInspectionCache(vehicleId);
@@ -325,7 +354,7 @@ class RemoveTyreController extends GetxController {
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
-          dispositionName: model.value.dispositionName,
+          dispositionName: resolvedDispName,
         );
 
         try {
@@ -336,8 +365,18 @@ class RemoveTyreController extends GetxController {
           print('⚠️ AllTyre refresh error: $e');
         }
 
-        Get.back();
-        Get.back();
+        // ✅ FIX: Cache protection clear karo taaki naya VehicleInspeController
+        // fresh server data load kare (jisme removed tyre nahi hoga)
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('cache_protected_$vehicleId');
+          print('🔓 Cache protection cleared after remove: vehicleId=$vehicleId');
+        } catch (e) {
+          print('⚠️ Cache protection clear error: $e');
+        }
+
+        // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
+        _navigateAfterRemove();
         AppSnackbar.success(
           'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleNumber\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
           title: 'Tire Removed Successfully',
@@ -366,7 +405,8 @@ class RemoveTyreController extends GetxController {
         _removeFromVehicleController();
         _removeFromInspectionCache(model.value.vehicleId);
 
-        Get.back();
+        // ✅ BUG 1 FIX: Single Get.back() → _navigateAfterRemove()
+        _navigateAfterRemove();
         Get.snackbar(
           'Saved Offline',
           'Remove saved locally. Will sync when internet available.',
@@ -484,11 +524,26 @@ class RemoveTyreController extends GetxController {
     required String dispositionName,
   }) {
     try {
-      if (!Get.isRegistered<AllTyreController>()) return;
+      final resolvedName = dispositionName.isNotEmpty
+          ? dispositionName
+          : _dispositionIdToName(dispositionId);
+
+      print('🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName');
+
+      if (!Get.isRegistered<AllTyreController>()) {
+        print('⚠️ AllTyreController not registered — skipping UI update (Hive already updated)');
+        return;
+      }
       final allTyreCtrl = Get.find<AllTyreController>();
 
       final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
-      if (idx == -1) return;
+      if (idx == -1) {
+        // ✅ FIX: Naya synced tyre abhi AllTyre list mein nahi hai (newly synced offline tyre)
+        // Force full refresh karo taaki list update ho jaye
+        print('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
+        allTyreCtrl.fetchData();
+        return;
+      }
 
       final old = allTyreCtrl.allTyres[idx];
       allTyreCtrl.allTyres[idx] = TyreModel(
@@ -499,12 +554,12 @@ class RemoveTyreController extends GetxController {
         sizeId: old.sizeId,
         typeName: old.typeName,
         typeId: old.typeId,
-        tireStatusName: dispositionName,
+        tireStatusName: resolvedName,
         vehicleId: null,
         vehicleNumber: null,
         wheelPosition: null,
         dispositionId: dispositionId,
-        dispositionName: dispositionName,
+        dispositionName: resolvedName,
         dispositionGroupId: old.dispositionGroupId,
         manufacturerName: old.manufacturerName,
         manufacturerId: old.manufacturerId,
@@ -540,6 +595,18 @@ class RemoveTyreController extends GetxController {
       print('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
     } catch (e) {
       print('⚠️ AllTyre disposition UI update error: $e');
+    }
+  }
+
+  String _dispositionIdToName(int id) {
+    switch (id) {
+      case 1:  return 'Scrap';
+      case 2:  return 'Repair';
+      case 3:  return 'Retread';
+      case 4:  return 'On Hold';
+      case 7:  return 'Installed';
+      case 8:  return 'Inventory';
+      default: return 'Inventory';
     }
   }
 

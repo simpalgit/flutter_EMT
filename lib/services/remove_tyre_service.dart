@@ -7,11 +7,39 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class RemoveTyreService {
   static MasterModel? _cachedMaster;
 
   Future<bool> submitRemoveTyre(Map<String, dynamic> data) async {
+    // ── 0. Resolve tempIds → realIds (SP se) ─────────────────
+    final prefs = await SharedPreferences.getInstance();
+
+    final rawTireId = data['tireId'];
+    if (rawTireId != null) {
+      final tireIdStr = rawTireId.toString();
+      if (tireIdStr.startsWith('-')) {
+        final realTireId = prefs.getInt('tyre_real_id_$tireIdStr');
+        if (realTireId != null && realTireId > 0) {
+          print('🔑 RemoveTyre: tempTireId $tireIdStr → realId $realTireId');
+          data['tireId'] = realTireId;
+        }
+      }
+    }
+
+    final rawVehicleId = data['vehicleId'];
+    if (rawVehicleId != null) {
+      final vIdStr = rawVehicleId.toString();
+      if (vIdStr.startsWith('-')) {
+        final realVehicleId = prefs.getInt('vehicle_real_id_$vIdStr');
+        if (realVehicleId != null && realVehicleId > 0) {
+          print('🔑 RemoveTyre: tempVehicleId $vIdStr → realId $realVehicleId');
+          data['vehicleId'] = realVehicleId;
+        }
+      }
+    }
+
     final results = await Connectivity().checkConnectivity();
     final isOnline = results.any((r) => r != ConnectivityResult.none);
 
@@ -80,6 +108,8 @@ class RemoveTyreService {
           : int.tryParse(vehicleId.toString());
       if (vId != null && vId > 0) {
         await OfflineHiveService.updateVehicleTireCount(vId, -1);
+        // ✅ FIX: Naya synced vehicle Hive VehicleBox mein nahi hoga — yeh normal hai
+        // UI update AllVehicleController ke through ho jaata hai
       }
     }
   }

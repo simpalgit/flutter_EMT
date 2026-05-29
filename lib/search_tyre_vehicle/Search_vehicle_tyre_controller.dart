@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:emtrack/controllers/inspect_tyre_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/views/inspect_tyre_view.dart';
@@ -105,7 +106,7 @@ class SearchVehicleTyreController extends GetxController {
       parentAccountId: accountId,
     );
 
-    // ✅ FIX: Change logic parameter check from '> 0' to '!= 0' to support temporary negative vehicle bindings
+    // ✅ FIX: '!= 0' to support temporary negative vehicle bindings
     final installedHiveTyres = hiveTyres.where(
           (h) => h.vehicleId != null && h.vehicleId != 0,
     );
@@ -132,7 +133,7 @@ class SearchVehicleTyreController extends GetxController {
         currentPressure: h.currentPressure,
         wearConditionId: h.wearConditionId,
         casingConditionId: h.casingConditionId,
-        comments: h.comments,           // ✅ FIX
+        comments: h.comments,
       ),
     )
         .toList();
@@ -157,7 +158,6 @@ class SearchVehicleTyreController extends GetxController {
         final List<TireItem> totalRecent = decoded
             .map((e) => TireItem.fromJson(e))
             .toList();
-        // ✅ FIX: Support temporary negative components values here as well to avoid recent item dropping
         recentTyres.value = totalRecent
             .where((t) => t.vehicleId != null && t.vehicleId != 0)
             .toList();
@@ -215,8 +215,9 @@ class SearchVehicleTyreController extends GetxController {
     print("🔍 Search '$query' → ${visibleList.length} results");
   }
 
-  void selectItem(dynamic item) {
+  Future<void> selectItem(dynamic item) async {
     if (selectedTab.value == 0) {
+      // ─── VEHICLE TAB ───────────────────────────────────────────────────────
       final vehicle = item as VehicleItem;
 
       if (!recentVehicles.any((e) => e.vehicleId == vehicle.vehicleId)) {
@@ -238,39 +239,37 @@ class SearchVehicleTyreController extends GetxController {
         )?.then((_) => _isNavigating = false);
       }
     } else {
+      // ─── TYRE TAB ─────────────────────────────────────────────────────────
       final tyre = item as TireItem;
-
-      if (!recentTyres.any((e) => e.tireId == tyre.tireId)) {
-        recentTyres.add(tyre);
-        _saveRecentTyres();
-      }
 
       if (!_isNavigating) {
         _isNavigating = true;
 
-        InstalledTire passingData;
-        final hiveT = (tyre.tireId != null && tyre.tireId! != 0)
+        // ✅ BUG 2 FIX: Hive se LATEST data fetch karo (sync ke baad fresh values milein)
+        // Pehle fresh Hive data lo, phir InspectTyreController delete karke naya banao
+        final freshHiveT = (tyre.tireId != null && tyre.tireId! != 0)
             ? OfflineHiveService.getTyreById(tyre.tireId!)
             : null;
 
-        // ✅ FIX: vehicleId aur vehicleNumber dono resolve karo
-        int resolvedVehicleId = (hiveT?.vehicleId != null && hiveT!.vehicleId! != 0)
-            ? hiveT.vehicleId!
+        // ✅ BUG 2 FIX: vehicleId resolve — freshHiveT se pehle, phir tyre se
+        int resolvedVehicleId =
+        (freshHiveT?.vehicleId != null && freshHiveT!.vehicleId! != 0)
+            ? freshHiveT.vehicleId!
             : (tyre.vehicleId != null && tyre.vehicleId! != 0)
             ? tyre.vehicleId!
             : 0;
 
         String resolvedVehicleNumber = tyre.vehicleNumber ?? '';
 
-        // ✅ FIX: vehicleNumber empty hai toh InspectionCache se resolve karo
+        // ✅ vehicleNumber empty hai toh InspectionCache se resolve karo
         if (resolvedVehicleNumber.isEmpty && resolvedVehicleId != 0) {
           try {
             final cached = OfflineHiveService.getInspectionCache(
               resolvedVehicleId.toString(),
             );
             if (cached != null) {
-              final json = jsonDecode(cached) as Map<String, dynamic>;
-              final model = json['model'] as Map<String, dynamic>?;
+              final jsonMap = jsonDecode(cached) as Map<String, dynamic>;
+              final model = jsonMap['model'] as Map<String, dynamic>?;
               resolvedVehicleNumber =
                   model?['vehicleNumber']?.toString() ?? '';
             }
@@ -279,30 +278,34 @@ class SearchVehicleTyreController extends GetxController {
           }
         }
 
-        if (hiveT != null) {
+        // ✅ BUG 2 FIX: InstalledTire mein freshHiveT ki latest values use karo
+        InstalledTire passingData;
+        if (freshHiveT != null) {
           passingData = InstalledTire(
-            tireId: hiveT.tireId,
-            tireSerialNo: hiveT.serialNumber ?? tyre.tireSerialNo,
-            wheelPosition: hiveT.wheelPosition ?? tyre.wheelPosition,
-            currentHours: hiveT.currentHours ?? tyre.currentHours,
-            currentMiles: hiveT.currentMiles ?? tyre.currentMiles,
+            tireId: freshHiveT.tireId,
+            tireSerialNo: freshHiveT.serialNumber ?? tyre.tireSerialNo,
+            wheelPosition: freshHiveT.wheelPosition ?? tyre.wheelPosition,
+            currentHours: freshHiveT.currentHours ?? tyre.currentHours,
+            currentMiles: freshHiveT.currentMiles ?? tyre.currentMiles,
             currentTreadDepth:
-            hiveT.currentTreadDepth ?? tyre.currentTreadDepth,
+            freshHiveT.currentTreadDepth ?? tyre.currentTreadDepth,
             percentageWorn: tyre.percentageWorn,
             vehicleId: resolvedVehicleId,
             brandNo: resolvedVehicleNumber,
             inspectionDate: tyre.inspectionDate,
-            outsideTread: hiveT.outsideTread ?? tyre.outsideTread ?? 0.0,
-            middleTread: hiveT.middleTread ?? tyre.middleTread ?? 0.0,
-            insideTread: hiveT.insideTread ?? tyre.insideTread ?? 0.0,
+            outsideTread: freshHiveT.outsideTread ?? tyre.outsideTread ?? 0.0,
+            middleTread: freshHiveT.middleTread ?? tyre.middleTread ?? 0.0,
+            insideTread: freshHiveT.insideTread ?? tyre.insideTread ?? 0.0,
             currentPressure:
-            hiveT.currentPressure ?? tyre.currentPressure ?? 0.0,
-            originalTread: hiveT.originalTread ?? tyre.originalTread ?? 0.0,
-            removeAt: hiveT.removeAt ?? tyre.removeAt ?? 0.0,
-            wearConditionId: hiveT.wearConditionId ?? tyre.wearConditionId,
+            freshHiveT.currentPressure ?? tyre.currentPressure ?? 0.0,
+            originalTread:
+            freshHiveT.originalTread ?? tyre.originalTread ?? 0.0,
+            removeAt: freshHiveT.removeAt ?? tyre.removeAt ?? 0.0,
+            wearConditionId:
+            freshHiveT.wearConditionId ?? tyre.wearConditionId,
             casingConditionId:
-            hiveT.casingConditionId ?? tyre.casingConditionId,
-            comments: hiveT.comments ?? tyre.comments,  // ✅ FIX
+            freshHiveT.casingConditionId ?? tyre.casingConditionId,
+            comments: freshHiveT.comments ?? tyre.comments,
             isFromSearch: true,
           );
         } else {
@@ -325,9 +328,50 @@ class SearchVehicleTyreController extends GetxController {
             removeAt: tyre.removeAt ?? 0.0,
             wearConditionId: tyre.wearConditionId,
             casingConditionId: tyre.casingConditionId,
-            comments: tyre.comments,                    // ✅ FIX
+            comments: tyre.comments,
             isFromSearch: true,
           );
+        }
+
+        // ✅ BUG 2 FIX: Recent mein bhi latest data save karo (stale search result nahi)
+        final tireToSave = freshHiveT != null
+            ? TireItem(
+          tireId: freshHiveT.tireId,
+          tireSerialNo: freshHiveT.serialNumber ?? tyre.tireSerialNo,
+          manufacturerName: tyre.manufacturerName,
+          sizeName: tyre.sizeName,
+          typeName: tyre.typeName,
+          currentHours: freshHiveT.currentHours ?? tyre.currentHours,
+          currentMiles: freshHiveT.currentMiles ?? tyre.currentMiles,
+          currentTreadDepth:
+          freshHiveT.currentTreadDepth ?? tyre.currentTreadDepth,
+          percentageWorn: tyre.percentageWorn,
+          wheelPosition: freshHiveT.wheelPosition ?? tyre.wheelPosition,
+          dispositionName: tyre.dispositionName,
+          vehicleNumber: resolvedVehicleNumber,
+          vehicleId: resolvedVehicleId,
+          outsideTread: freshHiveT.outsideTread ?? tyre.outsideTread,
+          middleTread: freshHiveT.middleTread ?? tyre.middleTread,
+          insideTread: freshHiveT.insideTread ?? tyre.insideTread,
+          currentPressure:
+          freshHiveT.currentPressure ?? tyre.currentPressure,
+          originalTread: freshHiveT.originalTread ?? tyre.originalTread,
+          removeAt: freshHiveT.removeAt ?? tyre.removeAt,
+          wearConditionId:
+          freshHiveT.wearConditionId ?? tyre.wearConditionId,
+          casingConditionId:
+          freshHiveT.casingConditionId ?? tyre.casingConditionId,
+          comments: freshHiveT.comments ?? tyre.comments,
+          inspectionDate: tyre.inspectionDate,
+        )
+            : tyre;
+
+        if (!recentTyres.any((e) => e.tireId == tyre.tireId)) {
+          recentTyres.add(tireToSave);
+          _saveRecentTyres();
+        }
+        if (Get.isRegistered<InspectTyreController>()) {
+          Get.delete<InspectTyreController>(force: true);
         }
 
         Get.back();
@@ -338,6 +382,7 @@ class SearchVehicleTyreController extends GetxController {
       }
     }
   }
+
   void removeRecentVehicle(VehicleItem item) {
     recentVehicles.removeWhere((e) => e.vehicleId == item.vehicleId);
     _saveRecentVehicles();

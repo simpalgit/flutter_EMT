@@ -5,6 +5,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/secure_storage.dart';
 import 'global_logout_handler.dart';
 
@@ -24,6 +25,33 @@ class InspectTyreService {
   //  Submit — connectivity check → online try → offline fallback
   // ═══════════════════════════════════════════════════════════
   Future<bool> submitInspection(Map<String, dynamic> data) async {
+    // ── 0. Resolve tempIds → realIds (SP se) ─────────────────
+    final prefs = await SharedPreferences.getInstance();
+
+    final rawTireId = data['tireId'];
+    if (rawTireId != null) {
+      final tireIdStr = rawTireId.toString();
+      if (tireIdStr.startsWith('-')) {
+        final realTireId = prefs.getInt('tyre_real_id_$tireIdStr');
+        if (realTireId != null && realTireId > 0) {
+          print('🔑 InspectTyre: tempTireId $tireIdStr → realId $realTireId');
+          data['tireId'] = realTireId;
+        }
+      }
+    }
+
+    final rawVehicleId = data['vehicleId'];
+    if (rawVehicleId != null) {
+      final vIdStr = rawVehicleId.toString();
+      if (vIdStr.startsWith('-')) {
+        final realVehicleId = prefs.getInt('vehicle_real_id_$vIdStr');
+        if (realVehicleId != null && realVehicleId > 0) {
+          print('🔑 InspectTyre: tempVehicleId $vIdStr → realId $realVehicleId');
+          data['vehicleId'] = realVehicleId;
+        }
+      }
+    }
+
     // ── 1. Connectivity check ─────────────────────────────────
     final results = await Connectivity().checkConnectivity();
     final isOnline = results.any((r) => r != ConnectivityResult.none);

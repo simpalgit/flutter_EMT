@@ -824,6 +824,19 @@ class OfflineHiveService {
   //  TYRES
   // ════════════════════════════════════════════════════════════
 
+  // ✅ Helper: dispositionId se name resolve karo
+  static String _dispositionIdToName(int id) {
+    switch (id) {
+      case 1: return 'Scrap';
+      case 2: return 'Repair';
+      case 3: return 'Retread';
+      case 4: return 'On Hold';
+      case 7: return 'Installed';
+      case 8: return 'Inventory';
+      default: return 'Inventory';
+    }
+  }
+
   static Future<void> saveTyres(List<Map<String, dynamic>> list) async {
     final box = Hive.box<TyreHiveModel>(_tyreBox);
 
@@ -932,9 +945,16 @@ class OfflineHiveService {
       return;
     }
     t.dispositionId = dispositionId;
-    t.dispositionName = dispositionName;
-    t.wheelPosition = wheelPosition;
-    t.vehicleId = vehicleId;
+    // ✅ FIX: dispositionName empty nahi honi chahiye — agar empty hai toh id se resolve karo
+    t.dispositionName = dispositionName.isNotEmpty
+        ? dispositionName
+        : _dispositionIdToName(dispositionId);
+    // ✅ FIX: tireStatusName bhi sync karo — _hiveToTyreModels() isme se read karta hai
+    t.tireStatusName = t.dispositionName;
+    // ✅ FIX: null se existing values overwrite mat karo
+    // lekin 0 ya '' explicitly pass kiya gaya toh clear karo (remove ke liye)
+    if (wheelPosition != null) t.wheelPosition = wheelPosition.isEmpty ? null : wheelPosition;
+    if (vehicleId != null) t.vehicleId = (vehicleId == 0) ? null : vehicleId;
 
     // ✅ FIX: Measurement fields update karo agar pass kiye gaye hain
     if (outsideTread != null && outsideTread > 0) t.outsideTread = outsideTread;
@@ -984,8 +1004,8 @@ class OfflineHiveService {
       model['dispositionName'] = dispositionName;
       model['tireStatusId'] = dispositionId;
 
-      // remove ke baad vehicle/wheel info clear karo
-      if (vehicleId == null) {
+      // ✅ FIX: vehicleId=0 aur vehicleId=null dono ko "remove" treat karo
+      if (vehicleId == null || vehicleId == 0) {
         model['vehicleId'] = null;
         model['vehicleNumber'] = null;
         model['wheelPosition'] = null;
@@ -1100,6 +1120,9 @@ class OfflineHiveService {
       t.plyId = _toIntSafe(payload['plyId']);
     if (payload['middleTread'] != null)
       t.middleTread = _toDoubleSafe(payload['middleTread']);
+    // ✅ FIX: comments save karo taaki SearchVehicleTyre se inspect karne pe dikhe
+    if (payload['comments'] != null && payload['comments'].toString().isNotEmpty)
+      t.comments = payload['comments'].toString();
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();
