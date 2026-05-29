@@ -289,19 +289,26 @@ class RemoveTyreController extends GetxController {
 
       // ── Offline path ──────────────────────────────────────────────────────
       if (savedOffline) {
+        // ✅ FIX: dispositionName empty ho sakti hai — id se resolve karo
+        final resolvedDispName = model.value.dispositionName.isNotEmpty
+            ? model.value.dispositionName
+            : _dispositionIdToName(model.value.dispositionId);
+
         _removeFromVehicleController();
         _removeFromInspectionCache(model.value.vehicleId);
         _refreshAllVehicleTireCount(model.value.vehicleId);
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
-          dispositionName: model.value.dispositionName,
+          dispositionName: resolvedDispName,
         );
         await OfflineHiveService.updateVehicleTireCount(model.value.vehicleId, -1);
         await OfflineHiveService.updateTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
-          dispositionName: model.value.dispositionName,
+          dispositionName: resolvedDispName,
+          vehicleId: 0,        // ✅ FIX: vehicle se unlink karo
+          wheelPosition: '',   // ✅ FIX: position clear karo
         );
 
         Get.back();
@@ -318,6 +325,10 @@ class RemoveTyreController extends GetxController {
         final serialNo = model.value.tireSerialNo;
         final vehicleId = model.value.vehicleId;
         final vehicleNumber = vehicleNo.value;
+        // ✅ FIX: dispositionName empty ho sakti hai — id se resolve karo
+        final resolvedDispName = model.value.dispositionName.isNotEmpty
+            ? model.value.dispositionName
+            : _dispositionIdToName(model.value.dispositionId);
 
         _removeFromVehicleController();
         _removeFromInspectionCache(vehicleId);
@@ -325,7 +336,7 @@ class RemoveTyreController extends GetxController {
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
-          dispositionName: model.value.dispositionName,
+          dispositionName: resolvedDispName,
         );
 
         try {
@@ -484,11 +495,24 @@ class RemoveTyreController extends GetxController {
     required String dispositionName,
   }) {
     try {
-      if (!Get.isRegistered<AllTyreController>()) return;
+      // ✅ FIX: dispositionName empty hai toh dispositionId se resolve karo
+      final resolvedName = dispositionName.isNotEmpty
+          ? dispositionName
+          : _dispositionIdToName(dispositionId);
+
+      print('🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName');
+
+      if (!Get.isRegistered<AllTyreController>()) {
+        print('⚠️ AllTyreController not registered — skipping UI update (Hive already updated)');
+        return;
+      }
       final allTyreCtrl = Get.find<AllTyreController>();
 
       final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
-      if (idx == -1) return;
+      if (idx == -1) {
+        print('⚠️ tireId=$tireId not found in allTyres list — skipping UI update');
+        return;
+      }
 
       final old = allTyreCtrl.allTyres[idx];
       allTyreCtrl.allTyres[idx] = TyreModel(
@@ -499,12 +523,12 @@ class RemoveTyreController extends GetxController {
         sizeId: old.sizeId,
         typeName: old.typeName,
         typeId: old.typeId,
-        tireStatusName: dispositionName,
+        tireStatusName: resolvedName,   // ✅ FIX: resolvedName use karo
         vehicleId: null,
         vehicleNumber: null,
         wheelPosition: null,
         dispositionId: dispositionId,
-        dispositionName: dispositionName,
+        dispositionName: resolvedName,  // ✅ FIX: resolvedName use karo
         dispositionGroupId: old.dispositionGroupId,
         manufacturerName: old.manufacturerName,
         manufacturerId: old.manufacturerId,
@@ -540,6 +564,19 @@ class RemoveTyreController extends GetxController {
       print('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
     } catch (e) {
       print('⚠️ AllTyre disposition UI update error: $e');
+    }
+  }
+
+  // ✅ FIX: dispositionId se name resolve karo (jab dispositionName empty ho)
+  String _dispositionIdToName(int id) {
+    switch (id) {
+      case 1:  return 'Scrap';
+      case 2:  return 'Repair';
+      case 3:  return 'Retread';
+      case 4:  return 'On Hold';
+      case 7:  return 'Installed';
+      case 8:  return 'Inventory';
+      default: return 'Inventory';
     }
   }
 

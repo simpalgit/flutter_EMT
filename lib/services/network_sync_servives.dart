@@ -266,6 +266,18 @@ class ManualSyncService {
               realId: realId,
             );
 
+            // ✅ FIX: Inspection cache mein bhi tempTireId → realTireId patch karo
+            // Taaki user jab bhi inspect/remove kare toh sahi realId jaaye API ko
+            final resolvedVIdForCache = vehicleTempToReal[rawVehicleId] ??
+                (rawVehicleId.startsWith('-') ? null : int.tryParse(rawVehicleId));
+            if (resolvedVIdForCache != null) {
+              await _migrateTireIdsInInspectionCache(
+                vehicleId: resolvedVIdForCache.toString(),
+                tyreTempToReal: {tempId: realId},
+                prefs: prefs,
+              );
+            }
+
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
                 Get.find<VehicleInspeController>().fetchInspectionData();
@@ -1027,6 +1039,75 @@ class ManualSyncService {
       }
     } catch (e) {
       print('⚠️ _migrateInspectionCache error: $e');
+    }
+  }
+
+  /// ✅ FIX: Inspection cache ke andar jo tires hain unke tempTireIds bhi realIds se replace karo
+  /// Yeh isliye zaroori hai kyunki cache mein -1780xxx tempId stored rehti hai
+  /// aur jab user sync ke baad inspect/remove karta hai toh woh tempId API ko jaati hai → 500 error
+  static Future<void> _migrateTireIdsInInspectionCache({
+    required String vehicleId,
+    required Map<String, int> tyreTempToReal,
+    required SharedPreferences prefs,
+  }) async {
+    try {
+      final cached = OfflineHiveService.getInspectionCache(vehicleId);
+      if (cached == null) return;
+
+      final map = jsonDecode(cached) as Map<String, dynamic>;
+      final model = map['model'] as Map<String, dynamic>?;
+      if (model == null) return;
+
+      bool changed = false;
+
+      // installedTires list mein tireId replace karo
+      final tires = model['installedTires'] as List<dynamic>?;
+      if (tires != null) {
+        for (int i = 0; i < tires.length; i++) {
+          final tire = tires[i];
+          if (tire is Map) {
+            final tIdStr = tire['tireId']?.toString() ?? '';
+            if (tIdStr.startsWith('-')) {
+              // In-memory map mein check karo
+              int? realTireId = tyreTempToReal[tIdStr];
+              // Nahi mila toh SP mein check karo
+              realTireId ??= prefs.getInt('tyre_real_id_$tIdStr');
+              if (realTireId != null && realTireId > 0) {
+                (tires[i] as Map)['tireId'] = realTireId;
+                changed = true;
+                print('🔑 Cache tireId patched: $tIdStr → $realTireId (vehicle=$vehicleId)');
+              }
+            }
+          }
+        }
+      }
+
+      // tireData map mein bhi keys replace karo (tireId → tireData)
+      final tireData = model['tireData'] as Map<String, dynamic>?;
+      if (tireData != null) {
+        final keysToMigrate = <String, String>{};
+        for (final key in tireData.keys) {
+          if (key.startsWith('-')) {
+            int? realTireId = tyreTempToReal[key];
+            realTireId ??= prefs.getInt('tyre_real_id_$key');
+            if (realTireId != null && realTireId > 0) {
+              keysToMigrate[key] = realTireId.toString();
+            }
+          }
+        }
+        for (final entry in keysToMigrate.entries) {
+          tireData[entry.value] = tireData.remove(entry.key);
+          changed = true;
+          print('🔑 Cache tireData key patched: ${entry.key} → ${entry.value} (vehicle=$vehicleId)');
+        }
+      }
+
+      if (changed) {
+        await OfflineHiveService.saveInspectionCache(vehicleId, jsonEncode(map));
+        print('✅ InspectionCache tireIds patched for vehicle=$vehicleId');
+      }
+    } catch (e) {
+      print('⚠️ _migrateTireIdsInInspectionCache error: $e');
     }
   }
 
