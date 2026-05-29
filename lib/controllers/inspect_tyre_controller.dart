@@ -223,6 +223,9 @@ class InspectTyreController extends GetxController {
   void onInit() async {
     super.onInit();
     tire = Get.arguments as InstalledTire;
+    // ✅ FIX: Agar tyre offline-created tha (negative tempId), sync ke baad
+    // real ID mil sakti hai — SP keys migrate karo taaki comment/image/hotcold milein
+    await _migrateTempIdKeysIfNeeded();
     _loadPreferences();
     await _loadHotColdPref();
     await _setInitialValuesFromTire();
@@ -230,6 +233,142 @@ class InspectTyreController extends GetxController {
     await loadTireData();
     await _loadSavedImages();
     _preselectConditions();
+  }
+
+  /// Agar tire.tireId negative hai (temp), check karo SP mein real ID hai kya.
+  /// Agar hai, toh purani temp keys ka data real keys pe copy karo.
+  Future<void> _migrateTempIdKeysIfNeeded() async {
+    try {
+      final tempId = tire.tireId;
+      if (tempId == null || tempId >= 0) return; // sirf negative temp IDs ke liye
+
+      final prefs = await SharedPreferences.getInstance();
+      final realId = prefs.getInt('tyre_real_id_$tempId');
+      if (realId == null || realId <= 0) return;
+
+      // Real ID mili — tire ko update karo
+      print('🔑 InspectTyre: Migrating temp=$tempId → real=$realId');
+      tire = InstalledTire(
+        tireId: realId,
+        tireSerialNo: tire.tireSerialNo,
+        wheelPosition: tire.wheelPosition,
+        vehicleId: tire.vehicleId,
+        currentHours: tire.currentHours,
+        currentMiles: tire.currentMiles,
+        currentTreadDepth: tire.currentTreadDepth,
+        percentageWorn: tire.percentageWorn,
+        outsideTread: tire.outsideTread,
+        middleTread: tire.middleTread,
+        insideTread: tire.insideTread,
+        currentPressure: tire.currentPressure,
+        originalTread: tire.originalTread,
+        removeAt: tire.removeAt,
+        wearConditionId: tire.wearConditionId,
+        casingConditionId: tire.casingConditionId,
+        comments: tire.comments,
+        brandNo: tire.brandNo,
+        inspectionDate: tire.inspectionDate,
+        isFromSearch: tire.isFromSearch,
+        sizeName: tire.sizeName,
+        typeName: tire.typeName,
+        manufacturerName: tire.manufacturerName,
+        dispositionId: tire.dispositionId,
+        imagesLocation: tire.imagesLocation,
+        locationId: tire.locationId,
+        parentAccountId: tire.parentAccountId,
+        mileageType: tire.mileageType,
+        registeredDate: tire.registeredDate,
+        manufacturerId: tire.manufacturerId,
+        typeId: tire.typeId,
+        sizeId: tire.sizeId,
+        mountedRimId: tire.mountedRimId,
+        pressureType: tire.pressureType,
+        wearNonSkid: tire.wearNonSkid,
+        removalReasonId: tire.removalReasonId,
+        createdBy: tire.createdBy,
+      );
+
+      // ✅ Purani temp keys ka data real keys pe copy karo (comment, hotcold, images)
+      final tempCommentKey = 'inspect_tire_comment_$tempId';
+      final tempHotColdKey = 'inspect_tire_hotcold_$tempId';
+      final tempImagesKey  = 'inspect_tire_images_$tempId';
+
+      final realCommentKey  = 'inspect_tire_comment_$realId';
+      final realHotColdKey  = 'inspect_tire_hotcold_$realId';
+      final realImagesKey   = 'inspect_tire_images_$realId';
+
+      // Comment migrate
+      if (!prefs.containsKey(realCommentKey)) {
+        final oldComment = prefs.getString(tempCommentKey);
+        if (oldComment != null && oldComment.isNotEmpty) {
+          await prefs.setString(realCommentKey, oldComment);
+          print('🔑 Migrated comment: $tempCommentKey → $realCommentKey');
+        }
+      }
+      // HotCold migrate
+      if (!prefs.containsKey(realHotColdKey)) {
+        final oldHot = prefs.getBool(tempHotColdKey);
+        if (oldHot != null) {
+          await prefs.setBool(realHotColdKey, oldHot);
+        }
+      }
+      // Images migrate
+      if (!prefs.containsKey(realImagesKey)) {
+        final oldImages = prefs.getStringList(tempImagesKey);
+        if (oldImages != null && oldImages.isNotEmpty) {
+          await prefs.setStringList(realImagesKey, oldImages);
+          print('🔑 Migrated images: $tempImagesKey → $realImagesKey');
+        }
+      }
+
+      // Also update vehicleId if vehicle was also a temp
+      if (tire.vehicleId != null && tire.vehicleId! < 0) {
+        final realVehicleId = prefs.getInt('vehicle_real_id_${tire.vehicleId}');
+        if (realVehicleId != null && realVehicleId > 0) {
+          tire = InstalledTire(
+            tireId: realId,
+            tireSerialNo: tire.tireSerialNo,
+            wheelPosition: tire.wheelPosition,
+            vehicleId: realVehicleId,
+            currentHours: tire.currentHours,
+            currentMiles: tire.currentMiles,
+            currentTreadDepth: tire.currentTreadDepth,
+            percentageWorn: tire.percentageWorn,
+            outsideTread: tire.outsideTread,
+            middleTread: tire.middleTread,
+            insideTread: tire.insideTread,
+            currentPressure: tire.currentPressure,
+            originalTread: tire.originalTread,
+            removeAt: tire.removeAt,
+            wearConditionId: tire.wearConditionId,
+            casingConditionId: tire.casingConditionId,
+            comments: tire.comments,
+            brandNo: tire.brandNo,
+            inspectionDate: tire.inspectionDate,
+            isFromSearch: tire.isFromSearch,
+            sizeName: tire.sizeName,
+            typeName: tire.typeName,
+            manufacturerName: tire.manufacturerName,
+            dispositionId: tire.dispositionId,
+            imagesLocation: tire.imagesLocation,
+            locationId: tire.locationId,
+            parentAccountId: tire.parentAccountId,
+            mileageType: tire.mileageType,
+            registeredDate: tire.registeredDate,
+            manufacturerId: tire.manufacturerId,
+            typeId: tire.typeId,
+            sizeId: tire.sizeId,
+            mountedRimId: tire.mountedRimId,
+            pressureType: tire.pressureType,
+            wearNonSkid: tire.wearNonSkid,
+            removalReasonId: tire.removalReasonId,
+            createdBy: tire.createdBy,
+          );
+        }
+      }
+    } catch (e) {
+      print('⚠️ _migrateTempIdKeysIfNeeded error: $e');
+    }
   }
 
   void _loadPreferences() {
@@ -973,6 +1112,8 @@ class InspectTyreController extends GetxController {
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
           'casingConditionId': selectedCasingConditionId.value,
+          'comments': finalComment,                           // ✅ FIX: comment save
+          'inspectionDate': DateTime.now().toIso8601String(), // ✅ FIX: date save
         });
 
         await _updateTireDetailCache(
@@ -983,6 +1124,8 @@ class InspectTyreController extends GetxController {
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
           casingConditionId: selectedCasingConditionId.value,
+          comments: finalComment,       // ✅ FIX: comment save in detail cache
+          imagesLocation: imagesLocation, // ✅ FIX: images save in detail cache
         );
 
         await patchInspectionCache();
@@ -1052,6 +1195,8 @@ class InspectTyreController extends GetxController {
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
           'casingConditionId': selectedCasingConditionId.value,
+          'comments': finalComment,                           // ✅ FIX: comment save
+          'inspectionDate': DateTime.now().toIso8601String(), // ✅ FIX: date save
         });
 
         await _updateTireDetailCache(
@@ -1062,6 +1207,8 @@ class InspectTyreController extends GetxController {
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
           casingConditionId: selectedCasingConditionId.value,
+          comments: finalComment,       // ✅ FIX: comment save in detail cache
+          imagesLocation: imagesLocation, // ✅ FIX: images save in detail cache
         );
 
         await patchInspectionCache();
@@ -1223,6 +1370,8 @@ class InspectTyreController extends GetxController {
     required int wearConditionId,
     required int casingConditionId,
     double middleTread = 0.0,
+    String? comments,          // ✅ FIX: comment param
+    String? imagesLocation,    // ✅ FIX: imagesLocation param
   }) async {
     try {
       final cached = OfflineHiveService.getTireDetailCache(tireId);
@@ -1240,6 +1389,11 @@ class InspectTyreController extends GetxController {
       innerModel['wearConditionId'] = wearConditionId;
       innerModel['casingConditionId'] = casingConditionId;
       innerModel['pressureType'] = isHotPressure.value ? 'H' : 'C';
+      // ✅ FIX: comment aur image bhi update karo
+      if (comments != null) innerModel['comments'] = comments;
+      if (imagesLocation != null && imagesLocation.isNotEmpty) {
+        innerModel['imagesLocation'] = imagesLocation;
+      }
       decoded['model'] = innerModel;
 
       await OfflineHiveService.saveTireDetailCache(

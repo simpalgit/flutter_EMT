@@ -1120,6 +1120,9 @@ class OfflineHiveService {
       t.plyId = _toIntSafe(payload['plyId']);
     if (payload['middleTread'] != null)
       t.middleTread = _toDoubleSafe(payload['middleTread']);
+    // ✅ FIX: comments save karo taaki SearchVehicleTyre se inspect karne pe dikhe
+    if (payload['comments'] != null && payload['comments'].toString().isNotEmpty)
+      t.comments = payload['comments'].toString();
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();
