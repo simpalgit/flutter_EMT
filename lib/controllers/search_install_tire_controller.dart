@@ -71,7 +71,7 @@ class SearchInstallTireController extends GetxController {
             'wheelPosition':     t.wheelPosition,
             'typeName':          t.typeName,
             'outsideTread':      t.outsideTread,
-            'middleTread':       t.middleTread,       // ✅ FIX: middleTread save karo
+            'middleTread':       t.middleTread,
             'insideTread':       t.insideTread,
             'currentPressure':   t.currentPressure,
             'currentTreadDepth': t.currentTreadDepth,
@@ -85,18 +85,38 @@ class SearchInstallTireController extends GetxController {
         );
 
         inventoryTyres = tyres.where((t) {
-          final groupId  = t.dispositionGroupId ?? 0;
           final dispId   = t.dispositionId ?? 0;
           final dispName = (t.dispositionName ?? '').toLowerCase().trim();
-          final isInventory = groupId == 1 || dispId == 8 || dispName == 'inventory';
-          final notInstalled = dispName != 'installed' && dispId != 7;
-          return isInventory && notInstalled;
-        }).toList();
 
+          if (dispId == 7 || dispName == 'installed') return false;
+          if (t.vehicleId != null && t.vehicleId! > 0) return false;
+
+          if (dispId != 8) return false;
+
+          return true;
+        }).toList();
         print("API inventory tyres: ${inventoryTyres.length}");
 
         final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
-        final pendingTyres = cached.where((h) => h.isPendingSync == true).toList();
+
+        final pendingTyres = cached.where((h) {
+          if (h.isPendingSync != true) return false;
+
+          final dispId   = h.dispositionId ?? 0;
+          final dispName = (h.dispositionName ?? '').toLowerCase().trim();
+
+          // Installed wale exclude
+          if (dispId == 7 || dispName == 'installed') return false;
+
+          // ✅ vehicleId > 0 = remove ho chuka — mat dikhao
+          if (h.vehicleId != null && h.vehicleId! > 0) return false;
+
+          // ✅ Sirf naye offline created tyres (Inventory/0) dikhao
+          if (dispId != 8 && dispId != 0) return false;
+
+          return true;
+        }).toList();
+
         if (pendingTyres.isNotEmpty) {
           print("Pending offline tyres: ${pendingTyres.length}");
           final pendingConverted = pendingTyres.map((h) => TyreModel(
@@ -115,7 +135,7 @@ class SearchInstallTireController extends GetxController {
             manufacturerName:  h.manufacturerName,
             currentTreadDepth: h.currentTreadDepth,
             outsideTread:      h.outsideTread,
-            middleTread:       h.middleTread ?? h.currentTreadDepth, // ✅ FIX
+            middleTread:       h.middleTread ?? h.currentTreadDepth,
             insideTread:       h.insideTread,
             currentPressure:   h.currentPressure,
             percentageWorn:    h.percentageWorn,
@@ -158,7 +178,7 @@ class SearchInstallTireController extends GetxController {
           manufacturerName:  h.manufacturerName,
           currentTreadDepth: h.currentTreadDepth,
           outsideTread:      h.outsideTread,
-          middleTread:       h.middleTread ?? h.currentTreadDepth, // ✅ FIX
+          middleTread:       h.middleTread ?? h.currentTreadDepth,
           insideTread:       h.insideTread,
           currentPressure:   h.currentPressure,
           percentageWorn:    h.percentageWorn,
@@ -182,7 +202,6 @@ class SearchInstallTireController extends GetxController {
       isLoading.value = false;
     }
   }
-
   Future<void> _loadFromHiveFallback() async {
     try {
       final parentAccountId = await SecureStorage.getParentAccountId();

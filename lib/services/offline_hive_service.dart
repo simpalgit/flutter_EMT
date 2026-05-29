@@ -862,29 +862,24 @@ class OfflineHiveService {
     int? locationId,
   }) {
     return _tyres.values.where((t) {
-      // parentAccount filter
-      if (parentAccountId != null && t.parentAccountId != parentAccountId)
+      if (parentAccountId != null && t.parentAccountId != parentAccountId) {
         return false;
-      if (locationId != null && locationId != 0 && t.locationId != locationId)
+      }
+      if (locationId != null && locationId != 0 && t.locationId != locationId) {
         return false;
+      }
 
-      final dispName = (t.dispositionName ?? '').toLowerCase().trim();
       final dispId = t.dispositionId ?? 0;
 
-      // ✅ FIX: Installed tyres exclude karo (vehicleId > 0 ya disposition "installed")
-      final isInstalledByVehicle = t.vehicleId != null && t.vehicleId != 0;
-      final isInstalledByDisp = dispName == 'installed' || dispId == 7;
-      if (isInstalledByVehicle || isInstalledByDisp) return false;
+      if (dispId == 7) return false;
 
-      // ✅ FIX: Pending sync tyres (offline create) bhi dikhao
-      if (t.isPendingSync == true) return true;
+      if (t.vehicleId != null && t.vehicleId! > 0) return false;
 
-      // ✅ FIX: Sab non-installed tyres dikhao (Inventory, On Hold, Scrap, Repair, Retread sab)
-      // Pehle sirf "inventory" filter tha — ab saare available tyres install ke liye show karo
+      if (dispId != 8 && dispId != 0) return false;
+
       return true;
     }).toList();
   }
-
   /// Vehicle pe installed tyres
   static List<TyreHiveModel> getTyresByVehicle(int vehicleId) =>
       _tyres.values.where((t) => t.vehicleId == vehicleId).toList();
