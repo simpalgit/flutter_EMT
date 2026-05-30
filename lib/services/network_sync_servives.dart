@@ -19,6 +19,11 @@ class ManualSyncService {
   static Future<String?> Function()? _getCookie;
   static bool _isSyncing = false;
   static StreamSubscription? _connectivitySub;
+  // ✅ ULTRA FAST: SharedPreferences instance cache — baar baar await nahi
+  static SharedPreferences? _prefs;
+  // ✅ ULTRA FAST: Cookie cache — sync start pe await nahi
+  static String? _cachedCookie;
+  static DateTime? _cookieCachedAt;
 
   // ─── Setup ────────────────────────────────────────────────
   static void setup({
@@ -28,8 +33,35 @@ class ManualSyncService {
   }) {
     _baseUrl = baseUrl;
     _getCookie = getCookie;
+    // ✅ ULTRA FAST: Pre-warm SharedPreferences — taaki sync pe await na ho
+    SharedPreferences.getInstance().then((p) => _prefs = p);
+    // ✅ ULTRA FAST: Pre-warm cookie cache
+    getCookie().then((c) {
+      _cachedCookie = c;
+      _cookieCachedAt = DateTime.now();
+    });
     print('✅ ManualSyncService: Ready');
     if (enableAutoSync) _startConnectivityListener();
+  }
+
+  /// Cookie fast getter — 5 min tak cached, phir fresh fetch
+  static Future<String> _getFastCookie() async {
+    final now = DateTime.now();
+    if (_cachedCookie != null &&
+        _cookieCachedAt != null &&
+        now.difference(_cookieCachedAt!).inMinutes < 5) {
+      return _cachedCookie!;
+    }
+    final fresh = await _getCookie?.call() ?? '';
+    _cachedCookie = fresh;
+    _cookieCachedAt = now;
+    return fresh;
+  }
+
+  /// Call this when cookie is refreshed externally (e.g. after login)
+  static void invalidateCookieCache() {
+    _cachedCookie = null;
+    _cookieCachedAt = null;
   }
 
   static void _startConnectivityListener() {
@@ -44,11 +76,11 @@ class ManualSyncService {
           }
           if (_wasOffline && online) {
             _wasOffline = false;
-            await Future.delayed(const Duration(seconds: 3));
+            // ✅ ULTRA FAST: No delay — sync immediately on reconnect
             final pending = pendingCount();
             if (pending > 0 && !_isSyncing) {
               print('🔄 Auto-sync triggered ($pending pending)');
-              await syncNow();
+              syncNow(); // fire and forget — no await
             }
           }
         });
@@ -67,19 +99,15 @@ class ManualSyncService {
     final result = SyncResult();
 
     try {
-      // ✅ PARALLEL: Internet check + SharedPreferences — ek saath
-      final checks = await Future.wait([
-        isOnline(),
-        SharedPreferences.getInstance(),
-      ]);
-
-      final online = checks[0] as bool;
+      // ✅ ULTRA FAST: connectivity check only (~0-2ms) — no DNS lookup
+      final online = await isOnline();
       if (!online) {
         result.errorMessage = 'No Internet, Please check your network.';
         return result;
       }
 
-      final prefs = checks[1] as SharedPreferences;
+      // ✅ ULTRA FAST: Use cached prefs — agar nahi mila toh ek baar await
+      final prefs = _prefs ??= await SharedPreferences.getInstance();
 
       // ✅ PARALLEL: pending ops + pending inspections — ek saath
       await Future.wait([
@@ -113,7 +141,7 @@ class ManualSyncService {
     }
 
     print('📋 ${allOps.length} pending operations — syncing (parallel where possible)...');
-    final cookie = await _getCookie?.call() ?? '';
+    final cookie = await _getFastCookie();
 
     // Separate by type
     final createVehicleOps =
@@ -664,7 +692,47 @@ class ManualSyncService {
 
             final rawVId = payload['vehicleId'];
             final vId = rawVId?.toString() ?? '';
-            if (vId.isNotEmpty) {
+
+            // ✅ FIX: removeTyre/rotateTireRemove ke liye cache_protected SET mat karo
+            // balki CLEAR karo — taaki VehicleInspeController fresh server data load kare
+            // jisme removed tyre nahi hoga. Agar protect kiya toh purana cached data
+            // (jisme tyre abhi bhi hai) return hoga aur tyre wapas dikh jayega.
+            if (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove') {
+              if (vId.isNotEmpty) {
+                await prefs.remove('cache_protected_$vId');
+                print('🔓 Sync: cache_protected cleared for removeTyre vehicleId=$vId');
+              }
+              // ✅ FIX 2: Hive inspection cache se bhi removed tyre ko hata do
+              // Taaki agar controller cache se load kare toh bhi correct data mile
+              if (vId.isNotEmpty) {
+                try {
+                  final cached = OfflineHiveService.getInspectionCache(vId);
+                  if (cached != null) {
+                    final jsonData = jsonDecode(cached) as Map<String, dynamic>;
+                    final innerModel = jsonData['model'] as Map<String, dynamic>?;
+                    if (innerModel != null) {
+                      final installedTires = innerModel['installedTires'] as List<dynamic>?;
+                      if (installedTires != null) {
+                        final removedTireId = payload['tireId']?.toString();
+                        final beforeCount = installedTires.length;
+                        installedTires.removeWhere(
+                              (t) => t is Map && t['tireId']?.toString() == removedTireId,
+                        );
+                        if (installedTires.length != beforeCount) {
+                          innerModel['installedTires'] = installedTires;
+                          jsonData['model'] = innerModel;
+                          await OfflineHiveService.saveInspectionCache(vId, jsonEncode(jsonData));
+                          print('🔄 Sync: tireId=$removedTireId removed from Hive inspectionCache vehicleId=$vId');
+                        }
+                      }
+                    }
+                  }
+                } catch (e) {
+                  print('⚠️ Sync: inspectionCache remove error: $e');
+                }
+              }
+            } else if (vId.isNotEmpty) {
+              // Other ops ke liye normal cache protection
               await prefs.setInt(
                 'cache_protected_$vId',
                 DateTime.now().millisecondsSinceEpoch,
@@ -801,7 +869,7 @@ class ManualSyncService {
     }
 
     print('📋 ${unsynced.length} pending inspections — syncing parallel...');
-    final cookie = await _getCookie?.call() ?? '';
+    final cookie = await _getFastCookie();
 
     await Future.wait(
       unsynced.map((ins) async {
@@ -872,10 +940,10 @@ class ManualSyncService {
     final resp = method.toUpperCase() == 'PUT'
         ? await http
         .put(uri, headers: hdrs, body: body)
-        .timeout(const Duration(seconds: 30))
+        .timeout(const Duration(seconds: 10))
         : await http
         .post(uri, headers: hdrs, body: body)
-        .timeout(const Duration(seconds: 30));
+        .timeout(const Duration(seconds: 10));
 
     print('📡 [$method] $endpoint → ${resp.statusCode}');
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -902,10 +970,10 @@ class ManualSyncService {
     final resp = method.toUpperCase() == 'PUT'
         ? await http
         .put(uri, headers: hdrs, body: body)
-        .timeout(const Duration(seconds: 30))
+        .timeout(const Duration(seconds: 10))
         : await http
         .post(uri, headers: hdrs, body: body)
-        .timeout(const Duration(seconds: 30));
+        .timeout(const Duration(seconds: 10));
 
     print('📡 [$method] $endpoint → ${resp.statusCode}');
     print('📥 Response: ${resp.body}');
@@ -957,7 +1025,7 @@ class ManualSyncService {
           'Content-Type': 'application/json',
           if (cookie.isNotEmpty) 'Cookie': cookie,
         },
-      ).timeout(const Duration(seconds: 30));
+      ).timeout(const Duration(seconds: 10));
 
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         final decoded = jsonDecode(resp.body);
@@ -1111,18 +1179,12 @@ class ManualSyncService {
     }
   }
 
+  // ✅ ULTRA FAST: Sirf OS connectivity check — no DNS lookup, no network round trip
+  // Connectivity().checkConnectivity() ~0-2ms (OS level, cached)
+  // InternetAddress.lookup hata diya — 100-4000ms lagta tha, sync block hota tha
   static Future<bool> isOnline() async {
-    // Step 1: Fast connectivity check
     final r = await Connectivity().checkConnectivity();
-    if (!r.any((r) => r != ConnectivityResult.none)) return false;
-    // Step 2: Real DNS ping — taaki sync ka pehla step fail na ho WiFi-but-no-internet pe
-    try {
-      final result = await InternetAddress.lookup('google.com')
-          .timeout(const Duration(seconds: 4));
-      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
+    return r.any((c) => c != ConnectivityResult.none);
   }
 
   static int pendingCount() =>

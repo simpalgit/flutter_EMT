@@ -123,13 +123,13 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
 
   // ─── Sync trigger on resume ───────────────────────────────────────────────
   void _triggerSyncIfNeeded() {
-    Future.delayed(const Duration(seconds: 2), () async {
+    // ✅ ULTRA FAST: No delay — immediately check and sync on resume
+    Future.microtask(() async {
       try {
         final pending = ManualSyncService.pendingCount();
         if (pending > 0) {
           print('🔄 AppResume: $pending pending items — triggering sync');
           final result = await ManualSyncService.syncNow();
-          // ✅ OLD APP STYLE: auto-sync pe koi toast nahi — silent background sync
           print('🔄 AppResume sync done: ${result.successCount} synced');
         } else {
           print('ℹ️ AppResume: No pending sync items');
