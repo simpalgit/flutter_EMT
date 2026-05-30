@@ -31,121 +31,122 @@ class AllVehicleListView extends StatelessWidget {
         title: Text(t.allVehicles),
         centerTitle: true,
       ),
-      body: Column(
-        children: [
-          // 🔍 SEARCH BAR
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: controller.searchController,
-              onChanged: (value) => controller.onSearch(value),
-              decoration: InputDecoration(
-                hintText: 'Search...',
-                prefixIcon: const Icon(Icons.search),
-                // ✅ UPDATED: Filter icon with badge when filter is applied
-                suffixIcon: Obx(() {
-                  final isApplied = controller.isFilterApplied.value;
-                  return SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        IconButton(
-                          icon: Icon(
-                            Icons.filter_alt,
-                            color: isApplied
-                                ? Colors.red.withValues(alpha: 0.25)
-                                : Colors.red,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 🔍 SEARCH BAR
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                controller: controller.searchController,
+                onChanged: (value) => controller.onSearch(value),
+                decoration: InputDecoration(
+                  hintText: 'Search...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: Obx(() {
+                    final isApplied = controller.isFilterApplied.value;
+                    return SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                              Icons.filter_alt,
+                              color: isApplied
+                                  ? Colors.red.withValues(alpha: 0.25)
+                                  : Colors.red,
+                            ),
+                            onPressed: () => _openFilterBottomSheet(context, t),
                           ),
-                          onPressed: () => _openFilterBottomSheet(context, t),
-                        ),
-                        if (isApplied)
-                          Positioned(
-                            bottom: 19,
-                            right: 18,
-                            child: Container(
-                              width: 12,
-                              height: 12,
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.check,
-                                color: Colors.white,
-                                size: 9,
+                          if (isApplied)
+                            Positioned(
+                              bottom: 19,
+                              right: 18,
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.check,
+                                  color: Colors.white,
+                                  size: 9,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  );
-                }),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Colors.red, width: 2),
+                        ],
+                      ),
+                    );
+                  }),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Colors.red, width: 2),
+                  ),
                 ),
               ),
             ),
-          ),
-          // 📋 LIST
-          Expanded(
-            child: Obx(() {
-              // Loading indicator — jab tak vehicles load ho rahe hain
-              if (controller.isLoading.value) {
-                return const Center(
-                  child: CircularProgressIndicator(color: Colors.red),
-                );
-              }
-
-              // Filter lagaya hai aur koi result nahi
-              if (controller.filteredList.isEmpty &&
-                  controller.isFilterApplied.value) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.search_off, size: 50, color: Colors.red),
-                      const SizedBox(height: 8),
-                      Text(t.noDataAvailable),
-                    ],
+            // 📋 LIST
+            Expanded(
+              child: Obx(() {
+                // Loading indicator — jab tak vehicles load ho rahe hain
+                if (controller.isLoading.value) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.red),
+                  );
+                }
+        
+                // Filter lagaya hai aur koi result nahi
+                if (controller.filteredList.isEmpty &&
+                    controller.isFilterApplied.value) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.search_off, size: 50, color: Colors.red),
+                        const SizedBox(height: 8),
+                        Text(t.noDataAvailable),
+                      ],
+                    ),
+                  );
+                }
+        
+                // Offline + no data at all
+                if (controller.filteredList.isEmpty &&
+                    controller.isOffline.value) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.wifi_off, size: 50, color: Colors.grey),
+                        const SizedBox(height: 8),
+                        Text(t.noDataAvailable),
+                      ],
+                    ),
+                  );
+                }
+        
+                return RefreshIndicator(
+                  onRefresh: () async => controller.refreshVehicles(),
+                  child: ListView.builder(
+                    itemCount: controller.filteredList.length,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemBuilder: (context, index) {
+                      final vehicle = controller.filteredList[index];
+                      return _vehicleCard(vehicle, t, context);
+                    },
                   ),
                 );
-              }
-
-              // Offline + no data at all
-              if (controller.filteredList.isEmpty &&
-                  controller.isOffline.value) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.wifi_off, size: 50, color: Colors.grey),
-                      const SizedBox(height: 8),
-                      Text(t.noDataAvailable),
-                    ],
-                  ),
-                );
-              }
-
-              return RefreshIndicator(
-                onRefresh: () async => controller.refreshVehicles(),
-                child: ListView.builder(
-                  itemCount: controller.filteredList.length,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  itemBuilder: (context, index) {
-                    final vehicle = controller.filteredList[index];
-                    return _vehicleCard(vehicle, t, context);
-                  },
-                ),
-              );
-            }),
-          ),
-        ],
+              }),
+            ),
+          ],
+        ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: Obx(() {
@@ -399,151 +400,153 @@ class AllVehicleListView extends StatelessWidget {
     Get.bottomSheet(
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              children: [
-                Text(
-                  t.filters,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                SizedBox(),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // ── Vehicle Type ─────────────────────────────────────────────
-            _buildFilterLabel("${t.vehicleType}:"),
-            Obx(() {
-              final selected = controller.selectedType.value;
-              return _searchableFilterField(
-                hint: t.vehicleType,
-                selectedValue: selected,
-                onTap: () => _openFilterDialog(
-                  context: context,
-                  title: t.vehicleType,
-                  items: controller.typeList,
-                  selectedValue: controller.selectedType,
-                  t: t,
-                ),
-              );
-            }),
-
-            const SizedBox(height: 12),
-
-            // ── Make ─────────────────────────────────────────────────────
-            _buildFilterLabel("${t.make}:"),
-            Obx(() {
-              final selected = controller.selectedMake.value;
-              return _searchableFilterField(
-                hint: t.make,
-                selectedValue: selected,
-                onTap: () => _openFilterDialog(
-                  context: context,
-                  title: t.make,
-                  items: controller.makeList,
-                  selectedValue: controller.selectedMake,
-                  t: t,
-                ),
-              );
-            }),
-
-            const SizedBox(height: 12),
-
-            // ── Model ────────────────────────────────────────────────────
-            _buildFilterLabel("${t.model}:"),
-            Obx(() {
-              final selected = controller.selectedModel.value;
-              return _searchableFilterField(
-                hint: t.model,
-                selectedValue: selected,
-                onTap: () => _openFilterDialog(
-                  context: context,
-                  title: t.model,
-                  items: controller.modelList,
-                  selectedValue: controller.selectedModel,
-                  t: t,
-                ),
-              );
-            }),
-
-            const SizedBox(height: 24),
-
-            // ── Apply ────────────────────────────────────────────────────
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                minimumSize: const Size(double.infinity, 45),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              onPressed: () {
-                controller.applyFilter();
-                Get.back();
-              },
-              child: Text(
-                t.applyFilters,
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // ── Reset Filters ────────────────────────────────────────────
-            Obx(() {
-              if (!controller.isFilterApplied.value) {
-                return const SizedBox.shrink();
-              }
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    elevation: 0,
-                    minimumSize: const Size(double.infinity, 45),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      side: const BorderSide(color: Colors.red, width: 2),
-                    ),
-                  ),
-                  onPressed: () {
-                    controller.clearFilter();
-                    Get.back();
-                  },
-                  child: const Text(
-                    "Reset Filters",
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              );
-            }),
-
-            // ── Cancel ───────────────────────────────────────────────────
-            Center(
-              child: InkWell(
-                onTap: () => Get.back(),
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    t.cancel,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                children: [
+                  Text(
+                    t.filters,
                     style: const TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
+                        fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  SizedBox(),
+                ],
+              ),
+              const SizedBox(height: 12),
+          
+              // ── Vehicle Type ─────────────────────────────────────────────
+              _buildFilterLabel("${t.vehicleType}:"),
+              Obx(() {
+                final selected = controller.selectedType.value;
+                return _searchableFilterField(
+                  hint: t.vehicleType,
+                  selectedValue: selected,
+                  onTap: () => _openFilterDialog(
+                    context: context,
+                    title: t.vehicleType,
+                    items: controller.typeList,
+                    selectedValue: controller.selectedType,
+                    t: t,
+                  ),
+                );
+              }),
+          
+              const SizedBox(height: 12),
+          
+              // ── Make ─────────────────────────────────────────────────────
+              _buildFilterLabel("${t.make}:"),
+              Obx(() {
+                final selected = controller.selectedMake.value;
+                return _searchableFilterField(
+                  hint: t.make,
+                  selectedValue: selected,
+                  onTap: () => _openFilterDialog(
+                    context: context,
+                    title: t.make,
+                    items: controller.makeList,
+                    selectedValue: controller.selectedMake,
+                    t: t,
+                  ),
+                );
+              }),
+          
+              const SizedBox(height: 12),
+          
+              // ── Model ────────────────────────────────────────────────────
+              _buildFilterLabel("${t.model}:"),
+              Obx(() {
+                final selected = controller.selectedModel.value;
+                return _searchableFilterField(
+                  hint: t.model,
+                  selectedValue: selected,
+                  onTap: () => _openFilterDialog(
+                    context: context,
+                    title: t.model,
+                    items: controller.modelList,
+                    selectedValue: controller.selectedModel,
+                    t: t,
+                  ),
+                );
+              }),
+          
+              const SizedBox(height: 24),
+          
+              // ── Apply ────────────────────────────────────────────────────
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  minimumSize: const Size(double.infinity, 45),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () {
+                  controller.applyFilter();
+                  Get.back();
+                },
+                child: Text(
+                  t.applyFilters,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 10),
+          
+              // ── Reset Filters ────────────────────────────────────────────
+              Obx(() {
+                if (!controller.isFilterApplied.value) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      elevation: 0,
+                      minimumSize: const Size(double.infinity, 45),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Colors.red, width: 2),
+                      ),
+                    ),
+                    onPressed: () {
+                      controller.clearFilter();
+                      Get.back();
+                    },
+                    child: const Text(
+                      "Reset Filters",
+                      style: TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+          
+              // ── Cancel ───────────────────────────────────────────────────
+              Center(
+                child: InkWell(
+                  onTap: () => Get.back(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Text(
+                      t.cancel,
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       backgroundColor: Colors.white,
