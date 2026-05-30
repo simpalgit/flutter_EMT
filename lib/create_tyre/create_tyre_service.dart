@@ -89,8 +89,9 @@ class CreateTyreService {
         String? tireTypeName,
       }) async {
     final payload = _sanitizeTyreJson(model.toJson());
-    payload.remove("vehicleId");
-    payload.remove("mountedRimId");
+    payload.remove("vehicleId");    // ✅ already hai
+    payload.remove("mountedRimId"); // ✅ already hai
+    payload.remove("tireId");
 
     payload['serialNumber'] = payload['tireSerialNo'];
     payload['tireSizeId'] = payload['sizeId'];
@@ -98,6 +99,7 @@ class CreateTyreService {
     payload['dispositionName'] = 'Inventory';
     payload['dispositionId'] = 8;
     payload['isPendingSync'] = true;
+
     payload['tireTypeName'] = tireTypeName ?? '';
 
     if (manufacturerName != null) payload['manufacturerName'] = manufacturerName;

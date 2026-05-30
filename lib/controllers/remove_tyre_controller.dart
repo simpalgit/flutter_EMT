@@ -162,28 +162,317 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // ✅ BUG 1 FIX: Remove ke baad VehicleInspeView pe navigate karo
-  // SearchVehicleTyreView pe wapas nahi jaana chahiye
-  // =========================================================
   void _navigateAfterRemove() {
     final vehicleId = model.value.vehicleId;
     if (vehicleId != 0) {
       if (Get.isRegistered<VehicleInspeController>()) {
         Get.delete<VehicleInspeController>(force: true);
       }
-      // ✅ RemoveTyreView close karo, phir VehicleInspeView pe jaao
-      // Get.off() purani screen (InspectTyreView) replace karke VehicleInspeView dikhata hai
-      Get.back(); // RemoveTyreView close
+      Get.back();
       Get.off(
             () => VehicleInspeView(),
         arguments: vehicleId,
         preventDuplicates: false,
       );
     } else {
-      // vehicleId pata nahi — safe fallback
-      Get.back(); // RemoveTyreView
-      Get.back(); // InspectTyreView
+      Get.back();
+      Get.back();
+    }
+  }
+
+  // =========================================================
+  // ✅ FIX 1+2: SP se tempId→realId reverse lookup helper
+  // Jab list/cache mein realId nahi milta, SP scan karke tempId dhundho
+  // =========================================================
+  Future<int> _resolveToListTireId(int realTireId) async {
+    // Pehle direct check — agar realId already list mein hai
+    if (Get.isRegistered<VehicleInspeController>()) {
+      final ctrl = Get.find<VehicleInspeController>();
+      final directFound = ctrl.tires.any((t) => t.tireId == realTireId);
+      if (directFound) return realTireId;
+    }
+
+    // Direct nahi mila — SP mein reverse lookup karo (realId → tempId)
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final allKeys = prefs.getKeys();
+      for (final key in allKeys) {
+        if (!key.startsWith('tyre_real_id_')) continue;
+        final storedRealId = prefs.getInt(key);
+        if (storedRealId == realTireId) {
+          final tempIdStr = key.replaceFirst('tyre_real_id_', '');
+          final tempId = int.tryParse(tempIdStr);
+          if (tempId != null) {
+            print('🔑 _resolveToListTireId: realId=$realTireId → tempId=$tempId (SP reverse lookup)');
+            return tempId;
+          }
+        }
+      }
+    } catch (e) {
+      print('⚠️ _resolveToListTireId SP scan error: $e');
+    }
+
+    // Kuch nahi mila — as-is return
+    return realTireId;
+  }
+
+  // =========================================================
+  // ✅ FIX 1: _removeFromVehicleController — async, tempId bhi handle karo
+  // =========================================================
+  Future<void> _removeFromVehicleController() async {
+    try {
+      if (!Get.isRegistered<VehicleInspeController>()) return;
+      final vehicleCtrl = Get.find<VehicleInspeController>();
+
+      // ✅ FIX: SP reverse lookup se sahi ID resolve karo jo list mein actually hai
+      final targetTireId = await _resolveToListTireId(model.value.tireId);
+
+      final exists = vehicleCtrl.tires.any((t) => t.tireId == targetTireId);
+      if (!exists) {
+        print('⚠️ _removeFromVehicleController: tireId=$targetTireId not found in list — skip');
+        return;
+      }
+
+      vehicleCtrl.tires.removeWhere((t) => t.tireId == targetTireId);
+      vehicleCtrl.inspectionResponse.update((val) {
+        val?.model?.installedTires?.removeWhere((t) => t.tireId == targetTireId);
+      });
+      vehicleCtrl.tires.refresh();
+      print('✅ UI updated: tireId=$targetTireId (model=${model.value.tireId}) removed from list');
+    } catch (e) {
+      print('⚠️ Remove local UI update error: $e');
+    }
+  }
+
+  // =========================================================
+  // ✅ FIX 2: _removeFromInspectionCache — tempId bhi handle karo
+  // =========================================================
+  Future<void> _removeFromInspectionCache(int vId) async {
+    try {
+      final cacheKey = vId.toString();
+      String? cached = OfflineHiveService.getInspectionCache(cacheKey);
+      if (cached == null) return;
+
+      final jsonData = jsonDecode(cached) as Map<String, dynamic>;
+      final innerModel = jsonData['model'] as Map<String, dynamic>?;
+      if (innerModel == null) return;
+
+      final installedTires = innerModel['installedTires'] as List<dynamic>?;
+      if (installedTires == null) return;
+
+      int targetTireId = model.value.tireId;
+
+      // Direct check — realId cache mein hai?
+      final directFound = installedTires.any(
+            (t) => t is Map && t['tireId']?.toString() == targetTireId.toString(),
+      );
+
+      // ✅ FIX: Direct nahi mila — SP se tempId dhundho
+      if (!directFound) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final allKeys = prefs.getKeys();
+          for (final key in allKeys) {
+            if (!key.startsWith('tyre_real_id_')) continue;
+            final storedRealId = prefs.getInt(key);
+            if (storedRealId == targetTireId) {
+              final tempIdStr = key.replaceFirst('tyre_real_id_', '');
+              final tempId = int.tryParse(tempIdStr);
+              if (tempId != null) {
+                final foundByTemp = installedTires.any(
+                      (t) => t is Map && t['tireId']?.toString() == tempId.toString(),
+                );
+                if (foundByTemp) {
+                  print('🔑 _removeFromInspectionCache: realId=$targetTireId matched via tempId=$tempId');
+                  targetTireId = tempId;
+                  break;
+                }
+              }
+            }
+          }
+        } catch (e) {
+          print('⚠️ SP scan error in _removeFromInspectionCache: $e');
+        }
+      }
+
+      final finalTargetId = targetTireId;
+      installedTires.removeWhere(
+            (t) => t is Map && t['tireId']?.toString() == finalTargetId.toString(),
+      );
+      innerModel['installedTires'] = installedTires;
+      jsonData['model'] = innerModel;
+
+      await OfflineHiveService.saveInspectionCache(
+        vId.toString(),
+        jsonEncode(jsonData),
+      );
+      print('🔄 InspectionCache: model.tireId=${model.value.tireId} (resolved=$finalTargetId) removed from vehicleId=$vId');
+    } catch (e) {
+      print('⚠️ InspectionCache remove error: $e');
+    }
+  }
+
+  // =========================================================
+  // ✅ FIX 3: Offline queue mein push karne se pehle tireId+vehicleId resolve karo
+  // Taaki queue mein tempId nahi, realId jaaye — double remove prevent hoga
+  // =========================================================
+  Future<void> _resolveModelIdsForQueue() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // tireId resolve
+      final storedTireId = model.value.tireId;
+      if (storedTireId < 0) {
+        final realTireId = prefs.getInt('tyre_real_id_$storedTireId');
+        if (realTireId != null && realTireId > 0) {
+          model.update((m) => m!.tireId = realTireId);
+          print('🔑 _resolveModelIdsForQueue: tempTireId=$storedTireId → realTireId=$realTireId');
+        }
+      }
+
+      // vehicleId resolve
+      final storedVehicleId = model.value.vehicleId;
+      if (storedVehicleId < 0) {
+        final realVehicleId = prefs.getInt('vehicle_real_id_$storedVehicleId');
+        if (realVehicleId != null && realVehicleId > 0) {
+          model.update((m) => m!.vehicleId = realVehicleId);
+          print('🔑 _resolveModelIdsForQueue: tempVehicleId=$storedVehicleId → realVehicleId=$realVehicleId');
+        }
+      }
+    } catch (e) {
+      print('⚠️ _resolveModelIdsForQueue error: $e');
+    }
+  }
+
+  void _refreshAllVehicleTireCount(int vehicleId) {
+    try {
+      if (Get.isRegistered<AllVehicleController>()) {
+        final allVehicleCtrl = Get.find<AllVehicleController>();
+        final idx = allVehicleCtrl.vehicleList.indexWhere(
+              (v) => v.vehicleId == vehicleId,
+        );
+        if (idx != -1) {
+          final v = allVehicleCtrl.vehicleList[idx];
+          final updatedCount = ((v.tireCount ?? 1) - 1).clamp(0, 9999);
+          allVehicleCtrl.vehicleList[idx] = AccountVehicleModel(
+            vehicleId: v.vehicleId,
+            vehicleNumber: v.vehicleNumber,
+            typeName: v.typeName,
+            modelName: v.modelName,
+            axleConfig: v.axleConfig,
+            manufacturerName: v.manufacturerName,
+            tireCount: updatedCount,
+            locationId: v.locationId,
+            assetNumber: v.assetNumber,
+            currentHours: v.currentHours,
+            currentMiles: v.currentMiles,
+            lastRead: v.lastRead,
+            isPendingSync: v.isPendingSync,
+          );
+          final updatedVehicle = allVehicleCtrl.vehicleList[idx];
+          allVehicleCtrl.vehicleList.refresh();
+          final fidx = allVehicleCtrl.filteredList.indexWhere(
+                (v) => v.vehicleId == vehicleId,
+          );
+          if (fidx != -1) {
+            allVehicleCtrl.filteredList[fidx] = updatedVehicle;
+            allVehicleCtrl.filteredList.refresh();
+          }
+          print('🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount');
+        }
+      }
+    } catch (e) {
+      print('⚠️ AllVehicle tireCount UI update error: $e');
+    }
+  }
+
+  void _refreshAllTyreDisposition({
+    required int tireId,
+    required int dispositionId,
+    required String dispositionName,
+  }) {
+    try {
+      final resolvedName = dispositionName.isNotEmpty
+          ? dispositionName
+          : _dispositionIdToName(dispositionId);
+
+      print('🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName');
+
+      if (!Get.isRegistered<AllTyreController>()) {
+        print('⚠️ AllTyreController not registered — skipping UI update (Hive already updated)');
+        return;
+      }
+      final allTyreCtrl = Get.find<AllTyreController>();
+
+      final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
+      if (idx == -1) {
+        print('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
+        allTyreCtrl.fetchData();
+        return;
+      }
+
+      final old = allTyreCtrl.allTyres[idx];
+      allTyreCtrl.allTyres[idx] = TyreModel(
+        tireId: old.tireId,
+        tireSerialNo: old.tireSerialNo,
+        brandNo: old.brandNo,
+        sizeName: old.sizeName,
+        sizeId: old.sizeId,
+        typeName: old.typeName,
+        typeId: old.typeId,
+        tireStatusName: resolvedName,
+        vehicleId: null,
+        vehicleNumber: null,
+        wheelPosition: null,
+        dispositionId: dispositionId,
+        dispositionName: resolvedName,
+        dispositionGroupId: old.dispositionGroupId,
+        manufacturerName: old.manufacturerName,
+        manufacturerId: old.manufacturerId,
+        currentTreadDepth: old.currentTreadDepth,
+        outsideTread: old.outsideTread,
+        insideTread: old.insideTread,
+        currentPressure: old.currentPressure,
+        inspectionDate: old.inspectionDate,
+        evaluationNo: old.evaluationNo,
+        lotNo: old.lotNo,
+        poNo: old.poNo,
+        mileageType: old.mileageType,
+        currentHours: old.currentHours,
+        currentMiles: old.currentMiles,
+        originalTread: old.originalTread,
+        purchasedTread: old.purchasedTread,
+        removeAt: old.removeAt,
+        starRatingId: old.starRatingId,
+        compoundId: old.compoundId,
+        loadRatingId: old.loadRatingId,
+        speedRatingId: old.speedRatingId,
+        fillTypeId: old.fillTypeId,
+        purchaseCost: old.purchaseCost,
+        casingValue: old.casingValue,
+        fillCost: old.fillCost,
+        repairCost: old.repairCost,
+        retreadCost: old.retreadCost,
+        costAdjustment: old.costAdjustment,
+        netCost: old.netCost,
+      );
+      allTyreCtrl.allTyres.refresh();
+      allTyreCtrl.reapplyFilters();
+      print('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
+    } catch (e) {
+      print('⚠️ AllTyre disposition UI update error: $e');
+    }
+  }
+
+  String _dispositionIdToName(int id) {
+    switch (id) {
+      case 1:  return 'Scrap';
+      case 2:  return 'Repair';
+      case 3:  return 'Retread';
+      case 4:  return 'On Hold';
+      case 7:  return 'Installed';
+      case 8:  return 'Inventory';
+      default: return 'Inventory';
     }
   }
 
@@ -309,12 +598,18 @@ class RemoveTyreController extends GetxController {
 
       // ── Offline path ──────────────────────────────────────────────────────
       if (savedOffline) {
+        // ✅ FIX 3: Offline queue mein push hone se PEHLE tireId+vehicleId resolve karo
+        // Taaki queue mein tempId nahi, realId jaaye — sync ke waqt double remove prevent hoga
+        await _resolveModelIdsForQueue();
+
         final resolvedDispName = model.value.dispositionName.isNotEmpty
             ? model.value.dispositionName
             : _dispositionIdToName(model.value.dispositionId);
 
-        _removeFromVehicleController();
-        _removeFromInspectionCache(model.value.vehicleId);
+        // ✅ FIX 1: await lagao — async ban gaya
+        await _removeFromVehicleController();
+        // ✅ FIX 2: await lagao — async ban gaya
+        await _removeFromInspectionCache(model.value.vehicleId);
         _refreshAllVehicleTireCount(model.value.vehicleId);
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
@@ -330,7 +625,6 @@ class RemoveTyreController extends GetxController {
           wheelPosition: '',
         );
 
-        // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
         _navigateAfterRemove();
         AppSnackbar.offlineSuccess(
           'Tire with Serial No: ${model.value.tireSerialNo} removed successfully from Vehicle ${vehicleNo.value}',
@@ -348,8 +642,10 @@ class RemoveTyreController extends GetxController {
             ? model.value.dispositionName
             : _dispositionIdToName(model.value.dispositionId);
 
-        _removeFromVehicleController();
-        _removeFromInspectionCache(vehicleId);
+        // ✅ FIX 1: await lagao
+        await _removeFromVehicleController();
+        // ✅ FIX 2: await lagao
+        await _removeFromInspectionCache(vehicleId);
         _refreshAllVehicleTireCount(vehicleId);
         _refreshAllTyreDisposition(
           tireId: model.value.tireId,
@@ -365,8 +661,6 @@ class RemoveTyreController extends GetxController {
           print('⚠️ AllTyre refresh error: $e');
         }
 
-        // ✅ FIX: Cache protection clear karo taaki naya VehicleInspeController
-        // fresh server data load kare (jisme removed tyre nahi hoga)
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.remove('cache_protected_$vehicleId');
@@ -375,7 +669,6 @@ class RemoveTyreController extends GetxController {
           print('⚠️ Cache protection clear error: $e');
         }
 
-        // ✅ BUG 1 FIX: Get.back(); Get.back(); → _navigateAfterRemove()
         _navigateAfterRemove();
         AppSnackbar.success(
           'Tire with Serial No: Tire $serialNo removed successfully from Vehicle $vehicleNumber\n\nVehicle with ID: Vehicle $vehicleNumber Inspected successfully',
@@ -402,10 +695,11 @@ class RemoveTyreController extends GetxController {
         };
 
         await _inspectionService.saveInspectionOffline(hivePayload);
-        _removeFromVehicleController();
-        _removeFromInspectionCache(model.value.vehicleId);
+        // ✅ FIX 1: await lagao
+        await _removeFromVehicleController();
+        // ✅ FIX 2: await lagao
+        await _removeFromInspectionCache(model.value.vehicleId);
 
-        // ✅ BUG 1 FIX: Single Get.back() → _navigateAfterRemove()
         _navigateAfterRemove();
         Get.snackbar(
           'Saved Offline',
@@ -425,188 +719,6 @@ class RemoveTyreController extends GetxController {
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );
-    }
-  }
-
-  void _removeFromVehicleController() {
-    try {
-      if (Get.isRegistered<VehicleInspeController>()) {
-        final vehicleCtrl = Get.find<VehicleInspeController>();
-        vehicleCtrl.tires.removeWhere((t) => t.tireId == model.value.tireId);
-        vehicleCtrl.inspectionResponse.update((val) {
-          val?.model?.installedTires?.removeWhere(
-                (t) => t.tireId == model.value.tireId,
-          );
-        });
-        vehicleCtrl.tires.refresh();
-      }
-    } catch (e) {
-      print('⚠️ Remove local UI update error: $e');
-    }
-  }
-
-  Future<void> _removeFromInspectionCache(int vId) async {
-    try {
-      final cacheKey = vId.toString();
-      String? cached = OfflineHiveService.getInspectionCache(cacheKey);
-      if (cached == null) return;
-
-      final jsonData = jsonDecode(cached) as Map<String, dynamic>;
-      final innerModel = jsonData['model'] as Map<String, dynamic>?;
-      if (innerModel == null) return;
-
-      final installedTires = innerModel['installedTires'] as List<dynamic>?;
-      if (installedTires == null) return;
-
-      installedTires.removeWhere(
-            (t) =>
-        t is Map &&
-            t['tireId']?.toString() == model.value.tireId.toString(),
-      );
-      innerModel['installedTires'] = installedTires;
-      jsonData['model'] = innerModel;
-
-      await OfflineHiveService.saveInspectionCache(
-        vId.toString(),
-        jsonEncode(jsonData),
-      );
-      print('🔄 InspectionCache: tireId=${model.value.tireId} removed from vehicleId=$vId');
-    } catch (e) {
-      print('⚠️ InspectionCache remove error: $e');
-    }
-  }
-
-  void _refreshAllVehicleTireCount(int vehicleId) {
-    try {
-      if (Get.isRegistered<AllVehicleController>()) {
-        final allVehicleCtrl = Get.find<AllVehicleController>();
-        final idx = allVehicleCtrl.vehicleList.indexWhere(
-              (v) => v.vehicleId == vehicleId,
-        );
-        if (idx != -1) {
-          final v = allVehicleCtrl.vehicleList[idx];
-          final updatedCount = ((v.tireCount ?? 1) - 1).clamp(0, 9999);
-          allVehicleCtrl.vehicleList[idx] = AccountVehicleModel(
-            vehicleId: v.vehicleId,
-            vehicleNumber: v.vehicleNumber,
-            typeName: v.typeName,
-            modelName: v.modelName,
-            axleConfig: v.axleConfig,
-            manufacturerName: v.manufacturerName,
-            tireCount: updatedCount,
-            locationId: v.locationId,
-            assetNumber: v.assetNumber,
-            currentHours: v.currentHours,
-            currentMiles: v.currentMiles,
-            lastRead: v.lastRead,
-            isPendingSync: v.isPendingSync,
-          );
-          final updatedVehicle = allVehicleCtrl.vehicleList[idx];
-          allVehicleCtrl.vehicleList.refresh();
-          final fidx = allVehicleCtrl.filteredList.indexWhere(
-                (v) => v.vehicleId == vehicleId,
-          );
-          if (fidx != -1) {
-            allVehicleCtrl.filteredList[fidx] = updatedVehicle;
-            allVehicleCtrl.filteredList.refresh();
-          }
-          print('🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount');
-        }
-      }
-    } catch (e) {
-      print('⚠️ AllVehicle tireCount UI update error: $e');
-    }
-  }
-
-  void _refreshAllTyreDisposition({
-    required int tireId,
-    required int dispositionId,
-    required String dispositionName,
-  }) {
-    try {
-      final resolvedName = dispositionName.isNotEmpty
-          ? dispositionName
-          : _dispositionIdToName(dispositionId);
-
-      print('🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName');
-
-      if (!Get.isRegistered<AllTyreController>()) {
-        print('⚠️ AllTyreController not registered — skipping UI update (Hive already updated)');
-        return;
-      }
-      final allTyreCtrl = Get.find<AllTyreController>();
-
-      final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
-      if (idx == -1) {
-        // ✅ FIX: Naya synced tyre abhi AllTyre list mein nahi hai (newly synced offline tyre)
-        // Force full refresh karo taaki list update ho jaye
-        print('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
-        allTyreCtrl.fetchData();
-        return;
-      }
-
-      final old = allTyreCtrl.allTyres[idx];
-      allTyreCtrl.allTyres[idx] = TyreModel(
-        tireId: old.tireId,
-        tireSerialNo: old.tireSerialNo,
-        brandNo: old.brandNo,
-        sizeName: old.sizeName,
-        sizeId: old.sizeId,
-        typeName: old.typeName,
-        typeId: old.typeId,
-        tireStatusName: resolvedName,
-        vehicleId: null,
-        vehicleNumber: null,
-        wheelPosition: null,
-        dispositionId: dispositionId,
-        dispositionName: resolvedName,
-        dispositionGroupId: old.dispositionGroupId,
-        manufacturerName: old.manufacturerName,
-        manufacturerId: old.manufacturerId,
-        currentTreadDepth: old.currentTreadDepth,
-        outsideTread: old.outsideTread,
-        insideTread: old.insideTread,
-        currentPressure: old.currentPressure,
-        inspectionDate: old.inspectionDate,
-        evaluationNo: old.evaluationNo,
-        lotNo: old.lotNo,
-        poNo: old.poNo,
-        mileageType: old.mileageType,
-        currentHours: old.currentHours,
-        currentMiles: old.currentMiles,
-        originalTread: old.originalTread,
-        purchasedTread: old.purchasedTread,
-        removeAt: old.removeAt,
-        starRatingId: old.starRatingId,
-        compoundId: old.compoundId,
-        loadRatingId: old.loadRatingId,
-        speedRatingId: old.speedRatingId,
-        fillTypeId: old.fillTypeId,
-        purchaseCost: old.purchaseCost,
-        casingValue: old.casingValue,
-        fillCost: old.fillCost,
-        repairCost: old.repairCost,
-        retreadCost: old.retreadCost,
-        costAdjustment: old.costAdjustment,
-        netCost: old.netCost,
-      );
-      allTyreCtrl.allTyres.refresh();
-      allTyreCtrl.reapplyFilters();
-      print('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
-    } catch (e) {
-      print('⚠️ AllTyre disposition UI update error: $e');
-    }
-  }
-
-  String _dispositionIdToName(int id) {
-    switch (id) {
-      case 1:  return 'Scrap';
-      case 2:  return 'Repair';
-      case 3:  return 'Retread';
-      case 4:  return 'On Hold';
-      case 7:  return 'Installed';
-      case 8:  return 'Inventory';
-      default: return 'Inventory';
     }
   }
 
