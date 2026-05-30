@@ -1481,11 +1481,12 @@ class VehicleInspeController extends GetxController {
 
   @override
   void onClose() {
-    commentsCtrl.dispose();
-    vehicleNumberCtrl.dispose();
-    vehicleIdCtrl.dispose();
-    hoursCtrl.dispose();
-    kmCtrl.dispose();
+    // ✅ Safe dispose — try/catch taaki already-disposed controller crash na kare
+    try { commentsCtrl.dispose(); } catch (_) {}
+    try { vehicleNumberCtrl.dispose(); } catch (_) {}
+    try { vehicleIdCtrl.dispose(); } catch (_) {}
+    try { hoursCtrl.dispose(); } catch (_) {}
+    try { kmCtrl.dispose(); } catch (_) {}
     super.onClose();
   }
 }
