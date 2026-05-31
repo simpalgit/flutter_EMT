@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
 import '../inspection/vehicle_inspe_controller.dart';
+import '../models/offline_hive_models.dart';
 import '../utils/sync_service.dart';
 import 'master_data_service.dart';
 import 'offline_hive_service.dart';
@@ -60,37 +61,32 @@ class ManualSyncService {
     _connectivitySub = null;
   }
 
-  // ─── Main sync entry point ───────────────────────────────
+  // ─── Main sync entry point (Old-app style: fire & forget) ─
+  // Old app jaisa: sab API calls ek saath fire ho jaate hain,
+  // function turant return karta hai bina results ka wait kiye.
+  // Isliye sync button press karte hi screen freeze nahi hoti.
   static Future<SyncResult> syncNow() async {
     if (_isSyncing) return SyncResult(alreadyRunning: true);
     _isSyncing = true;
     final result = SyncResult();
 
     try {
-      final checks = await Future.wait([
-        isOnline(),
-        SharedPreferences.getInstance(),
-      ]);
-
-      final online = checks[0] as bool;
+      // ── Network check ─────────────────────────────────────
+      final online = await isOnline();
       if (!online) {
         result.errorMessage = 'No Internet, Please check your network.';
         return result;
       }
 
-      final prefs = checks[1] as SharedPreferences;
+      final prefs = await SharedPreferences.getInstance();
+      final cookie = await _getCookie?.call() ?? '';
 
-      await Future.wait([
-        _pushPendingOperations(result, prefs),
-        _pushPendingInspections(result),
-      ]);
+      // ── Old-app style: sab operations ek saath fire karo ──
+      // koi sequential pass nahi, koi await chain nahi.
+      // Har operation independently chal raha hai.
+      _fireAllOperations(result, prefs, cookie);
 
-      MasterDataService().refreshMasterData().catchError((e) {
-        print('⚠️ MasterData refresh failed — $e');
-      });
-
-      print(
-          '✅ Sync complete — ${result.successCount} synced, ${result.failCount} failed');
+      print('🚀 Sync fired (old-app style) — returning immediately');
     } catch (e) {
       result.errorMessage = e.toString();
       print('⚠️ syncNow error: $e');
@@ -100,10 +96,70 @@ class ManualSyncService {
     return result;
   }
 
+  // ─── Fire all ops without awaiting (old-app style) ───────
+  // postNewVehicleApi(), postNewTireApi(), postEditTireApi(),
+  // updateHoursAPICalling() — old app mein yeh sab ek saath
+  // fire hote the, koi bhi doosre ka wait nahi karta tha.
+  static void _fireAllOperations(
+      SyncResult result, SharedPreferences prefs, String cookie) {
+    final allOps = OfflineHiveService.getPendingOperations();
+
+    // ── 1. Pending ops: sab parallel fire karo ────────────
+    if (allOps.isNotEmpty) {
+      _pushPendingOperationsFireForget(result, prefs, cookie, allOps);
+    }
+
+    // ── 2. SyncHive inspections: parallel fire karo ────────
+    _pushPendingInspectionsFireForget(result, cookie);
+
+    // ── 3. MasterData: background refresh (old app style) ─
+    MasterDataService().refreshMasterData().catchError((e) {
+      print('⚠️ MasterData refresh failed — $e');
+    });
+  }
+
+  // ─── Fire-forget: pending ops (old-app style) ────────────
+  // Old app mein postNewVehicleApi(), postNewTireApi() etc.
+  // kisi ka bhi wait nahi karte the. Yahan bhi same approach:
+  // Future chhod do background mein, caller block nahi hoga.
+  static void _pushPendingOperationsFireForget(SyncResult result,
+      SharedPreferences prefs, String cookie,
+      List<PendingOperationHiveModel> allOps) {
+    // Sequentially process karo lekin AWAIT mat karo caller se
+    Future(() async {
+      try {
+        await _pushPendingOperationsWithCookie(result, prefs, cookie, allOps);
+        print('✅ Pending ops done (fire-forget)');
+      } catch (e) {
+        print('⚠️ Fire-forget ops error: $e');
+      }
+    });
+  }
+
+  // ─── Fire-forget: SyncHive inspections ───────────────────
+  static void _pushPendingInspectionsFireForget(
+      SyncResult result, String cookie) {
+    Future(() async {
+      try {
+        await _pushPendingInspections(result, cookieOverride: cookie);
+        print('✅ Inspections done (fire-forget)');
+      } catch (e) {
+        print('⚠️ Fire-forget inspections error: $e');
+      }
+    });
+  }
+
   // ─── Core: push pending ops ──────────────────────────────
   static Future<void> _pushPendingOperations(
       SyncResult result, SharedPreferences prefs) async {
+    final cookie = await _getCookie?.call() ?? '';
     final allOps = OfflineHiveService.getPendingOperations();
+    await _pushPendingOperationsWithCookie(result, prefs, cookie, allOps);
+  }
+
+  static Future<void> _pushPendingOperationsWithCookie(SyncResult result,
+      SharedPreferences prefs, String cookie,
+      List<PendingOperationHiveModel> allOps) async {
     if (allOps.isEmpty) {
       print('📋 No pending operations');
       return;
@@ -111,7 +167,6 @@ class ManualSyncService {
 
     print(
         '📋 ${allOps.length} pending operations — syncing (parallel where possible)...');
-    final cookie = await _getCookie?.call() ?? '';
 
     final createVehicleOps =
     allOps.where((op) => op.opType == 'createVehicle').toList();
@@ -865,7 +920,8 @@ class ManualSyncService {
   }
 
   // ─── PASS 4: SyncHive inspections — PARALLEL ─────────────
-  static Future<void> _pushPendingInspections(SyncResult result) async {
+  static Future<void> _pushPendingInspections(SyncResult result,
+      {String? cookieOverride}) async {
     final unsynced = SyncHiveService.getUnsyncedList();
     if (unsynced.isEmpty) {
       print('📋 No pending inspections');
@@ -874,7 +930,7 @@ class ManualSyncService {
 
     print(
         '📋 ${unsynced.length} pending inspections — syncing parallel...');
-    final cookie = await _getCookie?.call() ?? '';
+    final cookie = cookieOverride ?? await _getCookie?.call() ?? '';
 
     await Future.wait(
       unsynced.map((ins) async {

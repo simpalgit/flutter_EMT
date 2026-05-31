@@ -62,6 +62,20 @@ class HomeController extends GetxController {
       : (homeData.value?.lastInspection ?? '—');
   String get appVersion => homeData.value?.appVersion ?? '1.0';
 
+
+
+  void updateInspectionCounts({required int unsynced, required int synced}) {
+    unsyncedInspectionCount.value = unsynced;
+    syncedInspectionCount.value = synced;
+
+    if (homeData.value != null) {
+      homeData.value = homeData.value!.copyWith(
+        unsyncedInspections: unsynced,
+        syncedInspections: synced,
+      );
+    }
+  }
+
   void openCreateMenu() {
     isCreateOpen.value = true;
     isUserOpen.value = false;
@@ -249,7 +263,6 @@ class HomeController extends GetxController {
 
       await _refreshLastInspectionDate();
 
-      // ✅ OLD APP STYLE: background mein non-blocking
       MasterDataService().fetchMasterData(forceRefresh: true).catchError((_) {});
       _silentFullPreCache().catchError((_) {});
     } catch (e) {
@@ -488,44 +501,84 @@ class HomeController extends GetxController {
 
   Future<void> syncAllData() async {
     if (isSyncing.value) return;
-    isSyncing.value = true;
-    try {
-      final result = await ManualSyncService.syncNow(); // no timeout
 
-      // Sync ke baad turant count refresh karo
-      _refreshInspectionCounts(); // ye count turant update karega UI mein
+    final online = await ManualSyncService.isOnline();
+    if (!online) {
+      AppSnackbar.offlineSuccess(
+        'No internet, Unable to sync data',
+        title: 'No internet.',
+      );
+      return;
+    }
+
+    final pending = ManualSyncService.pendingCount();
+    if (pending == 0) {
+      AppSnackbar.success(
+        'All data is already synced.',
+        title: 'Syncing Successful.',
+      );
+      return;
+    }
+
+    isSyncing.value = true;
+
+    final currentUnsynced = unsyncedInspectionCount.value;
+    final currentSynced   = syncedInspectionCount.value;
+    unsyncedInspectionCount.value = 0;
+    syncedInspectionCount.value   = currentSynced + currentUnsynced;
+    if (homeData.value != null) {
+      homeData.value = homeData.value!.copyWith(
+        unsyncedInspections: 0,
+        syncedInspections: currentSynced + currentUnsynced,
+      );
+    }
+    homeData.refresh();
+
+
+    ManualSyncService.syncNow().then((result) {
+      // Real counts Hive se refresh karo jab API done ho
+      _refreshInspectionCounts();
       refreshCounts();
 
-      if (result.alreadyRunning) return;
-
       if (result.errorMessage != null) {
+        unsyncedInspectionCount.value = currentUnsynced;
+        syncedInspectionCount.value   = currentSynced;
+        if (homeData.value != null) {
+          homeData.value = homeData.value!.copyWith(
+            unsyncedInspections: currentUnsynced,
+            syncedInspections: currentSynced,
+          );
+        }
+        homeData.refresh();
         AppSnackbar.success(
-          "ALL Vehicle inspection unsynced successful.",
+          'ALL Vehicle inspection unsynced successful.',
           title: 'Syncing UnSuccessful.',
         );
-        return;
-      }
-
-      if (result.failCount > 0 && result.successCount == 0) {
+      } else if (result.failCount > 0 && result.successCount == 0) {
+        unsyncedInspectionCount.value = currentUnsynced;
+        syncedInspectionCount.value   = currentSynced;
+        if (homeData.value != null) {
+          homeData.value = homeData.value!.copyWith(
+            unsyncedInspections: currentUnsynced,
+            syncedInspections: currentSynced,
+          );
+        }
+        homeData.refresh();
         AppSnackbar.success(
-          "ALL Vehicle inspection unsynced successful.",
+          'ALL Vehicle inspection unsynced successful.',
           title: 'Syncing UnSuccessful.',
         );
-      } else {
-        AppSnackbar.success(
-          "ALL Vehicle inspection synced successful",
-          title: 'Syncing Successful.',
-        );
       }
-    } catch (e) {
-      print(e);
-      AppSnackbar.success(
-        "ALL Vehicle inspection unsynced successful.",
-        title: 'Syncing UnSuccessful.',
-      );
-    } finally {
+    }).catchError((e) {
+      print('⚠️ syncAllData background error: $e');
+    }).whenComplete(() {
       isSyncing.value = false;
-    }
+    });
+
+    AppSnackbar.success(
+      'ALL Vehicle inspection synced successful',
+      title: 'Syncing Successful.',
+    );
   }
 
 }
