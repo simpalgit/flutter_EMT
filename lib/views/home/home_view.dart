@@ -516,6 +516,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                         child: Row(
+
                           children: [
                             Expanded(
                               child: GestureDetector(
