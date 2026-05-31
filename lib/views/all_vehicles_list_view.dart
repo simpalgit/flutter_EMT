@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:emtrack/controllers/auth_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/role_service.dart';
@@ -20,11 +21,7 @@ class AllVehicleListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (controller.vehicleList.isNotEmpty) {
-        controller.loadVehicles();
-      }
-    });
+    // Note: loadVehicles is called from controller's onInit, not here
     final t = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
@@ -56,7 +53,7 @@ class AllVehicleListView extends StatelessWidget {
                             icon: Icon(
                               Icons.filter_alt,
                               color: isApplied
-                                  ? Colors.red.withValues(alpha: 0.25)
+                                  ? Colors.red.withAlpha(64)
                                   : Colors.red,
                             ),
                             onPressed: () => _openFilterBottomSheet(context, t),
@@ -95,41 +92,18 @@ class AllVehicleListView extends StatelessWidget {
             // 📋 LIST
             Expanded(
               child: Obx(() {
-                // Loading indicator — jab tak vehicles load ho rahe hain
                 if (controller.isLoading.value) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.red),
-                  );
+                  return const AppLoadingIndicator();
                 }
         
-                // Filter lagaya hai aur koi result nahi
                 if (controller.filteredList.isEmpty &&
                     controller.isFilterApplied.value) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.search_off, size: 50, color: Colors.red),
-                        const SizedBox(height: 8),
-                        Text(t.noDataAvailable),
-                      ],
-                    ),
-                  );
+                  return AppEmptyState.noResults(message: t.noDataAvailable);
                 }
         
-                // Offline + no data at all
                 if (controller.filteredList.isEmpty &&
                     controller.isOffline.value) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.wifi_off, size: 50, color: Colors.grey),
-                        const SizedBox(height: 8),
-                        Text(t.noDataAvailable),
-                      ],
-                    ),
-                  );
+                  return AppEmptyState.offline(message: t.noDataAvailable);
                 }
         
                 return RefreshIndicator(
@@ -185,7 +159,7 @@ class AllVehicleListView extends StatelessWidget {
     return GestureDetector(
       onTap: () => _openActionBottomSheet(vehicle, t),
       child: Card(
-        color: Colors.red.shade50.withValues(alpha: 0.8),
+        color: Colors.red.shade50.withAlpha(204),
         elevation: 4,
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         shape: RoundedRectangleBorder(
@@ -213,22 +187,7 @@ class AllVehicleListView extends StatelessWidget {
                         ),
                         if (vehicle.isPendingSync) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.orange.shade700,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              t.pendingSync,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                          AppStatusBadge.pendingSync(label: t.pendingSync),
                         ],
                       ],
                     ),
@@ -620,30 +579,17 @@ class AllVehicleListView extends StatelessWidget {
         body: Column(
           children: [
             // Search field
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                controller: searchCtrl,
-                autofocus: false,
-                cursorColor: Colors.red,
-                decoration: InputDecoration(
-                  hintText: 'Search...',
-                  prefixIcon: const Icon(Icons.search, color: Colors.red),
-                  enabledBorder: const OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.grey)),
-                  focusedBorder: const OutlineInputBorder(
-                      borderSide: BorderSide(color: Colors.red, width: 2)),
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (v) {
-                  final query = v.toLowerCase();
-                  filteredList.value = query.isEmpty
-                      ? List<String>.from(snapshot)
-                      : snapshot
-                      .where((e) => e.toLowerCase().contains(query))
-                      .toList();
-                },
-              ),
+            AppSearchBar(
+              controller: searchCtrl,
+              hintText: 'Search...',
+              onChanged: (v) {
+                final query = v.toLowerCase();
+                filteredList.value = query.isEmpty
+                    ? List<String>.from(snapshot)
+                    : snapshot
+                    .where((e) => e.toLowerCase().contains(query))
+                    .toList();
+              },
             ),
 
             // List
@@ -663,7 +609,7 @@ class AllVehicleListView extends StatelessWidget {
                       final isSelected = tempSelected.value == item;
                       return ListTile(
                         tileColor: isSelected
-                            ? Colors.red.withValues(alpha: 0.08)
+                            ? Colors.red.withAlpha(20)
                             : Colors.transparent,
                         title: Text(
                           item,

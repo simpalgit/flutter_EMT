@@ -657,7 +657,7 @@ class CreateTyreController extends GetxController {
     } catch (e) {
       AppLoader.hide();
       Get.snackbar("Error", e.toString(),
-          backgroundColor: Colors.red.withOpacity(0.8),
+          backgroundColor: Colors.red.withAlpha(204),
           colorText: Colors.white);
     }
   }

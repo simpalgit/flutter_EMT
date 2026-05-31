@@ -1,6 +1,7 @@
 import 'package:emtrack/controllers/remove_tyre_controller.dart';
 import 'package:emtrack/models/masterDataMobileModel/Tire_remove_reason_model.dart';
 import 'package:emtrack/models/masterDataMobileModel/tire_desposition_model.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -364,7 +365,7 @@ class RemoveTyreView extends StatelessWidget {
                                     setDialogState(() => tempSelected = item),
                                 child: Container(
                                   color: isSelected
-                                      ? Colors.grey.withValues(alpha: 0.15)
+                                      ? Colors.grey.withAlpha(38)
                                       : Colors.transparent,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 24,

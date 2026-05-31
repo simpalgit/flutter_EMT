@@ -10,7 +10,7 @@ class AppLoader1 extends StatelessWidget {
     if (!isLoading) return const SizedBox.shrink();
 
     return Container(
-      color: Colors.black.withOpacity(0.1),
+      color: Colors.black.withAlpha(26),
       child: const Center(
         child: SizedBox(
           width: 40,  // ✅ Bada size

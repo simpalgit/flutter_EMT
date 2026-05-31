@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:emtrack/inspection/vehicle_inspe_service.dart';
 import 'package:emtrack/services/api_constants.dart';
@@ -11,16 +12,26 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../routes/app_pages.dart';
 import '../services/offline_hive_service.dart';
+
 class DownloadController extends GetxController {
   final progress     = 0.0.obs;
   final statusText   = 'Starting...'.obs;
   final hasError     = false.obs;
   final errorMessage = ''.obs;
 
+  // ✅ Shared HTTP client — har request pe naya client nahi banana
+  final _client = http.Client();
+
   @override
   void onInit() {
     super.onInit();
     _startDownload();
+  }
+
+  @override
+  void onClose() {
+    _client.close();
+    super.onClose();
   }
 
   Future<void> _startDownload() async {
@@ -41,37 +52,28 @@ class DownloadController extends GetxController {
       }
       _update(0.15, 'Account ready ✓');
 
-      // Step 2 — Master Data download + Hive save
-      _update(0.20, 'Downloading master data...');
-      await _downloadAndSaveMasterData();
-      _update(0.40, 'Master data saved offline ✓');
+      // Step 2, 3, 4, 5 — Sab PARALLEL chalao
+      // Master data + Accounts/Locations + Vehicles + Tyres ek saath
+      _update(0.18, 'Downloading all data...');
+      await Future.wait([
+        _downloadAndSaveMasterData(),
+        _downloadAndSaveAccountsLocations(),
+        _downloadAndSaveVehicles(),
+        _downloadAndSaveTyres(),
+      ]);
+      _update(0.72, 'Data downloaded ✓');
 
-      // Step 3 — Accounts & Locations save
-      _update(0.45, 'Saving accounts & locations offline...');
-      await _downloadAndSaveAccountsLocations();
-      _update(0.55, 'Accounts ready ✓');
-
-      // Step 4 — Vehicles download + Hive save
-      _update(0.58, 'Downloading vehicles...');
-      await _downloadAndSaveVehicles();
-      _update(0.75, 'Vehicles saved offline ✓');
-
-      // Step 5 — Tyres download + Hive save
-      _update(0.78, 'Downloading tyres...');
-      await _downloadAndSaveTyres();
-      _update(0.87, 'Tyres saved offline ✓');
-
-      // Step 6 — Vehicle + Tyre detail pre-cache (offline View/Inspect ke liye)
-      _update(0.88, 'Caching vehicle & tyre details...');
-      await _preCacheAllDetails();
-      _update(0.95, 'Details cached ✓');
-
-      // Step 7 — Dashboard counts cache
-      _update(0.96, 'Caching dashboard counts...');
+      // Step 6 — Dashboard counts (fast, single API)
+      _update(0.74, 'Caching dashboard...');
       await _cacheDashboardCounts();
+      _update(0.78, 'Dashboard ready ✓');
+
+      // Step 7 — Pre-cache details (optimized parallel)
+      _update(0.80, 'Caching details...');
+      await _preCacheAllDetails();
       _update(1.0, 'All done! ✓');
 
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 400));
       Get.offAllNamed(AppPages.HOME);
     } catch (e) {
       hasError.value     = true;
@@ -89,28 +91,39 @@ class DownloadController extends GetxController {
   // ─── Master Data ──────────────────────────────────────────
   Future<void> _downloadAndSaveMasterData() async {
     try {
-      final svc = MasterDataService();
-      final data = await svc.fetchMasterDataFromApi(); // returns Map<String,dynamic>
-      await OfflineHiveService.saveMasterData(data);
-      // ✅ JSON format bhi cache karo (TyreViewService offline ke liye)
       final cookie = await SecureStorage.getCookie();
-      if (cookie != null && cookie.isNotEmpty) {
+      if (cookie == null || cookie.isEmpty) return;
+
+      // ✅ Single API call — dono kaam ek saath
+      final url = Uri.parse('${ApiConstants.baseUrl}/api/MasterData/GetMasterDataMobile');
+      final resp = await _client.get(url, headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Cookie': cookie,
+      }).timeout(const Duration(seconds: 15));
+
+      if (resp.statusCode == 200) {
+        // JSON cache karo
+        await OfflineHiveService.saveMasterDataJson(resp.body);
+
+        // Hive structured save bhi karo
         try {
-          final url = Uri.parse('${ApiConstants.baseUrl}/api/MasterData/GetMasterDataMobile');
-          final resp = await http.get(url, headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Cookie': cookie,
-          });
-          if (resp.statusCode == 200) {
-            await OfflineHiveService.saveMasterDataJson(resp.body);
-            print('✅ MasterData JSON also cached for TyreViewService');
+          final decoded = jsonDecode(resp.body);
+          if (decoded is Map<String, dynamic>) {
+            await OfflineHiveService.saveMasterData(decoded);
           }
         } catch (_) {}
+
+        print('✅ MasterData downloaded');
       }
-      print('✅ MasterData downloaded and saved to Hive');
     } catch (e) {
-      print('⚠️ MasterData save error: $e');
+      print('⚠️ MasterData error: $e');
+      // Fallback — service se try karo
+      try {
+        final svc = MasterDataService();
+        final data = await svc.fetchMasterDataFromApi();
+        await OfflineHiveService.saveMasterData(data);
+      } catch (_) {}
     }
   }
 
@@ -118,34 +131,38 @@ class DownloadController extends GetxController {
   Future<void> _downloadAndSaveAccountsLocations() async {
     try {
       final svc = ChangeAccountService();
-      final cookie = await SecureStorage.getCookie();
 
-      // Accounts
-      final accounts = await svc.fetchParentAccounts();
-      await OfflineHiveService.saveAccounts(
-        accounts.map((a) => {
-          'parentAccountId': a.parentAccountId,
-          'accountName': a.accountName,
-        }).toList(),
-      );
-      print('✅ Accounts saved: ${accounts.length}');
-
-      // Locations (selected account ki)
+      // ✅ Accounts + Locations PARALLEL
       final parentIdStr = await SecureStorage.getParentAccountId();
-      final parentId = int.tryParse(parentIdStr ?? '');
-      if (parentId != null) {
-        final locs = await svc.fetchLocations(parentId);
-        await OfflineHiveService.saveLocations(
-          locs.map((l) => {
-            'locationId': l.locationId,
-            'locationName': l.locationName,
-            'parentAccountId': parentId,
-          }).toList(),
-        );
-        print('✅ Locations saved: ${locs.length}');
-      }
+      final parentId    = int.tryParse(parentIdStr ?? '');
+
+      await Future.wait([
+        // Accounts
+        svc.fetchParentAccounts().then((accounts) async {
+          await OfflineHiveService.saveAccounts(
+            accounts.map((a) => {
+              'parentAccountId': a.parentAccountId,
+              'accountName': a.accountName,
+            }).toList(),
+          );
+          print('✅ Accounts saved: ${accounts.length}');
+        }).catchError((e) => print('⚠️ Accounts: $e')),
+
+        // Locations
+        if (parentId != null)
+          svc.fetchLocations(parentId).then((locs) async {
+            await OfflineHiveService.saveLocations(
+              locs.map((l) => {
+                'locationId': l.locationId,
+                'locationName': l.locationName,
+                'parentAccountId': parentId,
+              }).toList(),
+            );
+            print('✅ Locations saved: ${locs.length}');
+          }).catchError((e) => print('⚠️ Locations: $e')),
+      ]);
     } catch (e) {
-      print('⚠️ Accounts/Locations save error: $e');
+      print('⚠️ Accounts/Locations error: $e');
     }
   }
 
@@ -158,10 +175,10 @@ class DownloadController extends GetxController {
       final rawList = await HomeService.fetchVehicleRawList(parentIdStr);
       if (rawList != null && rawList.isNotEmpty) {
         await OfflineHiveService.saveVehicles(rawList);
-        print('✅ Vehicles saved to Hive: ${rawList.length}');
+        print('✅ Vehicles saved: ${rawList.length}');
       }
     } catch (e) {
-      print('⚠️ Vehicles save error: $e');
+      print('⚠️ Vehicles error: $e');
     }
   }
 
@@ -174,17 +191,14 @@ class DownloadController extends GetxController {
       final rawList = await HomeService.fetchTyreRawList(parentIdStr);
       if (rawList != null && rawList.isNotEmpty) {
         await OfflineHiveService.saveTyres(rawList);
-        print('✅ Tyres saved to Hive: ${rawList.length}');
+        print('✅ Tyres saved: ${rawList.length}');
       }
     } catch (e) {
-      print('⚠️ Tyres save error: $e');
+      print('⚠️ Tyres error: $e');
     }
   }
 
-  // ─── Pre-Cache All Vehicle + Tyre Details ────────────────
-  /// Saare vehicles + tyres ka detail cache download karo
-  /// Taaki offline mein bhi View / Edit / Inspect directly kaam kare
-  /// bina pehle online khole
+  // ─── Pre-Cache Details — SUPER FAST VERSION ──────────────
   Future<void> _preCacheAllDetails() async {
     try {
       final parentIdStr = await SecureStorage.getParentAccountId();
@@ -198,87 +212,100 @@ class DownloadController extends GetxController {
 
       final vehicles = OfflineHiveService.getVehicles(parentAccountId: parentId);
       final tyres    = OfflineHiveService.getAllTyres(parentAccountId: parentId);
-      final total    = vehicles.length + tyres.length;
-      int done       = 0;
 
-      const baseProgress  = 0.88;
-      const rangeProgress = 0.07;
-      const batchSize     = 5; // ← concurrent requests limit
+      // ✅ Already cached items filter out — skip karo
+      final vehiclesToCache = vehicles
+          .where((v) => v.vehicleId > 0 &&
+          (!OfflineHiveService.hasVehicleDetailCache(v.vehicleId) ||
+              !OfflineHiveService.hasInspectionCache(v.vehicleId.toString())))
+          .toList();
+
+      final tyresToCache = tyres
+          .where((t) => t.tireId > 0 &&
+          !OfflineHiveService.hasTireDetailCache(t.tireId))
+          .toList();
+
+      final total = vehiclesToCache.length + tyresToCache.length;
+
+      print('📥 Pre-cache: ${vehiclesToCache.length} vehicles, ${tyresToCache.length} tyres to cache (${vehicles.length - vehiclesToCache.length} + ${tyres.length - tyresToCache.length} already cached)');
+
+      if (total == 0) {
+        print('✅ All already cached — skipping');
+        return;
+      }
+
+      // ✅ Progress tracking
+      int done = 0;
+      const baseProgress  = 0.80;
+      const rangeProgress = 0.18;
 
       void tick() {
         done++;
-        _update(
-          baseProgress + (done / (total == 0 ? 1 : total)) * rangeProgress,
-          'Caching details ($done/$total)...',
-        );
+        final pct = baseProgress + (done / total) * rangeProgress;
+        _update(pct.clamp(0.80, 0.97), 'Caching ($done/$total)...');
       }
 
-      // Helper: chunks list into batches
-      List<List<T>> chunk<T>(List<T> list, int size) {
-        final result = <List<T>>[];
-        for (var i = 0; i < list.length; i += size) {
-          result.add(list.sublist(i, (i + size).clamp(0, list.length)));
+      // ✅ CONCURRENCY = 10 — 5 se double, much faster
+      const concurrency = 10;
+
+      // ✅ Semaphore — max N parallel requests at once
+      Future<void> runWithConcurrency<T>(
+          List<T> items,
+          Future<void> Function(T) task,
+          ) async {
+        final semaphore = <Future>[];
+        for (final item in items) {
+          final f = task(item).catchError((_) {}).whenComplete(tick);
+          semaphore.add(f);
+          if (semaphore.length >= concurrency) {
+            await Future.wait(semaphore);
+            semaphore.clear();
+          }
         }
-        return result;
+        if (semaphore.isNotEmpty) await Future.wait(semaphore);
       }
 
-      print('📥 Pre-cache: ${vehicles.length} vehicles, ${tyres.length} tyres');
-
-      // Vehicles aur Tyres DONO ek saath chalao (Level 4)
+      // ✅ Vehicles + Tyres DONO ek saath chalao (true parallel)
       await Future.wait([
 
-        // ── Vehicles: batch of 5 parallel (Level 2) ──────────
-        Future(() async {
-          for (final batch in chunk(vehicles, batchSize)) {
-            await Future.wait(batch.map((v) async {
-              if (v.vehicleId <= 0) { tick(); return; }
-              // Already cached? Skip karo (Level 3)
-              final needsVehicle = !OfflineHiveService.hasVehicleDetailCache(v.vehicleId);
-              final needsInspect = !OfflineHiveService.hasInspectionCache(v.vehicleId.toString());
-              try {
-                await Future.wait([
-                  if (needsVehicle) vehicleService.getVehicleById(v.vehicleId)
-                  else Future.value(),
-                  if (needsInspect) inspeService.getInspectionRecord(v.vehicleId.toString())
-                  else Future.value(),
-                ]);
-              } catch (e) {
-                print('  ⚠️ Vehicle ${v.vehicleId}: $e');
-              }
-              tick();
-            }));
-          }
+        // ── Vehicles cache ────────────────────────────────────
+        runWithConcurrency(vehiclesToCache, (v) async {
+          final needsVehicle = !OfflineHiveService.hasVehicleDetailCache(v.vehicleId);
+          final needsInspect = !OfflineHiveService.hasInspectionCache(v.vehicleId.toString());
+
+          // ✅ Vehicle detail + Inspection record PARALLEL
+          await Future.wait([
+            if (needsVehicle)
+              vehicleService.getVehicleById(v.vehicleId)
+                  .timeout(const Duration(seconds: 8))
+                  .catchError((_) async {}),
+            if (needsInspect)
+              inspeService.getInspectionRecord(v.vehicleId.toString())
+                  .timeout(const Duration(seconds: 8))
+                  .catchError((_) async {}),
+          ]);
         }),
 
-        // ── Tyres: batch of 5 parallel (Level 2) ─────────────
-        Future(() async {
-          for (final batch in chunk(tyres, batchSize)) {
-            await Future.wait(batch.map((t) async {
-              if (t.tireId <= 0) { tick(); return; }
-              // Already cached? Skip karo (Level 3)
-              if (!OfflineHiveService.hasTireDetailCache(t.tireId)) {
-                try {
-                  await tyreViewService.fetchTyreDetailsById(t.tireId);
-                } catch (e) {
-                  print('  ⚠️ Tyre ${t.tireId}: $e');
-                }
-              }
-              tick();
-            }));
-          }
+        // ── Tyres cache ───────────────────────────────────────
+        runWithConcurrency(tyresToCache, (t) async {
+          await tyreViewService.fetchTyreDetailsById(t.tireId)
+              .timeout(const Duration(seconds: 8))
+              .catchError((_) async {});
         }),
 
       ]);
 
-      print('✅ Pre-cache complete');
+      print('✅ Pre-cache complete ($done/$total cached)');
     } catch (e) {
       print('⚠️ _preCacheAllDetails error: $e');
     }
   }
+
   // ─── Dashboard counts ─────────────────────────────────────
   Future<void> _cacheDashboardCounts() async {
     try {
-      final dash = await HomeService.fetchReportDashboardHomeData();
+      final dash = await HomeService.fetchReportDashboardHomeData()
+          .timeout(const Duration(seconds: 10));
       if (dash != null) {
         await SecureStorage.saveDashboardCounts(
           vehicleCount: dash.vehicleCount    ?? 0,
@@ -291,14 +318,14 @@ class DownloadController extends GetxController {
     }
   }
 
-  // ─── Account setup (same as before) ──────────────────────
+  // ─── Account setup ────────────────────────────────────────
   Future<void> _setupDefaultAccountAndLocation() async {
     try {
       final svc    = ChangeAccountService();
       final cookie = await SecureStorage.getCookie();
 
       try {
-        final homeResp = await http.get(
+        final homeResp = await _client.get(
           Uri.parse('${ApiConstants.baseUrl}/api/Home'),
           headers: {'Accept': 'application/json', 'Cookie': cookie ?? ''},
         ).timeout(const Duration(seconds: 8));
@@ -324,21 +351,37 @@ class DownloadController extends GetxController {
       final accounts = await svc.fetchParentAccounts();
       if (accounts.isEmpty) return;
 
-      for (final acc in accounts.take(15)) {
-        try {
-          final testResp = await http.get(
-            Uri.parse('${ApiConstants.baseUrl}/api/Vehicle/GetVehicleByUser/${acc.parentAccountId}/0?timeStamp=0'),
-            headers: {'Accept': 'application/json', 'Cookie': cookie ?? ''},
-          ).timeout(const Duration(seconds: 5));
+      // ✅ Parallel check — 5 accounts ek saath test karo
+      bool found = false;
+      final chunks = <List>[];
+      for (var i = 0; i < accounts.length && i < 15; i += 5) {
+        chunks.add(accounts.sublist(i, (i + 5).clamp(0, accounts.length)));
+      }
 
-          if (testResp.statusCode == 200) {
-            final json = jsonDecode(testResp.body);
-            if (json['didError'] != true) {
-              await _saveAccountAndLocation(svc, acc.parentAccountId.toString(), acc.accountName);
-              return;
-            }
-          }
-        } catch (_) { continue; }
+      for (final chunk in chunks) {
+        if (found) break;
+        final results = await Future.wait(
+          chunk.map((acc) async {
+            try {
+              final resp = await _client.get(
+                Uri.parse('${ApiConstants.baseUrl}/api/Vehicle/GetVehicleByUser/${acc.parentAccountId}/0?timeStamp=0'),
+                headers: {'Accept': 'application/json', 'Cookie': cookie ?? ''},
+              ).timeout(const Duration(seconds: 5));
+              if (resp.statusCode == 200) {
+                final json = jsonDecode(resp.body);
+                if (json['didError'] != true) return acc;
+              }
+            } catch (_) {}
+            return null;
+          }),
+        );
+
+        final validAcc = results.firstWhere((r) => r != null, orElse: () => null);
+        if (validAcc != null) {
+          found = true;
+          await _saveAccountAndLocation(svc, validAcc.parentAccountId.toString(), validAcc.accountName);
+          return;
+        }
       }
 
       final first = accounts.first;
@@ -348,7 +391,8 @@ class DownloadController extends GetxController {
     }
   }
 
-  Future<void> _saveAccountAndLocation(ChangeAccountService svc, String accountId, String accountName) async {
+  Future<void> _saveAccountAndLocation(
+      ChangeAccountService svc, String accountId, String accountName) async {
     await SecureStorage.saveParentAccount(id: accountId, name: accountName);
     final parentIdInt = int.tryParse(accountId);
     if (parentIdInt == null) return;
@@ -359,7 +403,6 @@ class DownloadController extends GetxController {
       final firstLoc = locs.first;
       await SecureStorage.saveLocation(
           id: firstLoc.locationId.toString(), name: firstLoc.locationName);
-      // ✅ Currency bhi save karo login ke time
       String currency = firstLoc.currency ?? '';
       if (currency.isEmpty) {
         final fetched = await svc.fetchLocationCurrency(firstLoc.locationId);

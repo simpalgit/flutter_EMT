@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -461,7 +462,7 @@ class _InspectionCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       decoration: BoxDecoration(
-        color: Colors.red.shade50.withValues(alpha: 0.8),
+        color: Colors.red.shade50.withAlpha(204),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.red),
         boxShadow: [

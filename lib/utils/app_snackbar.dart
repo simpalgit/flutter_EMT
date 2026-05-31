@@ -30,7 +30,7 @@ class _NetworkOffPainter extends CustomPainter {
         const Radius.circular(3),
       ),
       Paint()
-        ..color = Colors.white.withOpacity(0.45)
+        ..color = Colors.white.withAlpha(115)
         ..style = PaintingStyle.fill,
     );
 
@@ -41,7 +41,7 @@ class _NetworkOffPainter extends CustomPainter {
         const Radius.circular(3),
       ),
       Paint()
-        ..color = Colors.white.withOpacity(0.65)
+        ..color = Colors.white.withAlpha(166)
         ..style = PaintingStyle.fill,
     );
 

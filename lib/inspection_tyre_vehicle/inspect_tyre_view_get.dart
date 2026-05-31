@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:emtrack/inspection_tyre_vehicle/inspect_tyre_controller2.dart';
 import 'package:emtrack/inspection_tyre_vehicle/inspection_vehicle_tyre_controller.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';

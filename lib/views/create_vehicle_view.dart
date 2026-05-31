@@ -4,6 +4,7 @@ import 'package:emtrack/controllers/create_vehicle_controller.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/utils/app_dialog.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:emtrack/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -955,7 +956,7 @@ class _CvAxleRow extends StatelessWidget {
               color: _cvShaftColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
+                  color: Colors.black.withAlpha(51),
                   blurRadius: 5, offset: const Offset(0, 2),
                 ),
               ],

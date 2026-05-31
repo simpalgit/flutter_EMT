@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:emtrack/inspection/update_hours_view.dart';
 import 'package:emtrack/views/rotate_tyres_view.dart';
 import 'package:emtrack/widgets/vehicle_daigram.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'vehicle_inspe_controller.dart';

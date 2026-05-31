@@ -3,6 +3,7 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/utils/app_loader.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/widgets/vehicle_daigram_Rotate_tyres.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -412,7 +413,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
+                    color: Colors.black.withAlpha(51),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   )
@@ -445,7 +446,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor:
-                              Colors.white.withValues(alpha: 0.25),
+                              Colors.white.withAlpha(64),
                               foregroundColor: Colors.white,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(

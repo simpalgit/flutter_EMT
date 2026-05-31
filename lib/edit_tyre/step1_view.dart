@@ -1,3 +1,4 @@
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -226,8 +227,8 @@ class _Step1ViewState extends State<Step1View> {
           if (c.isPageLoading.value)
             Positioned.fill(
               child: Container(
-                color: Colors.white.withOpacity(0.5),
-                child: const Center(child: CircularProgressIndicator(color: Colors.red)),
+                color: Colors.white.withAlpha(128),
+                child: const AppLoadingIndicator(),
               ),
             ),
         ],

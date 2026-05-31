@@ -1,5 +1,6 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -36,7 +37,7 @@ class Step4View extends StatelessWidget {
         borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
       ),
       disabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.4)),
+        borderSide: BorderSide(color: Colors.grey.withAlpha(102)),
       ),
       errorBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.orange),
@@ -318,7 +319,7 @@ class Step4View extends StatelessWidget {
                                 setDialogState(() => tempSelected = item),
                             child: Container(
                               color: isSelected
-                                  ? Colors.grey.withValues(alpha: 0.15)
+                                  ? Colors.grey.withAlpha(38)
                                   : Colors.transparent,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,

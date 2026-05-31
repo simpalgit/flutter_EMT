@@ -7,6 +7,7 @@ import 'package:emtrack/search_tyre_vehicle/search_vehicle_tyre_view.dart';
 import 'package:emtrack/views/all_vehicles_list_view.dart';
 import 'package:emtrack/views/change_account_view.dart';
 import 'package:emtrack/views/view_inspection_page.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';

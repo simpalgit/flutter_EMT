@@ -27,10 +27,8 @@ class _SplashViewState extends State<SplashView>
   }
 
   Future<void> _navigate() async {
-    // 1. Sabse pehle disk se data memory (cache) mein load hone ka wait karein
     await SecureStorage.loadAll();
 
-    // 2. Ab cache se values uthayein
     final cookie = await SecureStorage.getCookie();
     final user   = await SecureStorage.getUserName();
     final pass   = await SecureStorage.getPassword();
@@ -38,16 +36,12 @@ class _SplashViewState extends State<SplashView>
     print("DEBUG: Cookie found: ${cookie != null}");
     print("DEBUG: Username: $user");
 
-    // 3. Kyunki aapka app Cookie-based hai, isliye cookie check karein
     if (cookie != null && cookie.isNotEmpty && user != null && pass != null) {
 
-      // Silent Login: Background mein session refresh karein taaki dashboard error na de
       AuthService.login(user, pass);
 
-      // Seedha Home par bhejein
       Get.offAllNamed(AppPages.HOME);
     } else {
-      // Agar kuch bhi missing hai toh Login screen
       Get.offAllNamed(AppPages.LOGIN);
     }
   }

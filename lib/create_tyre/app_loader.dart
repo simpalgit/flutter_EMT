@@ -30,7 +30,7 @@ class AppLoader {
         ),
       ),
       barrierDismissible: false,
-      barrierColor: Colors.black.withOpacity(0.5),
+      barrierColor: Colors.black.withAlpha(128),
     );
   }
 

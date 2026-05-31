@@ -1,3 +1,4 @@
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -189,9 +190,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value && controller.allTyres.isEmpty) {
-                return const Center(
-                  child: CircularProgressIndicator(color: Colors.red),
-                );
+                return const AppLoadingIndicator();
               }
 
               if (controller.visibleTyres.isEmpty) {

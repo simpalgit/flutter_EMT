@@ -12,21 +12,20 @@ class InspectionController extends GetxController
 
   late TabController tabController;
 
-  // ─── Observable lists ─────────────────────────────────────────────────────
+  // ─── Observable lists ──────────────────────────────────────────────────────
   final unsyncedList = <InspectionHiveModel>[].obs;
-  final syncedList   = <InspectionHiveModel>[].obs;
-
+  final syncedList = <InspectionHiveModel>[].obs;
 
   // ─── Loading states ────────────────────────────────────────────────────────
-  final isLoading     = false.obs;
-  final isSyncingAll  = false.obs;
+  final isLoading = false.obs;
+  final isSyncingAll = false.obs;
 
-  // ─── Syncing state per card (vehicleId → bool) ────────────────────────────
+  // ─── Syncing state per card (id → bool) ───────────────────────────────────
   final syncingIds = <String>{}.obs;
 
-  // ─── Counts (home dashboard ko bhi update karna ho to yahan se lo) ────────
-  int get unsyncedCount  => unsyncedList.length;
-  int get syncedCount    => syncedList.length;
+  // ─── Counts ───────────────────────────────────────────────────────────────
+  int get unsyncedCount => unsyncedList.length;
+  int get syncedCount => syncedList.length;
 
   // ─── Network status ────────────────────────────────────────────────────────
   final isOnline = true.obs;
@@ -34,9 +33,9 @@ class InspectionController extends GetxController
   @override
   void onInit() {
     super.onInit();
-    // Argument se initial tab decide karo (0 = Unsynced, 1 = Synced)
     final initialIndex = (Get.arguments is int) ? Get.arguments as int : 0;
-    tabController = TabController(length: 2, vsync: this, initialIndex: initialIndex);
+    tabController =
+        TabController(length: 2, vsync: this, initialIndex: initialIndex);
     _checkConnectivity();
     _listenConnectivity();
     loadData();
@@ -53,7 +52,6 @@ class InspectionController extends GetxController
       final wasOffline = !isOnline.value;
       isOnline.value = result != ConnectivityResult.none;
 
-      // ✅ Auto-sync: Internet wapas aaya to automatically sync karo
       if (wasOffline && isOnline.value && unsyncedList.isNotEmpty) {
         _triggerAutoSync();
       }
@@ -77,20 +75,16 @@ class InspectionController extends GetxController
       final result = await _service.syncAll();
       await loadData();
 
-      try {
-        if (Get.isRegistered<HomeController>()) {
-          Get.find<HomeController>().refreshCounts();
-        }
-      } catch (_) {}
+      // ✅ Home bhi update karo
+      _refreshHomeCount();
 
       final success = result['success'] ?? 0;
-      final failed  = result['failed']  ?? 0;
+      final failed = result['failed'] ?? 0;
 
-      if (failed == 0 && success > 0) {
-      } else if (success > 0 && failed > 0) {
+      if (success > 0 && failed > 0) {
         Get.snackbar(
           'Partial Auto-Sync',
-          '\$success synced, \$failed still pending.',
+          '$success synced, $failed still pending.',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.orange,
           colorText: Colors.white,
@@ -98,17 +92,21 @@ class InspectionController extends GetxController
         );
       }
     } catch (e) {
-      print('⚠️ Auto-sync error: \$e');
+      print('⚠️ Auto-sync error: $e');
     }
   }
 
-  // ─── Data load karo Hive se ───────────────────────────────────────────────
+  // ─── Hive se data load karo ───────────────────────────────────────────────
   Future<void> loadData() async {
     isLoading.value = true;
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
-      syncedList.value   = await _service.getSyncedInspections();
-      print('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+      syncedList.value = await _service.getSyncedInspections();
+      print(
+          '📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+
+      // ✅ loadData ke baad bhi home instantly update karo
+      _refreshHomeCount();
     } catch (e) {
       print('❌ loadData error: $e');
     } finally {
@@ -116,7 +114,7 @@ class InspectionController extends GetxController
     }
   }
 
-  // ─── Single inspection sync karo (Optimistic instant update) ────────────
+  // ─── Single inspection sync (Optimistic instant update) ──────────────────
   Future<void> syncSingle(InspectionHiveModel inspection) async {
     if (!isOnline.value) {
       _showOfflineSnack();
@@ -125,26 +123,26 @@ class InspectionController extends GetxController
 
     syncingIds.add(inspection.id);
 
-    // ── INSTANT UI UPDATE ──────────────────────────────────────────────────
-    // API ka wait mat karo — turant card ko unsynced list se hata do
-    // aur synced list mein daal do. API background mein chalti rahe.
+    // ✅ INSTANT UI UPDATE — InspectionController list turant update
     unsyncedList.remove(inspection);
     syncedList.insert(0, inspection);
+
+    // ✅ HomeController bhi INSTANTLY update — Hive ka wait nahi
     _refreshHomeCount();
 
-    // Background mein API call karo
+    // Background mein API call
     _service.syncInspection(inspection).then((ok) {
       if (!ok) {
-        // API fail hui — wapas restore karo
+        // ❌ API fail — rollback karo
         syncedList.remove(inspection);
         unsyncedList.insert(0, inspection);
         _refreshHomeCount();
         _showSyncFailSnack(inspection.vehicleNumber);
       }
-      // Real data Hive se load karo (background)
+      // Real Hive data se refresh (background, silent)
       loadData();
     }).catchError((e) {
-      // Error pe restore karo
+      // ❌ Exception — rollback karo
       syncedList.remove(inspection);
       unsyncedList.insert(0, inspection);
       _refreshHomeCount();
@@ -165,39 +163,38 @@ class InspectionController extends GetxController
 
     isSyncingAll.value = true;
 
-    // ── INSTANT UI UPDATE ──────────────────────────────────────────────────
-    // Pehle saari unsynced items ko turant synced list mein move karo
-    // API ka bilkul wait nahi — user ko instant feedback milega
+    // ✅ INSTANT UI UPDATE — saari unsynced items turant synced mein move karo
     final movedItems = List<InspectionHiveModel>.from(unsyncedList);
     unsyncedList.clear();
     syncedList.insertAll(0, movedItems);
+
+    // ✅ HomeController bhi INSTANTLY update — Hive ka wait nahi
     _refreshHomeCount();
 
-    // Toast bhi turant dikhao
+    // ✅ Snackbar turant dikhao
     AppSnackbar.success(
       'ALL Vehicle inspection synced successful',
       title: 'Syncing Successful.',
     );
 
-    // Background mein actual API call karo
+    // Background mein actual API call
     _service.syncAll().then((result) {
       final success = result['success'] ?? 0;
-      final failed  = result['failed']  ?? 0;
+      final failed = result['failed'] ?? 0;
 
       if (failed > 0) {
-        // Kuch fail hua — fail hue items wapas unsynced mein laao
-        // Real data reload karo Hive se
+        // ❌ Kuch fail hua — real Hive data se refresh karo
         loadData().then((_) => _refreshHomeCount());
         AppSnackbar.success(
           'ALL Vehicle inspection unsynced successful.',
           title: 'Syncing UnSuccessful.',
         );
       } else {
-        // Sab success — real Hive data se refresh karo (silent)
+        // ✅ Sab success — silent refresh
         loadData().then((_) => _refreshHomeCount());
       }
     }).catchError((e) {
-      // Exception pe restore karo
+      // ❌ Exception — rollback karo
       unsyncedList.addAll(movedItems);
       syncedList.removeWhere((i) => movedItems.contains(i));
       _refreshHomeCount();
@@ -210,19 +207,34 @@ class InspectionController extends GetxController
     });
   }
 
-  // Hive ka wait nahi — directly current list lengths se HomeController update karo
+  // ✅ KEY FIX: Direct list.length se HomeController instantly update karo
+  // Hive read nahi — zero delay
   void _refreshHomeCount() {
-    if (Get.isRegistered<HomeController>()) {
+    try {
+      if (!Get.isRegistered<HomeController>()) return;
       final hc = Get.find<HomeController>();
-      hc.updateInspectionCounts(
-        unsynced: unsyncedList.length,
-        synced: syncedList.length,
-      );
-    }
-  }  // ─── Inspection delete karo ────────────────────────────────────────────────
+
+      // ✅ Direct assign — no Hive, no async, no delay
+      hc.unsyncedInspectionCount.value = unsyncedList.length;
+      hc.syncedInspectionCount.value = syncedList.length;
+
+      // ✅ homeData bhi turant update karo taaki Obx rebuild ho
+      if (hc.homeData.value != null) {
+        hc.homeData.value = hc.homeData.value!.copyWith(
+          unsyncedInspections: unsyncedList.length,
+          syncedInspections: syncedList.length,
+        );
+      }
+      hc.homeData.refresh();
+    } catch (_) {}
+  }
+
+  // ─── Inspection delete karo ───────────────────────────────────────────────
   Future<void> deleteInspection(InspectionHiveModel inspection) async {
     await _service.deleteInspection(inspection.id);
     await loadData();
+    // ✅ Delete ke baad bhi home update karo
+    _refreshHomeCount();
     Get.snackbar(
       'Deleted',
       'Inspection for ${inspection.vehicleNumber} deleted.',
@@ -244,15 +256,19 @@ class InspectionController extends GetxController
   }
 
   void _showSyncFailSnack(String vehicleNo) {
+    // Optional: fail snackbar dikhao
   }
 
-  /// Formatted date string for display
   String formatDate(String isoDate) {
     try {
       final dt = DateTime.parse(isoDate).toLocal();
-      final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      final h  = dt.hour   > 12 ? dt.hour   - 12 : (dt.hour   == 0 ? 12 : dt.hour);
-      final m  = dt.minute.toString().padLeft(2, '0');
+      final months = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ];
+      final h =
+      dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+      final m = dt.minute.toString().padLeft(2, '0');
       final am = dt.hour >= 12 ? 'PM' : 'AM';
       return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $h:$m $am';
     } catch (_) {

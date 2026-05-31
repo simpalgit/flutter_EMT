@@ -48,7 +48,7 @@ class GrandparentAccountView extends StatelessWidget {
             ),
             if (c.isloading.value)
               Container(
-                color: Colors.black.withOpacity(0.5),
+                color: Colors.black.withAlpha(128),
                 child: const Center(
                   child: CircularProgressIndicator(color: Colors.red),
                 ),

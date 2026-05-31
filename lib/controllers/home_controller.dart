@@ -14,6 +14,8 @@ import '../services/network_sync_servives.dart';
 import '../services/offline_hive_service.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
+import 'inspection_controller.dart';
+import '../models/inspection_hive_models.dart';
 
 const _homeInspOpTypes = {
   'inspectTyre',
@@ -62,8 +64,7 @@ class HomeController extends GetxController {
       : (homeData.value?.lastInspection ?? '—');
   String get appVersion => homeData.value?.appVersion ?? '1.0';
 
-
-
+  // ✅ INSTANT update — InspectionController se direct call hota hai
   void updateInspectionCounts({required int unsynced, required int synced}) {
     unsyncedInspectionCount.value = unsynced;
     syncedInspectionCount.value = synced;
@@ -73,6 +74,7 @@ class HomeController extends GetxController {
         unsyncedInspections: unsynced,
         syncedInspections: synced,
       );
+      homeData.refresh();
     }
   }
 
@@ -155,7 +157,8 @@ class HomeController extends GetxController {
     unsyncedInspectionCount.value = unsyncedVehicleIds.length + legacyUnsynced;
     syncedInspectionCount.value = syncedVehicleIds.length + legacySynced;
 
-    print('🏠 HomeController counts — Unsynced: ${unsyncedInspectionCount.value}, Synced: ${syncedInspectionCount.value}');
+    print(
+        '🏠 HomeController counts — Unsynced: ${unsyncedInspectionCount.value}, Synced: ${syncedInspectionCount.value}');
 
     if (homeData.value != null) {
       homeData.value = homeData.value!.copyWith(
@@ -166,7 +169,19 @@ class HomeController extends GetxController {
     homeData.refresh();
   }
 
+  // ✅ refreshCounts — inspection counts ke liye Hive use NAHI karta
+  // Sirf tyre/vehicle counts refresh karta hai
   void refreshCounts() {
+    loadTyreCountByAccount();
+    loadVehicleCountByAccount();
+    // ❌ _refreshInspectionCounts() yahan call NAHI — InspectionController
+    // directly updateInspectionCounts() se instant update karta hai
+    _refreshLastInspectionDate();
+  }
+
+  // ✅ Yeh sirf tab call karo jab Hive se fresh read chahiye
+  // (app resume, initial load, etc.)
+  void refreshCountsFromHive() {
     loadTyreCountByAccount();
     loadVehicleCountByAccount();
     _refreshInspectionCounts();
@@ -281,7 +296,8 @@ class HomeController extends GetxController {
       if (!online) return;
 
       final parentIdStr = await SecureStorage.getParentAccountId();
-      if (parentIdStr == null || parentIdStr.isEmpty || parentIdStr == '0') return;
+      if (parentIdStr == null || parentIdStr.isEmpty || parentIdStr == '0')
+        return;
       final parentId = int.tryParse(parentIdStr);
       if (parentId == null) return;
 
@@ -293,13 +309,17 @@ class HomeController extends GetxController {
       final vehicleApiSvc = AllVehicleService();
 
       try {
-        final vehicles = await vehicleApiSvc.getVehiclesByAccount(parentAccountId: parentId);
+        final vehicles = await vehicleApiSvc.getVehiclesByAccount(
+            parentAccountId: parentId);
         await OfflineHiveService.saveVehicles(
-          vehicles.map((v) => v.toJson()..['parentAccountId'] = parentId).toList(),
+          vehicles
+              .map((v) => v.toJson()..['parentAccountId'] = parentId)
+              .toList(),
         );
       } catch (e) {}
 
-      final hivVehicles = OfflineHiveService.getVehicles(parentAccountId: parentId);
+      final hivVehicles =
+      OfflineHiveService.getVehicles(parentAccountId: parentId);
       for (final v in hivVehicles) {
         if (v.vehicleId <= 0) continue;
         try {
@@ -311,7 +331,8 @@ class HomeController extends GetxController {
         } catch (e) {}
       }
 
-      final hivTyres = OfflineHiveService.getAllTyres(parentAccountId: parentId);
+      final hivTyres =
+      OfflineHiveService.getAllTyres(parentAccountId: parentId);
       for (final t in hivTyres) {
         if (t.tireId <= 0) continue;
         try {
@@ -522,10 +543,13 @@ class HomeController extends GetxController {
 
     isSyncing.value = true;
 
+    // ✅ STEP 1: Backup current counts (rollback ke liye)
     final currentUnsynced = unsyncedInspectionCount.value;
-    final currentSynced   = syncedInspectionCount.value;
+    final currentSynced = syncedInspectionCount.value;
+
+    // ✅ STEP 2: HomeController instant update — Hive ka wait nahi
     unsyncedInspectionCount.value = 0;
-    syncedInspectionCount.value   = currentSynced + currentUnsynced;
+    syncedInspectionCount.value = currentSynced + currentUnsynced;
     if (homeData.value != null) {
       homeData.value = homeData.value!.copyWith(
         unsyncedInspections: 0,
@@ -534,51 +558,79 @@ class HomeController extends GetxController {
     }
     homeData.refresh();
 
+    // ✅ STEP 3: InspectionController bhi INSTANTLY update karo
+    // Taaki ViewInspectionPage bhi turant reflect kare
+    try {
+      if (Get.isRegistered<InspectionController>()) {
+        final ic = Get.find<InspectionController>();
+        final movedItems = List<InspectionHiveModel>.from(ic.unsyncedList);
+        ic.unsyncedList.clear();
+        ic.syncedList.insertAll(0, movedItems);
+      }
+    } catch (_) {}
 
+    // ✅ STEP 4: Snackbar turant dikhao
+    AppSnackbar.success(
+      'ALL Vehicle inspection synced successful',
+      title: 'Syncing Successful.',
+    );
+
+    // ✅ STEP 5: Background mein actual API call
     ManualSyncService.syncNow().then((result) {
-      // Real counts Hive se refresh karo jab API done ho
-      _refreshInspectionCounts();
-      refreshCounts();
+      // ✅ Sirf tyre/vehicle counts refresh karo — inspection counts NAHI
+      // (inspection counts already instant update ho gaye hain)
+      loadTyreCountByAccount();
+      loadVehicleCountByAccount();
+
+      // ✅ InspectionController ko real Hive data se refresh karo (background)
+      try {
+        if (Get.isRegistered<InspectionController>()) {
+          Get.find<InspectionController>().loadData();
+        }
+      } catch (_) {}
 
       if (result.errorMessage != null) {
-        unsyncedInspectionCount.value = currentUnsynced;
-        syncedInspectionCount.value   = currentSynced;
-        if (homeData.value != null) {
-          homeData.value = homeData.value!.copyWith(
-            unsyncedInspections: currentUnsynced,
-            syncedInspections: currentSynced,
-          );
-        }
-        homeData.refresh();
+        // ❌ Error — rollback karo
+        _rollbackSyncCounts(currentUnsynced, currentSynced);
         AppSnackbar.success(
           'ALL Vehicle inspection unsynced successful.',
           title: 'Syncing UnSuccessful.',
         );
       } else if (result.failCount > 0 && result.successCount == 0) {
-        unsyncedInspectionCount.value = currentUnsynced;
-        syncedInspectionCount.value   = currentSynced;
-        if (homeData.value != null) {
-          homeData.value = homeData.value!.copyWith(
-            unsyncedInspections: currentUnsynced,
-            syncedInspections: currentSynced,
-          );
-        }
-        homeData.refresh();
+        // ❌ Sab fail — rollback karo
+        _rollbackSyncCounts(currentUnsynced, currentSynced);
         AppSnackbar.success(
           'ALL Vehicle inspection unsynced successful.',
           title: 'Syncing UnSuccessful.',
         );
       }
+      // ✅ Success case mein kuch nahi — already instant update ho gaya
     }).catchError((e) {
       print('⚠️ syncAllData background error: $e');
+      // ❌ Exception — rollback karo
+      _rollbackSyncCounts(currentUnsynced, currentSynced);
     }).whenComplete(() {
       isSyncing.value = false;
     });
-
-    AppSnackbar.success(
-      'ALL Vehicle inspection synced successful',
-      title: 'Syncing Successful.',
-    );
   }
 
+  // ✅ Rollback helper — fail/error pe purane counts restore karo
+  void _rollbackSyncCounts(int prevUnsynced, int prevSynced) {
+    unsyncedInspectionCount.value = prevUnsynced;
+    syncedInspectionCount.value = prevSynced;
+    if (homeData.value != null) {
+      homeData.value = homeData.value!.copyWith(
+        unsyncedInspections: prevUnsynced,
+        syncedInspections: prevSynced,
+      );
+    }
+    homeData.refresh();
+
+    // InspectionController bhi rollback karo
+    try {
+      if (Get.isRegistered<InspectionController>()) {
+        Get.find<InspectionController>().loadData();
+      }
+    } catch (_) {}
+  }
 }

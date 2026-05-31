@@ -5,7 +5,6 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
-import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../l10n/app_localizations.dart';
@@ -25,7 +24,7 @@ class _VehicleViewState extends State<VehicleView> {
   final selectedCtrl = Get.put(SelectedAccountController());
 
   VehicleModel? vehicle;
-  bool isLoading = true; // sirf tab true jab cache bhi nahi ho
+  bool isLoading = true;
   String pressureUnit = 'PSI';
   String measurementUnit = '/32nds';
   String kmMilesLabel = 'KM';
@@ -75,9 +74,9 @@ class _VehicleViewState extends State<VehicleView> {
     double convertedValue = _convertFromPsi(parsedPsi, targetUnit);
 
     if (targetUnit.toUpperCase() == 'BAR') {
-      return convertedValue.toStringAsFixed(2); // BAR handles finer points cleanly
+      return convertedValue.toStringAsFixed(2);
     }
-    return convertedValue.toStringAsFixed(1); // PSI/KPA work with standard precision
+    return convertedValue.toStringAsFixed(1);
   }
 
   Future<void> _loadVehicle() async {

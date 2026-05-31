@@ -514,8 +514,8 @@ class _EmptyRotateSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = hovered
-        ? Colors.black.withOpacity(0.65)
-        : Colors.black.withOpacity(0.25);
+        ? Colors.black.withAlpha(166)
+        : Colors.black.withAlpha(64);
 
     return SizedBox(
       width: width,

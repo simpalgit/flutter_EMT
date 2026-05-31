@@ -1,4 +1,5 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -22,7 +23,6 @@ class _Step2ViewState extends State<Step2View> {
     "***/****",
   ];
 
-  // ✅ Red focused border
   static InputDecoration _dec({String? hint, Widget? prefix, Widget? suffix}) {
     return InputDecoration(
       hintText: hint,

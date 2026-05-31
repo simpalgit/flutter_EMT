@@ -1,5 +1,6 @@
 import 'package:emtrack/controllers/install_tyre_controller.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -274,7 +275,7 @@ class InstallTyreView extends StatelessWidget {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
                               disabledBackgroundColor:
-                              Colors.red.withValues(alpha: 0.6),
+                              Colors.red.withAlpha(153),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
