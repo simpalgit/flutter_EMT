@@ -97,15 +97,17 @@ class InspectionController extends GetxController
   }
 
   // ─── Hive se data load karo ───────────────────────────────────────────────
+// ✅ KEY FIX: loadData ke baad HomeController ko override mat karo
+// agar HomeController ne already instant update kiya hai
   Future<void> loadData() async {
     isLoading.value = true;
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
       syncedList.value = await _service.getSyncedInspections();
-      print(
-          '📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+      print('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
 
-      // ✅ loadData ke baad bhi home instantly update karo
+      // ✅ Sirf tab HomeController update karo jab InspectionController
+      // khud active hai (Home se sync ke baad nahi)
       _refreshHomeCount();
     } catch (e) {
       print('❌ loadData error: $e');
@@ -114,6 +116,26 @@ class InspectionController extends GetxController
     }
   }
 
+  void _refreshHomeCount() {
+    try {
+      if (!Get.isRegistered<HomeController>()) return;
+      final hc = Get.find<HomeController>();
+
+      // ✅ FIX: Agar HomeController sync chal raha hai toh override mat karo
+      if (hc.isSyncing.value) return; // ← YEH LINE ADD KARO
+
+      hc.unsyncedInspectionCount.value = unsyncedList.length;
+      hc.syncedInspectionCount.value = syncedList.length;
+
+      if (hc.homeData.value != null) {
+        hc.homeData.value = hc.homeData.value!.copyWith(
+          unsyncedInspections: unsyncedList.length,
+          syncedInspections: syncedList.length,
+        );
+      }
+      hc.homeData.refresh();
+    } catch (_) {}
+  }
   // ─── Single inspection sync (Optimistic instant update) ──────────────────
   Future<void> syncSingle(InspectionHiveModel inspection) async {
     if (!isOnline.value) {
@@ -209,25 +231,25 @@ class InspectionController extends GetxController
 
   // ✅ KEY FIX: Direct list.length se HomeController instantly update karo
   // Hive read nahi — zero delay
-  void _refreshHomeCount() {
-    try {
-      if (!Get.isRegistered<HomeController>()) return;
-      final hc = Get.find<HomeController>();
-
-      // ✅ Direct assign — no Hive, no async, no delay
-      hc.unsyncedInspectionCount.value = unsyncedList.length;
-      hc.syncedInspectionCount.value = syncedList.length;
-
-      // ✅ homeData bhi turant update karo taaki Obx rebuild ho
-      if (hc.homeData.value != null) {
-        hc.homeData.value = hc.homeData.value!.copyWith(
-          unsyncedInspections: unsyncedList.length,
-          syncedInspections: syncedList.length,
-        );
-      }
-      hc.homeData.refresh();
-    } catch (_) {}
-  }
+  // void _refreshHomeCount() {
+  //   try {
+  //     if (!Get.isRegistered<HomeController>()) return;
+  //     final hc = Get.find<HomeController>();
+  //
+  //     // ✅ Direct assign — no Hive, no async, no delay
+  //     hc.unsyncedInspectionCount.value = unsyncedList.length;
+  //     hc.syncedInspectionCount.value = syncedList.length;
+  //
+  //     // ✅ homeData bhi turant update karo taaki Obx rebuild ho
+  //     if (hc.homeData.value != null) {
+  //       hc.homeData.value = hc.homeData.value!.copyWith(
+  //         unsyncedInspections: unsyncedList.length,
+  //         syncedInspections: syncedList.length,
+  //       );
+  //     }
+  //     hc.homeData.refresh();
+  //   } catch (_) {}
+  // }
 
   // ─── Inspection delete karo ───────────────────────────────────────────────
   Future<void> deleteInspection(InspectionHiveModel inspection) async {

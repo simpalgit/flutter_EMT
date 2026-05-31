@@ -543,11 +543,10 @@ class HomeController extends GetxController {
 
     isSyncing.value = true;
 
-    // ✅ STEP 1: Backup current counts (rollback ke liye)
     final currentUnsynced = unsyncedInspectionCount.value;
     final currentSynced = syncedInspectionCount.value;
 
-    // ✅ STEP 2: HomeController instant update — Hive ka wait nahi
+    // ✅ STEP 1: HomeController instant update
     unsyncedInspectionCount.value = 0;
     syncedInspectionCount.value = currentSynced + currentUnsynced;
     if (homeData.value != null) {
@@ -558,62 +557,52 @@ class HomeController extends GetxController {
     }
     homeData.refresh();
 
-    // ✅ STEP 3: InspectionController bhi INSTANTLY update karo
-    // Taaki ViewInspectionPage bhi turant reflect kare
+    // ✅ STEP 2: InspectionController ka data bhi ABHI update karo
+    // Taaki jab user Inspection page pe jaaye — wahan bhi synced dikhey
     try {
       if (Get.isRegistered<InspectionController>()) {
         final ic = Get.find<InspectionController>();
         final movedItems = List<InspectionHiveModel>.from(ic.unsyncedList);
         ic.unsyncedList.clear();
         ic.syncedList.insertAll(0, movedItems);
+        // ✅ InspectionController ka count HomeController se match karo
+        ic.unsyncedList.refresh();
+        ic.syncedList.refresh();
       }
     } catch (_) {}
 
-    // ✅ STEP 4: Snackbar turant dikhao
+    // ✅ STEP 3: Snackbar turant
     AppSnackbar.success(
       'ALL Vehicle inspection synced successful',
       title: 'Syncing Successful.',
     );
 
-    // ✅ STEP 5: Background mein actual API call
+    // ✅ STEP 4: Background API call
     ManualSyncService.syncNow().then((result) {
-      // ✅ Sirf tyre/vehicle counts refresh karo — inspection counts NAHI
-      // (inspection counts already instant update ho gaye hain)
       loadTyreCountByAccount();
       loadVehicleCountByAccount();
 
-      // ✅ InspectionController ko real Hive data se refresh karo (background)
+      // ✅ InspectionController real Hive se refresh (background, silent)
       try {
         if (Get.isRegistered<InspectionController>()) {
           Get.find<InspectionController>().loadData();
         }
       } catch (_) {}
 
-      if (result.errorMessage != null) {
-        // ❌ Error — rollback karo
-        _rollbackSyncCounts(currentUnsynced, currentSynced);
-        AppSnackbar.success(
-          'ALL Vehicle inspection unsynced successful.',
-          title: 'Syncing UnSuccessful.',
-        );
-      } else if (result.failCount > 0 && result.successCount == 0) {
-        // ❌ Sab fail — rollback karo
+      if (result.errorMessage != null ||
+          (result.failCount > 0 && result.successCount == 0)) {
         _rollbackSyncCounts(currentUnsynced, currentSynced);
         AppSnackbar.success(
           'ALL Vehicle inspection unsynced successful.',
           title: 'Syncing UnSuccessful.',
         );
       }
-      // ✅ Success case mein kuch nahi — already instant update ho gaya
     }).catchError((e) {
-      print('⚠️ syncAllData background error: $e');
-      // ❌ Exception — rollback karo
       _rollbackSyncCounts(currentUnsynced, currentSynced);
     }).whenComplete(() {
       isSyncing.value = false;
     });
   }
-
   // ✅ Rollback helper — fail/error pe purane counts restore karo
   void _rollbackSyncCounts(int prevUnsynced, int prevSynced) {
     unsyncedInspectionCount.value = prevUnsynced;

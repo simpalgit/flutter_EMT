@@ -71,31 +71,34 @@ class ManualSyncService {
     final result = SyncResult();
 
     try {
-      // ── Network check ─────────────────────────────────────
       final online = await isOnline();
       if (!online) {
         result.errorMessage = 'No Internet, Please check your network.';
+        _isSyncing = false;
         return result;
       }
 
       final prefs = await SharedPreferences.getInstance();
       final cookie = await _getCookie?.call() ?? '';
 
-      // ── Old-app style: sab operations ek saath fire karo ──
-      // koi sequential pass nahi, koi await chain nahi.
-      // Har operation independently chal raha hai.
+      // Fire karo background mein
       _fireAllOperations(result, prefs, cookie);
 
-      print('🚀 Sync fired (old-app style) — returning immediately');
+      // ✅ Turant success mark karo — UI freeze nahi hogi
+      result.successCount = pendingCount(); // kitne pending the
+      print('🚀 Sync fired — returning success immediately');
+
     } catch (e) {
       result.errorMessage = e.toString();
       print('⚠️ syncNow error: $e');
     } finally {
-      _isSyncing = false;
+      // ✅ Thodi der baad isSyncing false karo — double trigger rokne ke liye
+      Future.delayed(const Duration(seconds: 10), () {
+        _isSyncing = false;
+      });
     }
     return result;
   }
-
   // ─── Fire all ops without awaiting (old-app style) ───────
   // postNewVehicleApi(), postNewTireApi(), postEditTireApi(),
   // updateHoursAPICalling() — old app mein yeh sab ek saath
