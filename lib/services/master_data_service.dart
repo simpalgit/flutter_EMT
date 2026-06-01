@@ -33,18 +33,30 @@ class MasterDataService {
     } catch (e) {
       // Offline ya network error — stale cache se bhi kaam chalao
       print('⚠️ MasterData API failed: $e — stale Hive cache try kar rahe hain...');
-      if (OfflineHiveService.hasMasterData()) {
-        print('📦 MasterData: Stale Hive cache use kar rahe hain (offline fallback)');
-        return _buildMapFromHive();
-      }
-      // ✅ FIX: JSON cache bhi try karo (tyre_view_service wala)
+      // ✅ Pehle JSON cache try karo — ye most reliable hai
+      // (DownloadController full raw JSON save karta hai — always correct format)
       final cachedJson = OfflineHiveService.getMasterDataJson();
       if (cachedJson != null) {
         try {
-          print('📦 MasterData: JSON cache se load kar rahe hain (fallback)');
+          print('📦 MasterData: JSON cache se load (most reliable offline fallback)');
           final jsonMap = jsonDecode(cachedJson);
-          return jsonMap['model'] as Map<String, dynamic>;
-        } catch (_) {}
+          final model = jsonMap['model'];
+          if (model is Map<String, dynamic> && model.isNotEmpty) {
+            return model;
+          }
+        } catch (jsonErr) {
+          print('⚠️ JSON cache parse error: $jsonErr');
+        }
+      }
+      // Structured Hive cache (second fallback)
+      if (OfflineHiveService.hasMasterData()) {
+        final fromHive = _buildMapFromHive();
+        // Only use if has actual data
+        if ((fromHive['tireManufacturers'] as List).isNotEmpty ||
+            (fromHive['vehicleManufacturers'] as List).isNotEmpty) {
+          print('📦 MasterData: Structured Hive cache use kar rahe hain');
+          return fromHive;
+        }
       }
       rethrow;
     }
@@ -54,15 +66,28 @@ class MasterDataService {
   // Purana cache automatically invalidate ho jayega
   static const _cacheVersion = 'v3'; // v1=11fields, v2=17fields, v3=21fields
 
-  /// Check karo ki Hive data hai, version match karta hai, aur 24 ghante se fresh hai
+  /// Check karo ki Hive data hai, version match karta hai, 24h se fresh hai,
+  /// AUR actual data empty nahi hai (corrupt/partial save guard)
   bool _isCacheValid() {
     if (!OfflineHiveService.hasMasterData()) return false;
 
     final cached = OfflineHiveService.getMasterData();
     if (cached == null) return false;
 
-    // Version check: purana cache (vehicle fields ke bina) invalidate karo
+    // Version check
     if (!cached.savedAt.startsWith(_cacheVersion + '|')) return false;
+
+    // ✅ DATA VALIDITY CHECK: key fields empty nahi hone chahiye
+    // Agar DownloadController ne galat data save kiya (Bug: decoded vs decoded['model'])
+    // to ye false return karega aur JSON fallback use hoga
+    final hasVehicleData = cached.vehicleManufacturers.isNotEmpty ||
+        cached.vehicleTypes.isNotEmpty;
+    final hasTyreData    = cached.tireManufacturers.isNotEmpty ||
+        cached.tireSizes.isNotEmpty;
+    if (!hasVehicleData && !hasTyreData) {
+      print('⚠️ MasterData cache is empty/corrupt — will use JSON fallback');
+      return false;
+    }
 
     try {
       final savedAt = DateTime.parse(cached.savedAt.split('|').last);

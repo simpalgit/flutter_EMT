@@ -56,13 +56,35 @@ class SearchVehicleTyreController extends GetxController {
           vehicles.value = await api.fetchVehicles(accountId);
 
           final remoteTyres = await api.fetchTyres(accountId);
-          // ✅ FIX: Allow negative temporary vehicle IDs for offline installations
-          tyres.value = remoteTyres
-              .where((t) => t.vehicleId != null && t.vehicleId != 0)
-              .toList();
+
+          // ✅ FIX: API se aaye tyres ko Hive ke saath cross-check karo
+          // Agar Hive mein tyre removed hai (vehicleId=null/0 ya dispositionId!=7)
+          // toh API result ko override karo — offline remove sync nahi hua hoga abhi
+          final hiveTyres = OfflineHiveService.getAllTyres(parentAccountId: accountId);
+          final hiveMap = {for (final h in hiveTyres) h.tireId: h};
+
+          tyres.value = remoteTyres.where((t) {
+            if (t.vehicleId == null || t.vehicleId == 0) return false;
+
+            // ✅ KEY FIX: Hive mein check karo — agar offline remove pending hai
+            // toh is tyre ko "installed" mein mat dikhao
+            final hive = hiveMap[t.tireId];
+            if (hive != null) {
+              final hiveVehicleId = hive.vehicleId;
+              final hiveDispId = hive.dispositionId ?? 0;
+              // Hive mein vehicleId null/0 hai ya disposition 7 (installed) nahi hai
+              // matlab offline remove hua hai jo abhi sync nahi hua
+              if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
+                print('🚫 SearchFilter: tireId=${t.tireId} API mein installed dikhta hai lekin Hive mein removed — skip');
+                return false;
+              }
+            }
+
+            return true;
+          }).toList();
 
           print("✅ Vehicles loaded: ${vehicles.length}");
-          print("✅ Installed Tyres loaded (Online): ${tyres.length}");
+          print("✅ Installed Tyres loaded (Online, Hive-filtered): ${tyres.length}");
         } catch (e) {
           print("⚠️ Online fetch failed, falling back to Hive: $e");
           _loadFromHive(accountId);
@@ -158,9 +180,33 @@ class SearchVehicleTyreController extends GetxController {
         final List<TireItem> totalRecent = decoded
             .map((e) => TireItem.fromJson(e))
             .toList();
-        recentTyres.value = totalRecent
-            .where((t) => t.vehicleId != null && t.vehicleId != 0)
-            .toList();
+
+        // ✅ FIX: Recent list mein saved tyres ko Hive se validate karo
+        // Agar Hive mein tyre remove ho chuka hai (vehicleId=null/0) toh recent se bhi hatao
+        recentTyres.value = totalRecent.where((t) {
+          if (t.vehicleId == null || t.vehicleId == 0) return false;
+
+          // Hive mein current state check karo
+          if (t.tireId != null && t.tireId! != 0) {
+            final hive = OfflineHiveService.getTyreById(t.tireId!);
+            if (hive != null) {
+              final hiveVehicleId = hive.vehicleId;
+              final hiveDispId = hive.dispositionId ?? 0;
+              // Removed tyre ko recent list se filter out karo
+              if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
+                print('🚫 RecentFilter: tireId=${t.tireId} Hive mein removed — recent list se hataya');
+                return false;
+              }
+            }
+          }
+
+          return true;
+        }).toList();
+
+        // ✅ FIX: Filtered list ko SecureStorage mein bhi update karo (stale entries clean karo)
+        if (recentTyres.length != totalRecent.length) {
+          await _saveRecentTyres();
+        }
       }
     } catch (e) {
       print("⚠️ loadRecentFromStorage error: $e");

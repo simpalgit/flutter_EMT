@@ -103,18 +103,28 @@ class DownloadController extends GetxController {
       }).timeout(const Duration(seconds: 15));
 
       if (resp.statusCode == 200) {
-        // JSON cache karo
+        // JSON cache karo (full response — fallback ke liye)
         await OfflineHiveService.saveMasterDataJson(resp.body);
 
-        // Hive structured save bhi karo
+        // Hive structured save — sirf 'model' part pass karo
         try {
           final decoded = jsonDecode(resp.body);
           if (decoded is Map<String, dynamic>) {
-            await OfflineHiveService.saveMasterData(decoded);
+            // ✅ BUG FIX: decoded['model'] chahiye, decoded nahi
+            // decoded = {didError: false, model: {vehicleManufacturers: [...]}}
+            // saveMasterData(decoded) = sabkuch null
+            // saveMasterData(decoded['model']) = sahi data ✅
+            final modelData = decoded['model'];
+            if (modelData is Map<String, dynamic> && modelData.isNotEmpty) {
+              await OfflineHiveService.saveMasterData(modelData);
+              print('✅ MasterData structured save: ${modelData.keys.length} fields');
+            }
           }
-        } catch (_) {}
+        } catch (e) {
+          print('⚠️ MasterData structured save failed: $e');
+        }
 
-        print('✅ MasterData downloaded');
+        print('✅ MasterData downloaded and cached');
       }
     } catch (e) {
       print('⚠️ MasterData error: $e');

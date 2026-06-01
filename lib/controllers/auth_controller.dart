@@ -9,6 +9,7 @@ import '../controllers/home_controller.dart';
 import '../services/auth_service.dart';
 import '../utils/diolog_helper.dart';
 import '../utils/secure_storage.dart';
+import '../utils/session_guard.dart';
 
 class AuthController extends GetxController {
   final isLoading = false.obs;
@@ -59,6 +60,9 @@ class AuthController extends GetxController {
       if (Get.isRegistered<HomeController>()) {
         Get.delete<HomeController>();
       }
+
+      // ✅ Session timer reset — ab 5 min tak validate nahi hoga
+      SessionGuard.resetValidationTimer();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
       await Future.delayed(const Duration(milliseconds: 300));
@@ -129,22 +133,9 @@ class AuthController extends GetxController {
     }
   }
 
-  /// ✅ FIXED: Logout pe global parent + location keys bhi clear karo
+  /// ✅ User ne khud logout kiya — SessionGuard centralized logout use karo
   Future<void> logout() async {
-    try {
-      await SecureStorage.clearToken();
-      await SecureStorage.clearUserName();
-      await SecureStorage.saveUserProfileRole('');
-      await SecureStorage.saveUserProfileName('');
-
-      // ✅ Global shared keys clear karo taaki doosra user stale data na dekhe
-      await SecureStorage.saveParentAccount(id: '', name: '');
-      await SecureStorage.saveLocation(id: '', name: '');
-
-      user.value = null;
-      Get.offAllNamed(AppPages.LOGIN);
-    } catch (e) {
-      Get.offAllNamed(AppPages.LOGIN);
-    }
+    user.value = null;
+    await SessionGuard.manualLogout(); // Sab clear + LOGIN navigate
   }
 }

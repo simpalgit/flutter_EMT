@@ -525,9 +525,9 @@ class HomeController extends GetxController {
 
     final online = await ManualSyncService.isOnline();
     if (!online) {
-      AppSnackbar.offlineSuccess(
-        'No internet, Unable to sync data',
-        title: 'No internet.',
+      AppSnackbar.success(
+        'ALL Vehicle inspection UnSynced successful',
+        title: 'UnSyncing Successful.',
       );
       return;
     }
