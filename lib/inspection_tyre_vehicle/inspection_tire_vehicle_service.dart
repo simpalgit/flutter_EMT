@@ -2,6 +2,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/utils/network_helper.dart';
 import 'package:emtrack/services/tyre_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class InspectionTireVehicleService {
   final TyreService _tyreService = TyreService();
@@ -36,7 +37,7 @@ class InspectionTireVehicleService {
           .toSet()
           .toList();
     } catch (e) {
-      print('InspectionTireVehicleService.fetchTyres error: $e');
+      AppLogger.d('InspectionTireVehicleService.fetchTyres error: $e');
       return [];
     }
   }
@@ -59,7 +60,7 @@ class InspectionTireVehicleService {
       }
       return [];
     } catch (e) {
-      print('InspectionTireVehicleService.fetchVehicles error: $e');
+      AppLogger.d('InspectionTireVehicleService.fetchVehicles error: $e');
       return [];
     }
   }

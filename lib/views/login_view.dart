@@ -1,9 +1,9 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/views/sign_up_view.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../controllers/auth_controller.dart';
 import '../utils/validators.dart';
 
@@ -11,14 +11,9 @@ class LoginView extends StatelessWidget {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
-
   final auth = Get.put(AuthController());
 
   LoginView({super.key});
-
-  void _launchSignUpUrl() {
-    Get.to(() => const SignUpWebView());
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,9 +21,7 @@ class LoginView extends StatelessWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        FocusScope.of(context).unfocus();
-      },
+      onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         backgroundColor: AppColors.primary,
         resizeToAvoidBottomInset: false,
@@ -39,11 +32,14 @@ class LoginView extends StatelessWidget {
               top: h * 0.07,
               left: 0,
               right: 0,
-              child: Column(
+              child: const Column(
                 children: [
-                  Image.asset("assets/images/logo.png"),
+                  Image(image: AssetImage("assets/images/logo.png")),
                   SizedBox(height: 15),
-                  Image.asset("assets/images/logo-emtrack.png", width: 140),
+                  Image(
+                    image: AssetImage("assets/images/logo-emtrack.png"),
+                    width: 140,
+                  ),
                   SizedBox(height: 5),
                   Text(
                     "Mobile",
@@ -61,7 +57,7 @@ class LoginView extends StatelessWidget {
             Center(
               child: Container(
                 width: MediaQuery.of(context).size.width * 0.8,
-                padding: EdgeInsets.all(20),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(4),
@@ -71,7 +67,7 @@ class LoginView extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Align(
+                      const Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
                           "Welcome",
@@ -81,119 +77,62 @@ class LoginView extends StatelessWidget {
                           ),
                         ),
                       ),
-                      SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
                       // USERNAME
-                      TextFormField(
+                      AppTextField(
                         controller: _userCtrl,
+                        hintText: "Username",
                         validator: Validators.validateUsername,
-                        decoration: InputDecoration(
-                          hintText: "Username",
-                          border: UnderlineInputBorder(),
-                          focusedBorder: UnderlineInputBorder(
-                            borderSide: BorderSide(color: Colors.red, width: 2),
-                          ),
-                        ),
                       ),
-                      SizedBox(height: 15),
+                      const SizedBox(height: 15),
 
                       // PASSWORD
-                      Obx(
-                            () => TextFormField(
-                          controller: _passCtrl,
-                          obscureText: !auth.showPassword.value,
-                          validator: Validators.validatePassword,
-                          decoration: InputDecoration(
-                            hintText: "Password",
-                            border: UnderlineInputBorder(),
-                            focusedBorder: UnderlineInputBorder(
-                              borderSide: BorderSide(color: Colors.red, width: 2),
-                            ),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                auth.showPassword.value
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                              onPressed: () {
-                                auth.showPassword.toggle();
-                              },
-                            ),
+                      Obx(() => AppTextField(
+                        controller: _passCtrl,
+                        hintText: "Password",
+                        obscureText: !auth.showPassword.value,
+                        validator: Validators.validatePassword,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            auth.showPassword.value
+                                ? Icons.visibility
+                                : Icons.visibility_off,
                           ),
+                          onPressed: () => auth.showPassword.toggle(),
                         ),
-                      ),
+                      )),
+                      const SizedBox(height: 15),
 
-                      SizedBox(height: 15),
-
-                      // Password reset text
+                      // Password reset
                       InkWell(
-                        onTap: () {
-                          Get.toNamed(AppPages.PASSWORD_RESET);
-                        },
-                        child: Text(
+                        onTap: () => Get.toNamed(AppPages.PASSWORD_RESET),
+                        child: const Text(
                           "Password\nReset",
                           textAlign: TextAlign.center,
                           style: TextStyle(color: AppColors.textBlack),
                         ),
                       ),
-
-                      SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
                       // LOGIN BUTTON
-                      Obx(
-                            () => InkWell(
-                          onTap: auth.isLoading.value
-                              ? null
-                              : () async {
-                            if (!_formKey.currentState!.validate()) {
-                              return;
-                            }
-                            await auth.login(
-                              _userCtrl.text.trim(),
-                              _passCtrl.text.trim(),
-                            );
-                          },
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(5),
-                              color: Colors.red,
-                            ),
-                            child: const Text(
-                              "Login",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      SizedBox(height: 12),
+                      Obx(() => AppPrimaryButton(
+                        label: "Login",
+                        isLoading: auth.isLoading.value,
+                        onTap: () async {
+                          if (!_formKey.currentState!.validate()) return;
+                          await auth.login(
+                            _userCtrl.text.trim(),
+                            _passCtrl.text.trim(),
+                          );
+                        },
+                      )),
+                      const SizedBox(height: 12),
 
                       // SIGN UP BUTTON
-                      InkWell(
-                        onTap: _launchSignUpUrl,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: Colors.red, width: 1.5),
-                            color: Colors.transparent,
-                          ),
-                          child: const Text(
-                            "Sign Up",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
+                      AppOutlineButton(
+                        label: "Sign Up",
+                        onTap: () => Get.to(() => const SignUpWebView()),
                       ),
                     ],
                   ),
@@ -201,19 +140,19 @@ class LoginView extends StatelessWidget {
               ),
             ),
 
-            // FOOTER TEXTS
+            // FOOTER
             Positioned(
               bottom: h * 0.12,
               left: 0,
               right: 0,
-              child: Column(
+              child: const Column(
                 children: [
                   Text(
                     "Tire inspections made easy",
                     style: TextStyle(color: AppColors.textWhite),
                   ),
                   SizedBox(height: 12),
-                  const AnimatedFooterTexts(),
+                  AnimatedFooterTexts(),
                 ],
               ),
             ),
@@ -223,7 +162,7 @@ class LoginView extends StatelessWidget {
               bottom: 25,
               left: 0,
               right: 0,
-              child: Center(
+              child: const Center(
                 child: Text(
                   "@2025 The Yokohama Rubber Co.Ltd.",
                   style: TextStyle(color: AppColors.textGrey, fontSize: 12),
@@ -245,16 +184,20 @@ class AnimatedFooterTexts extends StatefulWidget {
 }
 
 class _AnimatedFooterTextsState extends State<AnimatedFooterTexts> {
-  double op1 = 0;
-  double op2 = 0;
-  double op3 = 0;
+  double op1 = 0, op2 = 0, op3 = 0;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration(milliseconds: 300), () => setState(() => op1 = 1));
-    Future.delayed(Duration(milliseconds: 900), () => setState(() => op2 = 1));
-    Future.delayed(Duration(milliseconds: 1500), () => setState(() => op3 = 1));
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => op1 = 1);
+    });
+    Future.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => op2 = 1);
+    });
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => op3 = 1);
+    });
   }
 
   @override
@@ -263,19 +206,19 @@ class _AnimatedFooterTextsState extends State<AnimatedFooterTexts> {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         AnimatedOpacity(
-          duration: Duration(milliseconds: 500),
+          duration: const Duration(milliseconds: 500),
           opacity: op1,
-          child: _BottomText("Inspect."),
+          child: const _BottomText("Inspect."),
         ),
         AnimatedOpacity(
-          duration: Duration(milliseconds: 500),
+          duration: const Duration(milliseconds: 500),
           opacity: op2,
-          child: _BottomText("Update."),
+          child: const _BottomText("Update."),
         ),
         AnimatedOpacity(
-          duration: Duration(milliseconds: 500),
+          duration: const Duration(milliseconds: 500),
           opacity: op3,
-          child: _BottomText("Done."),
+          child: const _BottomText("Done."),
         ),
       ],
     );
@@ -289,21 +232,19 @@ class _BottomText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final word = text.replaceAll(".", "");
-    final dot = ".";
-
     return RichText(
       text: TextSpan(
         children: [
           TextSpan(
             text: word,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.textWhite,
               fontWeight: FontWeight.bold,
               fontSize: 20,
             ),
           ),
-          TextSpan(
-            text: dot,
+          const TextSpan(
+            text: ".",
             style: TextStyle(
               color: Colors.yellow,
               fontWeight: FontWeight.bold,

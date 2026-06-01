@@ -5,13 +5,13 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/inspection/vehicle_inspe_view.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/services/update_vehicle_service.dart';
-import 'package:emtrack/widgets/vehicle_daigram_for_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../l10n/app_localizations.dart';
 import '../models/vehicle_model.dart';
 import '../utils/hive_prefe.dart';
 import '../widgets/vehicle_daigram.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class VehicleView extends StatefulWidget {
   const VehicleView({super.key});
@@ -25,7 +25,7 @@ class _VehicleViewState extends State<VehicleView> {
   final selectedCtrl = Get.put(SelectedAccountController());
 
   VehicleModel? vehicle;
-  bool isLoading = true; // sirf tab true jab cache bhi nahi ho
+  bool isLoading = true;
   String pressureUnit = 'PSI';
   String measurementUnit = '/32nds';
   String kmMilesLabel = 'KM';
@@ -75,9 +75,9 @@ class _VehicleViewState extends State<VehicleView> {
     double convertedValue = _convertFromPsi(parsedPsi, targetUnit);
 
     if (targetUnit.toUpperCase() == 'BAR') {
-      return convertedValue.toStringAsFixed(2); // BAR handles finer points cleanly
+      return convertedValue.toStringAsFixed(2);
     }
-    return convertedValue.toStringAsFixed(1); // PSI/KPA work with standard precision
+    return convertedValue.toStringAsFixed(1);
   }
 
   Future<void> _loadVehicle() async {
@@ -123,12 +123,11 @@ class _VehicleViewState extends State<VehicleView> {
       if (parsed != null && mounted) {
         setState(() {
           vehicle = parsed;
-          isLoading = false; // ✅ Loader band — data turant dikhega
+          isLoading = false;
         });
       }
     }
 
-    // ── STEP 2: Inspection data background mein load (diagram ke liye) ────
     _inspeController!.fetchInspectionData(); // unawaited — background
 
     // ── STEP 3: Fresh API call background mein ────────────────────────────
@@ -147,7 +146,7 @@ class _VehicleViewState extends State<VehicleView> {
         });
       }
     } catch (e) {
-      print('⚠️ Background vehicle fetch error: $e');
+      AppLogger.d('⚠️ Background vehicle fetch error: $e');
       // Cache se data pehle se dikh raha hai — silently ignore
       if (vehicle == null && mounted) {
         setState(() => isLoading = false);
@@ -161,7 +160,7 @@ class _VehicleViewState extends State<VehicleView> {
       final map = jsonDecode(jsonString) as Map<String, dynamic>;
       return VehicleModel.fromJson(map);
     } catch (e) {
-      print('❌ _parseVehicleFromCache error: $e');
+      AppLogger.d('❌ _parseVehicleFromCache error: $e');
       return null;
     }
   }
@@ -301,12 +300,14 @@ class _VehicleViewState extends State<VehicleView> {
                   ),
                 );
               }
-              return VehicleDiagram(
-                tires: _inspeController!.tires,
-                vehicleId: parsedVehicleId,
-                vehicleNumber: vehicle?.vehicleNumber ?? '',
-                axleConfig: vehicle?.axleConfig ?? '22',
-                isEditMode: true,
+              return IgnorePointer(
+                child: VehicleDiagram(
+                  tires: _inspeController!.tires,
+                  vehicleId: parsedVehicleId,
+                  vehicleNumber: vehicle?.vehicleNumber ?? '',
+                  axleConfig: vehicle?.axleConfig ?? '22',
+                  isEditMode: true,
+                ),
               );
             }),
 

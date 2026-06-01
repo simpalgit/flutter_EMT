@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../models/all_vehicle_account_model.dart';
 import '../utils/secure_storage.dart';
 import 'api_constants.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class AllVehicleService {
   Future<List<AccountVehicleModel>> getVehiclesByAccount({
@@ -18,7 +19,7 @@ class AllVehicleService {
         throw Exception("Invalid parentAccountId");
       }
 
-      print("🔥 DEBUG PARENT ID => $parentAccountId");
+      AppLogger.d("🔥 DEBUG PARENT ID => $parentAccountId");
 
       // ================= COOKIE =================
       final cookie = await SecureStorage.getCookie();
@@ -31,7 +32,7 @@ class AllVehicleService {
         "${ApiConstants.baseUrl}/api/Vehicle/GetVehicleByUser/$parentAccountId/$pageNumber?timeStamp=$timeStamp",
       );
 
-      print("🌐 FINAL URL => $url");
+      AppLogger.d("🌐 FINAL URL => $url");
 
       // ================= API CALL =================
       final response = await http.get(
@@ -39,12 +40,12 @@ class AllVehicleService {
         headers: {"Accept": "application/json", "Cookie": cookie},
       );
 
-      print("📡 STATUS CODE => ${response.statusCode}");
-      print("📦 RESPONSE BODY => ${response.body}");
+      AppLogger.d("📡 STATUS CODE => ${response.statusCode}");
+      AppLogger.d("📦 RESPONSE BODY => ${response.body}");
 
       // ================= SESSION EXPIRED =================
       if (response.statusCode == 401 || response.statusCode == 403) {
-        print("🔐 SESSION EXPIRED");
+        AppLogger.d("🔐 SESSION EXPIRED");
         Get.find<GlobalLogoutHandler>().forceLogout();
         return [];
       }
@@ -54,12 +55,12 @@ class AllVehicleService {
         final decoded = jsonDecode(response.body);
 
         if (decoded == null) {
-          print("⚠️ Empty response from server");
+          AppLogger.d("⚠️ Empty response from server");
           return [];
         }
 
         if (decoded['didError'] == true) {
-          print("⚠️ Server error: ${decoded['errorMessage']}");
+          AppLogger.d("⚠️ Server error: ${decoded['errorMessage']}");
           return [];
         }
 
@@ -72,16 +73,16 @@ class AllVehicleService {
             .map((e) => AccountVehicleModel.fromJson(e as Map<String, dynamic>))
             .toList();
 
-        print("✅ VEHICLES COUNT => ${vehicles.length}");
+        AppLogger.d("✅ VEHICLES COUNT => ${vehicles.length}");
         return vehicles;
       }
 
       // ================= OTHER ERRORS =================
-      print("❌ Unexpected status: ${response.statusCode}");
+      AppLogger.d("❌ Unexpected status: ${response.statusCode}");
       throw Exception("Failed to load vehicles (${response.statusCode})");
     } catch (e, s) {
-      print("🔥 AllVehicleService Error => $e");
-      print("STACK TRACE => $s");
+      AppLogger.d("🔥 AllVehicleService Error => $e");
+      AppLogger.d("STACK TRACE => $s");
       rethrow;
     }
   }

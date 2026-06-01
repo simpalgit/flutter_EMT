@@ -1,22 +1,12 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-import java.util.Properties
-import java.io.FileInputStream
-
-val keystorePropertiesFile = rootProject.file("key.properties")
-val keystoreProperties = Properties()
-
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-}
-
 android {
-    namespace = "com.yokohama.emtrack"
-
+    namespace = "com.example.emtrack"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -30,34 +20,21 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.yokohama.emtrack"
-
-        minSdk = flutter.minSdkVersion
+        applicationId = "com.example.emtrack"
+        // VAPT Fix: minSdk raised to 30 (Android 10) for modern security features
+        minSdk = 30
         targetSdk = flutter.targetSdkVersion
-
-        // 🔥 IMPORTANT: Force version control here (prevents Play Console errors)
-        versionCode = 22
-        versionName = "1.1.0"
-    }
-
-    signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["keyPassword"] as String
-            storeFile = file(keystoreProperties["storeFile"] as String)
-            storePassword = keystoreProperties["storePassword"] as String
-        }
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
-
-            // Enable code shrinking and resource shrinking to reduce app size
+            // TODO: Add your own signing config for the release build.
+            signingConfig = signingConfigs.getByName("debug")
+            // Enable R8/ProGuard to obfuscate code (VAPT: reduce reverse engineering risk)
             isMinifyEnabled = true
             isShrinkResources = true
-            
-            // Enable R8 for code obfuscation and optimization
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -4,6 +4,7 @@ import 'package:emtrack/search_tyre_vehicle/vehicle_item_model.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:http/http.dart' as http;
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class SearchApi {
   final String baseUrl = ApiConstants.baseUrl;
@@ -29,8 +30,8 @@ class SearchApi {
         },
       );
 
-      print("📡 VEHICLE STATUS: ${response.statusCode}");
-      print("📥 VEHICLE BODY: ${response.body}");
+      AppLogger.d("📡 VEHICLE STATUS: ${response.statusCode}");
+      AppLogger.d("📥 VEHICLE BODY: ${response.body}");
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
@@ -47,7 +48,7 @@ class SearchApi {
 
       throw Exception("Vehicle API failed");
     } catch (e) {
-      print("❌ fetchVehicles Error: $e");
+      AppLogger.d("❌ fetchVehicles Error: $e");
       rethrow;
     }
   }
@@ -70,8 +71,8 @@ class SearchApi {
         },
       );
 
-      print("📡 TYRE STATUS: ${response.statusCode}");
-      print("📥 TYRE BODY: ${response.body}");
+      AppLogger.d("📡 TYRE STATUS: ${response.statusCode}");
+      AppLogger.d("📥 TYRE BODY: ${response.body}");
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
@@ -88,7 +89,7 @@ class SearchApi {
 
       throw Exception("Tyre API failed");
     } catch (e) {
-      print("❌ fetchTyres Error: $e");
+      AppLogger.d("❌ fetchTyres Error: $e");
       rethrow;
     }
   }

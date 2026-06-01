@@ -9,6 +9,8 @@ import '../controllers/home_controller.dart';
 import '../services/auth_service.dart';
 import '../utils/diolog_helper.dart';
 import '../utils/secure_storage.dart';
+import '../utils/session_guard.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class AuthController extends GetxController {
   final isLoading = false.obs;
@@ -39,12 +41,8 @@ class AuthController extends GetxController {
 
       if (loggedUser == null) {
         LoadingHelper.hideLoading();
-        Get.snackbar(
-          'Login Failed',
-          'Invalid username or password',
-          backgroundColor: Colors.redAccent,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Login Failed', 'Invalid username or password',
+            backgroundColor: Colors.redAccent, colorText: Colors.white);
         return null;
       }
 
@@ -57,89 +55,62 @@ class AuthController extends GetxController {
 
       await _restoreLastLocationForUser(username);
 
-      try {
-        await getUserProfile();
-      } catch (e) {
-        debugPrint("PROFILE ERROR => $e");
-      }
-
+      await getUserProfile();
       await _syncUserPreferences();
 
       if (Get.isRegistered<HomeController>()) {
         Get.delete<HomeController>();
       }
 
+      // ✅ Session timer reset — ab 5 min tak validate nahi hoga
+      SessionGuard.resetValidationTimer();
+
       Get.offAllNamed(AppPages.DOWNLOAD);
       await Future.delayed(const Duration(milliseconds: 300));
       LoadingHelper.hideLoading();
 
       return loggedUser;
-    } catch (e, stackTrace) {
+    } catch (e) {
       LoadingHelper.hideLoading();
-
-      debugPrint("❌ LOGIN ERROR => ${e.toString()}");
-      debugPrint("❌ STACKTRACE => $stackTrace");
-
-      Get.snackbar(
-        'Error',
-        e.toString().isEmpty ? 'Unknown Error' : e.toString(),
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
-        duration: const Duration(seconds: 5),
-      );
-
-      return null;
+      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
+      AppSnackbar.error(
+        '$errorMessage',
+        title: 'Error',
+      );      return null;
     }
   }
 
   Future<void> _restoreLastLocationForUser(String username) async {
     await SecureStorage.loadAll();
 
-    final lastLocId = await SecureStorage.getLocationIdForUser(username);
-    final lastLocName = await SecureStorage.getLocationNameForUser(username);
-    final lastParentId = await SecureStorage.getParentAccountIdForUser(
-      username,
-    );
-    final lastParentName = await SecureStorage.getParentAccountNameForUser(
-      username,
-    );
+    final lastLocId      = await SecureStorage.getLocationIdForUser(username);
+    final lastLocName    = await SecureStorage.getLocationNameForUser(username);
+    final lastParentId   = await SecureStorage.getParentAccountIdForUser(username);
+    final lastParentName = await SecureStorage.getParentAccountNameForUser(username);
 
     if (lastLocId != null && lastLocId.isNotEmpty) {
       await SecureStorage.saveLocation(id: lastLocId, name: lastLocName ?? '');
-      print(
-        '✅ Restored last location for $username: $lastLocName (id: $lastLocId)',
-      );
+      AppLogger.d('✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
     } else {
-      print(
-        'ℹ️ No saved location found for $username — global location already cleared',
-      );
+      AppLogger.d('ℹ️ No saved location found for $username — global location already cleared');
     }
 
     if (lastParentId != null && lastParentId.isNotEmpty) {
-      await SecureStorage.saveParentAccount(
-        id: lastParentId,
-        name: lastParentName ?? '',
-      );
-      print(
-        '✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)',
-      );
+      await SecureStorage.saveParentAccount(id: lastParentId, name: lastParentName ?? '');
+      AppLogger.d('✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
     } else {
-      print(
-        'ℹ️ No saved parent account found for $username — global parent already cleared',
-      );
+      AppLogger.d('ℹ️ No saved parent account found for $username — global parent already cleared');
     }
   }
 
   Future<void> _syncUserPreferences() async {
     try {
-      final PreferencesController prefCtrl =
-          Get.isRegistered<PreferencesController>()
+      final PreferencesController prefCtrl = Get.isRegistered<PreferencesController>()
           ? Get.find<PreferencesController>()
           : Get.put(PreferencesController());
       await prefCtrl.syncFromApi();
     } catch (e) {
-      print('⚠️ Sync error: $e');
+      AppLogger.d('⚠️ Sync error: $e');
     }
   }
 
@@ -150,12 +121,11 @@ class AuthController extends GetxController {
 
       await SecureStorage.saveUserProfileRole(userData.userRole ?? '');
       await SecureStorage.saveUserProfileName(
-        '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim(),
-      );
+          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim());
 
       userRole.value = userData.userRole ?? '';
-      userName.value = '${userData.firstName ?? ''} ${userData.lastName ?? ''}'
-          .trim();
+      userName.value =
+          '${userData.firstName ?? ''} ${userData.lastName ?? ''}'.trim();
 
       return userData;
     } catch (e) {
@@ -164,22 +134,9 @@ class AuthController extends GetxController {
     }
   }
 
-  /// ✅ FIXED: Logout pe global parent + location keys bhi clear karo
+  /// ✅ User ne khud logout kiya — SessionGuard centralized logout use karo
   Future<void> logout() async {
-    try {
-      await SecureStorage.clearToken();
-      await SecureStorage.clearUserName();
-      await SecureStorage.saveUserProfileRole('');
-      await SecureStorage.saveUserProfileName('');
-
-      // ✅ Global shared keys clear karo taaki doosra user stale data na dekhe
-      await SecureStorage.saveParentAccount(id: '', name: '');
-      await SecureStorage.saveLocation(id: '', name: '');
-
-      user.value = null;
-      Get.offAllNamed(AppPages.LOGIN);
-    } catch (e) {
-      Get.offAllNamed(AppPages.LOGIN);
-    }
+    user.value = null;
+    await SessionGuard.manualLogout(); // Sab clear + LOGIN navigate
   }
 }

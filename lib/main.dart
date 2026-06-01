@@ -7,6 +7,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/app_lifecycle.dart';
 import 'package:emtrack/utils/hive_prefe.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/security_guard.dart';
 import 'package:emtrack/utils/sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -17,16 +18,7 @@ Locale _localeFromCode(String? code) {
   if (code == null || code.isEmpty) return const Locale('en');
 
   const supported = {
-    'en',
-    'es',
-    'de',
-    'fr',
-    'it',
-    'pt',
-    'ru',
-    'zh',
-    'ar',
-    'pl',
+    'en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'zh', 'ar', 'pl',
   };
 
   final normalized = code
@@ -36,13 +28,18 @@ Locale _localeFromCode(String? code) {
       .split('-')
       .first;
 
-  return supported.contains(normalized)
-      ? Locale(normalized)
-      : const Locale('en');
+  return supported.contains(normalized) ? Locale(normalized) : const Locale('en');
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // ── VAPT Root Detection + Tamper Detection ──
+  final securityResult = await SecurityGuard.runChecks();
+  if (securityResult.hasIssues) {
+    runApp(_SecurityBlockApp(message: securityResult.message));
+    return;
+  }
 
   // ── Hive initialize ──────────────────────────────────────
   await Hive.initFlutter();
@@ -78,6 +75,45 @@ void main() async {
   runApp(YokohamaApp(initialLocale: initialLocale));
 }
 
+// ── Security Block Screen ─────────────────────────────────
+/// Shown when root or tamper detected (VAPT Fix #1, #2)
+class _SecurityBlockApp extends StatelessWidget {
+  final String message;
+  const _SecurityBlockApp({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.security, size: 64, color: Colors.red),
+                const SizedBox(height: 24),
+                const Text(
+                  'Security Alert',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 15, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class YokohamaApp extends StatelessWidget {
   final Locale initialLocale;
 
@@ -92,21 +128,17 @@ class YokohamaApp extends StatelessWidget {
       title: 'EMTrack Mobile',
       debugShowCheckedModeBanner: false,
 
-      // ✅ GLOBAL FIX
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: const TextScaler.linear(1.0),
           ),
-          child: SafeArea(
-            child: child ?? const SizedBox(),
-          ),
+          child: child ?? const SizedBox(),
         );
       },
 
       theme: ThemeData(
         scaffoldBackgroundColor: Colors.white,
-
         textSelectionTheme: const TextSelectionThemeData(
           cursorColor: Colors.red,
           selectionHandleColor: Colors.red,
@@ -116,17 +148,10 @@ class YokohamaApp extends StatelessWidget {
 
       locale: initialLocale,
       fallbackLocale: const Locale('en'),
-
-      localizationsDelegates:
-      AppLocalizations.localizationsDelegates,
-
-      supportedLocales:
-      AppLocalizations.supportedLocales,
-
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       initialRoute: AppPages.SPLASH,
-
       initialBinding: AppBindings(),
-
       getPages: AppPages.pages,
     );
   }

@@ -10,6 +10,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 // ============================================================
 //  VehicleInspeService — Online + Offline Support
@@ -37,7 +38,7 @@ class VehicleInspeService {
         final ok = await _callUpdateInspection(vehicleData);
         if (ok) return true;
       } catch (e) {
-        print('⚠️ VehicleInspect online failed: $e — saving offline');
+        AppLogger.d('⚠️ VehicleInspect online failed: $e — saving offline');
       }
     }
 
@@ -58,20 +59,20 @@ class VehicleInspeService {
       );
     }
 
-    print('📦 VehicleInspect saved offline: ${vehicleData['tireSerialNo']}');
+    AppLogger.d('📦 VehicleInspect saved offline: ${vehicleData['tireSerialNo']}');
     return false; // caller knows: savedOffline = true
   }
 
   Future<bool> _callUpdateInspection(Map<String, dynamic> data) async {
     final headers = await SecureStorage.authHeaders();
     final url     = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/UpdateInspection/");
-    print("🟢 PUT UpdateInspection => ${jsonEncode(data)}");
+    AppLogger.d("🟢 PUT UpdateInspection => ${jsonEncode(data)}");
 
     final response = await http.put(url, headers: headers, body: jsonEncode(data))
         .timeout(const Duration(seconds: 20));
 
-    print("🟡 UpdateInspection STATUS => ${response.statusCode}");
-    print("🟡 UpdateInspection BODY => ${response.body}");
+    AppLogger.d("🟡 UpdateInspection STATUS => ${response.statusCode}");
+    AppLogger.d("🟡 UpdateInspection BODY => ${response.body}");
 
     if (response.statusCode == 200) return true;
     throw Exception("UpdateInspection failed (${response.statusCode}): ${response.body}");
@@ -88,15 +89,15 @@ class VehicleInspeService {
       try {
         final headers  = await SecureStorage.authHeaders();
         final url      = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/RemoveTire");
-        print("🔄 RemoveTire BODY => ${jsonEncode(tiresData)}");
+        AppLogger.d("🔄 RemoveTire BODY => ${jsonEncode(tiresData)}");
 
         final response = await http.put(url, headers: headers, body: jsonEncode(tiresData))
             .timeout(const Duration(seconds: 20));
 
-        print("🔄 RemoveTire STATUS => ${response.statusCode}");
+        AppLogger.d("🔄 RemoveTire STATUS => ${response.statusCode}");
         if (response.statusCode == 200) return true;
       } catch (e) {
-        print('⚠️ RemoveTire online failed: $e');
+        AppLogger.d('⚠️ RemoveTire online failed: $e');
       }
     }
 
@@ -109,7 +110,7 @@ class VehicleInspeService {
         httpMethod: 'PUT',
       );
     }
-    print('📦 RemoveTire (${tiresData.length} tires) saved offline');
+    AppLogger.d('📦 RemoveTire (${tiresData.length} tires) saved offline');
     return false;
   }
 
@@ -124,15 +125,15 @@ class VehicleInspeService {
       try {
         final headers  = await SecureStorage.authHeaders();
         final url      = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/InstallTire");
-        print("🔄 InstallTire BODY => ${jsonEncode(tireData)}");
+        AppLogger.d("🔄 InstallTire BODY => ${jsonEncode(tireData)}");
 
         final response = await http.put(url, headers: headers, body: jsonEncode(tireData))
             .timeout(const Duration(seconds: 20));
 
-        print("🔄 InstallTire STATUS => ${response.statusCode}");
+        AppLogger.d("🔄 InstallTire STATUS => ${response.statusCode}");
         if (response.statusCode == 200) return true;
       } catch (e) {
-        print('⚠️ InstallTire online failed: $e');
+        AppLogger.d('⚠️ InstallTire online failed: $e');
       }
     }
 
@@ -143,7 +144,7 @@ class VehicleInspeService {
       endpoint:   '/api/Inspection/InstallTire',
       httpMethod: 'PUT',
     );
-    print('📦 InstallTire (rotation) saved offline: ${tireData['tireSerialNo']}');
+    AppLogger.d('📦 InstallTire (rotation) saved offline: ${tireData['tireSerialNo']}');
     return false;
   }
 
@@ -158,7 +159,7 @@ class VehicleInspeService {
     // Images local storage mein hain, sync ke waqt retry hoga
     final online = await _isOnline();
     if (!online) {
-      print("📦 uploadInspectionImages: Offline — skipping upload, images saved locally");
+      AppLogger.d("📦 uploadInspectionImages: Offline — skipping upload, images saved locally");
       return '';
     }
 
@@ -177,7 +178,7 @@ class VehicleInspeService {
 
       final streamed = await request.send().timeout(const Duration(seconds: 30));
       final response = await http.Response.fromStream(streamed);
-      print("📸 UploadImages STATUS => ${response.statusCode}");
+      AppLogger.d("📸 UploadImages STATUS => ${response.statusCode}");
 
       if (response.statusCode == 200) {
         try {
@@ -187,7 +188,7 @@ class VehicleInspeService {
       }
       return '';
     } catch (e) {
-      print("❌ uploadInspectionImages: $e");
+      AppLogger.d("❌ uploadInspectionImages: $e");
       // ✅ FIX: Exception pe bhi empty string return karo — crash nahi hona chahiye
       return '';
     }
@@ -201,7 +202,7 @@ class VehicleInspeService {
       final headers  = await SecureStorage.authHeaders();
       final url      = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/ListImages?vehicleId=$vehicleId");
       final response = await http.get(url, headers: headers);
-      print("🖼️ ListImages STATUS => ${response.statusCode}");
+      AppLogger.d("🖼️ ListImages STATUS => ${response.statusCode}");
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -213,7 +214,7 @@ class VehicleInspeService {
       }
       return [];
     } catch (e) {
-      print("❌ fetchInspectionImages: $e");
+      AppLogger.d("❌ fetchInspectionImages: $e");
       return [];
     }
   }
@@ -226,7 +227,7 @@ class VehicleInspeService {
     if (vIdInt != null && vIdInt < 0) {
       final realId = await _resolveRealVehicleId(vehicleId);
       if (realId != null) {
-        print('🔑 TempId $vehicleId resolved to realId $realId — using real inspection cache');
+        AppLogger.d('🔑 TempId $vehicleId resolved to realId $realId — using real inspection cache');
         return getInspectionRecord(realId.toString());
       }
       return _buildOfflineInspectionResponse(vIdInt);
@@ -241,7 +242,7 @@ class VehicleInspeService {
         final response = await http.get(url, headers: headers)
             .timeout(const Duration(seconds: 20));
 
-        print("🟡 GetInspectionRecord STATUS => ${response.statusCode}");
+        AppLogger.d("🟡 GetInspectionRecord STATUS => ${response.statusCode}");
         if (response.statusCode == 200) {
           final jsonData = jsonDecode(response.body);
           if (jsonData["didError"] == true) {
@@ -256,7 +257,7 @@ class VehicleInspeService {
               (DateTime.now().millisecondsSinceEpoch - protectedAt) < 300000;
 
           if (isProtected) {
-            print('🔒 Cache save skipped — protected: vehicleId=$vehicleId');
+            AppLogger.d('🔒 Cache save skipped — protected: vehicleId=$vehicleId');
             // ✅ Patched cache se return karo — server ka fresh (stale) data nahi
             final cached = OfflineHiveService.getInspectionCache(vehicleId);
             if (cached != null) {
@@ -268,13 +269,13 @@ class VehicleInspeService {
 
           // ✅ Normal case — cache save karo
           await OfflineHiveService.saveInspectionCache(vehicleId, response.body);
-          print('💾 Inspection cached for vehicle $vehicleId');
+          AppLogger.d('💾 Inspection cached for vehicle $vehicleId');
 
           return VehicleInspectionResponse.fromJson(jsonData);
         }
         return null;
       } catch (e) {
-        print("❌ getInspectionRecord online error: $e — trying cache...");
+        AppLogger.d("❌ getInspectionRecord online error: $e — trying cache...");
         // Fall through to offline cache
       }
     }
@@ -282,28 +283,28 @@ class VehicleInspeService {
     // ── OFFLINE: Hive cache se load karo ─────────────────────
     final cached = OfflineHiveService.getInspectionCache(vehicleId);
     if (cached != null) {
-      print('📦 GetInspectionRecord: Loading from Hive cache (vehicleId=$vehicleId)');
+      AppLogger.d('📦 GetInspectionRecord: Loading from Hive cache (vehicleId=$vehicleId)');
       try {
         final jsonData = jsonDecode(cached);
         final result   = VehicleInspectionResponse.fromJson(jsonData);
         return result;
       } catch (e) {
-        print("❌ Cache parse error: $e");
+        AppLogger.d("❌ Cache parse error: $e");
         return null;
       }
     }
 
     // ── No cache available ────────────────────────────────────
-    print('⚠️ Cache miss for vehicleId=$vehicleId — trying offline fallback');
+    AppLogger.d('⚠️ Cache miss for vehicleId=$vehicleId — trying offline fallback');
     final fallbackInt = int.tryParse(vehicleId);
     if (fallbackInt != null) {
       final fallback = _buildOfflineInspectionResponse(fallbackInt);
       if (fallback != null) {
-        print('📦 Fallback offline response built for vehicleId=$vehicleId');
+        AppLogger.d('📦 Fallback offline response built for vehicleId=$vehicleId');
         return fallback;
       }
     }
-    print('❌ No inspection cache for vehicle $vehicleId');
+    AppLogger.d('❌ No inspection cache for vehicle $vehicleId');
     return null;
   }
   Future<bool> updateHours(String vehicleId, String hours) async {
@@ -326,7 +327,7 @@ class VehicleInspeService {
       // aur woh online fetch ya cache se load karega.
       return null;
     } catch (e) {
-      print('⚠️ _resolveRealVehicleId error: $e');
+      AppLogger.d('⚠️ _resolveRealVehicleId error: $e');
       return null;
     }
   }
@@ -335,10 +336,10 @@ class VehicleInspeService {
   VehicleInspectionResponse? _buildOfflineInspectionResponse(int vehicleId) {
     final h = OfflineHiveService.getVehicleById(vehicleId);
     if (h == null) {
-      print('❌ Offline vehicle not found for inspection: vehicleId=$vehicleId');
+      AppLogger.d('❌ Offline vehicle not found for inspection: vehicleId=$vehicleId');
       return null;
     }
-    print('📦 Building offline inspection response: vehicleId=$vehicleId');
+    AppLogger.d('📦 Building offline inspection response: vehicleId=$vehicleId');
 
     List<InstalledTire> cachedTires = [];
     final cachedJson = OfflineHiveService.getInspectionCache(vehicleId.toString());
@@ -351,9 +352,9 @@ class VehicleInspeService {
             .whereType<Map<String, dynamic>>()
             .map((t) => InstalledTire.fromJson(t))
             .toList();
-        print('📦 Offline vehicle: ${cachedTires.length} cached tire(s) loaded');
+        AppLogger.d('📦 Offline vehicle: ${cachedTires.length} cached tire(s) loaded');
       } catch (e) {
-        print('⚠️ Offline inspection cache parse error: $e');
+        AppLogger.d('⚠️ Offline inspection cache parse error: $e');
       }
     }
 
@@ -377,7 +378,7 @@ class VehicleInspeService {
         vehicleMileageType = h.mileageType ?? 'Both';
     }
 
-    print('📦 Offline mileageType: $vehicleMileageType (raw: ${h.mileageType}, tracking: ${h.trackingMethod})');
+    AppLogger.d('📦 Offline mileageType: $vehicleMileageType (raw: ${h.mileageType}, tracking: ${h.trackingMethod})');
 
     final model = VehicleInspectionModel(
       vehicleId:           vehicleId,

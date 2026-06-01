@@ -1,4 +1,5 @@
 import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -35,22 +36,9 @@ class AllTyresView extends StatelessWidget {
       body: Column(
         children: [
           // Search
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              onChanged: controller.onSearch,
-              decoration:  InputDecoration(
-                hintText: '${t.searchHint.replaceAll('...', '')} ${LocaleHelper.tyreName(context)} ', // ✅ Localized hint
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Colors.red, width: 2),
-                ),
-                enabledBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Colors.red, width: 2),
-                ),
-              ),
-            ),
+          AppSearchBar(
+            onChanged: controller.onSearch,
+            hintText: '${t.searchHint.replaceAll('...', '')} ${LocaleHelper.tyreName(context)} ',
           ),
 
           // Tab bar
@@ -74,9 +62,7 @@ class AllTyresView extends StatelessWidget {
                   // LOADING CASE
                   if (controller.isLoading.value &&
                       controller.allTyres.isEmpty) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: Colors.red),
-                    );
+                    return const AppLoadingIndicator();
                   }
 
                   // EMPTY CASE
@@ -95,7 +81,7 @@ class AllTyresView extends StatelessWidget {
                         return GestureDetector(
                           onTap: () => controller.openBottomSheet(tyre),
                           child: Card(
-                            color: Colors.red.shade50.withValues(alpha: 0.9),
+                            color: Colors.red.shade50.withAlpha(230),
                             margin: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 6,
@@ -121,19 +107,8 @@ class AllTyresView extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis, // ✅ Serial number bada ho toh wrap ho jaye
                                     ),
                                   ),
-                                  if ((tyre.tireId ?? 0) < 0)
-                                    Container(
-                                      margin: const EdgeInsets.only(left: 6),
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.orange.shade700,
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
-                                      child: Text(
-                                        t.pendingSync,
-                                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
+                                  // if ((tyre.tireId ?? 0) < 0)
+                                  //   AppStatusBadge.pendingSync(label: t.pendingSync),
                                 ],
                               ),
                               subtitle: Column(

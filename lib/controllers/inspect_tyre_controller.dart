@@ -21,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class InspectTyreController extends GetxController {
   final InspectTyreService service = InspectTyreService();
@@ -89,9 +90,9 @@ class InspectTyreController extends GetxController {
         _conditionKey(tireId),
         jsonEncode({'wearId': wearId, 'casingId': casingId}),
       );
-      print('💾 Conditions saved: tire=$tireId wear=$wearId casing=$casingId');
+      AppLogger.d('💾 Conditions saved: tire=$tireId wear=$wearId casing=$casingId');
     } catch (e) {
-      print('⚠️ _saveConditionIds error: $e');
+      AppLogger.d('⚠️ _saveConditionIds error: $e');
     }
   }
 
@@ -106,7 +107,7 @@ class InspectTyreController extends GetxController {
         'casingId': (decoded['casingId'] as num?)?.toInt() ?? 0,
       };
     } catch (e) {
-      print('⚠️ _loadConditionIds error: $e');
+      AppLogger.d('⚠️ _loadConditionIds error: $e');
       return {'wearId': 0, 'casingId': 0};
     }
   }
@@ -183,7 +184,7 @@ class InspectTyreController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getString(_commentKey) ?? '';
     } catch (e) {
-      print('⚠️ _loadPersistedComment error: $e');
+      AppLogger.d('⚠️ _loadPersistedComment error: $e');
       return '';
     }
   }
@@ -194,9 +195,9 @@ class InspectTyreController extends GetxController {
       if (cleaned.isEmpty || cleaned.toLowerCase() == 'rotation') return;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_commentKey, cleaned);
-      print('💾 Comment saved for tire ${tire.tireId}: "$cleaned"');
+      AppLogger.d('💾 Comment saved for tire ${tire.tireId}: "$cleaned"');
     } catch (e) {
-      print('⚠️ _savePersistedComment error: $e');
+      AppLogger.d('⚠️ _savePersistedComment error: $e');
     }
   }
 
@@ -247,7 +248,7 @@ class InspectTyreController extends GetxController {
       if (realId == null || realId <= 0) return;
 
       // Real ID mili — tire ko update karo
-      print('🔑 InspectTyre: Migrating temp=$tempId → real=$realId');
+      AppLogger.d('🔑 InspectTyre: Migrating temp=$tempId → real=$realId');
       tire = InstalledTire(
         tireId: realId,
         tireSerialNo: tire.tireSerialNo,
@@ -302,7 +303,7 @@ class InspectTyreController extends GetxController {
         final oldComment = prefs.getString(tempCommentKey);
         if (oldComment != null && oldComment.isNotEmpty) {
           await prefs.setString(realCommentKey, oldComment);
-          print('🔑 Migrated comment: $tempCommentKey → $realCommentKey');
+          AppLogger.d('🔑 Migrated comment: $tempCommentKey → $realCommentKey');
         }
       }
       // HotCold migrate
@@ -317,7 +318,7 @@ class InspectTyreController extends GetxController {
         final oldImages = prefs.getStringList(tempImagesKey);
         if (oldImages != null && oldImages.isNotEmpty) {
           await prefs.setStringList(realImagesKey, oldImages);
-          print('🔑 Migrated images: $tempImagesKey → $realImagesKey');
+          AppLogger.d('🔑 Migrated images: $tempImagesKey → $realImagesKey');
         }
       }
 
@@ -367,7 +368,7 @@ class InspectTyreController extends GetxController {
         }
       }
     } catch (e) {
-      print('⚠️ _migrateTempIdKeysIfNeeded error: $e');
+      AppLogger.d('⚠️ _migrateTempIdKeysIfNeeded error: $e');
     }
   }
 
@@ -546,7 +547,7 @@ class InspectTyreController extends GetxController {
 
     if (tire.tireId != null && tire.tireId != 0) {
       final saved = await _loadConditionIds(tire.tireId!);
-      print('📦 SP conditions: wear=$saved wear=${saved['wearId']}');
+      AppLogger.d('📦 SP conditions: wear=$saved wear=${saved['wearId']}');
 
       final argOutside = tire.outsideTread ?? 0.0;
       final argMiddle = tire.middleTread ?? 0.0;
@@ -605,7 +606,7 @@ class InspectTyreController extends GetxController {
         convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
         airPressureController.text = cleanPressure(apiDisplayValue);
       } catch (e) {
-        print('❌ API load failed — arg/Hive se values use kar rahe hain');
+        AppLogger.d('❌ API load failed — arg/Hive se values use kar rahe hain');
         final hiveTyre = (tire.tireId != null && tire.tireId! > 0)
             ? OfflineHiveService.getTyreById(tire.tireId!)
             : null;
@@ -669,7 +670,7 @@ class InspectTyreController extends GetxController {
           .toList();
       localImages.assignAll(existing);
     } catch (e) {
-      print('⚠️ _loadSavedImages error: $e');
+      AppLogger.d('⚠️ _loadSavedImages error: $e');
     }
   }
 
@@ -679,7 +680,7 @@ class InspectTyreController extends GetxController {
       final paths = localImages.map((f) => f.path).toList();
       await prefs.setStringList(_prefsKey, paths);
     } catch (e) {
-      print('⚠️ _saveImagePaths error: $e');
+      AppLogger.d('⚠️ _saveImagePaths error: $e');
     }
   }
 
@@ -832,7 +833,7 @@ class InspectTyreController extends GetxController {
         await _saveImagePaths();
       }
     } catch (e) {
-      print('⚠️ pickImage error: $e');
+      AppLogger.d('⚠️ pickImage error: $e');
     }
   }
 
@@ -847,7 +848,7 @@ class InspectTyreController extends GetxController {
         'tire_${tireId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
     final destPath = p.join(imagesDir.path, fileName);
     final copiedFile = await File(tempPath).copy(destPath);
-    print('📷 Image permanently saved: $destPath');
+    AppLogger.d('📷 Image permanently saved: $destPath');
     return copiedFile;
   }
 
@@ -861,7 +862,7 @@ class InspectTyreController extends GetxController {
           file.deleteSync();
         }
       } catch (e) {
-        print('⚠️ Image delete error: $e');
+        AppLogger.d('⚠️ Image delete error: $e');
       }
     }
   }
@@ -1008,7 +1009,7 @@ class InspectTyreController extends GetxController {
             }
           }
         } catch (e) {
-          print('⚠️ vehicleId resolution error: $e');
+          AppLogger.d('⚠️ vehicleId resolution error: $e');
         }
       }
 
@@ -1088,11 +1089,11 @@ class InspectTyreController extends GetxController {
             resolvedVehicleId.toString(),
             jsonEncode(jsonData),
           );
-          print(
+          AppLogger.d(
             '✅ InspectionCache patched: tireId=$resolvedTireId vehicleId=$resolvedVehicleId',
           );
         } catch (e) {
-          print('⚠️ patchInspectionCache error: $e');
+          AppLogger.d('⚠️ patchInspectionCache error: $e');
         }
       }
 
@@ -1341,7 +1342,7 @@ class InspectTyreController extends GetxController {
       vehicleCtrl.tires.refresh();
       vehicleCtrl.patchTireInCache(updated);
     } catch (e) {
-      print('⚠️ Local update error: $e');
+      AppLogger.d('⚠️ Local update error: $e');
     }
   }
 
@@ -1358,7 +1359,7 @@ class InspectTyreController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_hotColdKey, isHotPressure.value);
     } catch (e) {
-      print('⚠️ _saveHotColdPref error: $e');
+      AppLogger.d('⚠️ _saveHotColdPref error: $e');
     }
   }
 
@@ -1399,7 +1400,7 @@ class InspectTyreController extends GetxController {
       await OfflineHiveService.saveTireDetailCache(
           tireId, jsonEncode(decoded));
     } catch (e) {
-      print('⚠️ _updateTireDetailCache error: $e');
+      AppLogger.d('⚠️ _updateTireDetailCache error: $e');
     }
   }
 
@@ -1410,7 +1411,7 @@ class InspectTyreController extends GetxController {
         isHotPressure.value = prefs.getBool(_hotColdKey) ?? false;
       }
     } catch (e) {
-      print('⚠️ _loadHotColdPref error: $e');
+      AppLogger.d('⚠️ _loadHotColdPref error: $e');
     }
   }
 

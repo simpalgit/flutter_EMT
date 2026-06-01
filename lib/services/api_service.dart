@@ -6,6 +6,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
 import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class ApiService {
 
@@ -14,12 +15,12 @@ class ApiService {
     final user = await SecureStorage.getUserName();
     final pass = await SecureStorage.getPassword();
     if (user != null && pass != null) {
-      print("🔄 Session Expired. Attempting Silent Login...");
+      AppLogger.d("🔄 Session Expired. Attempting Silent Login...");
       try {
         final result = await AuthService.login(user, pass);
         return result != null;
       } catch (e) {
-        print("⚠️ Silent login attempt failed: $e");
+        AppLogger.d("⚠️ Silent login attempt failed: $e");
         return false;
       }
     }
@@ -63,7 +64,7 @@ class ApiService {
       // Caller (jaise offline-aware service) is exception ko catch karke offline
       // queue mein save karega. Logout sirf sach mein 401 pe hona chahiye.
       if (_isNetworkError(e)) {
-        print("📡 postApi: Network error (offline?) — $e");
+        AppLogger.d("📡 postApi: Network error (offline?) — $e");
         throw Exception("Network unavailable: $e");
       }
       rethrow;
@@ -92,7 +93,7 @@ class ApiService {
       } else {
         // ✅ Sirf tab logout karo jab silent login genuinely fail ho
         // (user ka password change hua ya account lock hua)
-        print("❌ Silent login failed — genuine session expiry. Logging out.");
+        AppLogger.d("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }
@@ -125,7 +126,7 @@ class ApiService {
     } catch (e) {
       // ✅ FIX: Network error pe logout nahi — exception throw karo
       if (_isNetworkError(e)) {
-        print("📡 getApi: Network error (offline?) — $e");
+        AppLogger.d("📡 getApi: Network error (offline?) — $e");
         throw Exception("Network unavailable: $e");
       }
       rethrow;
@@ -149,7 +150,7 @@ class ApiService {
           rethrow;
         }
       } else {
-        print("❌ Silent login failed — genuine session expiry. Logging out.");
+        AppLogger.d("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }
@@ -186,7 +187,7 @@ class ApiService {
     } catch (e) {
       // ✅ FIX: Network error pe logout nahi
       if (_isNetworkError(e)) {
-        print("📡 deleteApi: Network error (offline?) — $e");
+        AppLogger.d("📡 deleteApi: Network error (offline?) — $e");
         throw Exception("Network unavailable: $e");
       }
       rethrow;
@@ -203,7 +204,7 @@ class ApiService {
           rethrow;
         }
       } else {
-        print("❌ Silent login failed — genuine session expiry. Logging out.");
+        AppLogger.d("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }

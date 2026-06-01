@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/offline_hive_adaptive.dart';
 import '../models/offline_hive_models.dart';
+import '../utils/secure_hive_key.dart';
+import '../utils/aes_gcm_hive_cipher.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class OfflineHiveService {
   // ─── Box Names ────────────────────────────────────────────
@@ -50,13 +53,26 @@ class OfflineHiveService {
       );
     }
 
-    await _openIfClosed<MasterDataHiveModel>(_masterBox);
-    await _openIfClosed<VehicleHiveModel>(_vehicleBox);
-    await _openIfClosed<TyreHiveModel>(_tyreBox);
-    await _openIfClosed<AccountHiveModel>(_accountBox);
-    await _openIfClosed<LocationHiveModel>(_locationBox);
-    await _openIfClosed<PendingOperationHiveModel>(_pendingBox);
-    await _openIfClosed<String>(_inspectionCacheBox);
+    // VAPT Fix #4: All Hive boxes opened with AES encryption
+    // Key is generated securely and stored in Android Keystore via flutter_secure_storage
+    final cipher = await _getCipher();
+
+    await _openIfClosedEncrypted<MasterDataHiveModel>(_masterBox, cipher);
+    await _openIfClosedEncrypted<VehicleHiveModel>(_vehicleBox, cipher);
+    await _openIfClosedEncrypted<TyreHiveModel>(_tyreBox, cipher);
+    await _openIfClosedEncrypted<AccountHiveModel>(_accountBox, cipher);
+    await _openIfClosedEncrypted<LocationHiveModel>(_locationBox, cipher);
+    await _openIfClosedEncrypted<PendingOperationHiveModel>(_pendingBox, cipher);
+    await _openIfClosedEncrypted<String>(_inspectionCacheBox, cipher);
+  }
+
+  // ─── ENCRYPTION KEY (VAPT Fix #4 #5) ─────────────────────
+  static AesGcmHiveCipher? _cipher;
+
+  static Future<AesGcmHiveCipher> _getCipher() async {
+    // VAPT Fix #9: Using AES-GCM-256 (replaces insecure HiveAesCipher which uses CBC)
+    _cipher ??= AesGcmHiveCipher(await SecureHiveKey.getEncryptionKey());
+    return _cipher!;
   }
 
   static void _registerIfNeeded(int id, TypeAdapter adapter) {
@@ -68,6 +84,13 @@ class OfflineHiveService {
   static Future<void> _openIfClosed<T>(String name) async {
     if (!Hive.isBoxOpen(name)) {
       await Hive.openBox<T>(name);
+    }
+  }
+
+  // VAPT Fix #4: Encrypted box opener
+  static Future<void> _openIfClosedEncrypted<T>(String name, HiveCipher cipher) async {
+    if (!Hive.isBoxOpen(name)) {
+      await Hive.openBox<T>(name, encryptionCipher: cipher);
     }
   }
 
@@ -245,7 +268,7 @@ class OfflineHiveService {
           } catch (_) {}
         }
         await box.put(entry.key, pending);
-        print('📦 Restored pending vehicle: vehicleId=${pending.vehicleId}');
+        AppLogger.d('📦 Restored pending vehicle: vehicleId=${pending.vehicleId}');
       }
     }
   }
@@ -286,7 +309,7 @@ class OfflineHiveService {
     data['isPendingSync'] = true;
     final v = VehicleHiveModel.fromMap(data);
     await _vehicles.put(tempId.toString(), v);
-    print('📦 Offline vehicle saved: tempId=$tempId');
+    AppLogger.d('📦 Offline vehicle saved: tempId=$tempId');
     return tempId.toString();
   }
 
@@ -334,7 +357,7 @@ class OfflineHiveService {
 
     await _vehicles.delete(tempId.toString());
     await _vehicles.put(realId.toString(), updated);
-    print('🔄 VehicleBox: tempId=$tempId replaced with realId=$realId');
+    AppLogger.d('🔄 VehicleBox: tempId=$tempId replaced with realId=$realId');
 
     // ✅ FIX: InspectionCache key bhi tempId → realId migrate karo
     // Warna sync ke baad vehicle view karne pe blank dikhta hai
@@ -353,12 +376,12 @@ class OfflineHiveService {
         }
         await _inspCache.put(newCacheKey, jsonEncode(decoded));
         await _inspCache.delete(oldCacheKey);
-        print('🔄 InspectionCache migrated: $oldCacheKey → $newCacheKey');
+        AppLogger.d('🔄 InspectionCache migrated: $oldCacheKey → $newCacheKey');
       } catch (e) {
         // fallback: bina parse ke as-is copy
         await _inspCache.put(newCacheKey, cachedJson);
         await _inspCache.delete(oldCacheKey);
-        print('🔄 InspectionCache migrated (raw): $oldCacheKey → $newCacheKey');
+        AppLogger.d('🔄 InspectionCache migrated (raw): $oldCacheKey → $newCacheKey');
       }
     }
   }
@@ -405,7 +428,7 @@ class OfflineHiveService {
     final updated = TyreHiveModel.fromMap(updatedMap);
     await _tyres.delete(tempId.toString());
     await _tyres.put(realId.toString(), updated);
-    print('🔄 TyreBox: tempId=$tempId replaced with realId=$realId');
+    AppLogger.d('🔄 TyreBox: tempId=$tempId replaced with realId=$realId');
 
     // ✅ FIX: InspectionCache ke andar installedTires list mein bhi tireId update karo
     // Warna sync ke baad tire view karne pe tireId purana (negative) rehta hai
@@ -440,12 +463,12 @@ class OfflineHiveService {
           model['installedTires'] = installedTires;
           decoded['model'] = model;
           await _inspCache.put(key.toString(), jsonEncode(decoded));
-          print(
+          AppLogger.d(
             '🔄 InspectionCache tireId updated: tempId=$tempId → realId=$realId in $key',
           );
         }
       } catch (e) {
-        print('⚠️ InspectionCache tireId update error for $key: $e');
+        AppLogger.d('⚠️ InspectionCache tireId update error for $key: $e');
       }
     }
 
@@ -456,7 +479,7 @@ class OfflineHiveService {
     if (tireCached != null) {
       await _inspCache.put(newTireKey, tireCached);
       await _inspCache.delete(oldTireKey);
-      print('🔄 TireDetailCache migrated: $oldTireKey → $newTireKey');
+      AppLogger.d('🔄 TireDetailCache migrated: $oldTireKey → $newTireKey');
     }
   }
 
@@ -474,7 +497,7 @@ class OfflineHiveService {
     }
     t.vehicleId = vehicleId;
     await t.save();
-    print(
+    AppLogger.d(
       '🔄 TyreBox vehicleId updated: tireId=$tireId → vehicleId=$vehicleId',
     );
   }
@@ -489,7 +512,7 @@ class OfflineHiveService {
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
     } catch (_) {
-      print(
+      AppLogger.d(
         '⚠️ updateVehicleTireCount: vehicleId=$vehicleId not found in Hive',
       );
       return;
@@ -497,7 +520,7 @@ class OfflineHiveService {
     final newCount = (v.tireCount + delta).clamp(0, 999);
     v.tireCount = newCount;
     await v.save();
-    print('🔄 VehicleBox tireCount updated: vehicleId=$vehicleId → $newCount');
+    AppLogger.d('🔄 VehicleBox tireCount updated: vehicleId=$vehicleId → $newCount');
   }
 
   /// ✅ Vehicle ke currentHours/Miles aur lastRecordedDate update karo
@@ -512,7 +535,7 @@ class OfflineHiveService {
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
     } catch (_) {
-      print(
+      AppLogger.d(
         '⚠️ updateVehicleHours: vehicle not found in Hive for id=$vehicleId',
       );
       return;
@@ -527,7 +550,7 @@ class OfflineHiveService {
 
     v.savedAt = DateTime.now().toIso8601String();
     await v.save();
-    print(
+    AppLogger.d(
       '🔄 VehicleBox hours updated: vehicleId=$vehicleId → hours=$hours, miles=$miles, date=$lastRecordedDate',
     );
   }
@@ -626,7 +649,7 @@ class OfflineHiveService {
     jsonData['model'] = model;
 
     await saveInspectionCache(vehicleId, jsonEncode(jsonData));
-    print('🔄 InspectionCache updated: vehicleId=$vehicleId, wheel=$wheelPos');
+    AppLogger.d('🔄 InspectionCache updated: vehicleId=$vehicleId, wheel=$wheelPos');
   }
 
   /// ✅ Inspection cache se tire ka data update karo (inspect ke baad tread/pressure update)
@@ -718,7 +741,7 @@ class OfflineHiveService {
     model['installedTires'] = existingTires;
     jsonData['model'] = model;
     await saveInspectionCache(vehicleId, jsonEncode(jsonData));
-    print(
+    AppLogger.d(
       '🔄 InspectionCache tireData updated: vehicleId=$vehicleId, tireId=$tireId',
     );
   }
@@ -803,7 +826,7 @@ class OfflineHiveService {
 
           tires[i] = updated;
           changed = true;
-          print(
+          AppLogger.d(
             '🔄 patchTireInAllInspectionCaches: vehicleId=$vehicleIdKey tireId=$tireId patched',
           );
           break;
@@ -816,7 +839,7 @@ class OfflineHiveService {
         }
       }
     } catch (e) {
-      print('⚠️ patchTireInAllInspectionCaches error: $e');
+      AppLogger.d('⚠️ patchTireInAllInspectionCaches error: $e');
     }
   }
 
@@ -862,29 +885,24 @@ class OfflineHiveService {
     int? locationId,
   }) {
     return _tyres.values.where((t) {
-      // parentAccount filter
-      if (parentAccountId != null && t.parentAccountId != parentAccountId)
+      if (parentAccountId != null && t.parentAccountId != parentAccountId) {
         return false;
-      if (locationId != null && locationId != 0 && t.locationId != locationId)
+      }
+      if (locationId != null && locationId != 0 && t.locationId != locationId) {
         return false;
+      }
 
-      final dispName = (t.dispositionName ?? '').toLowerCase().trim();
       final dispId = t.dispositionId ?? 0;
 
-      // ✅ FIX: Installed tyres exclude karo (vehicleId > 0 ya disposition "installed")
-      final isInstalledByVehicle = t.vehicleId != null && t.vehicleId != 0;
-      final isInstalledByDisp = dispName == 'installed' || dispId == 7;
-      if (isInstalledByVehicle || isInstalledByDisp) return false;
+      if (dispId == 7) return false;
 
-      // ✅ FIX: Pending sync tyres (offline create) bhi dikhao
-      if (t.isPendingSync == true) return true;
+      if (t.vehicleId != null && t.vehicleId! > 0) return false;
 
-      // ✅ FIX: Sab non-installed tyres dikhao (Inventory, On Hold, Scrap, Repair, Retread sab)
-      // Pehle sirf "inventory" filter tha — ab saare available tyres install ke liye show karo
+      if (dispId != 8 && dispId != 0) return false;
+
       return true;
     }).toList();
   }
-
   /// Vehicle pe installed tyres
   static List<TyreHiveModel> getTyresByVehicle(int vehicleId) =>
       _tyres.values.where((t) => t.vehicleId == vehicleId).toList();
@@ -912,7 +930,7 @@ class OfflineHiveService {
     data['isPendingSync'] = true;
     final t = TyreHiveModel.fromMap(data);
     await _tyres.put(tempId.toString(), t);
-    print('📦 Offline tyre saved: tempId=$tempId');
+    AppLogger.d('📦 Offline tyre saved: tempId=$tempId');
     return tempId.toString();
   }
 
@@ -970,7 +988,7 @@ class OfflineHiveService {
     if (comments != null && comments.isNotEmpty) t.comments = comments;
 
     await t.save();
-    print('🔄 Tyre disposition updated: $tireId → $dispositionName');
+    AppLogger.d('🔄 Tyre disposition updated: $tireId → $dispositionName');
 
     // ✅ FIX: Tire detail cache (JSON) bhi patch karo
     // Edit screen offline mein detail cache se load karta hai — wahan purana dispositionId rehta tha
@@ -1018,11 +1036,11 @@ class OfflineHiveService {
 
       decoded['model'] = model;
       await saveTireDetailCache(tireId, jsonEncode(decoded));
-      print(
+      AppLogger.d(
         '🔄 TireDetailCache patched: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)',
       );
     } catch (e) {
-      print('⚠️ TireDetailCache patch error: $e');
+      AppLogger.d('⚠️ TireDetailCache patch error: $e');
     }
   }
 
@@ -1126,7 +1144,7 @@ class OfflineHiveService {
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();
-    print('🔄 TyreBox updated locally: tireId=$tireId');
+    AppLogger.d('🔄 TyreBox updated locally: tireId=$tireId');
   }
 
   static int? _toIntSafe(dynamic v) {
@@ -1213,7 +1231,7 @@ class OfflineHiveService {
       createdAt: DateTime.now().toIso8601String(),
     );
     await _pending.put(id, op);
-    print('📋 Pending op added: $opType [$id]');
+    AppLogger.d('📋 Pending op added: $opType [$id]');
     return id;
   }
 
@@ -1234,7 +1252,7 @@ class OfflineHiveService {
     op.syncedAt = DateTime.now().toIso8601String();
     op.lastError = null;
     await op.save();
-    print('✅ Pending op synced: $id');
+    AppLogger.d('✅ Pending op synced: $id');
   }
 
   static Future<void> incrementRetryCount(String id, {String? error}) async {
@@ -1254,7 +1272,7 @@ class OfflineHiveService {
     for (final op in synced) {
       await op.delete();
     }
-    print('🧹 Cleared ${synced.length} synced operations');
+    AppLogger.d('🧹 Cleared ${synced.length} synced operations');
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1288,7 +1306,7 @@ class OfflineHiveService {
         // ✅ FIX: tId > 0 condition hatao — negative tempIds bhi include karo
         if (tId != null) {
           pendingTireIds.add(tId);
-          print('⚠️ PendingInstall tireId=$tId for vehicleId=$vehicleId');
+          AppLogger.d('⚠️ PendingInstall tireId=$tId for vehicleId=$vehicleId');
         }
       }
     }
@@ -1319,7 +1337,7 @@ class OfflineHiveService {
       String jsonString,
       ) async {
     await _inspCache.put('insp_$vehicleId', jsonString);
-    print('💾 Inspection cache saved: vehicleId=$vehicleId');
+    AppLogger.d('💾 Inspection cache saved: vehicleId=$vehicleId');
   }
 
   /// Cached JSON string lo (null if not found)
@@ -1371,7 +1389,7 @@ class OfflineHiveService {
       String jsonString,
       ) async {
     await _inspCache.put('vehicleDetail_$vehicleId', jsonString);
-    print('💾 Vehicle detail cache saved: vehicleId=$vehicleId');
+    AppLogger.d('💾 Vehicle detail cache saved: vehicleId=$vehicleId');
   }
 
   /// Cached vehicle detail JSON lo (null if not found)
@@ -1394,7 +1412,7 @@ class OfflineHiveService {
   /// Tire detail API response JSON save karo
   static Future<void> saveTireDetailCache(int tireId, String jsonString) async {
     await _inspCache.put('tire_$tireId', jsonString);
-    print('💾 Tire detail cache saved: tireId=$tireId');
+    AppLogger.d('💾 Tire detail cache saved: tireId=$tireId');
   }
 
   /// Cached tire detail JSON lo (null if not found)
@@ -1408,7 +1426,7 @@ class OfflineHiveService {
   /// ✅ FIX: Web portal edits ke baad stale cache clear karo
   static Future<void> clearTireDetailCache(int tireId) async {
     await _inspCache.delete('tire_$tireId');
-    print('🗑️ Tire detail cache cleared: tireId=$tireId');
+    AppLogger.d('🗑️ Tire detail cache cleared: tireId=$tireId');
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1419,7 +1437,7 @@ class OfflineHiveService {
   /// Master data API response JSON save karo
   static Future<void> saveMasterDataJson(String jsonString) async {
     await _inspCache.put('master_data_json', jsonString);
-    print('💾 Master data JSON cached');
+    AppLogger.d('💾 Master data JSON cached');
   }
 
   /// Cached master data JSON lo
@@ -1437,7 +1455,7 @@ class OfflineHiveService {
     await _locs.clear();
     await _pending.clear();
     await _inspCache.clear();
-    print('🧹 OfflineHiveService: All boxes cleared');
+    AppLogger.d('🧹 OfflineHiveService: All boxes cleared');
   }
 
   // ════════════════════════════════════════════════════════════
@@ -1469,7 +1487,7 @@ class OfflineHiveService {
     }
     v.tireCount = count;
     await v.save();
-    print('🔄 VehicleBox tireCount set: vehicleId=$vehicleId → $count');
+    AppLogger.d('🔄 VehicleBox tireCount set: vehicleId=$vehicleId → $count');
   }
 
   // ─── private helper ───────────────────────────────────────

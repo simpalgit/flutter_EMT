@@ -7,6 +7,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:emtrack/utils/app_logger.dart';
 
 class EditTyreService {
   static Future<bool> _isOnline() async {
@@ -52,9 +53,9 @@ class EditTyreService {
         }
 
         final url = "${ApiConstants.baseUrl}/api/Tire";
-        print("🟢 UPDATE API => $url");
+        AppLogger.d("🟢 UPDATE API => $url");
         final body = jsonEncode(payload);
-        print("🟡 REQUEST BODY => $body");
+        AppLogger.d("🟡 REQUEST BODY => $body");
 
         final response = await http.put(
           Uri.parse(url),
@@ -66,8 +67,8 @@ class EditTyreService {
           body: body,
         ).timeout(const Duration(seconds: 20));
 
-        print("🔵 STATUS => ${response.statusCode}");
-        print("🔵 BODY => ${response.body}");
+        AppLogger.d("🔵 STATUS => ${response.statusCode}");
+        AppLogger.d("🔵 BODY => ${response.body}");
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           if (model.tireId != null) {
@@ -90,7 +91,7 @@ class EditTyreService {
 
         throw Exception("Failed to update tyre (${response.statusCode})");
       } catch (e) {
-        print("🔴 UPDATE ONLINE ERROR => $e — saving offline queue");
+        AppLogger.d("🔴 UPDATE ONLINE ERROR => $e — saving offline queue");
         // fall through to offline save
       }
     }
@@ -112,7 +113,7 @@ class EditTyreService {
       await OfflineHiveService.patchTireInAllInspectionCaches(
           model.tireId!, payload);
     }
-    print('📦 Tyre update saved offline: tireId=${model.tireId}');
+    AppLogger.d('📦 Tyre update saved offline: tireId=${model.tireId}');
     return false; // ✅ Offline save
   }
   // ═══════════════════════════════════════════════════════
@@ -120,7 +121,7 @@ class EditTyreService {
   // ═══════════════════════════════════════════════════════
   static Future<EditTyreModel> getTyreById(int tireId) async {
     if (tireId < 0) {
-      print('📦 EditTyre: Offline-created tyre (tempId=$tireId) — Hive se load');
+      AppLogger.d('📦 EditTyre: Offline-created tyre (tempId=$tireId) — Hive se load');
       final hiveTyre = OfflineHiveService.getTyreById(tireId);
       if (hiveTyre != null) {
         return EditTyreModel(
@@ -177,14 +178,14 @@ class EditTyreService {
       try {
         final cookie = await SecureStorage.getCookie();
         final url = "${ApiConstants.baseUrl}/api/Tire/GetById/$tireId";
-        print("🟢 GET Tyre URL => $url");
+        AppLogger.d("🟢 GET Tyre URL => $url");
 
         final response = await http.get(
           Uri.parse(url),
           headers: {"Accept": "application/json", "Cookie": cookie!},
         ).timeout(const Duration(seconds: 20));
 
-        print("🟡 RESPONSE STATUS => ${response.statusCode}");
+        AppLogger.d("🟡 RESPONSE STATUS => ${response.statusCode}");
 
         if (response.statusCode == 200) {
           await OfflineHiveService.saveTireDetailCache(tireId, response.body);
@@ -193,27 +194,27 @@ class EditTyreService {
           return EditTyreModel.fromJson(modelJson);
         }
       } catch (e) {
-        print("⚠️ EditTyreService.getTyreById online failed: $e — trying cache");
+        AppLogger.d("⚠️ EditTyreService.getTyreById online failed: $e — trying cache");
       }
     }
 
     // ── OFFLINE: tire detail cache se load ────────────────
     final cached = OfflineHiveService.getTireDetailCache(tireId);
     if (cached != null) {
-      print('📦 EditTyre: Loading from detail cache (tireId=$tireId)');
+      AppLogger.d('📦 EditTyre: Loading from detail cache (tireId=$tireId)');
       try {
         final decoded = jsonDecode(cached);
         final modelJson = decoded['model'] as Map<String, dynamic>;
         return EditTyreModel.fromJson(modelJson);
       } catch (e) {
-        print('❌ EditTyre cache parse error: $e');
+        AppLogger.d('❌ EditTyre cache parse error: $e');
       }
     }
 
     // ── Fallback: TyreBox se basic data ───────────────────
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {
-      print('📦 EditTyre: Basic data from TyreBox (tireId=$tireId)');
+      AppLogger.d('📦 EditTyre: Basic data from TyreBox (tireId=$tireId)');
       return EditTyreModel(
         tireId:             hiveTyre.tireId,
         tireSerialNo:       hiveTyre.serialNumber,

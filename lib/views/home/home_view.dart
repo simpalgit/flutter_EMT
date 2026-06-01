@@ -7,6 +7,7 @@ import 'package:emtrack/search_tyre_vehicle/search_vehicle_tyre_view.dart';
 import 'package:emtrack/views/all_vehicles_list_view.dart';
 import 'package:emtrack/views/change_account_view.dart';
 import 'package:emtrack/views/view_inspection_page.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';
@@ -76,14 +77,14 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
         String title = isTyre
             ? (isUpdate
-                  ? "${LocaleHelper.tyreName(context)} Updated"
-                  : "New ${LocaleHelper.tyreName(context)} Created")
+            ? "${LocaleHelper.tyreName(context)} Updated"
+            : "New ${LocaleHelper.tyreName(context)} Created")
             : (isUpdate ? "Vehicle Updated" : "New Vehicle Created");
 
         String message = "";
         if (isTyre) {
           message =
-              "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
+          "${LocaleHelper.tyreName(context)} with Serial No: $serialNo "
               "${isUpdate ? 'updated' : 'created'} successfully.";
         } else {
           message = isUpdate
@@ -116,8 +117,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         final int? vehicleId = isTyre
             ? null
             : (args["vehicleId"] is int
-                  ? args["vehicleId"] as int
-                  : int.tryParse(args["vehicleId"]?.toString() ?? ''));
+            ? args["vehicleId"] as int
+            : int.tryParse(args["vehicleId"]?.toString() ?? ''));
 
         if (!isTyre && vehicleId != null) {
           Future.delayed(const Duration(seconds: 3), () {
@@ -131,7 +132,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       }
     });
   }
-
   String _formatLastInspection(String? raw, AppLocalizations t) {
     if (raw == null || raw.isEmpty) return t.noDataAvailable;
 
@@ -184,7 +184,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
+    final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -222,7 +222,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: Obx(
-                  () => Column(
+                      () => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
@@ -255,7 +255,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         t.selectedAccountLocation,
@@ -267,7 +267,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                       const SizedBox(height: 5),
                                       Row(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        CrossAxisAlignment.start,
                                         children: [
                                           const Icon(
                                             Icons.location_on,
@@ -294,7 +294,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 GestureDetector(
                                   onTap: () async {
                                     final updated = await Get.to(
-                                      () => ChangeAccountView(),
+                                          () => ChangeAccountView(),
                                     );
                                     if (updated == true) {
                                       await ctrl.refreshHome();
@@ -363,9 +363,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 Expanded(
                                   child: _DashboardCard(
                                     svgPath:
-                                        'assets/svgImage/total-tires-icon.svg',
+                                    'assets/svgImage/total-tires-icon.svg',
                                     label:
-                                        "${t.total} ${LocaleHelper.tyreName(context)}",
+                                    "${t.total} ${LocaleHelper.tyreName(context)}",
                                     valueWidget: Text(
                                       ctrl.tyreCount.value.toString(),
                                       style: const TextStyle(
@@ -441,9 +441,10 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                 onTap: syncing
                                     ? null
                                     : () async {
-                                        await ctrl.syncAllData();
-                                        ctrl.refreshCounts();
-                                      },
+
+                                  // await ctrl.syncAllData();
+                                  ctrl.refreshCounts();
+                                },
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 200),
                                   padding: const EdgeInsets.symmetric(
@@ -465,21 +466,20 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                     children: [
                                       syncing
                                           ? const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                valueColor:
-                                                    AlwaysStoppedAnimation<
-                                                      Color
-                                                    >(Colors.white),
-                                              ),
-                                            )
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                          AlwaysStoppedAnimation<Color>(
+                                              Colors.white),
+                                        ),
+                                      )
                                           : const Icon(
-                                              Icons.sync,
-                                              color: Color(0xFFCC0000),
-                                              size: 20,
-                                            ),
+                                        Icons.sync,
+                                        color: Color(0xFFCC0000),
+                                        size: 20,
+                                      ),
                                       const SizedBox(width: 8),
                                       Text(
                                         syncing ? 'Syncing...' : t.sync,
@@ -518,18 +518,19 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                         child: Row(
+
                           children: [
                             Expanded(
                               child: GestureDetector(
                                 onTap: () async {
                                   await Get.to(
-                                    () => const ViewInspectionPage(),
+                                        () => const ViewInspectionPage(),
                                     arguments: 0,
                                   );
                                   ctrl.refreshCounts();
                                 },
                                 child: Obx(
-                                  () => _InspectionCountCard(
+                                      () => _InspectionCountCard(
                                     label: t.unsyncInspection,
                                     count: ctrl.unsyncedInspectionCount.value
                                         .toString(),
@@ -543,13 +544,13 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                               child: GestureDetector(
                                 onTap: () async {
                                   await Get.to(
-                                    () => const ViewInspectionPage(),
+                                        () => const ViewInspectionPage(),
                                     arguments: 1,
                                   );
                                   ctrl.refreshCounts();
                                 },
                                 child: Obx(
-                                  () => _InspectionCountCard(
+                                      () => _InspectionCountCard(
                                     label: t.syncInspection,
                                     count: ctrl.syncedInspectionCount.value
                                         .toString(),
@@ -587,25 +588,20 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           }),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(right: 16, bottom: 16),
-          child: InkWell(
-            onTap: () async {
-              await Get.to(() => SearchVehicleTyreView());
-
-              ctrl.fetchHome();
-              ctrl.loadTyreCountByAccount();
-              ctrl.loadVehicleCountByAccount();
-              ctrl.refreshCounts();
-            },
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Image.asset('assets/images/Start-Insp.png', height: 55),
-              ],
-            ),
-          ),
+      bottomNavigationBar: InkWell(
+        onTap: () async {
+          await Get.to(() => SearchVehicleTyreView());
+          ctrl.fetchHome();
+          ctrl.loadTyreCountByAccount();
+          ctrl.loadVehicleCountByAccount();
+          ctrl.refreshCounts();
+        },
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Image.asset('assets/images/Start-Insp.png', height: 47),
+            const SizedBox(height: 20),
+          ],
         ),
       ),
     );
@@ -659,7 +655,7 @@ class _DashboardCard extends StatelessWidget {
                     BlendMode.srcIn,
                   ),
                   placeholderBuilder: (_) =>
-                      const Icon(Icons.circle, color: Colors.red, size: 28),
+                  const Icon(Icons.circle, color: Colors.red, size: 28),
                 ),
                 const SizedBox(width: 8),
                 Expanded(

@@ -735,6 +735,11 @@ class _FilledTyreDual extends StatelessWidget {
                               value: _fmt(tire.insideTread),
                               fontSize: 9,
                             ),
+                            _DataRow(
+                              label: 'Ti',
+                              value: _fmt(tire. middleTread),
+                              fontSize: 9,
+                            ),
                             if (locked) ...[
                               const SizedBox(height: 4),
                               const Icon(

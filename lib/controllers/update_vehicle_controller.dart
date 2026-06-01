@@ -21,6 +21,7 @@ import '../inspection/vehicle_inspe_service.dart';
 import '../inspection/vehicle_inspe_model.dart';
 import '../utils/hive_prefe.dart';
 import '../l10n/app_localizations.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class UpdateVehicleController extends GetxController {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
@@ -38,9 +39,9 @@ class UpdateVehicleController extends GetxController {
   // ✅ NO ROUNDUP PRESSURE FORMATTER FOR DISPLAY SYNC
   String _fmtPressure(double v) {
     if (pressureUnit.value.toUpperCase() == 'BAR') {
-      return v.toStringAsFixed(2); // BAR maps best with 2 decimal places
+      return v.toStringAsFixed(2);
     }
-    return v.toStringAsFixed(1); // PSI/KPA work flawlessly with 1 decimal place
+    return v.toStringAsFixed(1);
   }
 
   final manufacturerCtrl = TextEditingController();
@@ -67,10 +68,7 @@ class UpdateVehicleController extends GetxController {
   RxString selectedTyreSize = "".obs;
 
   RxInt vehicleId = 0.obs;
-  RxList<double> axlePressures = <double>[
-    0.0,
-    0.0,
-  ].obs; // Current Displayed values
+  RxList<double> axlePressures = <double>[0.0, 0.0].obs;
   RxInt manufacturerId = 0.obs;
   RxInt typeId = 0.obs;
   RxInt modelId = 0.obs;
@@ -88,7 +86,6 @@ class UpdateVehicleController extends GetxController {
   String _loadedAxleConfig = "22";
   int _loadedAxleConfigId = 0;
 
-  // ✅ Preserves pure exact baseline values matching system configurations
   List<double> _rawPressuresPsi = [];
 
   RxString vehicleNumberError = ''.obs;
@@ -118,23 +115,18 @@ class UpdateVehicleController extends GetxController {
   String get axleConfigValue => rxAxleConfig.value;
   int get axleConfigIdValue => rxAxleConfigId.value;
 
-  // ✅ SERVER STRING SUBMITTER SYNCED ALWAYS IN PSI FORM WITH NO ROUNDUP
   String get recommendedPressureString {
     if (_rawPressuresPsi.isEmpty) return "0,0";
     return _rawPressuresPsi.map((p) => p.toString()).join(',');
   }
 
-  // ✅ FIXED CLEAN DECIMAL (NO ROUNDUP)
-// AFTER
-
   String _cleanDecimal(dynamic value) {
     if (value == null) return '0';
     final d = double.tryParse(value.toString());
     if (d == null) return value.toString();
-    // Agar decimal part zero hai toh int format, warna as-is
     return d == d.truncateToDouble() ? d.truncate().toString() : d.toString();
   }
-  // ✅ UNIVERSAL MATHEMATICS MAPPING CHANNELS
+
   double _psiToCurrentUnit(double psi) {
     final unit = pressureUnit.value.toUpperCase();
     if (unit == 'BAR') return psi * 0.0689476;
@@ -162,7 +154,7 @@ class UpdateVehicleController extends GetxController {
         final parsed = int.tryParse(locId);
         if (parsed != null && parsed != 0) {
           locationId.value = parsed;
-          print('✅ UpdateVehicle locationId set from SecureStorage: $parsed');
+          AppLogger.d('✅ UpdateVehicle locationId set from SecureStorage: $parsed');
         }
       }
     });
@@ -196,12 +188,11 @@ class UpdateVehicleController extends GetxController {
 
     final savedMeasurement = HivePref.get<String>('pref_measurement');
     if (savedMeasurement != null && savedMeasurement.isNotEmpty) {
-      kmMilesLabel.value = savedMeasurement.toLowerCase() == 'metric'
-          ? 'KM'
-          : 'Miles';
+      kmMilesLabel.value =
+      savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
 
-    print('Preference settings loaded: unit=${pressureUnit.value}');
+    AppLogger.d('Preference settings loaded: unit=${pressureUnit.value}');
   }
 
   Future<void> loadVehicleForEdit(int vId) async {
@@ -231,39 +222,64 @@ class UpdateVehicleController extends GetxController {
       model.value = vehicle.modelName ?? '';
       tyreSize.value = vehicle.tireSize ?? '';
 
+      // ── Step 1: manufacturerId resolve karo ──────────────────────────────
       if (manufacturerId.value == 0 && manufacturer.value.isNotEmpty) {
         final m = manufacturers.firstWhereOrNull(
-          (e) =>
-              e.manufacturerName.toUpperCase() ==
+              (e) =>
+          e.manufacturerName.toUpperCase() ==
               manufacturer.value.toUpperCase(),
         );
         if (m != null) manufacturerId.value = m.manufacturerId;
       }
+
+      // ── Step 2: typeList populate karo (manufacturer ke basis pe) ────────
+      // ✅ FIX: Yeh missing tha — isliye Type dropdown edit mode mein empty tha
+      if (manufacturerId.value != 0) {
+        final mfgTypeIds = models
+            .where((m) => m.vehicleManufacturerId == manufacturerId.value)
+            .map((m) => m.vehicleTypeId)
+            .toSet();
+        typeList.value = types
+            .where((t) => mfgTypeIds.contains(t.typeId))
+            .map((e) => e.typeName)
+            .toSet()
+            .toList();
+      }
+
+      // ── Step 3: typeId resolve karo ──────────────────────────────────────
       if (typeId.value == 0 && type.value.isNotEmpty) {
         final t2 = types.firstWhereOrNull(
-          (e) => e.typeName.toLowerCase() == type.value.toLowerCase(),
+              (e) => e.typeName.toLowerCase() == type.value.toLowerCase(),
         );
-        if (t2 != null) {
-          typeId.value = t2.typeId;
-          if (typeList.isEmpty) {
-            typeList.value = types.map((e) => e.typeName).toSet().toList();
-          }
-        }
+        if (t2 != null) typeId.value = t2.typeId;
       }
+
+      // ── Step 4: modelList populate karo (manufacturer + type ke basis pe) ─
+      // ✅ FIX: Yeh bhi missing tha — isliye Model dropdown edit mode mein empty tha
+      if (manufacturerId.value != 0 && typeId.value != 0) {
+        modelList.value = models
+            .where(
+              (m) =>
+          m.vehicleManufacturerId == manufacturerId.value &&
+              m.vehicleTypeId == typeId.value,
+        )
+            .map((e) => e.modelName)
+            .toSet()
+            .toList();
+      }
+
+      // ── Step 5: modelId resolve karo ─────────────────────────────────────
       if (modelId.value == 0 && model.value.isNotEmpty) {
         final m2 = models.firstWhereOrNull(
-          (e) => e.modelName.toLowerCase() == model.value.toLowerCase(),
+              (e) => e.modelName.toLowerCase() == model.value.toLowerCase(),
         );
-        if (m2 != null) {
-          modelId.value = m2.modelId;
-          if (modelList.isEmpty) {
-            modelList.value = models.map((e) => e.modelName).toSet().toList();
-          }
-        }
+        if (m2 != null) modelId.value = m2.modelId;
       }
+
+      // ── Step 6: tireSizeId resolve karo ──────────────────────────────────
       if (tireSizeId.value == 0 && tyreSize.value.isNotEmpty) {
         final ts = tireSizes.firstWhereOrNull(
-          (e) => e.tireSizeName.toLowerCase() == tyreSize.value.toLowerCase(),
+              (e) => e.tireSizeName.toLowerCase() == tyreSize.value.toLowerCase(),
         );
         if (ts != null) tireSizeId.value = ts.tireSizeId;
       }
@@ -273,30 +289,23 @@ class UpdateVehicleController extends GetxController {
       rxAxleConfig.value = _loadedAxleConfig;
       rxAxleConfigId.value = _loadedAxleConfigId > 0 ? _loadedAxleConfigId : 1;
 
-      // ─── ✅ FIXED PRESSURE LOAD CONVERSION ALIGNMENT ───
+      // ── Pressure load + conversion ────────────────────────────────────────
       final String recPressureStr = vehicle.recommendedPressure ?? "";
-      print(
-        'DEBUG: Raw parsed incoming parameters mapping string => $recPressureStr',
-      );
+      AppLogger.d('DEBUG: Raw parsed incoming parameters mapping string => $recPressureStr');
 
       if (recPressureStr.isNotEmpty) {
         final parts = recPressureStr.contains(',')
             ? recPressureStr.split(',')
             : [recPressureStr];
 
-        // Background baseline standard expected incoming data is in PSI unit structures.
-        _rawPressuresPsi = parts
-            .map((p) => double.tryParse(p.trim()) ?? 0.0)
-            .toList();
+        _rawPressuresPsi =
+            parts.map((p) => double.tryParse(p.trim()) ?? 0.0).toList();
 
-        // Convert the PSI to screen space unit matching preferences layout standards perfectly
-        axlePressures.value = _rawPressuresPsi
-            .map((psi) => _psiToCurrentUnit(psi))
-            .toList();
+        axlePressures.value =
+            _rawPressuresPsi.map((psi) => _psiToCurrentUnit(psi)).toList();
       } else {
-        int neededAxles = _loadedAxleConfig
-            .replaceAll(RegExp(r'[^0-9]'), '')
-            .length;
+        int neededAxles =
+            _loadedAxleConfig.replaceAll(RegExp(r'[^0-9]'), '').length;
         axlePressures.value = List.filled(
           neededAxles > 0 ? neededAxles : 2,
           0.0,
@@ -326,7 +335,7 @@ class UpdateVehicleController extends GetxController {
 
       await fetchInstalledTires(vehicleId.value);
     } catch (e) {
-      print("❌ loadVehicleForEdit error: $e");
+      AppLogger.d("❌ loadVehicleForEdit error: $e");
     }
   }
 
@@ -337,16 +346,14 @@ class UpdateVehicleController extends GetxController {
       final isOnline = results.any((r) => r != ConnectivityResult.none);
 
       if (isOnline) {
-        final response = await _inspeService.getInspectionRecord(
-          vId.toString(),
-        );
+        final response =
+        await _inspeService.getInspectionRecord(vId.toString());
         if (response != null && response.didError == false) {
           installedTires.assignAll(response.model?.installedTires ?? []);
         }
       } else {
-        final cachedJson = OfflineHiveService.getInspectionCache(
-          vId.toString(),
-        );
+        final cachedJson =
+        OfflineHiveService.getInspectionCache(vId.toString());
         if (cachedJson != null) {
           final decoded = jsonDecode(cachedJson);
           final modelData = decoded['model'];
@@ -402,7 +409,8 @@ class UpdateVehicleController extends GetxController {
         .map((e) => e.manufacturerName.toUpperCase())
         .toSet()
         .toList();
-    tyreSizeList.value = tireSizes.map((e) => e.tireSizeName).toSet().toList();
+    tyreSizeList.value =
+        tireSizes.map((e) => e.tireSizeName).toSet().toList();
     typeList.clear();
     modelList.clear();
   }
@@ -410,7 +418,7 @@ class UpdateVehicleController extends GetxController {
   void selectManufacturer(String value) {
     manufacturer.value = value;
     final m = manufacturers.firstWhere(
-      (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
+          (e) => e.manufacturerName.toUpperCase() == value.toUpperCase(),
       orElse: () => manufacturers.first,
     );
     manufacturerId.value = m.manufacturerId;
@@ -439,9 +447,9 @@ class UpdateVehicleController extends GetxController {
     final matchedTypeId = models
         .where(
           (m) =>
-              m.vehicleManufacturerId == manufacturerId.value &&
-              _getTypeNameById(m.vehicleTypeId) == value,
-        )
+      m.vehicleManufacturerId == manufacturerId.value &&
+          _getTypeNameById(m.vehicleTypeId) == value,
+    )
         .map((m) => m.vehicleTypeId)
         .toSet()
         .firstOrNull;
@@ -458,9 +466,9 @@ class UpdateVehicleController extends GetxController {
     modelList.value = models
         .where(
           (m) =>
-              m.vehicleManufacturerId == manufacturerId.value &&
-              m.vehicleTypeId == matchedTypeId,
-        )
+      m.vehicleManufacturerId == manufacturerId.value &&
+          m.vehicleTypeId == matchedTypeId,
+    )
         .map((e) => e.modelName)
         .toSet()
         .toList();
@@ -524,9 +532,7 @@ class UpdateVehicleController extends GetxController {
       axlePressures.refresh();
 
       while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
-      _rawPressuresPsi[index] = _currentUnitToPsi(
-        displayVal,
-      ); // Back-convert standard database model maps securely
+      _rawPressuresPsi[index] = _currentUnitToPsi(displayVal);
 
       final ctrl = getPressureController(index);
       final newText = _fmtPressure(displayVal);
@@ -537,15 +543,13 @@ class UpdateVehicleController extends GetxController {
     }
   }
 
-  // ─── ✅ FIXED STEP INCREMENTS CORRECTION BY UNIT LABELS ───
   void incrementPressure(int index) {
     if (index < axlePressures.length) {
       double calculatedStep = 1.0;
       if (pressureUnit.value.toUpperCase() == 'BAR') {
-        calculatedStep =
-            0.1; // Fine metric jumping controls for flat decimal configurations
+        calculatedStep = 0.1;
       } else if (pressureUnit.value.toUpperCase() == 'KPA') {
-        calculatedStep = 5.0; // Scaled large layout intervals
+        calculatedStep = 5.0;
       }
 
       axlePressures[index] = double.parse(
@@ -606,15 +610,13 @@ class UpdateVehicleController extends GetxController {
     if (!_validateForm(t)) return;
 
     if (installedTires.isNotEmpty) {
-      final cachedJson = OfflineHiveService.getInspectionCache(
-        vehicleId.value.toString(),
-      );
+      final cachedJson =
+      OfflineHiveService.getInspectionCache(vehicleId.value.toString());
       if (cachedJson != null) {
         try {
           final decoded = jsonDecode(cachedJson);
-          decoded['model']['installedTires'] = installedTires
-              .map((e) => e.toJson())
-              .toList();
+          decoded['model']['installedTires'] =
+              installedTires.map((e) => e.toJson()).toList();
           await OfflineHiveService.saveInspectionCache(
             vehicleId.value.toString(),
             jsonEncode(decoded),
@@ -656,8 +658,7 @@ class UpdateVehicleController extends GetxController {
       currentMiles: parsedMiles,
       currentHours: double.tryParse(currentHours.value) ?? 0.0,
       severityComments: comments.value,
-      recommendedPressure:
-          recommendedPressureString, // Normalized PSI submission
+      recommendedPressure: recommendedPressureString,
       updatedDate: DateTime.now(),
       lastUpdatedDate: DateTime.now(),
     );
@@ -677,9 +678,8 @@ class UpdateVehicleController extends GetxController {
         final allVehicleCtrl = Get.find<AllVehicleController>();
         final vId = vehicle.vehicleId;
         if (vId != null) {
-          final idx = allVehicleCtrl.vehicleList.indexWhere(
-            (v) => v.vehicleId == vId,
-          );
+          final idx = allVehicleCtrl.vehicleList
+              .indexWhere((v) => v.vehicleId == vId);
           if (idx != -1) {
             final old = allVehicleCtrl.vehicleList[idx];
             final patched = AccountVehicleModel(
@@ -700,9 +700,8 @@ class UpdateVehicleController extends GetxController {
             allVehicleCtrl.vehicleList[idx] = patched;
             allVehicleCtrl.vehicleList.refresh();
 
-            final fidx = allVehicleCtrl.filteredList.indexWhere(
-              (v) => v.vehicleId == vId,
-            );
+            final fidx = allVehicleCtrl.filteredList
+                .indexWhere((v) => v.vehicleId == vId);
             if (fidx != -1) {
               allVehicleCtrl.filteredList[fidx] = patched;
               allVehicleCtrl.filteredList.refresh();
@@ -846,15 +845,11 @@ class UpdateVehicleController extends GetxController {
     return results.any((r) => r != ConnectivityResult.none);
   }
 
-
-  // UpdateVehicleController.dart mein ye fields add karein
   final FocusNode vehicleNumNode = FocusNode();
   final FocusNode manufNode = FocusNode();
   final FocusNode typeNode = FocusNode();
   final FocusNode modelNode = FocusNode();
   final FocusNode sizeNode = FocusNode();
-
-
 
   @override
   void onClose() {

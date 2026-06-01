@@ -6,6 +6,7 @@ import 'package:emtrack/user_management/user_list_model.dart';
 import 'package:emtrack/user_management/user_management_list_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class UserManagementListController extends GetxController {
   final _service = UserManagementListService();
@@ -30,11 +31,11 @@ class UserManagementListController extends GetxController {
     try {
       loading.value = true;
       final data = await _service.getUsers();
-      print('👥 Users fetched: ${data.length}');
+      AppLogger.d('👥 Users fetched: ${data.length}');
       users.assignAll(data);
       filteredUsers.assignAll(data);
     } catch (e) {
-      print('❌ fetchUsers error: $e');
+      AppLogger.d('❌ fetchUsers error: $e');
       Get.snackbar(
         "Error",
         "Failed to load users. Please check your network.",
@@ -64,7 +65,7 @@ class UserManagementListController extends GetxController {
         }).toList();
       }
     } catch (e) {
-      print('❌ fetchGrandparentAccounts error: $e');
+      AppLogger.d('❌ fetchGrandparentAccounts error: $e');
     } finally {
       grandparentLoading.value = false;
     }
@@ -197,7 +198,7 @@ class UserManagementListController extends GetxController {
         );
       }
     } catch (e) {
-      print("Assign grandparent error: $e");
+      AppLogger.d("Assign grandparent error: $e");
       Get.snackbar(
         "Error",
         "Failed to assign grandparent. Please check your network.",

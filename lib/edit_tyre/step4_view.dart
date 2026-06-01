@@ -1,5 +1,6 @@
 import 'package:emtrack/edit_tyre/edit_tyre_controller.dart';
 import 'package:emtrack/utils/secure_storage.dart'; // ✅ Currency ke liye
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -13,7 +14,10 @@ class Step4View extends StatelessWidget {
   final FocusNode _focusNode = FocusNode();
 
   // ✅ Currency label - INR, USD etc. (create tyre jaisa)
-  String get _currencyLabel => "₹";
+  String get _currencyLabel {
+    final curr = SecureStorage.getCurrency();
+    return curr.isNotEmpty ? curr : '0';
+  }
 
   // ✅ Common red focused border
   InputDecoration _dec({
@@ -47,16 +51,13 @@ class Step4View extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context);
+    final t = AppLocalizations.of(context)!;
 
     return Column(
       children: [
         Row(
           children: [
-            Text(
-              t.tireCosts,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            Text(t.tireCosts, style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 11),
@@ -105,13 +106,25 @@ class Step4View extends StatelessWidget {
         _tf(hintText: "0", controller: c.repairCost, enabled: false),
 
         Row(children: [Text(t.repairsCostD)]),
-        _tf(hintText: "0", controller: c.repairCost, enabled: false),
+        _tf(
+          hintText: "0",
+          controller: c.repairCost,
+          enabled: false,
+        ),
 
         Row(children: [Text(t.numberOfRetreads)]),
-        _tf(hintText: "0", value: c.numberOfRetreadsVal.value, enabled: false),
+        _tf(
+          hintText: "0",
+          value: c.numberOfRetreadsVal.value,
+          enabled: false,
+        ),
 
         Row(children: [Text(t.retreadCostE)]),
-        _tf(hintText: "0", controller: c.retreadCost, enabled: false),
+        _tf(
+          hintText: "0",
+          controller: c.retreadCost,
+          enabled: false,
+        ),
 
         Row(children: [Text(t.warrantyAdjustmentF)]),
         _tf(
@@ -137,10 +150,7 @@ class Step4View extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              t.netCost,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            Text(t.netCost, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(
               t.netCostFormula,
               style: const TextStyle(
@@ -191,47 +201,47 @@ class Step4View extends StatelessWidget {
           enabled: enabled,
           suffixIcon: clearIcon && controller != null
               ? IntrinsicWidth(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 25, left: 10),
-                        child: Text(
-                          _currencyLabel, // ✅ Currency label
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, val, _) {
-                          if (val.text.trim().isEmpty)
-                            return const SizedBox.shrink();
-                          return IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              controller.clear();
-                              onChanged?.call('');
-                              focusNode?.requestFocus();
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 25, left: 10),
                   child: Text(
                     _currencyLabel, // ✅ Currency label
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: enabled && !clearIcon ? Colors.black : Colors.grey,
+                      color: Colors.black,
                     ),
                   ),
                 ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, val, _) {
+                    if (val.text.trim().isEmpty)
+                      return const SizedBox.shrink();
+                    return IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        controller.clear();
+                        onChanged?.call('');
+                        focusNode?.requestFocus();
+                      },
+                    );
+                  },
+                ),
+              ],
+            ),
+          )
+              : Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              _currencyLabel, // ✅ Currency label
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: enabled && !clearIcon ? Colors.black : Colors.grey,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -301,7 +311,8 @@ class Step4View extends StatelessWidget {
                       final item = uniqueList[index];
                       final isSelected = tempSelected == item;
                       return InkWell(
-                        onTap: () => setDialogState(() => tempSelected = item),
+                        onTap: () =>
+                            setDialogState(() => tempSelected = item),
                         child: Container(
                           color: isSelected
                               ? Colors.grey.withOpacity(0.15)
@@ -317,7 +328,9 @@ class Step4View extends StatelessWidget {
                                 item,
                                 style: TextStyle(
                                   fontSize: 16,
-                                  color: isSelected ? Colors.red : Colors.black,
+                                  color: isSelected
+                                      ? Colors.red
+                                      : Colors.black,
                                   fontWeight: isSelected
                                       ? FontWeight.bold
                                       : FontWeight.normal,
@@ -360,7 +373,11 @@ class Step4View extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, height: 50, color: Colors.grey.shade300),
+                Container(
+                  width: 1,
+                  height: 50,
+                  color: Colors.grey.shade300,
+                ),
                 Expanded(
                   child: TextButton(
                     onPressed: () {
@@ -402,7 +419,8 @@ class Step4View extends StatelessWidget {
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
       ),
       child: Text(
         text,
@@ -420,12 +438,14 @@ class Step4View extends StatelessWidget {
     child: OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10)),
         side: const BorderSide(color: Colors.grey),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        style: const TextStyle(
+            color: Colors.red, fontWeight: FontWeight.bold),
       ),
     ),
   );

@@ -1,6 +1,7 @@
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/models/tyre_view_model.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/tyre_view_controller.dart';
@@ -18,7 +19,7 @@ class TyreView extends StatefulWidget {
 class _TyreViewState extends State<TyreView> {
   late final TyreViewController controller;
   late final SelectedAccountController selectController;
-  String _pressureUnitLabel = 'PSI'; // ✅ Only pressure remains as state
+  String _pressureUnitLabel = 'PSI';
 
   @override
   void initState() {
@@ -31,7 +32,6 @@ class _TyreViewState extends State<TyreView> {
 
   Future<void> _loadPreferences() async {
     final pressure = await SecureStorage.getPreference('pref_pressure');
-    // ✅ measurement removed — MeasurementHelper.distanceLabel reads from Hive directly
     if (!mounted) return;
     setState(() {
       if (pressure != null && pressure.isNotEmpty) {
@@ -51,18 +51,10 @@ class _TyreViewState extends State<TyreView> {
     final t = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        centerTitle: true,
-        title: Text(
-          t.viewTyre,
-          style: const TextStyle(color: Colors.white),
-        ),
-        leading: const BackButton(color: Colors.white),
-      ),
+      appBar: AppAppBar(title: t.viewTyre),
       body: Obx(() {
         if (controller.isLoading.value) {
-          return const Center(child: CircularProgressIndicator(color: Colors.red));
+          return const AppLoadingIndicator();
         }
 
         final tyre = controller.tyre.value;
@@ -176,21 +168,6 @@ class _TyreViewState extends State<TyreView> {
   }
 
   Widget _identificationTab(TyreViewModel tyre, AppLocalizations t) {
-    String fmtDate(dynamic d) {
-      if (d == null) return '-';
-      try {
-        final raw = d.toString().trim();
-        if (d is DateTime) {
-          return "${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}";
-        }
-        final datePart = raw.contains('T') ? raw.split('T')[0] : raw.split(' ')[0];
-        final parts = datePart.split('-');
-        if (parts.length < 3) return raw;
-        return "${parts[2]}/${parts[1]}/${parts[0]}";
-      } catch (_) {
-        return '-';
-      }
-    }
 
     String brandNoDisplay = "-";
     if (tyre.brandNo != null) {

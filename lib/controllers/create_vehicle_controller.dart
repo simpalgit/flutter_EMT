@@ -13,6 +13,7 @@ import '../models/masterDataMobileModel/vehicle_type_model.dart';
 import '../models/vehicle_model.dart';
 import '../services/master_data_service.dart';
 import '../services/create_vehicle_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class VehicleController extends GetxController {
   final VehicleService _vehicleService = VehicleService();
@@ -152,12 +153,12 @@ class VehicleController extends GetxController {
           .map((e) => VehicleType.fromJson(e))
           .toList();
 
-      print('🔍 vehicleTypes loaded: ${types.length}');
+      AppLogger.d('🔍 vehicleTypes loaded: ${types.length}');
       if (types.isNotEmpty) {
-        print(
+        AppLogger.d(
           '🔍 Sample type: ${types.first.typeName} | manufacturerId: ${types.first.manufacturerId}',
         );
-        print(
+        AppLogger.d(
           '🔍 All type manufacturerIds: ${types.map((t) => t.manufacturerId).toSet().toList()}',
         );
       }
@@ -167,12 +168,12 @@ class VehicleController extends GetxController {
           .toList();
 
       // ✅ DEBUG — models ka raw JSON aur parsed values
-      print('🔍 Total models: ${models.length}');
+      AppLogger.d('🔍 Total models: ${models.length}');
       if (models.isNotEmpty) {
-        print(
+        AppLogger.d(
           '🔍 Sample model RAW JSON: ${(data['vehicleModels'] as List).first}',
         );
-        print(
+        AppLogger.d(
           '🔍 Sample model PARSED: modelId=${models.first.modelId} | vehicleManufacturerId=${models.first.vehicleManufacturerId} | vehicleTypeId=${models.first.vehicleTypeId} | modelName=${models.first.modelName}',
         );
       }
@@ -181,12 +182,12 @@ class VehicleController extends GetxController {
       final bellModels = models
           .where((m) => m.vehicleManufacturerId == 5)
           .toList();
-      print('🔍 Models for manufacturerId=5 (BELL): ${bellModels.length}');
+      AppLogger.d('🔍 Models for manufacturerId=5 (BELL): ${bellModels.length}');
       if (bellModels.isNotEmpty) {
-        print(
+        AppLogger.d(
           '🔍 BELL model typeIds: ${bellModels.map((m) => m.vehicleTypeId).toSet().toList()}',
         );
-        print(
+        AppLogger.d(
           '🔍 BELL sample model: ${bellModels.first.modelName} | typeId=${bellModels.first.vehicleTypeId}',
         );
       }
@@ -211,7 +212,7 @@ class VehicleController extends GetxController {
           .toList();
       modelList.clear();
     } catch (e) {
-      print("❌ Master data load error: $e");
+      AppLogger.d("❌ Master data load error: $e");
       Get.snackbar(
         'Error',
         'Failed to load master data. Please try again.',
@@ -266,7 +267,7 @@ class VehicleController extends GetxController {
         .map((model) => model.vehicleTypeId)
         .toSet();
 
-    print('🔍 mfgTypeIds for ${m.manufacturerName}: $mfgTypeIds');
+    AppLogger.d('🔍 mfgTypeIds for ${m.manufacturerName}: $mfgTypeIds');
 
     // ✅ Sirf wahi types dikhao jo is manufacturer ke models mein hain
     typeList.value = types
@@ -275,7 +276,7 @@ class VehicleController extends GetxController {
         .toSet()
         .toList();
 
-    print('🔍 Filtered typeList: $typeList');
+    AppLogger.d('🔍 Filtered typeList: $typeList');
 
     type.value = '';
     typeId.value = 0;
@@ -304,12 +305,12 @@ class VehicleController extends GetxController {
         .firstOrNull;
 
     if (matchedTypeId == null) {
-      print('❌ TypeId not found for: $value');
+      AppLogger.d('❌ TypeId not found for: $value');
       return;
     }
 
     typeId.value = matchedTypeId;
-    print('✅ Correct typeId for $value: $matchedTypeId');
+    AppLogger.d('✅ Correct typeId for $value: $matchedTypeId');
 
     modelList.value = models
         .where(
@@ -321,7 +322,7 @@ class VehicleController extends GetxController {
         .toSet()
         .toList();
 
-    print('✅ modelList: $modelList');
+    AppLogger.d('✅ modelList: $modelList');
 
     model.value = '';
     modelId.value = 0;
@@ -370,7 +371,7 @@ class VehicleController extends GetxController {
     }
 
     _resetPressures();
-    print(
+    AppLogger.d(
       "🔧 Axle config: $_selectedAxleConfigName → ${axlePressures.length} axles",
     );
   }
@@ -493,7 +494,7 @@ class VehicleController extends GetxController {
         lastUpdatedDate: DateTime.now(),
       );
 
-      print("📤 VEHICLE PAYLOAD: ${vehicle.toJson()}");
+      AppLogger.d("📤 VEHICLE PAYLOAD: ${vehicle.toJson()}");
 
       int? vehicleId = await _vehicleService.createVehicle(vehicle);
 
@@ -536,7 +537,7 @@ class VehicleController extends GetxController {
         },
       );
     } catch (e) {
-      print("❌ Submit error: $e");
+      AppLogger.d("❌ Submit error: $e");
       Get.snackbar('Error', 'Something went wrong. Please try again.');
     } finally {
       isSubmitting.value = false;

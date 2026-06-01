@@ -9,6 +9,7 @@ import 'package:emtrack/views/change_account_view.dart';
 import 'package:emtrack/views/create_vehicle_view.dart';
 import 'package:emtrack/views/grand_parent_account_view/grand_parent_account_view.dart';
 import 'package:emtrack/views/grand_parent_account_view/grandparent_account_list_view.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';
@@ -350,7 +351,7 @@ class HomeDrawer extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
+                color: Colors.black.withAlpha(51),
                 blurRadius: 10,
                 offset: const Offset(0, 10),
               ),

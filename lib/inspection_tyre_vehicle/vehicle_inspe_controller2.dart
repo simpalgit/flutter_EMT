@@ -4,6 +4,7 @@ import 'package:emtrack/inspection/vehicle_inspe_service.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:emtrack/utils/app_logger.dart';
 // import 'package:flutter/foundation.dart';
 // import 'package:image_picker/image_picker.dart';
 // import 'package:file_picker/file_picker.dart';
@@ -78,7 +79,7 @@ class VehicleInspeController2 extends GetxController {
 
   /// 📱 Android / iOS only
   Future<void> pickImageMobile(ImageSource source) async {
-    print("pickImageMobile called");
+    AppLogger.d("pickImageMobile called");
 
     try {
       // ❗ SAFETY CHECK

@@ -1,6 +1,7 @@
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/user_management/user_management_list_controller.dart';
 import 'package:emtrack/utils/app_dialog.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../l10n/app_localizations.dart';
@@ -261,9 +262,7 @@ class UserManagementListView extends StatelessWidget {
         ),
         body: Obx(() {
           if (c.grandparentLoading.value) {
-            return const Center(
-              child: CircularProgressIndicator(color: Colors.red),
-            );
+            return const AppLoadingIndicator();
           }
 
           return Column(

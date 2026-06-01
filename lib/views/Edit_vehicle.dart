@@ -1,6 +1,7 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/selected_account_controller.dart';
 import 'package:emtrack/controllers/update_vehicle_controller.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -65,7 +66,6 @@ class UpdateVehicleView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Parent Account ──────────────────────────────────────────────
             Text(t.selectedParentAccountLocation),
             Obx(
                   () => Text(

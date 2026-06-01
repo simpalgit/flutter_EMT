@@ -3,6 +3,7 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/utils/app_loader.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/widgets/vehicle_daigram_Rotate_tyres.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -11,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
 import '../utils/reusable_dialog.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class RotateTyresView extends StatefulWidget {
   const RotateTyresView({super.key});
@@ -61,7 +63,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
             : inspeController.vehicleId.value;
       });
     } catch (e) {
-      print('⚠️ _loadInfo error: $e');
+      AppLogger.d('⚠️ _loadInfo error: $e');
     }
   }
 
@@ -231,7 +233,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                       }
                       await inspeController.refreshAfterTireInspection();
                     } catch (e) {
-                      print("⚠️ Rotation submit error: $e");
+                      AppLogger.d("⚠️ Rotation submit error: $e");
                     }
 
                     if (mounted) Navigator.of(context).pop();
@@ -412,7 +414,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
+                    color: Colors.black.withAlpha(51),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   )
@@ -445,7 +447,7 @@ class _SnackbarCardState extends State<_SnackbarCard>
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor:
-                              Colors.white.withValues(alpha: 0.25),
+                              Colors.white.withAlpha(64),
                               foregroundColor: Colors.white,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(

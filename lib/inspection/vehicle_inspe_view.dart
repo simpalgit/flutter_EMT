@@ -4,6 +4,7 @@ import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/widgets/vehicle_daigram.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';

@@ -1,3 +1,4 @@
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -15,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../models/tyre_model.dart';
 import '../routes/app_pages.dart';
 import '../utils/local_helper.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class SearchInstallView extends StatefulWidget {
   const SearchInstallView({super.key});
@@ -77,7 +79,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         : '';
     final bool isOfflineTyre = tireId <= 0;
 
-    print(
+    AppLogger.d(
       '🚗 Navigate to Install => tireId: $tireId | serial: $serialNo | isOffline: $isOfflineTyre',
     );
 
@@ -189,9 +191,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value && controller.allTyres.isEmpty) {
-                return const Center(
-                  child: CircularProgressIndicator(color: Colors.red),
-                );
+                return const AppLoadingIndicator();
               }
 
               if (controller.visibleTyres.isEmpty) {
@@ -253,25 +253,24 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                               ),
                             ),
                             Text(
-                              '${t.tyreSize}: ${tyre.sizeName ?? '-'}', // ✅ Localized
+                              '${t.tyreSize}: ${tyre.sizeName ?? '-'}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             if ((tyre.manufacturerName ?? '').isNotEmpty)
                               Text(
-                                '${t.manufacturer}: ${tyre.manufacturerName}', // ✅ Localized
+                                '${t.manufacturer}: ${tyre.manufacturerName}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                             Text(
-                              '${t.treadDepth}: ${_getTreadDepth(tyre)}', // ✅ Localized
+                              '${t.treadDepth}: ${_getTreadDepth(tyre)}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            // ✅ Offline badge — user ko pata chale
                             if ((tyre.tireId ?? 0) <= 0)
                               Container(
                                 margin: const EdgeInsets.only(top: 4),
@@ -286,14 +285,14 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                                     color: Colors.orange.shade400,
                                   ),
                                 ),
-                                child: Text(
-                                  '⏳ ${t.pendingSync}', // ✅ Localized
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.orange.shade800,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                                // child: Text(
+                                //   '⏳ ${t.pendingSync}', // ✅ Localized
+                                //   style: TextStyle(
+                                //     fontSize: 11,
+                                //     color: Colors.orange.shade800,
+                                //     fontWeight: FontWeight.bold,
+                                //   ),
+                                // ),
                               ),
                           ],
                         ),

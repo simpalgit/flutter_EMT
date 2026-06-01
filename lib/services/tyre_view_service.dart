@@ -29,6 +29,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:emtrack/models/tyre_view_model.dart';
 import '../utils/secure_storage.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class TyreViewService {
   final String tyreBaseUrl =
@@ -72,28 +73,28 @@ class TyreViewService {
           throw Exception("Status: ${response.statusCode}");
         }
       } catch (e) {
-        print('⚠️ TyreView online failed: $e — trying cache...');
+        AppLogger.d('⚠️ TyreView online failed: $e — trying cache...');
       }
     }
 
     // ── OFFLINE: detail cache se load ────────────────────────
     final cached = OfflineHiveService.getTireDetailCache(tireId);
     if (cached != null) {
-      print('📦 TyreView: Loading from detail cache (tireId=$tireId)');
+      AppLogger.d('📦 TyreView: Loading from detail cache (tireId=$tireId)');
       try {
         final jsonMap = jsonDecode(cached);
         final model  = jsonMap['model'] as Map<String, dynamic>;
         _showOfflineSnack('Showing cached tire data.');
         return TyreViewModel.fromJson(model);
       } catch (e) {
-        print('❌ Tire cache parse error: $e');
+        AppLogger.d('❌ Tire cache parse error: $e');
       }
     }
 
     // ── Fallback: TyreBox se basic data ──────────────────────
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {
-      print('📦 TyreView: Basic data from TyreBox (tireId=$tireId)');
+      AppLogger.d('📦 TyreView: Basic data from TyreBox (tireId=$tireId)');
       _showOfflineSnack('Limited tire data available offline.');
       return TyreViewModel(
         tireId:            hiveTyre.tireId,
@@ -157,27 +158,27 @@ class TyreViewService {
           throw Exception("Status: ${response.statusCode}");
         }
       } catch (e) {
-        print('⚠️ MasterData online failed: $e — trying cache...');
+        AppLogger.d('⚠️ MasterData online failed: $e — trying cache...');
       }
     }
 
     // ── OFFLINE: JSON cache se load ───────────────────────────
     final cachedJson = OfflineHiveService.getMasterDataJson();
     if (cachedJson != null) {
-      print('📦 MasterData: Loading from JSON cache');
+      AppLogger.d('📦 MasterData: Loading from JSON cache');
       try {
         final jsonMap = jsonDecode(cachedJson);
         final data   = jsonMap['model'] as Map<String, dynamic>;
         return MasterModel.fromJson(data);
       } catch (e) {
-        print('❌ MasterData JSON cache parse error: $e');
+        AppLogger.d('❌ MasterData JSON cache parse error: $e');
       }
     }
 
     // ── Fallback: OfflineHiveService master box se convert ───
     final hiveMaster = OfflineHiveService.getMasterData();
     if (hiveMaster != null) {
-      print('📦 MasterData: Converting from Hive master box');
+      AppLogger.d('📦 MasterData: Converting from Hive master box');
       return _masterModelFromHive(hiveMaster);
     }
 

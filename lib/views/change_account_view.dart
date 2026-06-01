@@ -1,5 +1,6 @@
 import 'package:emtrack/color/app_color.dart';
 import 'package:emtrack/controllers/change_account_controller.dart';
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../l10n/app_localizations.dart'; // ✅ Added localization import
@@ -31,6 +32,28 @@ class ChangeAccountView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ✅ Offline banner — Hive cache se data load ho raha hai
+              if (ctrl.isOffline.value)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.wifi_off, size: 16, color: Colors.orange.shade700),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Offline — showing cached data',
+                        style: TextStyle(fontSize: 12, color: Colors.orange.shade700),
+                      ),
+                    ],
+                  ),
+                ),
               Text(t.selectedParentAccountLocation, style: const TextStyle(fontSize: 16)), // ✅ Localized
               const SizedBox(height: 20),
               Row(

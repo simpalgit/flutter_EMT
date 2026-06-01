@@ -9,6 +9,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:emtrack/utils/app_logger.dart';
 
 class     TyreService {
   // 🔹 GET BY ID URL
@@ -18,19 +19,19 @@ class     TyreService {
   /// Fetch tyre by Account
   Future<List<TyreModel>> getTyresByAccount(int accountId) async {
     try {
-      print("🔥 TyreService.getTyreById called with ID: $accountId");
+      AppLogger.d("🔥 TyreService.getTyreById called with ID: $accountId");
 
       // ✅ Read cookie
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) {
-        print("⚠️ Cookie not found or empty");
+        AppLogger.d("⚠️ Cookie not found or empty");
         throw Exception("Session expired. Please login again.");
       }
-      print("📦 Using cookie: $cookie");
+      AppLogger.d("📦 Using cookie: $cookie");
 
       // ✅ Prepare URL
       final url = Uri.parse("$_getByIdUrl$accountId");
-      print("🌐 Request URL: $url");
+      AppLogger.d("🌐 Request URL: $url");
 
       // ✅ Send GET request
       final response = await http.get(
@@ -38,8 +39,8 @@ class     TyreService {
         headers: {"Accept": "application/json", "Cookie": cookie},
       );
 
-      print("STATUS => ${response.statusCode}");
-      print("BODY => ${response.body}");
+      AppLogger.d("STATUS => ${response.statusCode}");
+      AppLogger.d("BODY => ${response.body}");
 
       // ✅ Success
       if (response.statusCode == 200) {
@@ -47,15 +48,15 @@ class     TyreService {
 
         // 🔹 Parse response into model
         final tyreResponse = TyreResponseModel.fromJson(decoded);
-        print("Decoded TyreResponseModel: $tyreResponse");
+        AppLogger.d("Decoded TyreResponseModel: $tyreResponse");
 
         // 🔹 Check API-level error
         if (tyreResponse.didError) {
-          print("❌ API Error: ${tyreResponse.errorMessage}");
+          AppLogger.d("❌ API Error: ${tyreResponse.errorMessage}");
           throw Exception(tyreResponse.errorMessage ?? "API returned an error");
         }
 
-        print(
+        AppLogger.d(
           "✅ Tyres fetched successfully, count: ${tyreResponse.model.length}",
         );
         return tyreResponse.model;
@@ -63,29 +64,29 @@ class     TyreService {
 
       // ✅ Unauthorized
       if (response.statusCode == 401 || response.statusCode == 403) {
-        print("⚠️ Unauthorized access");
-        print("🔐 SESSION EXPIRED");
+        AppLogger.d("⚠️ Unauthorized access");
+        AppLogger.d("🔐 SESSION EXPIRED");
         Get.find<GlobalLogoutHandler>().forceLogout();
         return [];
       }
 
       // ✅ Other errors
-      print("❌ Failed to fetch tyre: ${response.statusCode}");
+      AppLogger.d("❌ Failed to fetch tyre: ${response.statusCode}");
       throw Exception(
         "Failed to fetch tyre: ${response.statusCode} => ${response.body}",
       );
     } catch (e, stacktrace) {
       // ✅ Catch all exceptions and print stacktrace for debugging
-      print("🔥 Exception in TyreService.getTyreById:");
-      print(e);
-      print(stacktrace);
+      AppLogger.d("🔥 Exception in TyreService.getTyreById:");
+      AppLogger.d(e);
+      AppLogger.d(stacktrace);
       rethrow; // Propagate exception to caller
     }
   }
 
   Future<List<TyreModel>> getTyresById(int tireId) async {
     try {
-      print("🔥 TyreService.getTyreById called with ID: $tireId");
+      AppLogger.d("🔥 TyreService.getTyreById called with ID: $tireId");
 
       final response = await ApiService.getApi(
         endpoint: '${ApiConstants.getTyreById}$tireId',
@@ -98,17 +99,17 @@ class     TyreService {
       final tyreResponse = TyreResponseModel.fromJson(response);
 
       if (tyreResponse.didError) {
-        print("❌ API Error: ${tyreResponse.errorMessage}");
+        AppLogger.d("❌ API Error: ${tyreResponse.errorMessage}");
         throw Exception(tyreResponse.errorMessage ?? "API returned an error");
       }
 
-      print("✅ Tyres fetched successfully: ${tyreResponse.model.length}");
+      AppLogger.d("✅ Tyres fetched successfully: ${tyreResponse.model.length}");
 
       return tyreResponse.model;
     } catch (e, stacktrace) {
-      print("🔥 Exception in TyreService.getTyreById:");
-      print(e);
-      print(stacktrace);
+      AppLogger.d("🔥 Exception in TyreService.getTyreById:");
+      AppLogger.d(e);
+      AppLogger.d(stacktrace);
       rethrow;
     }
   }
@@ -136,26 +137,26 @@ class     TyreService {
         return tyreResponse.viewModel;
       }
     } catch (e) {
-      print('⚠️ cloneTyresById online failed: $e — trying cache');
+      AppLogger.d('⚠️ cloneTyresById online failed: $e — trying cache');
     }
 
     // ── OFFLINE: tire detail cache se load ─────────────────
     final cached = OfflineHiveService.getTireDetailCache(tireId);
     if (cached != null) {
       try {
-        print('📦 Clone: Loading from detail cache (tireId=$tireId)');
+        AppLogger.d('📦 Clone: Loading from detail cache (tireId=$tireId)');
         final decoded = jsonDecode(cached);
         final modelJson = decoded['model'] as Map<String, dynamic>;
         return ViewModel.fromJson(modelJson);
       } catch (e) {
-        print('❌ Clone cache parse error: $e');
+        AppLogger.d('❌ Clone cache parse error: $e');
       }
     }
 
     // ── Fallback: TyreBox se basic data ───────────────────
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {
-      print('📦 Clone: Basic data from TyreBox (tireId=$tireId)');
+      AppLogger.d('📦 Clone: Basic data from TyreBox (tireId=$tireId)');
       return ViewModel(
         tireId:         hiveTyre.tireId,
         tireSerialNo:   hiveTyre.serialNumber,

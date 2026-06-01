@@ -1,3 +1,4 @@
+import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -337,10 +338,8 @@ class _Step1ViewState extends State<Step1View> {
           if (c.isPageLoading.value)
             Positioned.fill(
               child: Container(
-                color: Colors.white.withValues(alpha: 0.5),
-                child: const Center(
-                  child: CircularProgressIndicator(color: Colors.red),
-                ),
+                color: Colors.white.withAlpha(128),
+                child: const AppLoadingIndicator(),
               ),
             ),
         ],
@@ -439,7 +438,7 @@ class _Step1ViewState extends State<Step1View> {
                               setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
-                                ? Colors.grey.withValues(alpha: 0.15)
+                                ? Colors.grey.withAlpha(38)
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,
@@ -615,7 +614,7 @@ class _Step1ViewState extends State<Step1View> {
                               setDialogState(() => tempSelected = item),
                           child: Container(
                             color: isSelected
-                                ? Colors.grey.withValues(alpha: 0.15)
+                                ? Colors.grey.withAlpha(38)
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,

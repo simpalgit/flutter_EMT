@@ -17,6 +17,7 @@ import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
 import '../utils/network_helper.dart';
 import '../utils/secure_storage.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class InstallTyreController extends GetxController {
   final tyreService = TyreService();
@@ -143,7 +144,7 @@ class InstallTyreController extends GetxController {
     isOfflineTyre.value =
         args['isOfflineTyre'] ?? (tId <= 0 && serialNo.isNotEmpty);
 
-    print(
+    AppLogger.d(
         '🔍 InstallTyre Args => tireId: $tId | serialNo: $serialNo | vehicleId: $vId | middleTread: $middleTread | currentTreadDepth: $currentTreadDepth');
 
     final double avgTreadVal = currentTreadDepth > 0
@@ -338,7 +339,7 @@ class InstallTyreController extends GetxController {
 
     final online = await NetworkHelper.hasInternet();
     if (!online) {
-      print('⚠️ Offline — using args data for tire $tireId');
+      AppLogger.d('⚠️ Offline — using args data for tire $tireId');
       return;
     }
 
@@ -381,7 +382,7 @@ class InstallTyreController extends GetxController {
         airPressureController.text = clean(model.value.currentPressure);
       }
     } catch (e) {
-      print('⚠️ API load failed: $e — args data use hoga');
+      AppLogger.d('⚠️ API load failed: $e — args data use hoga');
     }
   }
 
@@ -439,7 +440,7 @@ class InstallTyreController extends GetxController {
       }
       if (installedDispositionId.value == 0) installedDispositionId.value = 2;
     } catch (e) {
-      print('❌ Master data error: $e');
+      AppLogger.d('❌ Master data error: $e');
       installedDispositionId.value = 2;
     }
   }
@@ -599,7 +600,7 @@ class InstallTyreController extends GetxController {
         }
       }
     } catch (e) {
-      print('❌ Install error: $e');
+      AppLogger.d('❌ Install error: $e');
       Get.snackbar(
         'Install Failed',
         'This tire could not be installed. It may already be in use on another vehicle, or a server error occurred.',
@@ -685,7 +686,7 @@ class InstallTyreController extends GetxController {
         OfflineHiveService.addTireToInspectionCache(
           vId.toString(),
           cachePayload,
-        ).catchError((e) => print('⚠️ InspectionCache error: $e'));
+        ).catchError((e) => AppLogger.d('⚠️ InspectionCache error: $e'));
       }
 
       final installTireId = m.tireId ?? 0;
@@ -696,10 +697,10 @@ class InstallTyreController extends GetxController {
           dispositionName: 'Installed',
           wheelPosition: wheelPos,
           vehicleId: m.vehicleId ?? 0,
-        ).catchError((e) => print('⚠️ TyreDisposition update error: $e'));
+        ).catchError((e) => AppLogger.d('⚠️ TyreDisposition update error: $e'));
       }
     } catch (e) {
-      print('⚠️ _updateDiagram error: $e');
+      AppLogger.d('⚠️ _updateDiagram error: $e');
     }
   }
 
@@ -740,7 +741,7 @@ class InstallTyreController extends GetxController {
         }
       }
     } catch (e) {
-      print('⚠️ _updateTireCountLocally error: $e');
+      AppLogger.d('⚠️ _updateTireCountLocally error: $e');
     }
   }
 
