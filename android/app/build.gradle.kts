@@ -36,8 +36,8 @@ android {
         targetSdk = flutter.targetSdkVersion
 
         // 🔥 IMPORTANT: Force version control here (prevents Play Console errors)
-        versionCode = 15
-        versionName = "1.0.9"
+        versionCode = 22
+        versionName = "1.1.0"
     }
 
     signingConfigs {
