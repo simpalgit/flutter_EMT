@@ -3,6 +3,7 @@ import 'package:emtrack/models/grand_parent_account_model/grand_parent_account_m
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/api_service.dart';
 import 'package:get/get.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class GrandparentAccountService {
   Future<bool> createGrandparent(GrandparentAccountModel model) async {
@@ -16,7 +17,7 @@ class GrandparentAccountService {
       }
       return true;
     } catch (e) {
-      print(" Failed to create grandparent: $e");
+      AppLogger.d(" Failed to create grandparent: $e");
       Get.snackbar("Error", "Failed to create grandparent: $e");
 
       return false;
@@ -35,7 +36,7 @@ class GrandparentAccountService {
       }
       return true;
     } catch (e) {
-      print(" Failed to create grandparent: $e");
+      AppLogger.d(" Failed to create grandparent: $e");
       //   Get.snackbar("Error", "Failed to create grandparent: $e");
 
       return false;

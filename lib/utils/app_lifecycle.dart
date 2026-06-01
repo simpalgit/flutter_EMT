@@ -17,6 +17,7 @@ import 'package:emtrack/services/auth_service.dart';
 import 'package:emtrack/services/network_sync_servives.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/routes/app_pages.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class AppLifecycleService extends GetxService with WidgetsBindingObserver {
 
@@ -34,7 +35,7 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    print('✅ AppLifecycleService: Started — Never-Logout mode ON');
+    AppLogger.d('✅ AppLifecycleService: Started — Never-Logout mode ON');
   }
 
   @override
@@ -49,7 +50,7 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
       case AppLifecycleState.paused:
       case AppLifecycleState.inactive:
         _backgroundedAt = DateTime.now();
-        print('📱 App backgrounded at: $_backgroundedAt');
+        AppLogger.d('📱 App backgrounded at: $_backgroundedAt');
         break;
 
       case AppLifecycleState.resumed:
@@ -67,7 +68,7 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
     if (bg == null) return;
 
     final minutesAway = now.difference(bg).inMinutes;
-    print('📱 App resumed — was away for $minutesAway minutes');
+    AppLogger.d('📱 App resumed — was away for $minutesAway minutes');
     _backgroundedAt = null;
 
     // ── Offline sync (hamesha check karo resume pe) ──────────
@@ -75,10 +76,10 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
 
     // ── Cookie refresh (sirf tab jab kaafi time baad aaya ho) ──
     if (minutesAway >= _refreshAfterMinutes) {
-      print('🔄 ${minutesAway}m away — triggering silent cookie refresh');
+      AppLogger.d('🔄 ${minutesAway}m away — triggering silent cookie refresh');
       _silentRefreshCookie();
     } else {
-      print('ℹ️ ${minutesAway}m away — cookie still valid, no refresh needed');
+      AppLogger.d('ℹ️ ${minutesAway}m away — cookie still valid, no refresh needed');
     }
   }
 
@@ -92,7 +93,7 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
   // ──────────────────────────────────────────────────────────
   Future<void> _silentRefreshCookie() async {
     if (_isRefreshing) {
-      print('⏳ Refresh already in progress — skipping');
+      AppLogger.d('⏳ Refresh already in progress — skipping');
       return;
     }
     _isRefreshing = true;
@@ -105,13 +106,13 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
           password == null || password.isEmpty) {
         // Credentials hi nahi hain — login screen pe jaana chahiye tha
         // Lekin sirf tab redirect karo jab user HOME mein ho
-        print('⚠️ No credentials found — cannot refresh');
+        AppLogger.d('⚠️ No credentials found — cannot refresh');
         // Note: Login screen pe nahi bhejna — credentials missing edge case
         // User already logged in tha to ye state possible nahi honi chahiye
         return;
       }
 
-      print('🔄 Silent refresh #${++_refreshCount} for: $username');
+      AppLogger.d('🔄 Silent refresh #${++_refreshCount} for: $username');
 
       final result = await AuthService.login(username, password)
           .timeout(const Duration(seconds: 20));
@@ -119,21 +120,21 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
       if (result != null) {
         // ✅ Cookie refresh success — kuch nahi karna user ko
         await SecureStorage.saveToken(result.token ?? 'session_active');
-        print('✅ Silent refresh #$_refreshCount SUCCESS — user stays logged in');
+        AppLogger.d('✅ Silent refresh #$_refreshCount SUCCESS — user stays logged in');
       } else {
         // Server ne null return kiya = 401/403 = credentials invalid
         // Ye real logout case hai (password changed, account locked/deleted)
-        print('❌ Silent refresh FAILED — server rejected credentials');
-        print('   → Logging out (password changed or account locked)');
+        AppLogger.d('❌ Silent refresh FAILED — server rejected credentials');
+        AppLogger.d('   → Logging out (password changed or account locked)');
         _safeGoToLogin();
       }
 
     } on TimeoutException {
       // Timeout = network slow/offline — LOGOUT NAHI
-      print('⏰ Silent refresh timeout — keeping session (offline/slow network)');
+      AppLogger.d('⏰ Silent refresh timeout — keeping session (offline/slow network)');
     } catch (e) {
       // Any other error (network, socket) — LOGOUT NAHI
-      print('📡 Silent refresh error — keeping session: ${e.runtimeType}');
+      AppLogger.d('📡 Silent refresh error — keeping session: ${e.runtimeType}');
     } finally {
       _isRefreshing = false;
     }
@@ -146,16 +147,16 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
       try {
         final pending = ManualSyncService.pendingCount();
         if (pending > 0) {
-          print('🔄 AppResume: $pending pending items — syncing silently');
+          AppLogger.d('🔄 AppResume: $pending pending items — syncing silently');
           final result = await ManualSyncService.syncNow();
           // // Silent sync — user ko toast nahi dikhana (old app style)
-          // print('✅ AppResume sync: ${result.successCount} synced, '
+          // AppLogger.d('✅ AppResume sync: ${result.successCount} synced, '
           //     '${result.failedCount} failed');
         } else {
-          print('ℹ️ AppResume: Nothing to sync');
+          AppLogger.d('ℹ️ AppResume: Nothing to sync');
         }
       } catch (e) {
-        print('⚠️ AppResume sync error: $e');
+        AppLogger.d('⚠️ AppResume sync error: $e');
         // Sync fail → sirf log karo, logout mat karo
       }
     });
@@ -166,7 +167,7 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
     try {
       final current = Get.currentRoute;
       if (current == AppPages.LOGIN || current == AppPages.SPLASH) return;
-      print('🚪 Navigating to LOGIN (credentials rejected by server)');
+      AppLogger.d('🚪 Navigating to LOGIN (credentials rejected by server)');
     } catch (_) {}
     Get.offAllNamed(AppPages.LOGIN);
   }

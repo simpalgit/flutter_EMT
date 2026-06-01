@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  VAPT Fix #11: Insecure Backup Configuration
+  - Disables all cloud backup and device-to-device transfer for Android 12+ (API 31+)
+  - Works alongside android:allowBackup="false" in AndroidManifest.xml
+  - Prevents ADB backup and cloud backup of sensitive app data
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="."/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="."/>
+    </device-transfer>
+</data-extraction-rules>

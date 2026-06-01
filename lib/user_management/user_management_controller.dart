@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../services/api_constants.dart';
 import '../services/role_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class UserManagementController extends GetxController {
   // ── Form Keys ──────────────────────────────────────────────────────────────
@@ -269,8 +270,8 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      print('📡 CreateUser STATUS: ${res.statusCode}');
-      print('📡 CreateUser BODY:   ${res.body}');
+      AppLogger.d('📡 CreateUser STATUS: ${res.statusCode}');
+      AppLogger.d('📡 CreateUser BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         final decoded = jsonDecode(res.body);
@@ -341,8 +342,8 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      print('📡 CreateUserProfile STATUS: ${res.statusCode}');
-      print('📡 CreateUserProfile BODY:   ${res.body}');
+      AppLogger.d('📡 CreateUserProfile STATUS: ${res.statusCode}');
+      AppLogger.d('📡 CreateUserProfile BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) return true;
       _showError('Create profile failed (${res.statusCode})', res.body);
@@ -370,8 +371,8 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      print('📡 AssignRole STATUS: ${res.statusCode}');
-      print('📡 AssignRole BODY:   ${res.body}');
+      AppLogger.d('📡 AssignRole STATUS: ${res.statusCode}');
+      AppLogger.d('📡 AssignRole BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) return true;
       _showError('Assign role failed (${res.statusCode})', res.body);
@@ -418,10 +419,10 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      print('📡 CreateUserPreference STATUS: ${res.statusCode}');
-      print('📡 CreateUserPreference BODY:   ${res.body}');
+      AppLogger.d('📡 CreateUserPreference STATUS: ${res.statusCode}');
+      AppLogger.d('📡 CreateUserPreference BODY:   ${res.body}');
     } catch (e) {
-      print('❌ _createUserPreference (non-critical): $e');
+      AppLogger.d('❌ _createUserPreference (non-critical): $e');
     }
   }
 

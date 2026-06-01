@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class HivePref {
   static final box = Hive.box('preferencesBox');
@@ -28,7 +29,7 @@ class HivePref {
 
     await box.put(offlineVehicleKey, list);
 
-    print("💾 Vehicle saved OFFLINE. Total: ${list.length}");
+    AppLogger.d("💾 Vehicle saved OFFLINE. Total: ${list.length}");
   }
 
   // ✅ GET OFFLINE VEHICLES

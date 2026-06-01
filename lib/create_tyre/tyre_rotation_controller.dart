@@ -5,6 +5,7 @@ import 'package:emtrack/utils/mesurment_helper_class.dart'; // ✅ FIX: pressure
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_data.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class TyreRotationController {
   static final TyreRotationController instance = TyreRotationController._();
@@ -32,7 +33,7 @@ class TyreRotationController {
     _pendingInstallTireIds = {}; // ✅ Reset har baar load pe
 
     if (!Get.isRegistered<VehicleInspeController>()) {
-      print("⚠️ VehicleInspeController not registered");
+      AppLogger.d("⚠️ VehicleInspeController not registered");
       return;
     }
 
@@ -48,20 +49,20 @@ class TyreRotationController {
       final vId = int.tryParse(rawVehicleId) ?? 0;
       if (vId != 0) {  // ✅ FIX: > 0 ki jagah != 0
         _pendingInstallTireIds = OfflineHiveService.getPendingInstallTireIds(vId);
-        print('⚠️ Pending install tireIds loaded: $_pendingInstallTireIds');
+        AppLogger.d('⚠️ Pending install tireIds loaded: $_pendingInstallTireIds');
       }
     } catch (e) {
-      print('⚠️ Could not fetch pending install tire ids: $e');
+      AppLogger.d('⚠️ Could not fetch pending install tire ids: $e');
       _pendingInstallTireIds = {};
     }
 
     if (tireList.isEmpty) {
-      print("⚠️ No tires in inspeController");
+      AppLogger.d("⚠️ No tires in inspeController");
       return;
     }
 
     _axleConfig = inspeController.model?.axleConfig ?? '';
-    print("🔧 axleConfig: $_axleConfig");
+    AppLogger.d("🔧 axleConfig: $_axleConfig");
 
     int totalSlots = 0;
     for (int i = 0; i < _axleConfig.length; i++) {
@@ -78,7 +79,7 @@ class TyreRotationController {
     for (var tire in tireList) {
       final pos = tire.wheelPosition ?? '';
       final idx = _positionToIndex(pos, _axleConfig);
-      print("🔍 pos=$pos → idx=$idx (axleConfig=$_axleConfig)");
+      AppLogger.d("🔍 pos=$pos → idx=$idx (axleConfig=$_axleConfig)");
       if (idx >= 0 && idx < totalSlots) {
         tyres[idx]          = _mapTireToTyreData(tire);
         _originalTires[idx] = tire;
@@ -87,21 +88,21 @@ class TyreRotationController {
     }
 
     if (!anyMapped) {
-      print("⚠️ Position mapping failed — adding sequentially");
+      AppLogger.d("⚠️ Position mapping failed — adding sequentially");
       for (int i = 0; i < tireList.length && i < totalSlots; i++) {
         tyres[i]          = _mapTireToTyreData(tireList[i]);
         _originalTires[i] = tireList[i];
       }
     }
 
-    print("✅ RotationController loaded: ${tyres.length} slots, "
+    AppLogger.d("✅ RotationController loaded: ${tyres.length} slots, "
         "${tyres.where((t) => t != null).length} tires mapped");
   }
 
   /// ✅ Save button ke baad call karo — naye positions se VehicleInspeController update
   void applyRotationToInspection() {
     if (!Get.isRegistered<VehicleInspeController>()) {
-      print("⚠️ VehicleInspeController not found — cannot apply rotation");
+      AppLogger.d("⚠️ VehicleInspeController not found — cannot apply rotation");
       return;
     }
 
@@ -143,11 +144,11 @@ class TyreRotationController {
       );
 
       updatedTires.add(updatedTire);
-      print("🔄 Rotation: slot $i → position $newPosition (serial: ${tire.tireSerialNo})");
+      AppLogger.d("🔄 Rotation: slot $i → position $newPosition (serial: ${tire.tireSerialNo})");
     }
 
     inspeController.tires.assignAll(updatedTires);
-    print("✅ Rotation applied: ${updatedTires.length} tires updated");
+    AppLogger.d("✅ Rotation applied: ${updatedTires.length} tires updated");
   }
 
   // ✅ FIXED: Index → wheelPosition
@@ -222,7 +223,7 @@ class TyreRotationController {
         }
       }
     } catch (e) {
-      print("⚠️ _positionToIndex error: $e for pos=$position");
+      AppLogger.d("⚠️ _positionToIndex error: $e for pos=$position");
       return -1;
     }
   }
@@ -264,13 +265,13 @@ class TyreRotationController {
       if (originalTire == null) continue;
 
       if ((originalTire.wheelPosition ?? '') != newPosition) {
-        print('🔄 Change detected: tireId=${tire.tireId} '
+        AppLogger.d('🔄 Change detected: tireId=${tire.tireId} '
             '${originalTire.wheelPosition} → $newPosition');
         return true;
       }
     }
 
-    print('ℹ️ No rotation change detected');
+    AppLogger.d('ℹ️ No rotation change detected');
     return false;
   }
 
@@ -369,7 +370,7 @@ class TyreRotationController {
     final tId = tire.tireId ?? 0;
     final isPending = _pendingInstallTireIds.contains(tId);
     if (isPending) {
-      print('🔒 Rotate blocked: tireId=$tId has pending Install approval');
+      AppLogger.d('🔒 Rotate blocked: tireId=$tId has pending Install approval');
     }
     return isPending;
   }

@@ -10,6 +10,7 @@ import '../inspection/vehicle_inspe_view.dart';
 import '../l10n/app_localizations.dart';
 import '../models/inspection_hive_models.dart';
 import '../services/offline_hive_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class ViewInspectionPage extends StatelessWidget {
   const ViewInspectionPage({super.key});
@@ -601,7 +602,7 @@ class _InspectionCard extends StatelessWidget {
 
       final realId = prefs.getInt('vehicle_real_id_${item.vehicleId}');
       if (realId != null && realId > 0) {
-        print('🔑 ViewInspection: TempId ${item.vehicleId} → realId $realId (SP)');
+        AppLogger.d('🔑 ViewInspection: TempId ${item.vehicleId} → realId $realId (SP)');
         Get.to(() => const VehicleInspeView(), arguments: realId);
         return;
       }
@@ -616,14 +617,14 @@ class _InspectionCard extends StatelessWidget {
           final model   = decoded['model'] as Map<String, dynamic>?;
           final vNum = model?['vehicleNumber']?.toString().trim().toLowerCase() ?? '';
           if (vNum == targetVehicleNo && vNum.isNotEmpty) {
-            print('🔑 ViewInspection: TempId ${item.vehicleId} → realId $posId (cache scan)');
+            AppLogger.d('🔑 ViewInspection: TempId ${item.vehicleId} → realId $posId (cache scan)');
             await prefs.setInt('vehicle_real_id_${item.vehicleId}', posId);
             Get.to(() => const VehicleInspeView(), arguments: posId);
             return;
           }
         } catch (_) {}
       }
-      print('⚠️ ViewInspection: Could not resolve TempId ${item.vehicleId} — navigating as-is');
+      AppLogger.d('⚠️ ViewInspection: Could not resolve TempId ${item.vehicleId} — navigating as-is');
     }
 
     Get.to(

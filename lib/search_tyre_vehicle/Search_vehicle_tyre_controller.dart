@@ -12,6 +12,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class SearchVehicleTyreController extends GetxController {
   final SearchApi api = SearchApi();
@@ -75,7 +76,7 @@ class SearchVehicleTyreController extends GetxController {
               // Hive mein vehicleId null/0 hai ya disposition 7 (installed) nahi hai
               // matlab offline remove hua hai jo abhi sync nahi hua
               if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
-                print('🚫 SearchFilter: tireId=${t.tireId} API mein installed dikhta hai lekin Hive mein removed — skip');
+                AppLogger.d('🚫 SearchFilter: tireId=${t.tireId} API mein installed dikhta hai lekin Hive mein removed — skip');
                 return false;
               }
             }
@@ -83,20 +84,20 @@ class SearchVehicleTyreController extends GetxController {
             return true;
           }).toList();
 
-          print("✅ Vehicles loaded: ${vehicles.length}");
-          print("✅ Installed Tyres loaded (Online, Hive-filtered): ${tyres.length}");
+          AppLogger.d("✅ Vehicles loaded: ${vehicles.length}");
+          AppLogger.d("✅ Installed Tyres loaded (Online, Hive-filtered): ${tyres.length}");
         } catch (e) {
-          print("⚠️ Online fetch failed, falling back to Hive: $e");
+          AppLogger.d("⚠️ Online fetch failed, falling back to Hive: $e");
           _loadFromHive(accountId);
         }
       } else {
-        print("🔌 Offline — Hive se vehicles/tyres load kar rahe hain...");
+        AppLogger.d("🔌 Offline — Hive se vehicles/tyres load kar rahe hain...");
         _loadFromHive(accountId);
       }
 
       updateVisibleList();
     } catch (e) {
-      print("❌ loadData Error: $e");
+      AppLogger.d("❌ loadData Error: $e");
     } finally {
       isLoading.value = false;
     }
@@ -122,7 +123,7 @@ class SearchVehicleTyreController extends GetxController {
       ),
     )
         .toList();
-    print("📦 Hive vehicles: ${vehicles.length}");
+    AppLogger.d("📦 Hive vehicles: ${vehicles.length}");
 
     final hiveTyres = OfflineHiveService.getAllTyres(
       parentAccountId: accountId,
@@ -160,7 +161,7 @@ class SearchVehicleTyreController extends GetxController {
     )
         .toList();
 
-    print("📦 Hive installed tyres: ${tyres.length}");
+    AppLogger.d("📦 Hive installed tyres: ${tyres.length}");
   }
 
   Future<void> loadRecentFromStorage() async {
@@ -194,7 +195,7 @@ class SearchVehicleTyreController extends GetxController {
               final hiveDispId = hive.dispositionId ?? 0;
               // Removed tyre ko recent list se filter out karo
               if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
-                print('🚫 RecentFilter: tireId=${t.tireId} Hive mein removed — recent list se hataya');
+                AppLogger.d('🚫 RecentFilter: tireId=${t.tireId} Hive mein removed — recent list se hataya');
                 return false;
               }
             }
@@ -209,7 +210,7 @@ class SearchVehicleTyreController extends GetxController {
         }
       }
     } catch (e) {
-      print("⚠️ loadRecentFromStorage error: $e");
+      AppLogger.d("⚠️ loadRecentFromStorage error: $e");
     }
   }
 
@@ -258,7 +259,7 @@ class SearchVehicleTyreController extends GetxController {
       }
     }
 
-    print("🔍 Search '$query' → ${visibleList.length} results");
+    AppLogger.d("🔍 Search '$query' → ${visibleList.length} results");
   }
 
   Future<void> selectItem(dynamic item) async {
@@ -320,7 +321,7 @@ class SearchVehicleTyreController extends GetxController {
                   model?['vehicleNumber']?.toString() ?? '';
             }
           } catch (e) {
-            print('⚠️ vehicleNumber resolve error: $e');
+            AppLogger.d('⚠️ vehicleNumber resolve error: $e');
           }
         }
 

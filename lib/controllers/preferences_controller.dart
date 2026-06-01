@@ -7,6 +7,7 @@ import '../services/preferences_service.dart';
 import '../services/master_data_service.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class PreferencesController extends GetxController {
   final PreferencesService service = PreferencesService();
@@ -166,7 +167,7 @@ class PreferencesController extends GetxController {
       selectedPressure.value = pressure;
     }
 
-    print(
+    AppLogger.d(
       '✅ Hive preferences loaded: lang=${selectedLanguage.value}, '
       'measure=${selectedMeasurement.value}, pressure=${selectedPressure.value}',
     );
@@ -180,7 +181,7 @@ class PreferencesController extends GetxController {
 
       final prefs = await service.fetchPreferences(username);
       if (prefs == null) {
-        print('ℹ️ No preferences on server — keeping defaults');
+        AppLogger.d('ℹ️ No preferences on server — keeping defaults');
         return;
       }
 
@@ -200,12 +201,12 @@ class PreferencesController extends GetxController {
         Get.updateLocale(locale);
       });
 
-      print(
+      AppLogger.d(
         '✅ Preferences synced from API: lang=${prefs.language}, '
         'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}',
       );
     } catch (e) {
-      print('⚠️ syncFromApi failed (using Hive cache): $e');
+      AppLogger.d('⚠️ syncFromApi failed (using Hive cache): $e');
     }
   }
 
@@ -287,7 +288,7 @@ class PreferencesController extends GetxController {
         await service.updatePreferences(model);
         savedToServer = true;
       } catch (e) {
-        print('⚠️ Preferences API failed (offline?) — saved locally: $e');
+        AppLogger.d('⚠️ Preferences API failed (offline?) — saved locally: $e');
       }
 
       if (savedToServer) {

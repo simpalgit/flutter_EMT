@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/change_account_model.dart';
 import '../services/change_account_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class ChangeAccountController extends GetxController {
   final service = ChangeAccountService();
@@ -45,7 +46,7 @@ class ChangeAccountController extends GetxController {
     final results = await Connectivity().checkConnectivity();
     isOffline.value = results.every((r) => r == ConnectivityResult.none);
     if (isOffline.value) {
-      print('📡 ChangeAccountController: Offline — will use Hive cache');
+      AppLogger.d('📡 ChangeAccountController: Offline — will use Hive cache');
     }
   }
 
@@ -62,7 +63,7 @@ class ChangeAccountController extends GetxController {
       accounts.value  = await service.fetchParentAccounts();
 
       if (accounts.isEmpty && isOffline.value) {
-        print('⚠️ No accounts found — Hive cache empty');
+        AppLogger.d('⚠️ No accounts found — Hive cache empty');
       }
     } finally {
       isLoading.value = false;
@@ -134,7 +135,7 @@ class ChangeAccountController extends GetxController {
           parentAccountId: newAccountId,
           locationId:      newLocationId,
           userId:          userId,
-        ).then((ok) => print(ok
+        ).then((ok) => AppLogger.d(ok
             ? '✅ Account/Location change notified to server'
             : '⚠️ Account/Location change notify failed (non-critical)')),
       );

@@ -16,6 +16,7 @@ import '../l10n/app_localizations.dart';
 import '../models/tyre_model.dart';
 import '../routes/app_pages.dart';
 import '../utils/local_helper.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class SearchInstallView extends StatefulWidget {
   const SearchInstallView({super.key});
@@ -78,7 +79,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         : '';
     final bool isOfflineTyre = tireId <= 0;
 
-    print(
+    AppLogger.d(
       '🚗 Navigate to Install => tireId: $tireId | serial: $serialNo | isOffline: $isOfflineTyre',
     );
 

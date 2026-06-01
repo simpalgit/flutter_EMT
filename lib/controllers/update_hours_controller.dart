@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class UpdateHoursController extends GetxController {
   var lastRecordedHours = 0.0.obs;
@@ -91,11 +92,11 @@ class UpdateHoursController extends GetxController {
           _loadOfflineData(args);
         }
       } catch (e) {
-        print("⚠️ Could not read VehicleInspeController: $e");
+        AppLogger.d("⚠️ Could not read VehicleInspeController: $e");
         _loadOfflineData(args);
       }
     } else {
-      print(
+      AppLogger.d(
         "⚠️ UpdateHoursController: Unknown args type => ${args.runtimeType}",
       );
       surveyDate.value = currentDate;
@@ -116,7 +117,7 @@ class UpdateHoursController extends GetxController {
           }
         }
       } catch (e) {
-        print("⚠️ Fallback also failed: $e");
+        AppLogger.d("⚠️ Fallback also failed: $e");
       }
     }
   }
@@ -138,9 +139,9 @@ class UpdateHoursController extends GetxController {
           : "N/A";
 
       mileageType.value = hiveVehicle.mileageType?.toString() ?? '3';
-      print('📦 Offline data recovered from Hive for vehicle $vId');
+      AppLogger.d('📦 Offline data recovered from Hive for vehicle $vId');
     } else {
-      print('⚠️ _loadOfflineData: No Hive data found for vehicleId=$vId');
+      AppLogger.d('⚠️ _loadOfflineData: No Hive data found for vehicleId=$vId');
       lastRecordedDate.value = "N/A";
     }
   }
@@ -400,7 +401,7 @@ class UpdateHoursController extends GetxController {
         );
       }
     } catch (e) {
-      print("❌ submitUpdateHours fatal error: $e");
+      AppLogger.d("❌ submitUpdateHours fatal error: $e");
       Get.snackbar(
         "Error",
         "Something went wrong. Please try again.",
@@ -464,7 +465,7 @@ class UpdateHoursController extends GetxController {
         });
       }
     } catch (e) {
-      print('⚠️ _updateLocalVehicleData: $e');
+      AppLogger.d('⚠️ _updateLocalVehicleData: $e');
     }
   }
 

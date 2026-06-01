@@ -17,6 +17,7 @@ import 'package:get/get.dart';
 import '../utils/app_snackbar.dart';
 import 'all_tyre_controller.dart';
 import 'all_vehicles_controller.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class RemoveTyreController extends GetxController {
   final service = RemoveTyreService();
@@ -89,10 +90,10 @@ class RemoveTyreController extends GetxController {
         if (Get.isRegistered<VehicleInspeController>()) {
           final vic = Get.find<VehicleInspeController>();
           resolvedVehicleId = int.tryParse(vic.vehicleId.value) ?? 0;
-          print('🔧 RemoveTyre: vehicleId resolved from VehicleInspeController → $resolvedVehicleId');
+          AppLogger.d('🔧 RemoveTyre: vehicleId resolved from VehicleInspeController → $resolvedVehicleId');
         }
       } catch (e) {
-        print('⚠️ RemoveTyre: vehicleId resolve error: $e');
+        AppLogger.d('⚠️ RemoveTyre: vehicleId resolve error: $e');
       }
     }
 
@@ -145,7 +146,7 @@ class RemoveTyreController extends GetxController {
         dispositions.assignAll(master.tireDispositions);
       }
     } catch (e) {
-      print('❌ _loadMasterData error: $e');
+      AppLogger.d('❌ _loadMasterData error: $e');
     }
   }
 
@@ -203,13 +204,13 @@ class RemoveTyreController extends GetxController {
           final tempIdStr = key.replaceFirst('tyre_real_id_', '');
           final tempId = int.tryParse(tempIdStr);
           if (tempId != null) {
-            print('🔑 _resolveToListTireId: realId=$realTireId → tempId=$tempId (SP reverse lookup)');
+            AppLogger.d('🔑 _resolveToListTireId: realId=$realTireId → tempId=$tempId (SP reverse lookup)');
             return tempId;
           }
         }
       }
     } catch (e) {
-      print('⚠️ _resolveToListTireId SP scan error: $e');
+      AppLogger.d('⚠️ _resolveToListTireId SP scan error: $e');
     }
 
     // Kuch nahi mila — as-is return
@@ -229,7 +230,7 @@ class RemoveTyreController extends GetxController {
 
       final exists = vehicleCtrl.tires.any((t) => t.tireId == targetTireId);
       if (!exists) {
-        print('⚠️ _removeFromVehicleController: tireId=$targetTireId not found in list — skip');
+        AppLogger.d('⚠️ _removeFromVehicleController: tireId=$targetTireId not found in list — skip');
         return;
       }
 
@@ -238,9 +239,9 @@ class RemoveTyreController extends GetxController {
         val?.model?.installedTires?.removeWhere((t) => t.tireId == targetTireId);
       });
       vehicleCtrl.tires.refresh();
-      print('✅ UI updated: tireId=$targetTireId (model=${model.value.tireId}) removed from list');
+      AppLogger.d('✅ UI updated: tireId=$targetTireId (model=${model.value.tireId}) removed from list');
     } catch (e) {
-      print('⚠️ Remove local UI update error: $e');
+      AppLogger.d('⚠️ Remove local UI update error: $e');
     }
   }
 
@@ -283,7 +284,7 @@ class RemoveTyreController extends GetxController {
                       (t) => t is Map && t['tireId']?.toString() == tempId.toString(),
                 );
                 if (foundByTemp) {
-                  print('🔑 _removeFromInspectionCache: realId=$targetTireId matched via tempId=$tempId');
+                  AppLogger.d('🔑 _removeFromInspectionCache: realId=$targetTireId matched via tempId=$tempId');
                   targetTireId = tempId;
                   break;
                 }
@@ -291,7 +292,7 @@ class RemoveTyreController extends GetxController {
             }
           }
         } catch (e) {
-          print('⚠️ SP scan error in _removeFromInspectionCache: $e');
+          AppLogger.d('⚠️ SP scan error in _removeFromInspectionCache: $e');
         }
       }
 
@@ -306,9 +307,9 @@ class RemoveTyreController extends GetxController {
         vId.toString(),
         jsonEncode(jsonData),
       );
-      print('🔄 InspectionCache: model.tireId=${model.value.tireId} (resolved=$finalTargetId) removed from vehicleId=$vId');
+      AppLogger.d('🔄 InspectionCache: model.tireId=${model.value.tireId} (resolved=$finalTargetId) removed from vehicleId=$vId');
     } catch (e) {
-      print('⚠️ InspectionCache remove error: $e');
+      AppLogger.d('⚠️ InspectionCache remove error: $e');
     }
   }
 
@@ -326,7 +327,7 @@ class RemoveTyreController extends GetxController {
         final realTireId = prefs.getInt('tyre_real_id_$storedTireId');
         if (realTireId != null && realTireId > 0) {
           model.update((m) => m!.tireId = realTireId);
-          print('🔑 _resolveModelIdsForQueue: tempTireId=$storedTireId → realTireId=$realTireId');
+          AppLogger.d('🔑 _resolveModelIdsForQueue: tempTireId=$storedTireId → realTireId=$realTireId');
         }
       }
 
@@ -336,11 +337,11 @@ class RemoveTyreController extends GetxController {
         final realVehicleId = prefs.getInt('vehicle_real_id_$storedVehicleId');
         if (realVehicleId != null && realVehicleId > 0) {
           model.update((m) => m!.vehicleId = realVehicleId);
-          print('🔑 _resolveModelIdsForQueue: tempVehicleId=$storedVehicleId → realVehicleId=$realVehicleId');
+          AppLogger.d('🔑 _resolveModelIdsForQueue: tempVehicleId=$storedVehicleId → realVehicleId=$realVehicleId');
         }
       }
     } catch (e) {
-      print('⚠️ _resolveModelIdsForQueue error: $e');
+      AppLogger.d('⚠️ _resolveModelIdsForQueue error: $e');
     }
   }
 
@@ -378,11 +379,11 @@ class RemoveTyreController extends GetxController {
             allVehicleCtrl.filteredList[fidx] = updatedVehicle;
             allVehicleCtrl.filteredList.refresh();
           }
-          print('🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount');
+          AppLogger.d('🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount');
         }
       }
     } catch (e) {
-      print('⚠️ AllVehicle tireCount UI update error: $e');
+      AppLogger.d('⚠️ AllVehicle tireCount UI update error: $e');
     }
   }
 
@@ -396,17 +397,17 @@ class RemoveTyreController extends GetxController {
           ? dispositionName
           : _dispositionIdToName(dispositionId);
 
-      print('🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName');
+      AppLogger.d('🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName');
 
       if (!Get.isRegistered<AllTyreController>()) {
-        print('⚠️ AllTyreController not registered — skipping UI update (Hive already updated)');
+        AppLogger.d('⚠️ AllTyreController not registered — skipping UI update (Hive already updated)');
         return;
       }
       final allTyreCtrl = Get.find<AllTyreController>();
 
       final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
       if (idx == -1) {
-        print('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
+        AppLogger.d('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
         allTyreCtrl.fetchData();
         return;
       }
@@ -458,9 +459,9 @@ class RemoveTyreController extends GetxController {
       );
       allTyreCtrl.allTyres.refresh();
       allTyreCtrl.reapplyFilters();
-      print('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
+      AppLogger.d('🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)');
     } catch (e) {
-      print('⚠️ AllTyre disposition UI update error: $e');
+      AppLogger.d('⚠️ AllTyre disposition UI update error: $e');
     }
   }
 
@@ -536,13 +537,13 @@ class RemoveTyreController extends GetxController {
       if (m.dispositionName.isNotEmpty) {
         final resolvedId = _resolveDispositionId(m.dispositionName);
         if (resolvedId != m.dispositionId) {
-          print('⚠️ dispositionId corrected: ${m.dispositionId} → $resolvedId (${m.dispositionName})');
+          AppLogger.d('⚠️ dispositionId corrected: ${m.dispositionId} → $resolvedId (${m.dispositionName})');
           m.dispositionId = resolvedId;
         }
       }
       if (m.dispositionId == 0) {
         m.dispositionId = 8;
-        print('⚠️ dispositionId was 0 — defaulting to 8 (Inventory)');
+        AppLogger.d('⚠️ dispositionId was 0 — defaulting to 8 (Inventory)');
       }
 
       // vehicleId last-resort
@@ -553,7 +554,7 @@ class RemoveTyreController extends GetxController {
             final vId = int.tryParse(vic.vehicleId.value) ?? 0;
             if (vId > 0) {
               m.vehicleId = vId;
-              print('🔧 Submit: vehicleId resolved late → $vId');
+              AppLogger.d('🔧 Submit: vehicleId resolved late → $vId');
             }
           }
         } catch (_) {}
@@ -570,16 +571,16 @@ class RemoveTyreController extends GetxController {
       model.refresh();
 
       final payload = model.value.toJson();
-      print('📦 REMOVE TYRE PAYLOAD => $payload');
+      AppLogger.d('📦 REMOVE TYRE PAYLOAD => $payload');
 
       bool apiSuccess = false;
       bool savedOffline = false;
       try {
         apiSuccess = await service.submitRemoveTyre(payload);
-        print('✅ submitRemoveTyre result: $apiSuccess');
+        AppLogger.d('✅ submitRemoveTyre result: $apiSuccess');
       } catch (e) {
         final msg = e.toString();
-        print('⚠️ submitRemoveTyre exception: $msg');
+        AppLogger.d('⚠️ submitRemoveTyre exception: $msg');
         if (msg.contains('Saved offline') || msg.contains('offline')) {
           savedOffline = true;
         } else {
@@ -658,15 +659,15 @@ class RemoveTyreController extends GetxController {
             Get.find<AllTyreController>().refresh();
           }
         } catch (e) {
-          print('⚠️ AllTyre refresh error: $e');
+          AppLogger.d('⚠️ AllTyre refresh error: $e');
         }
 
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.remove('cache_protected_$vehicleId');
-          print('🔓 Cache protection cleared after remove: vehicleId=$vehicleId');
+          AppLogger.d('🔓 Cache protection cleared after remove: vehicleId=$vehicleId');
         } catch (e) {
-          print('⚠️ Cache protection clear error: $e');
+          AppLogger.d('⚠️ Cache protection clear error: $e');
         }
 
         _navigateAfterRemove();
@@ -712,7 +713,7 @@ class RemoveTyreController extends GetxController {
       }
     } catch (e) {
       if (Get.isDialogOpen ?? false) Get.back();
-      print('❌ RemoveTyre submit error: $e');
+      AppLogger.d('❌ RemoveTyre submit error: $e');
       Get.snackbar(
         'Error',
         'Check connection and try again.',

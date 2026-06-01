@@ -6,6 +6,7 @@ import '../models/inspection_hive_models.dart';
 import '../models/offline_hive_models.dart';
 import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 const _inspOpTypes = {
   'inspectTyre',
@@ -124,7 +125,7 @@ class InspectionService {
         final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
         if (updatedVehicleNo.isNotEmpty) {
           vehicleNumber = updatedVehicleNo;
-          print('🔄 Card vehicleNumber updated dynamically from global updateVehicle queue: $vehicleNumber');
+          AppLogger.d('🔄 Card vehicleNumber updated dynamically from global updateVehicle queue: $vehicleNumber');
         }
       }
 
@@ -138,7 +139,7 @@ class InspectionService {
           final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
           if (updatedVehicleNo.isNotEmpty) {
             vehicleNumber = updatedVehicleNo;
-            print('🔄 Card vehicleNumber from updateVehicle op: $vehicleNumber');
+            AppLogger.d('🔄 Card vehicleNumber from updateVehicle op: $vehicleNumber');
           }
         }
       }
@@ -247,7 +248,7 @@ class InspectionService {
       httpMethod: 'PUT',
     );
 
-    print('📦 saveInspectionOffline → saved [${_opTypeFromAction(action)}]');
+    AppLogger.d('📦 saveInspectionOffline → saved [${_opTypeFromAction(action)}]');
   }
 
   // ─── SINGLE SYNC (syncs ALL ops for this vehicleId) ──────────────────────
@@ -303,7 +304,7 @@ class InspectionService {
       ok ? success++ : failed++;
     }
 
-    print('✅ InspectionService.syncAll — success: $success, failed: $failed');
+    AppLogger.d('✅ InspectionService.syncAll — success: $success, failed: $failed');
     return {'success': success, 'failed': failed};
   }
 
@@ -354,10 +355,10 @@ class InspectionService {
           ? await http.put(uri, headers: headers, body: body).timeout(const Duration(seconds: 30))
           : await http.post(uri, headers: headers, body: body).timeout(const Duration(seconds: 30));
 
-      print('📡 [${op.httpMethod}] ${op.endpoint} → ${response.statusCode}');
+      AppLogger.d('📡 [${op.httpMethod}] ${op.endpoint} → ${response.statusCode}');
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
-      print('❌ _callApiForOp [${op.opType}]: $e');
+      AppLogger.d('❌ _callApiForOp [${op.opType}]: $e');
       return false;
     }
   }
@@ -387,7 +388,7 @@ class InspectionService {
       }
       return false;
     } catch (e) {
-      print('❌ _syncLegacy: $e');
+      AppLogger.d('❌ _syncLegacy: $e');
       return false;
     }
   }

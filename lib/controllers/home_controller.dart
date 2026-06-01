@@ -16,6 +16,7 @@ import '../utils/secure_storage.dart';
 import '../utils/sync_service.dart';
 import 'inspection_controller.dart';
 import '../models/inspection_hive_models.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 const _homeInspOpTypes = {
   'inspectTyre',
@@ -107,13 +108,11 @@ class HomeController extends GetxController {
   int _getPendingOfflineTyreCount() {
     try {
       return OfflineHiveService.getAllPendingOps()
-          .where(
-            (op) =>
-                !op.isSynced &&
-                (op.opType == 'createTyre' ||
-                    op.opType == 'addTyre' ||
-                    op.opType == 'submitTyre'),
-          )
+          .where((op) =>
+      !op.isSynced &&
+          (op.opType == 'createTyre' ||
+              op.opType == 'addTyre' ||
+              op.opType == 'submitTyre'))
           .length;
     } catch (e) {
       return 0;
@@ -123,13 +122,11 @@ class HomeController extends GetxController {
   int _getPendingOfflineVehicleCount() {
     try {
       return OfflineHiveService.getAllPendingOps()
-          .where(
-            (op) =>
-                !op.isSynced &&
-                (op.opType == 'createVehicle' ||
-                    op.opType == 'addVehicle' ||
-                    op.opType == 'submitVehicle'),
-          )
+          .where((op) =>
+      !op.isSynced &&
+          (op.opType == 'createVehicle' ||
+              op.opType == 'addVehicle' ||
+              op.opType == 'submitVehicle'))
           .length;
     } catch (e) {
       return 0;
@@ -161,7 +158,7 @@ class HomeController extends GetxController {
     unsyncedInspectionCount.value = unsyncedVehicleIds.length + legacyUnsynced;
     syncedInspectionCount.value = syncedVehicleIds.length + legacySynced;
 
-    print(
+    AppLogger.d(
         '🏠 HomeController counts — Unsynced: ${unsyncedInspectionCount.value}, Synced: ${syncedInspectionCount.value}');
 
     if (homeData.value != null) {
@@ -173,18 +170,12 @@ class HomeController extends GetxController {
     homeData.refresh();
   }
 
-  // ✅ refreshCounts — inspection counts ke liye Hive use NAHI karta
-  // Sirf tyre/vehicle counts refresh karta hai
   void refreshCounts() {
     loadTyreCountByAccount();
     loadVehicleCountByAccount();
-    // ❌ _refreshInspectionCounts() yahan call NAHI — InspectionController
-    // directly updateInspectionCounts() se instant update karta hai
     _refreshLastInspectionDate();
   }
 
-  // ✅ Yeh sirf tab call karo jab Hive se fresh read chahiye
-  // (app resume, initial load, etc.)
   void refreshCountsFromHive() {
     loadTyreCountByAccount();
     loadVehicleCountByAccount();
@@ -232,8 +223,8 @@ class HomeController extends GetxController {
       lastInspectionDate.value = lastInspe;
     }
 
-    final cachedVehicle = await SecureStorage.getLastVehicleCount() ?? 0;
-    final cachedTyre = await SecureStorage.getLastTyreCount() ?? 0;
+    final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
+    final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
 
     vehicleCount.value = cachedVehicle + _getPendingOfflineVehicleCount();
     tyreCount.value = cachedTyre + _getPendingOfflineTyreCount();
@@ -285,7 +276,7 @@ class HomeController extends GetxController {
       MasterDataService().fetchMasterData(forceRefresh: true).catchError((_) {});
       _silentFullPreCache().catchError((_) {});
     } catch (e) {
-      print('❌ Background refresh ERROR: $e');
+      AppLogger.d('❌ Background refresh ERROR: $e');
     }
   }
 
@@ -305,7 +296,7 @@ class HomeController extends GetxController {
       final parentId = int.tryParse(parentIdStr);
       if (parentId == null) return;
 
-      print('🔄 SilentPreCache: Start (parentId=$parentId)');
+      AppLogger.d('🔄 SilentPreCache: Start (parentId=$parentId)');
 
       final inspeService = VehicleInspeService();
       final vehicleService = UpdateVehicleService();
@@ -347,9 +338,9 @@ class HomeController extends GetxController {
         } catch (e) {}
       }
 
-      print('✅ SilentPreCache: Complete');
+      AppLogger.d('✅ SilentPreCache: Complete');
     } catch (e) {
-      print('⚠️ SilentPreCache error: $e');
+      AppLogger.d('⚠️ SilentPreCache error: $e');
     } finally {
       _isCaching = false;
     }
@@ -407,7 +398,7 @@ class HomeController extends GetxController {
       _isCaching = false;
       _silentFullPreCache().catchError((_) {});
     } catch (e) {
-      print('❌ refreshForNewAccount ERROR: $e');
+      AppLogger.d('❌ refreshForNewAccount ERROR: $e');
     } finally {
       isLoading.value = false;
     }
@@ -469,7 +460,7 @@ class HomeController extends GetxController {
       _updateHomeDataCounts();
       await _refreshLastInspectionDate();
     } catch (e) {
-      print('❌ fetchHome error: $e');
+      AppLogger.d('❌ fetchHome error: $e');
     } finally {
       isLoading.value = false;
     }
@@ -491,14 +482,13 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadTyreCountByAccount() async {
-    int baseCount = await SecureStorage.getLastTyreCount() ?? 0;
+    int baseCount = SecureStorage.getLastTyreCount() ?? 0;
     try {
       final dash = await HomeService.fetchReportDashboardHomeData();
       if (dash != null) {
         baseCount = dash.totalTiresCount ?? baseCount;
-        final lastVehicleCount = await SecureStorage.getLastVehicleCount() ?? 0;
         await SecureStorage.saveDashboardCounts(
-          vehicleCount: lastVehicleCount,
+          vehicleCount: SecureStorage.getLastVehicleCount() ?? 0,
           tyreCount: baseCount,
         );
       }
@@ -508,15 +498,14 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadVehicleCountByAccount() async {
-    int baseCount = await SecureStorage.getLastVehicleCount() ?? 0;
+    int baseCount = SecureStorage.getLastVehicleCount() ?? 0;
     try {
       final dash = await HomeService.fetchReportDashboardHomeData();
       if (dash != null) {
         baseCount = dash.vehicleCount ?? baseCount;
-        final lastTyreCount = await SecureStorage.getLastTyreCount() ?? 0;
         await SecureStorage.saveDashboardCounts(
           vehicleCount: baseCount,
-          tyreCount: lastTyreCount,
+          tyreCount: SecureStorage.getLastTyreCount() ?? 0,
         );
       }
     } catch (e) {}
@@ -526,90 +515,6 @@ class HomeController extends GetxController {
 
   Future<void> clearLocalStorage() async {}
 
-  Future<void> syncAllData() async {
-    if (isSyncing.value) return;
-
-    final online = await ManualSyncService.isOnline();
-    if (!online) {
-      AppSnackbar.success(
-        'ALL Vehicle inspection UnSynced successful',
-        title: 'UnSyncing Successful.',
-      );
-      return;
-    }
-
-    final pending = ManualSyncService.pendingCount();
-    if (pending == 0) {
-      AppSnackbar.success(
-        'All data is already synced.',
-        title: 'Syncing Successful.',
-      );
-      return;
-    }
-
-    isSyncing.value = true;
-
-    final currentUnsynced = unsyncedInspectionCount.value;
-    final currentSynced = syncedInspectionCount.value;
-
-    // ✅ STEP 1: HomeController instant update
-    unsyncedInspectionCount.value = 0;
-    syncedInspectionCount.value = currentSynced + currentUnsynced;
-    if (homeData.value != null) {
-      homeData.value = homeData.value!.copyWith(
-        unsyncedInspections: 0,
-        syncedInspections: currentSynced + currentUnsynced,
-      );
-    }
-    homeData.refresh();
-
-    // ✅ STEP 2: InspectionController ka data bhi ABHI update karo
-    // Taaki jab user Inspection page pe jaaye — wahan bhi synced dikhey
-    try {
-      if (Get.isRegistered<InspectionController>()) {
-        final ic = Get.find<InspectionController>();
-        final movedItems = List<InspectionHiveModel>.from(ic.unsyncedList);
-        ic.unsyncedList.clear();
-        ic.syncedList.insertAll(0, movedItems);
-        // ✅ InspectionController ka count HomeController se match karo
-        ic.unsyncedList.refresh();
-        ic.syncedList.refresh();
-      }
-    } catch (_) {}
-
-    // ✅ STEP 3: Snackbar turant
-    AppSnackbar.success(
-      'ALL Vehicle inspection synced successful',
-      title: 'Syncing Successful.',
-    );
-
-    // ✅ STEP 4: Background API call
-    ManualSyncService.syncNow().then((result) {
-      loadTyreCountByAccount();
-      loadVehicleCountByAccount();
-
-      // ✅ InspectionController real Hive se refresh (background, silent)
-      try {
-        if (Get.isRegistered<InspectionController>()) {
-          Get.find<InspectionController>().loadData();
-        }
-      } catch (_) {}
-
-      if (result.errorMessage != null ||
-          (result.failCount > 0 && result.successCount == 0)) {
-        _rollbackSyncCounts(currentUnsynced, currentSynced);
-        AppSnackbar.success(
-          'ALL Vehicle inspection unsynced successful.',
-          title: 'Syncing UnSuccessful.',
-        );
-      }
-    }).catchError((e) {
-      _rollbackSyncCounts(currentUnsynced, currentSynced);
-    }).whenComplete(() {
-      isSyncing.value = false;
-    });
-  }
-  // ✅ Rollback helper — fail/error pe purane counts restore karo
   void _rollbackSyncCounts(int prevUnsynced, int prevSynced) {
     unsyncedInspectionCount.value = prevUnsynced;
     syncedInspectionCount.value = prevSynced;

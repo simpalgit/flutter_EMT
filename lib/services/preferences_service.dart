@@ -7,6 +7,7 @@ import 'package:emtrack/models/preferences_model.dart';
 import 'package:emtrack/models/country/country_response.dart';
 import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class PreferencesService {
   // ─── URLs ───────────────────────────────────────────────
@@ -30,7 +31,7 @@ class PreferencesService {
     }
 
     final url = Uri.parse('$_getPrefByUserIdBase$userId');
-    print('📡 GET PREFERENCES => $url');
+    AppLogger.d('📡 GET PREFERENCES => $url');
 
     final response = await http.get(
       url,
@@ -40,11 +41,11 @@ class PreferencesService {
       },
     );
 
-    print('📡 PREF GET STATUS => ${response.statusCode}');
-    print('📡 PREF GET BODY   => ${response.body}');
+    AppLogger.d('📡 PREF GET STATUS => ${response.statusCode}');
+    AppLogger.d('📡 PREF GET BODY   => ${response.body}');
 
     if (response.statusCode == 401 || response.statusCode == 403) {
-      print('🔐 SESSION EXPIRED — forcing logout');
+      AppLogger.d('🔐 SESSION EXPIRED — forcing logout');
       Get.find<GlobalLogoutHandler>().forceLogout();
       return null;
     }
@@ -87,7 +88,7 @@ class PreferencesService {
       'UserPressureUnit': model.pressureUnit,
     };
 
-    print('📤 UPDATE PREF REQUEST => $body');
+    AppLogger.d('📤 UPDATE PREF REQUEST => $body');
 
     final response = await http.put(
       Uri.parse(_updatePrefUrl),
@@ -95,8 +96,8 @@ class PreferencesService {
       body: jsonEncode(body),
     );
 
-    print('📡 UPDATE PREF STATUS => ${response.statusCode}');
-    print('📡 UPDATE PREF BODY   => ${response.body}');
+    AppLogger.d('📡 UPDATE PREF STATUS => ${response.statusCode}');
+    AppLogger.d('📡 UPDATE PREF BODY   => ${response.body}');
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return true;
@@ -119,7 +120,7 @@ class PreferencesService {
     );
 
     if (response.statusCode == 401 || response.statusCode == 403) {
-      print('🔐 SESSION EXPIRED');
+      AppLogger.d('🔐 SESSION EXPIRED');
       Get.find<GlobalLogoutHandler>().forceLogout();
       return getCountries();
     }

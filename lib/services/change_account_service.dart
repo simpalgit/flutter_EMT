@@ -6,6 +6,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../models/change_account_model.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class ChangeAccountService {
 
@@ -35,7 +36,7 @@ class ChangeAccountService {
               'accountName': a.accountName,
             }).toList(),
           );
-          print('💾 Accounts saved to Hive: ${accounts.length}');
+          AppLogger.d('💾 Accounts saved to Hive: ${accounts.length}');
         }
         return accounts;
       }
@@ -52,7 +53,7 @@ class ChangeAccountService {
 
     } catch (e) {
       // Network error / timeout — Hive fallback
-      print("📡 fetchParentAccounts offline — using Hive cache: $e");
+      AppLogger.d("📡 fetchParentAccounts offline — using Hive cache: $e");
       return _accountsFromHive();
     }
   }
@@ -78,7 +79,7 @@ class ChangeAccountService {
         // Fresh locations — Hive mein merge karo (clear nahi karo)
         if (locations.isNotEmpty) {
           await _mergeLocationsToHive(parentAccountId, locations);
-          print('💾 Locations saved to Hive for account $parentAccountId: ${locations.length}');
+          AppLogger.d('💾 Locations saved to Hive for account $parentAccountId: ${locations.length}');
         }
         return locations;
       }
@@ -93,7 +94,7 @@ class ChangeAccountService {
       return _locationsFromHive(parentAccountId);
 
     } catch (e) {
-      print("📡 fetchLocations offline — using Hive cache: $e");
+      AppLogger.d("📡 fetchLocations offline — using Hive cache: $e");
       return _locationsFromHive(parentAccountId);
     }
   }
@@ -103,10 +104,10 @@ class ChangeAccountService {
   List<ParentAccountModel> _accountsFromHive() {
     final cached = OfflineHiveService.getAccounts();
     if (cached.isEmpty) {
-      print('⚠️ No accounts in Hive cache');
+      AppLogger.d('⚠️ No accounts in Hive cache');
       return [];
     }
-    print('📦 Accounts from Hive: ${cached.length}');
+    AppLogger.d('📦 Accounts from Hive: ${cached.length}');
     return cached.map((a) => ParentAccountModel(
       parentAccountId: a.parentAccountId,
       accountName: a.accountName,
@@ -117,10 +118,10 @@ class ChangeAccountService {
   List<LocationModel> _locationsFromHive(int parentAccountId) {
     final cached = OfflineHiveService.getLocations(parentAccountId: parentAccountId);
     if (cached.isEmpty) {
-      print('⚠️ No locations in Hive for account $parentAccountId');
+      AppLogger.d('⚠️ No locations in Hive for account $parentAccountId');
       return [];
     }
-    print('📦 Locations from Hive for $parentAccountId: ${cached.length}');
+    AppLogger.d('📦 Locations from Hive for $parentAccountId: ${cached.length}');
     return cached.map((l) => LocationModel(
       locationId: l.locationId,
       locationName: l.locationName,
@@ -170,7 +171,7 @@ class ChangeAccountService {
       }
       return null;
     } catch (e) {
-      print("❌ fetchLocationCurrency error => $e");
+      AppLogger.d("❌ fetchLocationCurrency error => $e");
       return null;
     }
   }
@@ -193,7 +194,7 @@ class ChangeAccountService {
         'updatedDate': DateTime.now().millisecondsSinceEpoch.toString(),
       };
 
-      print('📤 postAccountLocationChange payload: $payload');
+      AppLogger.d('📤 postAccountLocationChange payload: $payload');
 
       final res = await http.put(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.updateLastAccessed}'),
@@ -205,10 +206,10 @@ class ChangeAccountService {
         body: jsonEncode(payload),
       ).timeout(const Duration(seconds: 15));
 
-      print('📡 postAccountLocationChange status: ${res.statusCode}');
+      AppLogger.d('📡 postAccountLocationChange status: ${res.statusCode}');
       return res.statusCode == 200;
     } catch (e) {
-      print("❌ postAccountLocationChange error => $e");
+      AppLogger.d("❌ postAccountLocationChange error => $e");
       return false;
     }
   }

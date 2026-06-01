@@ -11,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import '../models/vehicle_model.dart';
 import '../utils/hive_prefe.dart';
 import '../widgets/vehicle_daigram.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class VehicleView extends StatefulWidget {
   const VehicleView({super.key});
@@ -146,7 +147,7 @@ class _VehicleViewState extends State<VehicleView> {
         });
       }
     } catch (e) {
-      print('⚠️ Background vehicle fetch error: $e');
+      AppLogger.d('⚠️ Background vehicle fetch error: $e');
       // Cache se data pehle se dikh raha hai — silently ignore
       if (vehicle == null && mounted) {
         setState(() => isLoading = false);
@@ -160,7 +161,7 @@ class _VehicleViewState extends State<VehicleView> {
       final map = jsonDecode(jsonString) as Map<String, dynamic>;
       return VehicleModel.fromJson(map);
     } catch (e) {
-      print('❌ _parseVehicleFromCache error: $e');
+      AppLogger.d('❌ _parseVehicleFromCache error: $e');
       return null;
     }
   }

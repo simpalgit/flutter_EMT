@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p; // ✅ Added safely for file parsing
 import 'package:path_provider/path_provider.dart'; // ✅ Added safely for secure storage directory
 
 import '../utils/app_snackbar.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class VehicleInspeController extends GetxController {
   final VehicleInspeService service = VehicleInspeService();
@@ -84,7 +85,7 @@ class VehicleInspeController extends GetxController {
     // (jaise SearchVehicleTyreView se InspectTyreView navigate karte waqt)
     // toh VehicleInspeController initialize nahi karna — sirf integer ya parseable string accept karo
     if (argVehicleId == null) {
-      print("⚠️ VehicleInspeController: No arguments — standalone mode");
+      AppLogger.d("⚠️ VehicleInspeController: No arguments — standalone mode");
       return;
     }
 
@@ -98,7 +99,7 @@ class VehicleInspeController extends GetxController {
     // any other type (InstalledTire, Map, etc.) → parsedId stays null
 
     if (parsedId == null || parsedId == 0) {
-      print(
+      AppLogger.d(
         "⚠️ VehicleInspeController: Invalid vehicleId argument (${argVehicleId.runtimeType}) — skipping fetch",
       );
       return;
@@ -126,7 +127,7 @@ class VehicleInspeController extends GetxController {
     // Delta maps SharedPreferences mein persist hain — woh safe hain
     // fetchInspectionData() sirf tab call hogi jab controller naya bane (fresh open)
     tires.refresh();
-    print(
+    AppLogger.d(
       '🔄 refreshAfterTireInspection: tires UI refreshed (no server fetch)',
     );
   }
@@ -140,7 +141,7 @@ class VehicleInspeController extends GetxController {
       // ✅ Step 1: SP mapping check karo (naye syncs ke liye)
       final realIdFromSP = prefs.getInt('vehicle_real_id_$tempIdStr');
       if (realIdFromSP != null && realIdFromSP > 0) {
-        print('🔑 onInit: TempId $tempIdStr → realId $realIdFromSP (from SP)');
+        AppLogger.d('🔑 onInit: TempId $tempIdStr → realId $realIdFromSP (from SP)');
         vehicleId.value = realIdFromSP.toString();
         vehicleIdCtrl.text = realIdFromSP.toString();
         fetchInspectionData();
@@ -161,16 +162,16 @@ class VehicleInspeController extends GetxController {
         // Heuristic: Hum direct fetch nahi kar sakte bina realId ke.
         // Best we can do: offline fallback fail hoga aur user ko online hone pe data milega.
         // Lekin agar online hai to fetchInspectionData() online call karega.
-        print(
+        AppLogger.d(
           'ℹ️ onInit: TempId $tempIdStr synced but no SP mapping — will try online fetch',
         );
       } else {
-        print(
+        AppLogger.d(
           'ℹ️ onInit: TempId $tempIdStr not yet resolved — loading offline',
         );
       }
     } catch (e) {
-      print('⚠️ _resolveAndFetch error: $e');
+      AppLogger.d('⚠️ _resolveAndFetch error: $e');
     }
     fetchInspectionData();
   }
@@ -192,12 +193,12 @@ class VehicleInspeController extends GetxController {
     try {
       // ✅ FIX: vehicleId empty ho toh load mat karo — wrong key se load hoga
       if (vehicleId.value.isEmpty) {
-        print("⚠️ _loadSavedImages: vehicleId empty — skipping");
+        AppLogger.d("⚠️ _loadSavedImages: vehicleId empty — skipping");
         return;
       }
       final prefs = await SharedPreferences.getInstance();
       final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
-      print("📂 _loadSavedImages: key=$_prefsKey paths=${paths.length}");
+      AppLogger.d("📂 _loadSavedImages: key=$_prefsKey paths=${paths.length}");
       final existing = paths
           .map((p) => File(p))
           .where(
@@ -205,11 +206,11 @@ class VehicleInspeController extends GetxController {
       ) // ✅ Support http remote server paths
           .toList();
       uploadedImages.assignAll(existing);
-      print(
+      AppLogger.d(
         "📂 Saved images loaded: ${existing.length} (of ${paths.length} stored)",
       );
     } catch (e) {
-      print("⚠️ _loadSavedImages error: $e");
+      AppLogger.d("⚠️ _loadSavedImages error: $e");
     }
   }
 
@@ -218,9 +219,9 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       final paths = uploadedImages.map((f) => f.path).toList();
       await prefs.setStringList(_prefsKey, paths);
-      print("💾 Image paths saved: ${paths.length}");
+      AppLogger.d("💾 Image paths saved: ${paths.length}");
     } catch (e) {
-      print("⚠️ _saveImagePaths error: $e");
+      AppLogger.d("⚠️ _saveImagePaths error: $e");
     }
   }
 
@@ -229,9 +230,9 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_prefsKey);
       uploadedImages.clear();
-      print("🗑️ Saved image paths cleared");
+      AppLogger.d("🗑️ Saved image paths cleared");
     } catch (e) {
-      print("⚠️ _clearSavedImages error: $e");
+      AppLogger.d("⚠️ _clearSavedImages error: $e");
     }
   }
 
@@ -248,7 +249,7 @@ class VehicleInspeController extends GetxController {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
     } catch (e) {
-      print("⚠️ _loadTireHoursDeltaMap error: $e");
+      AppLogger.d("⚠️ _loadTireHoursDeltaMap error: $e");
       return {};
     }
   }
@@ -261,7 +262,7 @@ class VehicleInspeController extends GetxController {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
     } catch (e) {
-      print("⚠️ _loadTireKmDeltaMap error: $e");
+      AppLogger.d("⚠️ _loadTireKmDeltaMap error: $e");
       return {};
     }
   }
@@ -274,7 +275,7 @@ class VehicleInspeController extends GetxController {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, v.toString()));
     } catch (e) {
-      print("⚠️ _loadTireCommentMap error: $e");
+      AppLogger.d("⚠️ _loadTireCommentMap error: $e");
       return {};
     }
   }
@@ -284,7 +285,7 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tireCommentMapKey, jsonEncode(map));
     } catch (e) {
-      print("⚠️ _saveTireCommentMap error: $e");
+      AppLogger.d("⚠️ _saveTireCommentMap error: $e");
     }
   }
 
@@ -293,7 +294,7 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tireDeltaMapKey, jsonEncode(map));
     } catch (e) {
-      print("⚠️ _saveTireHoursDeltaMap error: $e");
+      AppLogger.d("⚠️ _saveTireHoursDeltaMap error: $e");
     }
   }
 
@@ -302,7 +303,7 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tireMileDeltaMapKey, jsonEncode(map));
     } catch (e) {
-      print("⚠️ _saveTireKmDeltaMap error: $e");
+      AppLogger.d("⚠️ _saveTireKmDeltaMap error: $e");
     }
   }
 
@@ -318,7 +319,7 @@ class VehicleInspeController extends GetxController {
     if (currentId != null && currentId < 0) {
       final stillTemp = OfflineHiveService.getVehicleById(currentId);
       if (stillTemp == null) {
-        print(
+        AppLogger.d(
           '⚠️ TempId vehicle not in box anymore — sync ho chuka hai, cache se load karo',
         );
       }
@@ -333,7 +334,7 @@ class VehicleInspeController extends GetxController {
 
     // ── OFFLINE FALLBACK ─────────────────────────────────────────────────────
     if (response == null || response.didError == true) {
-      print('📦 fetchInspectionData: offline fallback — loading from cache');
+      AppLogger.d('📦 fetchInspectionData: offline fallback — loading from cache');
       final cachedJson = OfflineHiveService.getInspectionCache(vehicleId.value);
       if (cachedJson != null) {
         try {
@@ -445,15 +446,15 @@ class VehicleInspeController extends GetxController {
             }).toList();
 
             tires.assignAll(adjustedTires);
-            print(
+            AppLogger.d(
               '📦 Offline tires loaded: ${adjustedTires.length} | serverH=$_serverHours serverKm=$_serverKm',
             );
           }
         } catch (e) {
-          print('❌ offline cache parse error: $e');
+          AppLogger.d('❌ offline cache parse error: $e');
         }
       } else {
-        print('❌ No cache available for vehicleId=${vehicleId.value}');
+        AppLogger.d('❌ No cache available for vehicleId=${vehicleId.value}');
       }
       isLoading.value = false;
       return;
@@ -470,7 +471,7 @@ class VehicleInspeController extends GetxController {
           model!.axleConfig = _resolveFromAxleConfigId(
             model!.axleConfigId ?? 1,
           );
-          print("⚠️ axleConfig resolved: ${model!.axleConfig}");
+          AppLogger.d("⚠️ axleConfig resolved: ${model!.axleConfig}");
         }
 
         // ✅ RE-ROUTE LOGIC: Sync complete hone par server paths download karo safely list view memory ke liye
@@ -491,7 +492,7 @@ class VehicleInspeController extends GetxController {
             final List<String> serverPaths = await service
                 .fetchInspectionImages(vehicleId.value);
             if (serverPaths.isNotEmpty) {
-              print(
+              AppLogger.d(
                 '📷 Server inspection images injected into display memory layer safely',
               );
               for (var remoteUrl in serverPaths) {
@@ -602,7 +603,7 @@ class VehicleInspeController extends GetxController {
           .where((t) => t.tireId != null && !serverTireIds.contains(t.tireId))
           .toList();
       if (localOnlyTires.isNotEmpty) {
-        print(
+        AppLogger.d(
           '🔗 Preserving ${localOnlyTires.length} local-only tire(s) not yet in server response',
         );
       }
@@ -614,12 +615,12 @@ class VehicleInspeController extends GetxController {
       // add hoga = hours inflate / tyre apne aap hat jayega.
       await _saveTireHoursDeltaMap({});
       await _saveTireKmDeltaMap({});
-      print('🧹 Tire delta maps cleared after online fetch');
+      AppLogger.d('🧹 Tire delta maps cleared after online fetch');
 
-      print("🔄 Hours: ${hours.value}  KM: ${km.value}");
-      print("🔄 MileageType: ${mileageType.value}");
+      AppLogger.d("🔄 Hours: ${hours.value}  KM: ${km.value}");
+      AppLogger.d("🔄 MileageType: ${mileageType.value}");
     } else {
-      print("❌ Failed to load inspection data");
+      AppLogger.d("❌ Failed to load inspection data");
     }
   }
 
@@ -686,7 +687,7 @@ class VehicleInspeController extends GetxController {
       tires.add(installedTire);
       tires.refresh();
     } catch (e) {
-      print("⚠️ addInstalledTyreLocally error: $e");
+      AppLogger.d("⚠️ addInstalledTyreLocally error: $e");
     }
   }
 
@@ -710,7 +711,7 @@ class VehicleInspeController extends GetxController {
         final permanentFile = await _copyToPermanentStorage(image.path);
         uploadedImages.add(permanentFile);
         await _saveImagePaths();
-        print(
+        AppLogger.d(
           "📸 Image permanently cloned to directory database box. Total: ${uploadedImages.length}",
         );
       }
@@ -758,9 +759,9 @@ class VehicleInspeController extends GetxController {
       await prefs.remove(_tireMileDeltaMapKey);
       await prefs.remove(_prevHoursKey);
       await prefs.remove(_prevKmKey);
-      print('🧹 Tire delta maps cleared after submit');
+      AppLogger.d('🧹 Tire delta maps cleared after submit');
     } catch (e) {
-      print('⚠️ _clearTireDeltas error: $e');
+      AppLogger.d('⚠️ _clearTireDeltas error: $e');
     }
   }
 
@@ -782,11 +783,11 @@ class VehicleInspeController extends GetxController {
         vehicleId,
         jsonEncode(map),
       );
-      print(
+      AppLogger.d(
         '✅ vehicleDetail cache patched: id=$vehicleId h=$newHours km=$newKm',
       );
     } catch (e) {
-      print('⚠️ _patchVehicleDetailCache error: $e');
+      AppLogger.d('⚠️ _patchVehicleDetailCache error: $e');
     }
   }
 
@@ -826,7 +827,7 @@ class VehicleInspeController extends GetxController {
           images: physicalFiles,
           vehicleId: vehicleId.value,
         );
-        print("📸 Images uploaded. Location: $imagesLocation");
+        AppLogger.d("📸 Images uploaded. Location: $imagesLocation");
         isUploadingImages.value = false;
       }
 
@@ -847,10 +848,10 @@ class VehicleInspeController extends GetxController {
           ? submittedKm - _serverKm
           : 0.0;
 
-      print(
+      AppLogger.d(
         '📊 Submit delta — hours: $_serverHours → $submittedHours = +$hoursDelta',
       );
-      print(
+      AppLogger.d(
         '📊 Submit delta — km:    $_serverKm    → $submittedKm    = +$kmDelta',
       );
 
@@ -886,7 +887,7 @@ class VehicleInspeController extends GetxController {
         final double tireHours = tire.currentHours ?? 0.0;
         final double tireKm = tire.currentMiles ?? 0.0;
 
-        print(
+        AppLogger.d(
           '🔧 Tire ${tire.tireSerialNo} | '
               'hours: $tireHours | km: $tireKm | pos: ${tire.wheelPosition}',
         );
@@ -894,7 +895,7 @@ class VehicleInspeController extends GetxController {
         // ✅ FIX: tempId → realId resolve karo before submit
         final int resolvedVehicleIdForInsp = await _resolveVehicleId(model!.vehicleId ?? 0);
         final int resolvedTireIdForInsp = await _resolveTyreId(tire.tireId ?? 0);
-        print('🔑 submitInspection: vehicleId ${model!.vehicleId} → $resolvedVehicleIdForInsp | tireId ${tire.tireId} → $resolvedTireIdForInsp');
+        AppLogger.d('🔑 submitInspection: vehicleId ${model!.vehicleId} → $resolvedVehicleIdForInsp | tireId ${tire.tireId} → $resolvedTireIdForInsp');
 
         final vehicleData = {
           "action": action,
@@ -966,7 +967,7 @@ class VehicleInspeController extends GetxController {
         'cache_protected_${vehicleId.value}',
         DateTime.now().millisecondsSinceEpoch,
       );
-      print('🔒 Cache protected: vehicleId=${vehicleId.value}');
+      AppLogger.d('🔒 Cache protected: vehicleId=${vehicleId.value}');
 
       await _clearTireDeltas();
 
@@ -989,7 +990,7 @@ class VehicleInspeController extends GetxController {
         );
       }
     } catch (e) {
-      print('Error map trace exception trigger capture error: $e');
+      AppLogger.d('Error map trace exception trigger capture error: $e');
     } finally {
       isSubmitting.value = false;
       isUploadingImages.value = false;
@@ -1014,11 +1015,11 @@ class VehicleInspeController extends GetxController {
       final locationId = await SecureStorage.getLocationId();
 
       if (model == null) {
-        print("⚠️ submitRotationOnly: model is null");
+        AppLogger.d("⚠️ submitRotationOnly: model is null");
         return {'success': false, 'savedOffline': false};
       }
       if (tires.isEmpty) {
-        print("⚠️ submitRotationOnly: no tires");
+        AppLogger.d("⚠️ submitRotationOnly: no tires");
         return {'success': false, 'savedOffline': false};
       }
 
@@ -1037,7 +1038,7 @@ class VehicleInspeController extends GetxController {
 
       // ✅ FIX: tempId → realId resolve karo BEFORE payload banao
       final int resolvedVId = await _resolveVehicleId(vId);
-      print('🔑 submitRotationOnly: vehicleId $vId → $resolvedVId');
+      AppLogger.d('🔑 submitRotationOnly: vehicleId $vId → $resolvedVId');
 
       // Har tire ka tireId bhi resolve karo (parallel)
       final List<int> resolvedTireIds = await Future.wait(
@@ -1090,7 +1091,7 @@ class VehicleInspeController extends GetxController {
       try {
         removeOk = await service.removeTiresForRotation(tiresData: removeList);
         if (!removeOk) {
-          print(
+          AppLogger.d(
             '📦 RotateTyre Remove saved offline (false return) — proceeding',
           );
           removeSavedOffline = true;
@@ -1099,18 +1100,18 @@ class VehicleInspeController extends GetxController {
       } catch (e) {
         final isOffline = e.toString().contains('Saved offline');
         if (isOffline) {
-          print(
+          AppLogger.d(
             '📦 RotateTyre Remove queued offline — ${removeList.length} tires',
           );
           removeSavedOffline = true;
           removeOk = true;
         } else {
-          print("❌ removeTiresForRotation exception: $e");
+          AppLogger.d("❌ removeTiresForRotation exception: $e");
           return {'success': false, 'savedOffline': false};
         }
       }
       if (!removeOk) {
-        print("❌ RemoveTire step failed");
+        AppLogger.d("❌ RemoveTire step failed");
         return {'success': false, 'savedOffline': false};
       }
 
@@ -1158,7 +1159,7 @@ class VehicleInspeController extends GetxController {
             tireData: installData,
           );
           if (!installed) {
-            print(
+            AppLogger.d(
               '📦 RotateTyre Install saved offline (false return): ${tire.tireSerialNo}',
             );
             installSavedOffline = true;
@@ -1166,11 +1167,11 @@ class VehicleInspeController extends GetxController {
         } catch (e) {
           final isOffline = e.toString().contains('Saved offline');
           if (isOffline) {
-            print('📦 RotateTyre Install queued offline: ${tire.tireSerialNo}');
+            AppLogger.d('📦 RotateTyre Install queued offline: ${tire.tireSerialNo}');
             installSavedOffline = true;
           } else {
             allInstalled = false;
-            print("❌ InstallTire exception: ${tire.tireSerialNo} — $e");
+            AppLogger.d("❌ InstallTire exception: ${tire.tireSerialNo} — $e");
           }
         }
       }
@@ -1183,7 +1184,7 @@ class VehicleInspeController extends GetxController {
 
       return {'success': allInstalled, 'savedOffline': savedOffline};
     } catch (e) {
-      print("⚠️ submitRotationOnly error: $e");
+      AppLogger.d("⚠️ submitRotationOnly error: $e");
       return {'success': false, 'savedOffline': false};
     }
   }
@@ -1217,12 +1218,12 @@ class VehicleInspeController extends GetxController {
       OfflineHiveService.saveInspectionCache(
         vehicleId.toString(),
         jsonEncode(jsonData),
-      ).catchError((e) => print('⚠️ _updateRotationInCache error: $e'));
-      print(
+      ).catchError((e) => AppLogger.d('⚠️ _updateRotationInCache error: $e'));
+      AppLogger.d(
         '✅ Rotation positions saved to inspectionCache: vehicleId=$vehicleId',
       );
     } catch (e) {
-      print('⚠️ _updateRotationInCache error: $e');
+      AppLogger.d('⚠️ _updateRotationInCache error: $e');
     }
   }
 
@@ -1280,7 +1281,7 @@ class VehicleInspeController extends GetxController {
         if (newKm != null) _serverKm = newKm;
       }
 
-      print("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
+      AppLogger.d("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
@@ -1360,13 +1361,13 @@ class VehicleInspeController extends GetxController {
     try {
       final vid = model?.vehicleId;
       if (vid == null) {
-        print('⚠️ _patchInspectionCacheTireHours: vehicleId null');
+        AppLogger.d('⚠️ _patchInspectionCacheTireHours: vehicleId null');
         return;
       }
 
       final cached = OfflineHiveService.getInspectionCache(vehicleId.value);
       if (cached == null) {
-        print('⚠️ _patchInspectionCacheTireHours: no cache found');
+        AppLogger.d('⚠️ _patchInspectionCacheTireHours: no cache found');
         return;
       }
 
@@ -1401,7 +1402,7 @@ class VehicleInspeController extends GetxController {
         jsonEncode(jsonData),
       );
     } catch (e) {
-      print('⚠️ _patchInspectionCacheTireHours error: $e');
+      AppLogger.d('⚠️ _patchInspectionCacheTireHours error: $e');
     }
   }
 
@@ -1441,7 +1442,7 @@ class VehicleInspeController extends GetxController {
         jsonEncode(jsonData),
       );
     } catch (e) {
-      print('⚠️ patchTireInCache error: $e');
+      AppLogger.d('⚠️ patchTireInCache error: $e');
     }
   }
 
@@ -1454,11 +1455,11 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       final realId = prefs.getInt('tyre_real_id_$tireId');
       if (realId != null && realId > 0) {
-        print('🔑 _resolveTyreId: $tireId → $realId (SP)');
+        AppLogger.d('🔑 _resolveTyreId: $tireId → $realId (SP)');
         return realId;
       }
     } catch (e) {
-      print('⚠️ _resolveTyreId error: $e');
+      AppLogger.d('⚠️ _resolveTyreId error: $e');
     }
     return tireId; // fallback — sync service will resolve later
   }
@@ -1470,11 +1471,11 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       final realId = prefs.getInt('vehicle_real_id_$vehId');
       if (realId != null && realId > 0) {
-        print('🔑 _resolveVehicleId: $vehId → $realId (SP)');
+        AppLogger.d('🔑 _resolveVehicleId: $vehId → $realId (SP)');
         return realId;
       }
     } catch (e) {
-      print('⚠️ _resolveVehicleId error: $e');
+      AppLogger.d('⚠️ _resolveVehicleId error: $e');
     }
     return vehId; // fallback
   }

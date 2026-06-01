@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/mesurment_helper_class.dart'; // ✅ Mapping logic safety line sync
 import '../inspection/vehicle_inspe_controller.dart'; // ✅ FIX: Installed tire hours/miles sync
+import 'package:emtrack/utils/app_logger.dart';
 
 class EditTyreController extends GetxController {
   final RxInt currentStep = 0.obs;
@@ -210,12 +211,12 @@ class EditTyreController extends GetxController {
       // Local Hive detail cache fallback or api repository retrieval line
       final tyre = await EditTyreService.getTyreById(tireId!);
 
-      print("=== DEBUG DISPOSITION ===");
-      print("dispositionId: ${tyre.dispositionId}");
-      print("mountStatus: ${tyre.mountStatus}");
-      print("starRatingId (raw): ${tyre.starRatingId}");
-      print("plyId (raw): ${tyre.plyId}");
-      print("=========================");
+      AppLogger.d("=== DEBUG DISPOSITION ===");
+      AppLogger.d("dispositionId: ${tyre.dispositionId}");
+      AppLogger.d("mountStatus: ${tyre.mountStatus}");
+      AppLogger.d("starRatingId (raw): ${tyre.starRatingId}");
+      AppLogger.d("plyId (raw): ${tyre.plyId}");
+      AppLogger.d("=========================");
 
       model.vehicleId = tyre.vehicleId;
       model.vehicleNumber = tyre.vehicleNumber;
@@ -398,7 +399,7 @@ class EditTyreController extends GetxController {
         starRatingId.text = parsedStarRatingId.toString();
         plyRatingId.clear();
         selectedPlyRatingId.value = 0;
-        print(
+        AppLogger.d(
           '⭐ Star Rating Pre-filled offline system boundary locked: $parsedStarRatingId',
         );
       } else if (parsedPlyId > 0 && parsedPlyId != 1123) {
@@ -668,7 +669,7 @@ class EditTyreController extends GetxController {
         final realVId = prefs.getInt('vehicle_real_id_${model.vehicleId}');
         if (realVId != null && realVId > 0) {
           model.vehicleId = realVId;
-          print(
+          AppLogger.d(
             '🔄 EditTyreController: Local mapping matched temporary id to real positive id -> $realVId',
           );
         }
@@ -786,11 +787,11 @@ class EditTyreController extends GetxController {
             );
             allTyreCtrl.allTyres.refresh();
             allTyreCtrl.reapplyFilters();
-            print('🔄 AllTyreController updated after edit: tireId=$tireId');
+            AppLogger.d('🔄 AllTyreController updated after edit: tireId=$tireId');
           }
         }
       } catch (e) {
-        print('⚠️ AllTyre local update error: $e');
+        AppLogger.d('⚠️ AllTyre local update error: $e');
       }
 
       // ✅ FIX: Agar yeh tire kisi vehicle pe installed hai, toh VehicleInspeController
@@ -812,11 +813,11 @@ class EditTyreController extends GetxController {
               currentMiles: updatedMiles,
             );
             vehicleCtrl.tires.refresh();
-            print('✅ VehicleInspeController tires updated: tireId=$tireId hours=$updatedHours miles=$updatedMiles');
+            AppLogger.d('✅ VehicleInspeController tires updated: tireId=$tireId hours=$updatedHours miles=$updatedMiles');
           }
         }
       } catch (e) {
-        print('⚠️ VehicleInspe local update error: $e');
+        AppLogger.d('⚠️ VehicleInspe local update error: $e');
       }
 
       isSubmitting.value = false;

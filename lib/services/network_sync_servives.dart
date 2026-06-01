@@ -14,6 +14,7 @@ import 'offline_hive_service.dart';
 import '../inspection/vehicle_inspe_service.dart';
 import '../controllers/all_tyre_controller.dart';
 import '../models/tyre_model.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class ManualSyncService {
   static String? _baseUrl;
@@ -29,7 +30,7 @@ class ManualSyncService {
   }) {
     _baseUrl = baseUrl;
     _getCookie = getCookie;
-    print('✅ ManualSyncService: Ready');
+    AppLogger.d('✅ ManualSyncService: Ready');
     if (enableAutoSync) _startConnectivityListener();
   }
 
@@ -48,12 +49,12 @@ class ManualSyncService {
             await Future.delayed(const Duration(seconds: 3));
             final pending = pendingCount();
             if (pending > 0 && !_isSyncing) {
-              print('🔄 Auto-sync triggered ($pending pending)');
+              AppLogger.d('🔄 Auto-sync triggered ($pending pending)');
               await syncNow();
             }
           }
         });
-    print('📡 ManualSyncService: Auto-sync listener started');
+    AppLogger.d('📡 ManualSyncService: Auto-sync listener started');
   }
 
   static void dispose() {
@@ -86,11 +87,11 @@ class ManualSyncService {
 
       // ✅ Turant success mark karo — UI freeze nahi hogi
       result.successCount = pendingCount(); // kitne pending the
-      print('🚀 Sync fired — returning success immediately');
+      AppLogger.d('🚀 Sync fired — returning success immediately');
 
     } catch (e) {
       result.errorMessage = e.toString();
-      print('⚠️ syncNow error: $e');
+      AppLogger.d('⚠️ syncNow error: $e');
     } finally {
       // ✅ Thodi der baad isSyncing false karo — double trigger rokne ke liye
       Future.delayed(const Duration(seconds: 10), () {
@@ -117,7 +118,7 @@ class ManualSyncService {
 
     // ── 3. MasterData: background refresh (old app style) ─
     MasterDataService().refreshMasterData().catchError((e) {
-      print('⚠️ MasterData refresh failed — $e');
+      AppLogger.d('⚠️ MasterData refresh failed — $e');
     });
   }
 
@@ -132,9 +133,9 @@ class ManualSyncService {
     Future(() async {
       try {
         await _pushPendingOperationsWithCookie(result, prefs, cookie, allOps);
-        print('✅ Pending ops done (fire-forget)');
+        AppLogger.d('✅ Pending ops done (fire-forget)');
       } catch (e) {
-        print('⚠️ Fire-forget ops error: $e');
+        AppLogger.d('⚠️ Fire-forget ops error: $e');
       }
     });
   }
@@ -145,9 +146,9 @@ class ManualSyncService {
     Future(() async {
       try {
         await _pushPendingInspections(result, cookieOverride: cookie);
-        print('✅ Inspections done (fire-forget)');
+        AppLogger.d('✅ Inspections done (fire-forget)');
       } catch (e) {
-        print('⚠️ Fire-forget inspections error: $e');
+        AppLogger.d('⚠️ Fire-forget inspections error: $e');
       }
     });
   }
@@ -164,11 +165,11 @@ class ManualSyncService {
       SharedPreferences prefs, String cookie,
       List<PendingOperationHiveModel> allOps) async {
     if (allOps.isEmpty) {
-      print('📋 No pending operations');
+      AppLogger.d('📋 No pending operations');
       return;
     }
 
-    print(
+    AppLogger.d(
         '📋 ${allOps.length} pending operations — syncing (parallel where possible)...');
 
     final createVehicleOps =
@@ -192,7 +193,7 @@ class ManualSyncService {
         final realId = prefs.getInt(key);
         if (realId != null && realId > 0) {
           tyreTempToReal[tempId] = realId;
-          print('🔑 Loaded tyreId mapping: $tempId → $realId');
+          AppLogger.d('🔑 Loaded tyreId mapping: $tempId → $realId');
         }
       }
     }
@@ -206,7 +207,7 @@ class ManualSyncService {
           vehicleTempToReal[tempId] = realId;
           OfflineHiveService.registerVehicleRealId(
               tempId: tempId, realId: realId);
-          print('🔑 Loaded vehicleId mapping: $tempId → $realId');
+          AppLogger.d('🔑 Loaded vehicleId mapping: $tempId → $realId');
         }
       }
     }
@@ -233,7 +234,7 @@ class ManualSyncService {
         if (realId != null && realId > 0) {
           await OfflineHiveService.markOperationSynced(op.id);
           result.successCount++;
-          print('✅ createVehicle → realId=$realId (was $tempId)');
+          AppLogger.d('✅ createVehicle → realId=$realId (was $tempId)');
           if (tempId != null) {
             vehicleTempToReal[tempId] = realId;
             await OfflineHiveService.replaceVehicleTempId(
@@ -242,7 +243,7 @@ class ManualSyncService {
             );
 
             await prefs.setInt('vehicle_real_id_$tempId', realId);
-            print('🔑 VehicleId mapping persisted: $tempId → $realId');
+            AppLogger.d('🔑 VehicleId mapping persisted: $tempId → $realId');
             OfflineHiveService.registerVehicleRealId(
                 tempId: tempId, realId: realId);
 
@@ -252,7 +253,7 @@ class ManualSyncService {
               _migrateInspectionCache(
                   tempId: tempId, realId: realId.toString()),
             ]);
-            print('🔑 Delta + InspectionCache migrated: $tempId → $realId');
+            AppLogger.d('🔑 Delta + InspectionCache migrated: $tempId → $realId');
 
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
@@ -275,7 +276,7 @@ class ManualSyncService {
             error: e.toString());
         result.failCount++;
         result.failedOps.add(op.opType);
-        print('❌ createVehicle error: $e');
+        AppLogger.d('❌ createVehicle error: $e');
       }
     }
 
@@ -361,7 +362,7 @@ class ManualSyncService {
           }
         }
 
-        print('📤 CREATE TYRE FINAL PAYLOAD: ${jsonEncode(payload)}');
+        AppLogger.d('📤 CREATE TYRE FINAL PAYLOAD: ${jsonEncode(payload)}');
 
         final realId = await _callApiGetId(
           endpoint: op.endpoint,
@@ -374,11 +375,11 @@ class ManualSyncService {
         if (realId != null && realId > 0) {
           await OfflineHiveService.markOperationSynced(op.id);
           result.successCount++;
-          print('✅ createTyre → realId=$realId (was $tempId)');
+          AppLogger.d('✅ createTyre → realId=$realId (was $tempId)');
           if (tempId != null) {
             tyreTempToReal[tempId] = realId;
             await prefs.setInt('tyre_real_id_$tempId', realId);
-            print('🔑 TyreId mapping persisted: $tempId → $realId');
+            AppLogger.d('🔑 TyreId mapping persisted: $tempId → $realId');
 
             await OfflineHiveService.replaceTyreTempId(
               tempId: int.tryParse(tempId) ?? 0,
@@ -430,7 +431,7 @@ class ManualSyncService {
             error: e.toString());
         result.failCount++;
         result.failedOps.add(op.opType);
-        print('❌ createTyre error: $e');
+        AppLogger.d('❌ createTyre error: $e');
       }
     }
 
@@ -482,7 +483,7 @@ class ManualSyncService {
             await OfflineHiveService.markOperationSynced(op.id);
             result.successCount++;
             final resolvedVId = payload['vehicleId'];
-            print('✅ Synced [updateVehicle] — vehicleId=$resolvedVId');
+            AppLogger.d('✅ Synced [updateVehicle] — vehicleId=$resolvedVId');
             if (resolvedVId != null) {
               final resolvedInt = resolvedVId is int
                   ? resolvedVId
@@ -505,7 +506,7 @@ class ManualSyncService {
               error: e.toString());
           result.failCount++;
           result.failedOps.add('updateVehicle');
-          print('❌ Error [updateVehicle]: $e');
+          AppLogger.d('❌ Error [updateVehicle]: $e');
         }
       }),
 
@@ -576,7 +577,7 @@ class ManualSyncService {
             await OfflineHiveService.markOperationSynced(op.id);
             result.successCount++;
             final tId = payload['tireId'];
-            print('✅ Synced [updateTyre] — tireId=$tId');
+            AppLogger.d('✅ Synced [updateTyre] — tireId=$tId');
             if (tId != null) {
               final tIdInt =
               tId is int ? tId : (int.tryParse(tId.toString()) ?? 0);
@@ -608,7 +609,7 @@ class ManualSyncService {
               error: e.toString());
           result.failCount++;
           result.failedOps.add('updateTyre');
-          print('❌ Error [updateTyre]: $e');
+          AppLogger.d('❌ Error [updateTyre]: $e');
         }
       }),
     ], eagerError: false);
@@ -733,7 +734,7 @@ class ManualSyncService {
                   !f.path.startsWith('http') && f.existsSync())
                       .toList();
                   if (localFiles.isNotEmpty) {
-                    print(
+                    AppLogger.d(
                         '📸 vehicleInspect sync: ${localFiles.length} local image(s) — uploading...');
                     final inspeService = VehicleInspeService();
                     final uploadedLocation =
@@ -748,7 +749,7 @@ class ManualSyncService {
                   }
                 }
               } catch (e) {
-                print('⚠️ vehicleInspect sync image upload error: $e');
+                AppLogger.d('⚠️ vehicleInspect sync image upload error: $e');
               }
             }
           }
@@ -791,7 +792,7 @@ class ManualSyncService {
           if (success) {
             await OfflineHiveService.markOperationSynced(op.id);
             result.successCount++;
-            print('✅ Synced [${op.opType}] — ${op.id}');
+            AppLogger.d('✅ Synced [${op.opType}] — ${op.id}');
 
             final rawVId = payload['vehicleId'];
             final vId = rawVId?.toString() ?? '';
@@ -895,7 +896,7 @@ class ManualSyncService {
                 error: 'API returned failure');
             result.failCount++;
             result.failedOps.add(op.opType);
-            print('⚠️ Failed [${op.opType}]');
+            AppLogger.d('⚠️ Failed [${op.opType}]');
 
             if (op.opType == 'inspectTyre' ||
                 op.opType == 'vehicleInspect') {
@@ -915,7 +916,7 @@ class ManualSyncService {
               error: e.toString());
           result.failCount++;
           result.failedOps.add(op.opType);
-          print('❌ Error [${op.opType}]: $e');
+          AppLogger.d('❌ Error [${op.opType}]: $e');
         }
       }),
       eagerError: false,
@@ -927,11 +928,11 @@ class ManualSyncService {
       {String? cookieOverride}) async {
     final unsynced = SyncHiveService.getUnsyncedList();
     if (unsynced.isEmpty) {
-      print('📋 No pending inspections');
+      AppLogger.d('📋 No pending inspections');
       return;
     }
 
-    print(
+    AppLogger.d(
         '📋 ${unsynced.length} pending inspections — syncing parallel...');
     final cookie = cookieOverride ?? await _getCookie?.call() ?? '';
 
@@ -959,14 +960,14 @@ class ManualSyncService {
           if (success) {
             await SyncHiveService.markAsSynced(ins.id);
             result.successCount++;
-            print('✅ Inspection synced: ${ins.vehicleNumber}');
+            AppLogger.d('✅ Inspection synced: ${ins.vehicleNumber}');
           } else {
             result.failCount++;
             result.failedOps.add('inspection:${ins.vehicleNumber}');
           }
         } catch (e) {
           result.failCount++;
-          print('❌ Inspection sync error: $e');
+          AppLogger.d('❌ Inspection sync error: $e');
         }
       }),
       eagerError: false,
@@ -1009,9 +1010,9 @@ class ManualSyncService {
         .post(uri, headers: hdrs, body: body)
         .timeout(const Duration(seconds: 30));
 
-    print('📡 [$method] $endpoint → ${resp.statusCode}');
+    AppLogger.d('📡 [$method] $endpoint → ${resp.statusCode}');
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      print('📥 Response: ${resp.body}');
+      AppLogger.d('📥 Response: ${resp.body}');
     }
     return resp.statusCode >= 200 && resp.statusCode < 300;
   }
@@ -1039,15 +1040,15 @@ class ManualSyncService {
         .post(uri, headers: hdrs, body: body)
         .timeout(const Duration(seconds: 30));
 
-    print('📡 [$method] $endpoint → ${resp.statusCode}');
-    print('📥 Response: ${resp.body}');
+    AppLogger.d('📡 [$method] $endpoint → ${resp.statusCode}');
+    AppLogger.d('📥 Response: ${resp.body}');
 
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       try {
         final decoded = jsonDecode(resp.body);
         if (decoded is Map) {
           if (decoded['didError'] == true) {
-            print('⚠️ API didError: ${decoded['errorMessage']}');
+            AppLogger.d('⚠️ API didError: ${decoded['errorMessage']}');
             return null;
           }
           final id = decoded[idField];
@@ -1062,7 +1063,7 @@ class ManualSyncService {
       final serialNo = payload['tireSerialNo']?.toString() ?? '';
       final accountId = payload['parentAccountId'];
       if (serialNo.isNotEmpty && accountId != null) {
-        print(
+        AppLogger.d(
             '🔄 409 duplicate tyre — fetching existing ID for serial="$serialNo"');
         final existingId = await _fetchExistingTyreId(
           serialNo: serialNo,
@@ -1109,7 +1110,7 @@ class ManualSyncService {
         }
       }
     } catch (e) {
-      print('⚠️ _fetchExistingTyreId error: $e');
+      AppLogger.d('⚠️ _fetchExistingTyreId error: $e');
     }
     return null;
   }
@@ -1153,9 +1154,9 @@ class ManualSyncService {
         }
       }));
 
-      print('🔑 All SP deltas migrated for Vehicle $realId');
+      AppLogger.d('🔑 All SP deltas migrated for Vehicle $realId');
     } catch (e) {
-      print('⚠️ _migrateDeltaKeys error: $e');
+      AppLogger.d('⚠️ _migrateDeltaKeys error: $e');
     }
   }
 
@@ -1168,10 +1169,10 @@ class ManualSyncService {
       if (oldCache != null) {
         await OfflineHiveService.saveInspectionCache(realId, oldCache);
         await OfflineHiveService.clearInspectionCache(tempId);
-        print('🔑 InspectionCache migrated: insp_$tempId → insp_$realId');
+        AppLogger.d('🔑 InspectionCache migrated: insp_$tempId → insp_$realId');
       }
     } catch (e) {
-      print('⚠️ _migrateInspectionCache error: $e');
+      AppLogger.d('⚠️ _migrateInspectionCache error: $e');
     }
   }
 
@@ -1203,7 +1204,7 @@ class ManualSyncService {
               if (realTireId != null && realTireId > 0) {
                 (tires[i] as Map)['tireId'] = realTireId;
                 changed = true;
-                print(
+                AppLogger.d(
                     '🔑 Cache tireId patched: $tIdStr → $realTireId (vehicle=$vehicleId)');
               }
             }
@@ -1226,7 +1227,7 @@ class ManualSyncService {
         for (final entry in keysToMigrate.entries) {
           tireData[entry.value] = tireData.remove(entry.key);
           changed = true;
-          print(
+          AppLogger.d(
               '🔑 Cache tireData key patched: ${entry.key} → ${entry.value} (vehicle=$vehicleId)');
         }
       }
@@ -1234,11 +1235,11 @@ class ManualSyncService {
       if (changed) {
         await OfflineHiveService.saveInspectionCache(
             vehicleId, jsonEncode(map));
-        print(
+        AppLogger.d(
             '✅ InspectionCache tireIds patched for vehicle=$vehicleId');
       }
     } catch (e) {
-      print('⚠️ _migrateTireIdsInInspectionCache error: $e');
+      AppLogger.d('⚠️ _migrateTireIdsInInspectionCache error: $e');
     }
   }
 

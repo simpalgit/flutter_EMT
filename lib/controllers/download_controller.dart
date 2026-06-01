@@ -12,6 +12,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../routes/app_pages.dart';
 import '../services/offline_hive_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class DownloadController extends GetxController {
   final progress     = 0.0.obs;
@@ -48,7 +49,7 @@ class DownloadController extends GetxController {
 
       if (!hasExistingAccount) {
         await _setupDefaultAccountAndLocation();
-        print('✅ Fresh login: auto account setup done');
+        AppLogger.d('✅ Fresh login: auto account setup done');
       }
       _update(0.15, 'Account ready ✓');
 
@@ -78,14 +79,14 @@ class DownloadController extends GetxController {
     } catch (e) {
       hasError.value     = true;
       errorMessage.value = 'Download failed. Check connection and retry.';
-      print('❌ DownloadController: $e');
+      AppLogger.d('❌ DownloadController: $e');
     }
   }
 
   void _update(double val, String text) {
     progress.value   = val;
     statusText.value = text;
-    print('📥 [${(val * 100).toInt()}%] $text');
+    AppLogger.d('📥 [${(val * 100).toInt()}%] $text');
   }
 
   // ─── Master Data ──────────────────────────────────────────
@@ -117,17 +118,17 @@ class DownloadController extends GetxController {
             final modelData = decoded['model'];
             if (modelData is Map<String, dynamic> && modelData.isNotEmpty) {
               await OfflineHiveService.saveMasterData(modelData);
-              print('✅ MasterData structured save: ${modelData.keys.length} fields');
+              AppLogger.d('✅ MasterData structured save: ${modelData.keys.length} fields');
             }
           }
         } catch (e) {
-          print('⚠️ MasterData structured save failed: $e');
+          AppLogger.d('⚠️ MasterData structured save failed: $e');
         }
 
-        print('✅ MasterData downloaded and cached');
+        AppLogger.d('✅ MasterData downloaded and cached');
       }
     } catch (e) {
-      print('⚠️ MasterData error: $e');
+      AppLogger.d('⚠️ MasterData error: $e');
       // Fallback — service se try karo
       try {
         final svc = MasterDataService();
@@ -155,8 +156,8 @@ class DownloadController extends GetxController {
               'accountName': a.accountName,
             }).toList(),
           );
-          print('✅ Accounts saved: ${accounts.length}');
-        }).catchError((e) => print('⚠️ Accounts: $e')),
+          AppLogger.d('✅ Accounts saved: ${accounts.length}');
+        }).catchError((e) => AppLogger.d('⚠️ Accounts: $e')),
 
         // Locations
         if (parentId != null)
@@ -168,11 +169,11 @@ class DownloadController extends GetxController {
                 'parentAccountId': parentId,
               }).toList(),
             );
-            print('✅ Locations saved: ${locs.length}');
-          }).catchError((e) => print('⚠️ Locations: $e')),
+            AppLogger.d('✅ Locations saved: ${locs.length}');
+          }).catchError((e) => AppLogger.d('⚠️ Locations: $e')),
       ]);
     } catch (e) {
-      print('⚠️ Accounts/Locations error: $e');
+      AppLogger.d('⚠️ Accounts/Locations error: $e');
     }
   }
 
@@ -185,10 +186,10 @@ class DownloadController extends GetxController {
       final rawList = await HomeService.fetchVehicleRawList(parentIdStr);
       if (rawList != null && rawList.isNotEmpty) {
         await OfflineHiveService.saveVehicles(rawList);
-        print('✅ Vehicles saved: ${rawList.length}');
+        AppLogger.d('✅ Vehicles saved: ${rawList.length}');
       }
     } catch (e) {
-      print('⚠️ Vehicles error: $e');
+      AppLogger.d('⚠️ Vehicles error: $e');
     }
   }
 
@@ -201,10 +202,10 @@ class DownloadController extends GetxController {
       final rawList = await HomeService.fetchTyreRawList(parentIdStr);
       if (rawList != null && rawList.isNotEmpty) {
         await OfflineHiveService.saveTyres(rawList);
-        print('✅ Tyres saved: ${rawList.length}');
+        AppLogger.d('✅ Tyres saved: ${rawList.length}');
       }
     } catch (e) {
-      print('⚠️ Tyres error: $e');
+      AppLogger.d('⚠️ Tyres error: $e');
     }
   }
 
@@ -237,10 +238,10 @@ class DownloadController extends GetxController {
 
       final total = vehiclesToCache.length + tyresToCache.length;
 
-      print('📥 Pre-cache: ${vehiclesToCache.length} vehicles, ${tyresToCache.length} tyres to cache (${vehicles.length - vehiclesToCache.length} + ${tyres.length - tyresToCache.length} already cached)');
+      AppLogger.d('📥 Pre-cache: ${vehiclesToCache.length} vehicles, ${tyresToCache.length} tyres to cache (${vehicles.length - vehiclesToCache.length} + ${tyres.length - tyresToCache.length} already cached)');
 
       if (total == 0) {
-        print('✅ All already cached — skipping');
+        AppLogger.d('✅ All already cached — skipping');
         return;
       }
 
@@ -305,9 +306,9 @@ class DownloadController extends GetxController {
 
       ]);
 
-      print('✅ Pre-cache complete ($done/$total cached)');
+      AppLogger.d('✅ Pre-cache complete ($done/$total cached)');
     } catch (e) {
-      print('⚠️ _preCacheAllDetails error: $e');
+      AppLogger.d('⚠️ _preCacheAllDetails error: $e');
     }
   }
 
@@ -321,10 +322,10 @@ class DownloadController extends GetxController {
           vehicleCount: dash.vehicleCount    ?? 0,
           tyreCount:    dash.totalTiresCount ?? 0,
         );
-        print('✅ Dashboard counts: ${dash.vehicleCount} vehicles, ${dash.totalTiresCount} tyres');
+        AppLogger.d('✅ Dashboard counts: ${dash.vehicleCount} vehicles, ${dash.totalTiresCount} tyres');
       }
     } catch (e) {
-      print('⚠️ Dashboard cache: $e');
+      AppLogger.d('⚠️ Dashboard cache: $e');
     }
   }
 
@@ -355,7 +356,7 @@ class DownloadController extends GetxController {
           }
         }
       } catch (e) {
-        print('⚠️ Home API: $e');
+        AppLogger.d('⚠️ Home API: $e');
       }
 
       final accounts = await svc.fetchParentAccounts();
@@ -397,7 +398,7 @@ class DownloadController extends GetxController {
       final first = accounts.first;
       await _saveAccountAndLocation(svc, first.parentAccountId.toString(), first.accountName);
     } catch (e) {
-      print('⚠️ Account setup error: $e');
+      AppLogger.d('⚠️ Account setup error: $e');
     }
   }
 

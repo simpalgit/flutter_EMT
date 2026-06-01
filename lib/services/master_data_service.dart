@@ -5,6 +5,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:emtrack/utils/app_logger.dart';
 
 class MasterDataService {
   // ─── Cache validity: 24 ghante ─────────────────────────────
@@ -16,36 +17,36 @@ class MasterDataService {
   /// 3. Cache stale/empty → API se fetch karo aur save karo
   Future<Map<String, dynamic>> fetchMasterData({bool forceRefresh = false}) async {
     if (!forceRefresh && _isCacheValid()) {
-      print('✅ MasterData: Hive cache se load (instant)');
+      AppLogger.d('✅ MasterData: Hive cache se load (instant)');
       return _buildMapFromHive();
     }
 
     // Cache stale/missing — try online
     try {
-      print('📡 MasterData: API se fetch kar rahe hain...');
+      AppLogger.d('📡 MasterData: API se fetch kar rahe hain...');
       final data = await fetchMasterDataFromApi();
 
       // Hive mein save karo future ke liye
       await OfflineHiveService.saveMasterData(data);
-      print('💾 MasterData: Hive mein save ho gaya');
+      AppLogger.d('💾 MasterData: Hive mein save ho gaya');
 
       return data;
     } catch (e) {
       // Offline ya network error — stale cache se bhi kaam chalao
-      print('⚠️ MasterData API failed: $e — stale Hive cache try kar rahe hain...');
+      AppLogger.d('⚠️ MasterData API failed: $e — stale Hive cache try kar rahe hain...');
       // ✅ Pehle JSON cache try karo — ye most reliable hai
       // (DownloadController full raw JSON save karta hai — always correct format)
       final cachedJson = OfflineHiveService.getMasterDataJson();
       if (cachedJson != null) {
         try {
-          print('📦 MasterData: JSON cache se load (most reliable offline fallback)');
+          AppLogger.d('📦 MasterData: JSON cache se load (most reliable offline fallback)');
           final jsonMap = jsonDecode(cachedJson);
           final model = jsonMap['model'];
           if (model is Map<String, dynamic> && model.isNotEmpty) {
             return model;
           }
         } catch (jsonErr) {
-          print('⚠️ JSON cache parse error: $jsonErr');
+          AppLogger.d('⚠️ JSON cache parse error: $jsonErr');
         }
       }
       // Structured Hive cache (second fallback)
@@ -54,7 +55,7 @@ class MasterDataService {
         // Only use if has actual data
         if ((fromHive['tireManufacturers'] as List).isNotEmpty ||
             (fromHive['vehicleManufacturers'] as List).isNotEmpty) {
-          print('📦 MasterData: Structured Hive cache use kar rahe hain');
+          AppLogger.d('📦 MasterData: Structured Hive cache use kar rahe hain');
           return fromHive;
         }
       }
@@ -85,7 +86,7 @@ class MasterDataService {
     final hasTyreData    = cached.tireManufacturers.isNotEmpty ||
         cached.tireSizes.isNotEmpty;
     if (!hasVehicleData && !hasTyreData) {
-      print('⚠️ MasterData cache is empty/corrupt — will use JSON fallback');
+      AppLogger.d('⚠️ MasterData cache is empty/corrupt — will use JSON fallback');
       return false;
     }
 
@@ -139,7 +140,7 @@ class MasterDataService {
       if (cookie != null) 'Cookie': cookie,
     });
 
-    print('📡 MasterData STATUS: ${response.statusCode}');
+    AppLogger.d('📡 MasterData STATUS: ${response.statusCode}');
 
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body);

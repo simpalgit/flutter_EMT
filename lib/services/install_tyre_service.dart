@@ -4,6 +4,7 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:emtrack/utils/app_logger.dart';
 
 // ============================================================
 //  InstallTyreService — Online + Offline Support
@@ -61,7 +62,7 @@ class InstallTyreService {
           return true;
         }
       } catch (e) {
-        print('⚠️ InstallTyre API failed: $e');
+        AppLogger.d('⚠️ InstallTyre API failed: $e');
         // fall through to offline
       }
     }
@@ -112,7 +113,7 @@ class InstallTyreService {
       await OfflineHiveService.addTireToInspectionCache(vehicleId.toString(), data);
     }
 
-    print('📦 InstallTyre saved offline (will sync later)');
+    AppLogger.d('📦 InstallTyre saved offline (will sync later)');
     throw _OfflineSavedException('Saved offline');
   }
 
@@ -121,7 +122,7 @@ class InstallTyreService {
     if (cookie == null || cookie.isEmpty) throw Exception('Session expired.');
 
     final url = Uri.parse('${ApiConstants.baseUrl}/api/Inspection/InstallTire');
-    print('📤 InstallTyre PAYLOAD => ${jsonEncode(data)}');
+    AppLogger.d('📤 InstallTyre PAYLOAD => ${jsonEncode(data)}');
 
     final response = await http.put(
       url,
@@ -129,8 +130,8 @@ class InstallTyreService {
       body: jsonEncode(data),
     ).timeout(const Duration(seconds: 20));
 
-    print('📡 InstallTyre STATUS: ${response.statusCode}');
-    print('📥 InstallTyre BODY: ${response.body}');
+    AppLogger.d('📡 InstallTyre STATUS: ${response.statusCode}');
+    AppLogger.d('📥 InstallTyre BODY: ${response.body}');
 
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);

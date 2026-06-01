@@ -1,6 +1,7 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/inspection_hive_model.g.dart';
 import '../models/inspection_hive_models.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 /// Ek jagah se saari Hive box operations — inspection sync ke liye
 class SyncHiveService {
@@ -32,7 +33,7 @@ class SyncHiveService {
 
     final model = InspectionHiveModel.fromMap(data);
     await _box.put(id, model);
-    print('📦 Hive: Saved unsynced inspection [$id] — ${model.vehicleNumber}');
+    AppLogger.d('📦 Hive: Saved unsynced inspection [$id] — ${model.vehicleNumber}');
     return id;
   }
 
@@ -67,19 +68,19 @@ class SyncHiveService {
   static Future<void> markAsSynced(String id) async {
     final model = _box.get(id);
     if (model == null) {
-      print('⚠️ Hive: markAsSynced — id [$id] not found');
+      AppLogger.d('⚠️ Hive: markAsSynced — id [$id] not found');
       return;
     }
     model.isSynced = true;
     model.syncedAt = DateTime.now().toIso8601String();
     await model.save(); // HiveObject ka save() — in-place update
-    print('✅ Hive: Marked synced [$id] — ${model.vehicleNumber}');
+    AppLogger.d('✅ Hive: Marked synced [$id] — ${model.vehicleNumber}');
   }
 
   // ─── DELETE: Unsynced inspection delete karo ─────────────────────────────
   static Future<void> deleteInspection(String id) async {
     await _box.delete(id);
-    print('🗑️ Hive: Deleted inspection [$id]');
+    AppLogger.d('🗑️ Hive: Deleted inspection [$id]');
   }
 
   // ─── STATUS UPDATE: status field update karo ─────────────────────────────
@@ -90,13 +91,13 @@ class SyncHiveService {
     model.status = newStatus;
     if (rejectionReason != null) model.rejectionReason = rejectionReason;
     await model.save();
-    print('🔄 Hive: Updated status [$id] → $newStatus');
+    AppLogger.d('🔄 Hive: Updated status [$id] → $newStatus');
   }
 
   // ─── CLEAR ALL (logout ke waqt) ───────────────────────────────────────────
   static Future<void> clearAll() async {
     await _box.clear();
-    print('🧹 Hive: inspectionBox cleared');
+    AppLogger.d('🧹 Hive: inspectionBox cleared');
   }
 
   // ─── BOX CLOSE (app close ke waqt) ───────────────────────────────────────

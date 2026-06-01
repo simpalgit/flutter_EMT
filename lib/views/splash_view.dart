@@ -20,6 +20,7 @@ import '../routes/app_pages.dart';
 import '../services/auth_service.dart';
 import '../services/offline_hive_service.dart';
 import '../utils/secure_storage.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -67,22 +68,22 @@ class _SplashViewState extends State<SplashView>
             user   != null && user.isNotEmpty   &&
             pass   != null && pass.isNotEmpty;
 
-    print('🚀 Splash: hasCredentials=$hasCredentials, user=$user');
+    AppLogger.d('🚀 Splash: hasCredentials=$hasCredentials, user=$user');
 
     if (!hasCredentials) {
       // Credentials nahi hain → fresh login
-      print('ℹ️ Splash: No credentials — going to LOGIN');
+      AppLogger.d('ℹ️ Splash: No credentials — going to LOGIN');
       Get.offAllNamed(AppPages.LOGIN);
       return;
     }
 
     // Step 2: Hive mein koi data hai?
     final hiveHasData = _checkHiveHasData();
-    print('🚀 Splash: hiveHasData=$hiveHasData');
+    AppLogger.d('🚀 Splash: hiveHasData=$hiveHasData');
 
     if (hiveHasData) {
       // ✅ INSTANT: Cached data se seedha HOME
-      print('⚡ Splash: Hive data found — going HOME instantly');
+      AppLogger.d('⚡ Splash: Hive data found — going HOME instantly');
       Get.offAllNamed(AppPages.HOME);
 
       // Background mein silently cookie refresh + fresh data sync
@@ -91,7 +92,7 @@ class _SplashViewState extends State<SplashView>
     } else {
       // Hive empty hai (fresh install ya clear) — Download screen
       // Silent login pehle karo, phir download
-      print('📥 Splash: No Hive data — going to DOWNLOAD screen');
+      AppLogger.d('📥 Splash: No Hive data — going to DOWNLOAD screen');
       _navigateToDownloadWithLogin(user!, pass!);
     }
   }
@@ -106,7 +107,7 @@ class _SplashViewState extends State<SplashView>
       final master   = OfflineHiveService.getMasterData();
       return vehicles.isNotEmpty || master != null;
     } catch (e) {
-      print('⚠️ Splash: Hive check error: $e');
+      AppLogger.d('⚠️ Splash: Hive check error: $e');
       return false;
     }
   }
@@ -127,26 +128,26 @@ class _SplashViewState extends State<SplashView>
   void _silentBackgroundRefresh(String username, String password) {
     Future.delayed(const Duration(seconds: 3), () async {
       try {
-        print('🔄 Background: Silent cookie refresh for $username');
+        AppLogger.d('🔄 Background: Silent cookie refresh for $username');
         final result = await AuthService.login(username, password)
             .timeout(const Duration(seconds: 20));
 
         if (result != null) {
           await SecureStorage.saveToken(result.token ?? 'session_active');
-          print('✅ Background: Cookie refreshed silently — user stays logged in');
+          AppLogger.d('✅ Background: Cookie refreshed silently — user stays logged in');
           // Note: HomeController apna data refresh khud manage karta hai
           // Ya DownloadController trigger karo agar fresh data chahiye:
           // Get.find<HomeController>().refreshDashboard(); // optional
         } else {
           // Server ne reject kiya — 401/403 case
           // Ye tab hoga jab password change hua ya account locked
-          print('❌ Background: Server rejected credentials — logging out');
+          AppLogger.d('❌ Background: Server rejected credentials — logging out');
           _safeLogout();
         }
       } catch (e) {
         // Network error / timeout — LOGOUT NAHI
         // User offline tha — session valid rehta hai
-        print('📡 Background: Refresh skipped (no network) — session kept: $e');
+        AppLogger.d('📡 Background: Refresh skipped (no network) — session kept: $e');
       }
     });
   }
@@ -164,15 +165,15 @@ class _SplashViewState extends State<SplashView>
 
       if (result != null) {
         await SecureStorage.saveToken(result.token ?? 'session_active');
-        print('✅ Splash: Pre-login success — going to DOWNLOAD');
+        AppLogger.d('✅ Splash: Pre-login success — going to DOWNLOAD');
       } else {
         // Server reject — but phir bhi download try karo
         // (download controller apna error handle karega)
-        print('⚠️ Splash: Login returned null — going to DOWNLOAD anyway');
+        AppLogger.d('⚠️ Splash: Login returned null — going to DOWNLOAD anyway');
       }
     } catch (e) {
       // Network nahi → download screen dikhao (wahan bhi retry option hoga)
-      print('📡 Splash: No network for pre-login — going to DOWNLOAD: $e');
+      AppLogger.d('📡 Splash: No network for pre-login — going to DOWNLOAD: $e');
     }
 
     Get.offAllNamed(AppPages.DOWNLOAD);

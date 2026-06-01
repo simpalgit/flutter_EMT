@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
 import '../utils/reusable_dialog.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class RotateTyresView extends StatefulWidget {
   const RotateTyresView({super.key});
@@ -62,7 +63,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
             : inspeController.vehicleId.value;
       });
     } catch (e) {
-      print('⚠️ _loadInfo error: $e');
+      AppLogger.d('⚠️ _loadInfo error: $e');
     }
   }
 
@@ -232,7 +233,7 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                       }
                       await inspeController.refreshAfterTireInspection();
                     } catch (e) {
-                      print("⚠️ Rotation submit error: $e");
+                      AppLogger.d("⚠️ Rotation submit error: $e");
                     }
 
                     if (mounted) Navigator.of(context).pop();

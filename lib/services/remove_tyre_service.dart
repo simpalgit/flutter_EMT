@@ -8,6 +8,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class RemoveTyreService {
   static MasterModel? _cachedMaster;
@@ -22,7 +23,7 @@ class RemoveTyreService {
       if (tireIdStr.startsWith('-')) {
         final realTireId = prefs.getInt('tyre_real_id_$tireIdStr');
         if (realTireId != null && realTireId > 0) {
-          print('🔑 RemoveTyre: tempTireId $tireIdStr → realId $realTireId');
+          AppLogger.d('🔑 RemoveTyre: tempTireId $tireIdStr → realId $realTireId');
           data['tireId'] = realTireId;
         }
       }
@@ -34,7 +35,7 @@ class RemoveTyreService {
       if (vIdStr.startsWith('-')) {
         final realVehicleId = prefs.getInt('vehicle_real_id_$vIdStr');
         if (realVehicleId != null && realVehicleId > 0) {
-          print('🔑 RemoveTyre: tempVehicleId $vIdStr → realId $realVehicleId');
+          AppLogger.d('🔑 RemoveTyre: tempVehicleId $vIdStr → realId $realVehicleId');
           data['vehicleId'] = realVehicleId;
         }
       }
@@ -43,22 +44,22 @@ class RemoveTyreService {
     final results = await Connectivity().checkConnectivity();
     final isOnline = results.any((r) => r != ConnectivityResult.none);
 
-    print('🌐 RemoveTyre isOnline: $isOnline');
+    AppLogger.d('🌐 RemoveTyre isOnline: $isOnline');
 
     if (isOnline) {
       try {
         final ok = await _callApi(data);
         if (ok) {
           await _updateLocalOnRemove(data);
-          print('✅ RemoveTyre online success');
+          AppLogger.d('✅ RemoveTyre online success');
           return true;
         }
-        print('⚠️ RemoveTyre API returned false — saving offline');
+        AppLogger.d('⚠️ RemoveTyre API returned false — saving offline');
       } catch (e) {
-        print('⚠️ RemoveTyre API exception: $e — saving offline');
+        AppLogger.d('⚠️ RemoveTyre API exception: $e — saving offline');
       }
     } else {
-      print('📵 RemoveTyre no internet — saving offline');
+      AppLogger.d('📵 RemoveTyre no internet — saving offline');
     }
 
     await OfflineHiveService.addPendingOperation(
@@ -68,7 +69,7 @@ class RemoveTyreService {
       httpMethod: 'PUT',
     );
     await _updateLocalOnRemove(data);
-    print('📦 RemoveTyre saved offline (will sync later)');
+    AppLogger.d('📦 RemoveTyre saved offline (will sync later)');
     throw _OfflineSavedException('Saved offline');
   }
 
@@ -99,7 +100,7 @@ class RemoveTyreService {
           wheelPosition: null,
           vehicleId: null,
         );
-        print('🔄 TyreHive remove updated: tireId=$tId → disposition=$dispName (id=$dispId)');
+        AppLogger.d('🔄 TyreHive remove updated: tireId=$tId → disposition=$dispName (id=$dispId)');
       }
     }
     if (vehicleId != null) {
@@ -145,8 +146,8 @@ class RemoveTyreService {
     final url = Uri.parse("${ApiConstants.baseUrl}/api/Inspection/RemoveTire");
     final cookies = await SecureStorage.getCookie();
 
-    print('🍪 Cookie present: ${cookies != null && cookies.isNotEmpty}');
-    print('📤 RemoveTyre URL: $url');
+    AppLogger.d('🍪 Cookie present: ${cookies != null && cookies.isNotEmpty}');
+    AppLogger.d('📤 RemoveTyre URL: $url');
 
     final cleanData = Map<String, dynamic>.from(data);
     final rim = cleanData['rimDispositionId'];
@@ -159,7 +160,7 @@ class RemoveTyreService {
     }
 
     final body = jsonEncode([cleanData]);
-    print('📤 RemoveTyre body: $body');
+    AppLogger.d('📤 RemoveTyre body: $body');
 
     try {
       final response = await http.put(
@@ -171,30 +172,30 @@ class RemoveTyreService {
         body: body,
       ).timeout(const Duration(seconds: 30));
 
-      print('📡 RemoveTyre STATUS: ${response.statusCode}');
-      print('📡 RemoveTyre BODY: ${response.body}');
+      AppLogger.d('📡 RemoveTyre STATUS: ${response.statusCode}');
+      AppLogger.d('📡 RemoveTyre BODY: ${response.body}');
 
       if (response.statusCode == 200) {
         try {
           final decoded = jsonDecode(response.body);
           if (decoded is Map && decoded['didError'] == true) {
-            print('❌ Server didError: ${decoded['errorMessage']}');
+            AppLogger.d('❌ Server didError: ${decoded['errorMessage']}');
             return false;
           }
         } catch (_) {}
         return true;
       }
-      print('❌ RemoveTyre HTTP ${response.statusCode} — body: ${response.body}');
+      AppLogger.d('❌ RemoveTyre HTTP ${response.statusCode} — body: ${response.body}');
       return false;
     } catch (e) {
-      print('❌ RemoveTyre network exception: $e');
+      AppLogger.d('❌ RemoveTyre network exception: $e');
       rethrow;
     }
   }
 
   Future<MasterModel?> getMasterData() async {
     if (_cachedMaster != null) {
-      print('⚡ RemoveTyre: MasterData from memory cache');
+      AppLogger.d('⚡ RemoveTyre: MasterData from memory cache');
       return _cachedMaster;
     }
 
@@ -204,11 +205,11 @@ class RemoveTyreService {
         final jsonMap = jsonDecode(cachedJson);
         if (jsonMap["model"] != null) {
           _cachedMaster = MasterModel.fromJson(jsonMap["model"]);
-          print('📦 RemoveTyre: MasterData from Hive JSON cache');
+          AppLogger.d('📦 RemoveTyre: MasterData from Hive JSON cache');
           return _cachedMaster;
         }
       } catch (e) {
-        print('❌ RemoveTyre MasterData cache parse error: $e');
+        AppLogger.d('❌ RemoveTyre MasterData cache parse error: $e');
       }
     }
 
@@ -233,16 +234,16 @@ class RemoveTyreService {
           if (data is Map<String, dynamic> && data["model"] != null) {
             await OfflineHiveService.saveMasterDataJson(response.body);
             _cachedMaster = MasterModel.fromJson(data["model"]);
-            print('✅ RemoveTyre: MasterData fetched from API');
+            AppLogger.d('✅ RemoveTyre: MasterData fetched from API');
             return _cachedMaster;
           }
         }
       }
     } catch (e) {
-      print("⚠️ RemoveTyre getMasterData online failed: $e");
+      AppLogger.d("⚠️ RemoveTyre getMasterData online failed: $e");
     }
 
-    print("❌ RemoveTyre: No master data available");
+    AppLogger.d("❌ RemoveTyre: No master data available");
     return null;
   }
 

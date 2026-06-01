@@ -6,6 +6,7 @@ import 'package:emtrack/models/user_models.dart';
 import 'package:emtrack/services/api_constants.dart';
 
 import '../models/role/profile_model.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class AuthService {
   // ******** LOGIN FUNCTION ********
@@ -32,7 +33,7 @@ class AuthService {
     if (rawCookie != null) {
       String authCookie = rawCookie.split(';').first;
       await SecureStorage.saveCookie(authCookie);
-      print("🍪 CLEAN COOKIE REFRESHED 👉 $authCookie");
+      AppLogger.d("🍪 CLEAN COOKIE REFRESHED 👉 $authCookie");
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) return null;
@@ -56,8 +57,8 @@ class AuthService {
 
     await SecureStorage.clearCookie();
 
-    print("LOGOUT STATUS 👉 ${response.statusCode}");
-    print("LOGOUT BODY 👉 ${response.body}");
+    AppLogger.d("LOGOUT STATUS 👉 ${response.statusCode}");
+    AppLogger.d("LOGOUT BODY 👉 ${response.body}");
 
     return response.statusCode == 200;
   }

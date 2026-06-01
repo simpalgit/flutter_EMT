@@ -7,6 +7,7 @@ import '../models/tyre_view_model.dart';
 import '../services/tyre_view_service.dart';
 import '../models/tyre_model.dart';
 import '../utils/mesurment_helper_class.dart'; // ✅ Added list model import
+import 'package:emtrack/utils/app_logger.dart';
 
 class TyreViewController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -60,7 +61,7 @@ class TyreViewController extends GetxController
     }
 
     isLoading.value = false;
-    print("❌ Error: Tire ID is null or invalid");
+    AppLogger.d("❌ Error: Tire ID is null or invalid");
   }
 
 // ============================================================
@@ -191,7 +192,7 @@ class TyreViewController extends GetxController
       if (results[0] != null) tyre.value = results[0] as TyreViewModel;
       if (results[1] != null) masterData.value = results[1] as MasterModel;
     } catch (e) {
-      print('⚠️ Background fetch error: $e');
+      AppLogger.d('⚠️ Background fetch error: $e');
     } finally {
       // ✅ Agar hive data nahi tha toh yahan loader band hoga
       isLoading.value = false;
@@ -257,7 +258,7 @@ class TyreViewController extends GetxController
         _loadMasterDataOffline();
       }
     } catch (e) {
-      print('❌ _loadOfflineTyre error: $e');
+      AppLogger.d('❌ _loadOfflineTyre error: $e');
     } finally {
       isLoading.value = false;
     }

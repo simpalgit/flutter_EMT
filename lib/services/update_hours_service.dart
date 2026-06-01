@@ -5,6 +5,7 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:emtrack/utils/app_logger.dart';
 
 class UpdateHoursService {
   Future<bool> submitUpdate(UpdateHoursModel model) async {
@@ -16,7 +17,7 @@ class UpdateHoursService {
         final ok = await _callApi(model);
         if (ok) return true;
       } catch (e) {
-        print('⚠️ UpdateHours online failed: $e — saving offline');
+        AppLogger.d('⚠️ UpdateHours online failed: $e — saving offline');
       }
     }
 
@@ -27,22 +28,22 @@ class UpdateHoursService {
       endpoint:   '/api/Inspection/UpdateHoursForVehicle',
       httpMethod: 'PUT',
     );
-    print('📦 UpdateHours saved offline (will sync later)');
+    AppLogger.d('📦 UpdateHours saved offline (will sync later)');
     return false; // false = saved offline
   }
 
   Future<bool> _callApi(UpdateHoursModel model) async {
     final cookie = await SecureStorage.getCookie();
     if (cookie == null || cookie.isEmpty) {
-      print("❌ COOKIE IS NULL OR EMPTY");
+      AppLogger.d("❌ COOKIE IS NULL OR EMPTY");
       throw Exception('Session expired.');
     }
 
     final url      = "${ApiConstants.baseUrl}/api/Inspection/UpdateHoursForVehicle";
     final bodyData = jsonEncode(model.toJson());
 
-    print("🟢 PUT URL => $url");
-    print("🟢 BODY => $bodyData");
+    AppLogger.d("🟢 PUT URL => $url");
+    AppLogger.d("🟢 BODY => $bodyData");
 
     final response = await http.put(
       Uri.parse(url),
@@ -54,8 +55,8 @@ class UpdateHoursService {
       body: bodyData,
     ).timeout(const Duration(seconds: 20));
 
-    print("🟡 STATUS CODE => ${response.statusCode}");
-    print("🟡 RESPONSE BODY => ${response.body}");
+    AppLogger.d("🟡 STATUS CODE => ${response.statusCode}");
+    AppLogger.d("🟡 RESPONSE BODY => ${response.body}");
 
     if (response.statusCode == 200) return true;
     if (response.statusCode == 401 || response.statusCode == 403) {

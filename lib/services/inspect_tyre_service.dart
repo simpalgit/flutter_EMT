@@ -8,6 +8,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/secure_storage.dart';
 import 'global_logout_handler.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 // ============================================================
 //  InspectTyreService — Online + Offline Support
@@ -34,7 +35,7 @@ class InspectTyreService {
       if (tireIdStr.startsWith('-')) {
         final realTireId = prefs.getInt('tyre_real_id_$tireIdStr');
         if (realTireId != null && realTireId > 0) {
-          print('🔑 InspectTyre: tempTireId $tireIdStr → realId $realTireId');
+          AppLogger.d('🔑 InspectTyre: tempTireId $tireIdStr → realId $realTireId');
           data['tireId'] = realTireId;
         }
       }
@@ -46,7 +47,7 @@ class InspectTyreService {
       if (vIdStr.startsWith('-')) {
         final realVehicleId = prefs.getInt('vehicle_real_id_$vIdStr');
         if (realVehicleId != null && realVehicleId > 0) {
-          print('🔑 InspectTyre: tempVehicleId $vIdStr → realId $realVehicleId');
+          AppLogger.d('🔑 InspectTyre: tempVehicleId $vIdStr → realId $realVehicleId');
           data['vehicleId'] = realVehicleId;
         }
       }
@@ -62,7 +63,7 @@ class InspectTyreService {
         if (ok) return true;
         // API returned failure even online → save offline
       } catch (e) {
-        print('⚠️ InspectTyre API failed: $e');
+        AppLogger.d('⚠️ InspectTyre API failed: $e');
         // fall through to offline
       }
     }
@@ -83,10 +84,10 @@ class InspectTyreService {
         vehicleId.toString(),
         data,
       );
-      print('🔄 InspectionCache updated offline for inspectTyre: vehicleId=$vehicleId');
+      AppLogger.d('🔄 InspectionCache updated offline for inspectTyre: vehicleId=$vehicleId');
     }
 
-    print('📦 InspectTyre saved offline (will sync later)');
+    AppLogger.d('📦 InspectTyre saved offline (will sync later)');
     throw _OfflineSavedException('Saved offline');
   }
 
@@ -96,7 +97,7 @@ class InspectTyreService {
     if (cookie == null || cookie.isEmpty) throw Exception("Authentication cookie missing");
 
     final url = Uri.parse('$baseUrl/api/Inspection/InspectTire');
-    print("📤 InspectTyre REQUEST: ${jsonEncode(data)}");
+    AppLogger.d("📤 InspectTyre REQUEST: ${jsonEncode(data)}");
 
     final response = await http.put(
       url,
@@ -108,8 +109,8 @@ class InspectTyreService {
       body: jsonEncode(data),
     ).timeout(const Duration(seconds: 20));
 
-    print("📡 InspectTyre STATUS: ${response.statusCode}");
-    print("📥 InspectTyre BODY: ${response.body}");
+    AppLogger.d("📡 InspectTyre STATUS: ${response.statusCode}");
+    AppLogger.d("📥 InspectTyre BODY: ${response.body}");
 
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);
@@ -132,7 +133,7 @@ class InspectTyreService {
   Future<Map<String, dynamic>> getTireById(int tireId) async {
     // ✅ FIX: Offline-created tyre (negative tempId) — seedha Hive se load karo
     if (tireId < 0) {
-      print('📦 InspectTyre: Offline-created tyre (tempId=$tireId) — Hive se load');
+      AppLogger.d('📦 InspectTyre: Offline-created tyre (tempId=$tireId) — Hive se load');
       final hiveTyre = OfflineHiveService.getTyreById(tireId);
       if (hiveTyre != null) {
         return {
@@ -171,7 +172,7 @@ class InspectTyreService {
           headers: {"Accept": "application/json", "Cookie": cookie},
         ).timeout(const Duration(seconds: 20));
 
-        print("📡 GetTireById STATUS: ${response.statusCode}");
+        AppLogger.d("📡 GetTireById STATUS: ${response.statusCode}");
         if (response.statusCode == 200) {
           final decoded = jsonDecode(response.body);
           if (decoded is Map && decoded["didError"] == false) {
@@ -187,7 +188,7 @@ class InspectTyreService {
         }
         throw Exception("GetTireById failed (${response.statusCode})");
       } catch (e) {
-        print('⚠️ InspectTyre.getTireById online failed: $e — trying cache');
+        AppLogger.d('⚠️ InspectTyre.getTireById online failed: $e — trying cache');
         // fall through to offline
       }
     }
@@ -195,19 +196,19 @@ class InspectTyreService {
     // ── 2. OFFLINE: tire detail cache se load ─────────────────
     final cached = OfflineHiveService.getTireDetailCache(tireId);
     if (cached != null) {
-      print('📦 InspectTyre: Loading from detail cache (tireId=$tireId)');
+      AppLogger.d('📦 InspectTyre: Loading from detail cache (tireId=$tireId)');
       try {
         final decoded = jsonDecode(cached);
         return (decoded['model'] as Map<String, dynamic>?) ?? {};
       } catch (e) {
-        print('❌ InspectTyre cache parse error: $e');
+        AppLogger.d('❌ InspectTyre cache parse error: $e');
       }
     }
 
     // ── 3. Fallback: TyreBox se basic data ───────────────────
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {
-      print('📦 InspectTyre: Basic data from TyreBox (tireId=$tireId)');
+      AppLogger.d('📦 InspectTyre: Basic data from TyreBox (tireId=$tireId)');
       return {
         'tireId':            hiveTyre.tireId,
         'tireSerialNo':      hiveTyre.serialNumber,
@@ -251,7 +252,7 @@ class InspectTyreService {
 
       final streamed = await request.send();
       final response = await http.Response.fromStream(streamed);
-      print("📸 UPLOAD STATUS => ${response.statusCode}");
+      AppLogger.d("📸 UPLOAD STATUS => ${response.statusCode}");
 
       if (response.statusCode == 200) {
         try {
@@ -261,7 +262,7 @@ class InspectTyreService {
       }
       return '';
     } catch (e) {
-      print("❌ uploadTireImages: $e");
+      AppLogger.d("❌ uploadTireImages: $e");
       return '';
     }
   }
@@ -288,7 +289,7 @@ class InspectTyreService {
       }
       return [];
     } catch (e) {
-      print("❌ fetchTireImages: $e");
+      AppLogger.d("❌ fetchTireImages: $e");
       return [];
     }
   }

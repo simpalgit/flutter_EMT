@@ -21,6 +21,7 @@ import '../inspection/vehicle_inspe_service.dart';
 import '../inspection/vehicle_inspe_model.dart';
 import '../utils/hive_prefe.dart';
 import '../l10n/app_localizations.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class UpdateVehicleController extends GetxController {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
@@ -153,7 +154,7 @@ class UpdateVehicleController extends GetxController {
         final parsed = int.tryParse(locId);
         if (parsed != null && parsed != 0) {
           locationId.value = parsed;
-          print('✅ UpdateVehicle locationId set from SecureStorage: $parsed');
+          AppLogger.d('✅ UpdateVehicle locationId set from SecureStorage: $parsed');
         }
       }
     });
@@ -191,7 +192,7 @@ class UpdateVehicleController extends GetxController {
       savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
 
-    print('Preference settings loaded: unit=${pressureUnit.value}');
+    AppLogger.d('Preference settings loaded: unit=${pressureUnit.value}');
   }
 
   Future<void> loadVehicleForEdit(int vId) async {
@@ -290,7 +291,7 @@ class UpdateVehicleController extends GetxController {
 
       // ── Pressure load + conversion ────────────────────────────────────────
       final String recPressureStr = vehicle.recommendedPressure ?? "";
-      print('DEBUG: Raw parsed incoming parameters mapping string => $recPressureStr');
+      AppLogger.d('DEBUG: Raw parsed incoming parameters mapping string => $recPressureStr');
 
       if (recPressureStr.isNotEmpty) {
         final parts = recPressureStr.contains(',')
@@ -334,7 +335,7 @@ class UpdateVehicleController extends GetxController {
 
       await fetchInstalledTires(vehicleId.value);
     } catch (e) {
-      print("❌ loadVehicleForEdit error: $e");
+      AppLogger.d("❌ loadVehicleForEdit error: $e");
     }
   }
 

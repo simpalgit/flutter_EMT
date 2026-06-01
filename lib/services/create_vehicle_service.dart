@@ -7,6 +7,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../models/vehicle_model.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 // ============================================================
 //  VehicleService — Online + Offline Support
@@ -36,12 +37,12 @@ class VehicleService {
       } catch (e) {
         // Network call failed even though online (timeout, server error, etc.)
         // Fallback to offline
-        print('⚠️ VehicleService: Online call failed ($e) — saving offline');
+        AppLogger.d('⚠️ VehicleService: Online call failed ($e) — saving offline');
         return await _saveOffline(vehicle);
       }
     } else {
       // No internet — save offline directly
-      print('📴 VehicleService: Offline — saving to Hive');
+      AppLogger.d('📴 VehicleService: Offline — saving to Hive');
       return await _saveOffline(vehicle);
     }
   }
@@ -54,7 +55,7 @@ class VehicleService {
       throw Exception('Unauthorized: No cookie found.');
     }
     final body = jsonEncode(vehicle.toJson());
-    print("📤 CREATE VEHICLE REQUEST: $body");
+    AppLogger.d("📤 CREATE VEHICLE REQUEST: $body");
 
     final response = await http
         .post(
@@ -69,7 +70,7 @@ class VehicleService {
       return null;
     }
 
-    print("📡 STATUS: ${response.statusCode}");
+    AppLogger.d("📡 STATUS: ${response.statusCode}");
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       final jsonResp = jsonDecode(response.body);
@@ -105,7 +106,7 @@ class VehicleService {
       httpMethod: 'POST',
     );
 
-    print('📦 Vehicle saved offline: tempId=$tempId');
+    AppLogger.d('📦 Vehicle saved offline: tempId=$tempId');
     return tempId; // negative → caller knows it's offline
   }
 }

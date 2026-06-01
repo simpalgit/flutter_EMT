@@ -7,6 +7,7 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../models/home_model.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class HomeService {
   static Future<List<Map<String, dynamic>>?> fetchVehicleRawList(
@@ -34,7 +35,7 @@ class HomeService {
       }
       return null;
     } catch (e) {
-      print("fetchVehicleRawList error: $e");
+      AppLogger.d("fetchVehicleRawList error: $e");
       return null;
     }
   }
@@ -68,7 +69,7 @@ class HomeService {
       }
       return null;
     } catch (e) {
-      print("fetchTyreRawList error: $e");
+      AppLogger.d("fetchTyreRawList error: $e");
       return null;
     }
   }
@@ -91,12 +92,12 @@ class HomeService {
         },
       );
 
-      print("DASHBOARD STATUS => ${resp.statusCode}");
-      print("DASHBOARD BODY => ${resp.body}");
+      AppLogger.d("DASHBOARD STATUS => ${resp.statusCode}");
+      AppLogger.d("DASHBOARD BODY => ${resp.body}");
 
       if (resp.statusCode == 401 || resp.statusCode == 403) {
         await SecureStorage.clearCookie();
-        print("🔐 SESSION EXPIRED");
+        AppLogger.d("🔐 SESSION EXPIRED");
         Get.find<GlobalLogoutHandler>().forceLogout();
         return null;
       }
@@ -105,7 +106,7 @@ class HomeService {
         final decoded = jsonDecode(resp.body);
 
         if (decoded is String) {
-          print(
+          AppLogger.d(
             "⚠️ Home API returned plain GUID — building HomeModel from local storage",
           );
           return await _buildHomeModelFromLocal();
@@ -123,7 +124,7 @@ class HomeService {
 
       return null;
     } catch (e) {
-      print('HomeService.fetchHomeData error: $e');
+      AppLogger.d('HomeService.fetchHomeData error: $e');
       return null;
     }
   }
@@ -135,7 +136,7 @@ class HomeService {
       final userName = await SecureStorage.getUserProfileName() ?? '';
       final userRole = await SecureStorage.getUserProfileRole() ?? '';
 
-      print(
+      AppLogger.d(
         "🏠 Building HomeModel from local => $accountName | $locationName | $userName",
       );
 
@@ -153,7 +154,7 @@ class HomeService {
         imageUrl: '',
       );
     } catch (e) {
-      print("_buildHomeModelFromLocal error: $e");
+      AppLogger.d("_buildHomeModelFromLocal error: $e");
       return null;
     }
   }
@@ -185,7 +186,7 @@ class HomeService {
 
       return false;
     } catch (e) {
-      print('HomeService.syncInspections error: $e');
+      AppLogger.d('HomeService.syncInspections error: $e');
       return false;
     }
   }
@@ -218,7 +219,7 @@ class HomeService {
 
       return 0;
     } catch (e) {
-      print("Tyre API exception $e");
+      AppLogger.d("Tyre API exception $e");
       return 0;
     }
   }
@@ -232,20 +233,20 @@ class HomeService {
         "${ApiConstants.baseUrl}/api/Vehicle/GetVehicleByUser/$parentAccountId/0?timeStamp=0",
       );
 
-      print("🌐 URL => $uri");
+      AppLogger.d("🌐 URL => $uri");
 
       final resp = await http.get(
         uri,
         headers: {"Accept": "application/json", "Cookie": cookie},
       );
 
-      print("📡 STATUS => ${resp.statusCode}");
-      print("📦 BODY => ${resp.body}");
+      AppLogger.d("📡 STATUS => ${resp.statusCode}");
+      AppLogger.d("📦 BODY => ${resp.body}");
 
       if (resp.statusCode == 200) {
         final json = jsonDecode(resp.body);
         if (json['didError'] == true) {
-          print("Backend Error => ${json['errorMessage']}");
+          AppLogger.d("Backend Error => ${json['errorMessage']}");
           return 0;
         }
         final List list = json['model'] ?? [];
@@ -254,7 +255,7 @@ class HomeService {
 
       return 0;
     } catch (e) {
-      print("🔥 Vehicle API exception => $e");
+      AppLogger.d("🔥 Vehicle API exception => $e");
       return 0;
     }
   }
@@ -277,10 +278,10 @@ class HomeService {
         }
       }
 
-      // print("🔍 Dashboard API Request:");
-      // print("   Account IDs: $parentAccountId");
-      // print("   Raw Location IDs: $getLocationId");
-      // print("   Parsed Location ID: $locationIdInt");
+      // AppLogger.d("🔍 Dashboard API Request:");
+      // AppLogger.d("   Account IDs: $parentAccountId");
+      // AppLogger.d("   Raw Location IDs: $getLocationId");
+      // AppLogger.d("   Parsed Location ID: $locationIdInt");
 
       final Map<String, dynamic> requestBody = {
         "accountIds": parentAccountId ?? "0",
@@ -289,29 +290,29 @@ class HomeService {
             : "0",
       };
 
-      print("📤 Request Body: $requestBody");
+      AppLogger.d("📤 Request Body: $requestBody");
 
       final resp = await ApiService.postApi(
         endpoint: "/api/Report/GetReportDashboardData",
         body: requestBody,
       );
 
-      print("📊 Dashboard API Response:");
-      print("   Response: $resp");
+      AppLogger.d("📊 Dashboard API Response:");
+      AppLogger.d("   Response: $resp");
 
       if (resp != null && resp['model'] != null) {
         final dashboard = DashboardModel.fromJson(resp["model"]);
-        // print("✅ Dashboard Data:");
-        // print("   Total Tires: ${dashboard.totalTiresCount}");
-        // print("   Total Vehicles: ${dashboard.vehicleCount}");
+        // AppLogger.d("✅ Dashboard Data:");
+        // AppLogger.d("   Total Tires: ${dashboard.totalTiresCount}");
+        // AppLogger.d("   Total Vehicles: ${dashboard.vehicleCount}");
         return dashboard;
       } else {
-        print("❌ No model data in response");
+        AppLogger.d("❌ No model data in response");
         return null;
       }
     } catch (e) {
-      print('🔥 Dashboard API Exception: $e');
-      print('🔥 Stack Trace: ${StackTrace.current}');
+      AppLogger.d('🔥 Dashboard API Exception: $e');
+      AppLogger.d('🔥 Stack Trace: ${StackTrace.current}');
       return null;
     }
   }
@@ -331,21 +332,21 @@ class HomeService {
         "locationIds": locationId,
       };
 
-      print("📤 New Account Dashboard Request: $requestBody");
+      AppLogger.d("📤 New Account Dashboard Request: $requestBody");
 
       final resp = await ApiService.postApi(
         endpoint: "/api/Report/GetReportDashboardData",
         body: requestBody,
       );
 
-      print("📊 New Account Dashboard Response: $resp");
+      AppLogger.d("📊 New Account Dashboard Response: $resp");
 
       if (resp != null && resp['model'] != null) {
         return DashboardModel.fromJson(resp["model"]);
       }
       return null;
     } catch (e) {
-      print('❌ fetchReportDashboardHomeDataWithIds error: $e');
+      AppLogger.d('❌ fetchReportDashboardHomeDataWithIds error: $e');
       return null;
     }
   }

@@ -24,6 +24,7 @@ import 'package:emtrack/services/auth_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:get/get.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class SessionGuard {
 
@@ -48,7 +49,7 @@ class SessionGuard {
     if (!forceRefresh && _lastValidated != null) {
       final elapsed = DateTime.now().difference(_lastValidated!).inMinutes;
       if (elapsed < 5) {
-        print('⚡ SessionGuard: Throttled — last validated ${elapsed}m ago');
+        AppLogger.d('⚡ SessionGuard: Throttled — last validated ${elapsed}m ago');
         return true;
       }
     }
@@ -62,25 +63,25 @@ class SessionGuard {
       // Credentials hi nahi → login pe bhejo
       if (username == null || username.isEmpty ||
           password == null || password.isEmpty) {
-        print('⚠️ SessionGuard: No credentials found');
+        AppLogger.d('⚠️ SessionGuard: No credentials found');
         _goToLogin();
         return false;
       }
 
       // Cookie nahi → try refresh
       if (cookie == null || cookie.isEmpty) {
-        print('🔄 SessionGuard: No cookie — attempting refresh');
+        AppLogger.d('🔄 SessionGuard: No cookie — attempting refresh');
         return await _refreshAndValidate(username, password);
       }
 
       // Cookie hai → assume valid (server call avoid karo jab tak zaruri nahi)
       _lastValidated = DateTime.now();
-      print('✅ SessionGuard: Cookie present — session assumed valid');
+      AppLogger.d('✅ SessionGuard: Cookie present — session assumed valid');
       return true;
 
     } catch (e) {
       // Any error → assume valid (offline safety)
-      print('📡 SessionGuard: Error checking session (kept): $e');
+      AppLogger.d('📡 SessionGuard: Error checking session (kept): $e');
       return true;
     } finally {
       _isValidating = false;
@@ -103,19 +104,19 @@ class SessionGuard {
       if (result != null) {
         await SecureStorage.saveToken(result.token ?? 'session_active');
         _lastValidated = DateTime.now();
-        print('✅ SessionGuard: Cookie refreshed successfully');
+        AppLogger.d('✅ SessionGuard: Cookie refreshed successfully');
         return true;
       } else {
         // 401/403 — real logout case
-        print('❌ SessionGuard: Server rejected — logging out');
+        AppLogger.d('❌ SessionGuard: Server rejected — logging out');
         _goToLogin();
         return false;
       }
     } on TimeoutException {
-      print('⏰ SessionGuard: Timeout — keeping session (offline)');
+      AppLogger.d('⏰ SessionGuard: Timeout — keeping session (offline)');
       return true; // Offline → session valid mano
     } catch (e) {
-      print('📡 SessionGuard: Network error — keeping session: $e');
+      AppLogger.d('📡 SessionGuard: Network error — keeping session: $e');
       return true; // Network nahi → session valid mano
     }
   }
@@ -138,7 +139,7 @@ class SessionGuard {
   /// Manual logout (user ne khud click kiya)
   /// ─────────────────────────────────────────────────────────
   static Future<void> manualLogout() async {
-    print('🚪 SessionGuard: Manual logout by user');
+    AppLogger.d('🚪 SessionGuard: Manual logout by user');
     _lastValidated = null;
 
     await SecureStorage.clearToken();

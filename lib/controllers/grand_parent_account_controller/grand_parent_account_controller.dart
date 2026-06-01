@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../views/grand_parent_account_view/grandparent_account_list_view.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class GrandparentAccountController extends GetxController {
   final service = GrandparentAccountService();
@@ -105,7 +106,7 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      print("Create Error: $e");
+      AppLogger.d("Create Error: $e");
       // 🔴 Exception case
       Get.snackbar(
         "Error",
@@ -165,7 +166,7 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      print("Assign Error: $e");
+      AppLogger.d("Assign Error: $e");
       // 🔴 Exception case
       Get.snackbar(
         "Error",
@@ -203,7 +204,7 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      print("Exception: $e");
+      AppLogger.d("Exception: $e");
       // 🔴 Exception case
       Get.snackbar(
         "Error",
@@ -242,7 +243,7 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      print("Exception: $e");
+      AppLogger.d("Exception: $e");
       // 🔴 Exception case
       Get.snackbar(
         "Error",

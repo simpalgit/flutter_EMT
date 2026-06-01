@@ -2,7 +2,7 @@ name: emtrack
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.1.0+22
+version: 1.0.0+1
 
 environment:
     sdk: ^3.9.2
@@ -14,7 +14,8 @@ dependencies:
     cupertino_icons: ^1.0.8
     get: ^4.7.3
     flutter_secure_storage: ^9.0.0
-    crypto: ^3.0.2
+    # AES-GCM-256 implemented in pure Dart (aes_gcm_hive_cipher.dart) - no extra package needed
+    # crypto package removed (VAPT Fix #5: was used with hardcoded key, now using Android Keystore)
     http: ^1.1.0
     image_picker: ^1.0.7
     flutter_svg: ^2.2.3
@@ -30,7 +31,7 @@ dependencies:
     hive_flutter: ^1.1.0
     path_provider: ^2.1.2
 
-    connectivity_plus: ^7.1.1
+    connectivity_plus: ^6.0.3
     url_launcher: ^6.3.0
     flutter_inappwebview: ^6.0.0
 
@@ -46,8 +47,9 @@ dev_dependencies:
 flutter_launcher_icons:
     android: true
     ios: true
-    image_path: "assets/images/appstore.png"
-    remove_alpha_ios: true
+    image_path: "assets/images/logo_emtrack.png"
+    adaptive_icon_background: "#000000"
+    adaptive_icon_foreground: "assets/images/logo_emtrack_logo.png"
 
 
 
@@ -58,4 +60,5 @@ flutter:
     assets:
         - assets/images/
         - assets/svgImage/
-        - assets/svgImage/TIRE.svg
+#        - assets/svgImage/TIRE.svg
+

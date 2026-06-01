@@ -8,6 +8,7 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../services/offline_hive_service.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class OfflineManager {
   /// True = internet available hai
@@ -31,7 +32,7 @@ class OfflineManager {
       httpMethod: 'POST',
     );
 
-    print('📦 OfflineManager: Vehicle queued for sync');
+    AppLogger.d('📦 OfflineManager: Vehicle queued for sync');
     return int.tryParse(tempKey) ?? generateTempId();
   }
 
@@ -46,7 +47,7 @@ class OfflineManager {
       httpMethod: 'POST',
     );
 
-    print('📦 OfflineManager: Tyre queued for sync');
+    AppLogger.d('📦 OfflineManager: Tyre queued for sync');
     return int.tryParse(tempKey) ?? generateTempId();
   }
 

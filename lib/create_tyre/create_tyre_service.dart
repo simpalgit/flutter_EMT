@@ -6,6 +6,7 @@ import 'package:emtrack/services/api_constants.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:emtrack/utils/app_logger.dart';
 
 class CreateTyreService {
   static const String _url = ApiConstants.baseUrl + ApiConstants.createTyre;
@@ -25,7 +26,7 @@ class CreateTyreService {
         final success = await _callApi(model);
         return success;
       } catch (e) {
-        print('⚠️ Online call failed — saving offline');
+        AppLogger.d('⚠️ Online call failed — saving offline');
         await _saveOffline(
 
 

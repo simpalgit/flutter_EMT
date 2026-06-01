@@ -5,6 +5,7 @@ import '../models/inspection_hive_models.dart';
 import '../services/inspection_service.dart';
 import '../utils/app_snackbar.dart';
 import 'home_controller.dart';
+import 'package:emtrack/utils/app_logger.dart';
 
 class InspectionController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -92,7 +93,7 @@ class InspectionController extends GetxController
         );
       }
     } catch (e) {
-      print('⚠️ Auto-sync error: $e');
+      AppLogger.d('⚠️ Auto-sync error: $e');
     }
   }
 
@@ -104,13 +105,13 @@ class InspectionController extends GetxController
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
       syncedList.value = await _service.getSyncedInspections();
-      print('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+      AppLogger.d('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
 
       // ✅ Sirf tab HomeController update karo jab InspectionController
       // khud active hai (Home se sync ke baad nahi)
       _refreshHomeCount();
     } catch (e) {
-      print('❌ loadData error: $e');
+      AppLogger.d('❌ loadData error: $e');
     } finally {
       isLoading.value = false;
     }
