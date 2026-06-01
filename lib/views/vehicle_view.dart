@@ -123,12 +123,11 @@ class _VehicleViewState extends State<VehicleView> {
       if (parsed != null && mounted) {
         setState(() {
           vehicle = parsed;
-          isLoading = false; // ✅ Loader band — data turant dikhega
+          isLoading = false;
         });
       }
     }
 
-    // ── STEP 2: Inspection data background mein load (diagram ke liye) ────
     _inspeController!.fetchInspectionData(); // unawaited — background
 
     // ── STEP 3: Fresh API call background mein ────────────────────────────
@@ -301,12 +300,14 @@ class _VehicleViewState extends State<VehicleView> {
                   ),
                 );
               }
-              return VehicleDiagram(
-                tires: _inspeController!.tires,
-                vehicleId: parsedVehicleId,
-                vehicleNumber: vehicle?.vehicleNumber ?? '',
-                axleConfig: vehicle?.axleConfig ?? '22',
-                isEditMode: true,
+              return IgnorePointer(
+                child: VehicleDiagram(
+                  tires: _inspeController!.tires,
+                  vehicleId: parsedVehicleId,
+                  vehicleNumber: vehicle?.vehicleNumber ?? '',
+                  axleConfig: vehicle?.axleConfig ?? '22',
+                  isEditMode: true,
+                ),
               );
             }),
 

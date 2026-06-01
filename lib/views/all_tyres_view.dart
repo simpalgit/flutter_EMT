@@ -107,8 +107,8 @@ class AllTyresView extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis, // ✅ Serial number bada ho toh wrap ho jaye
                                     ),
                                   ),
-                                  if ((tyre.tireId ?? 0) < 0)
-                                    AppStatusBadge.pendingSync(label: t.pendingSync),
+                                  // if ((tyre.tireId ?? 0) < 0)
+                                  //   AppStatusBadge.pendingSync(label: t.pendingSync),
                                 ],
                               ),
                               subtitle: Column(

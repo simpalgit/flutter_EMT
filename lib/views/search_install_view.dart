@@ -253,25 +253,24 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                               ),
                             ),
                             Text(
-                              '${t.tyreSize}: ${tyre.sizeName ?? '-'}', // ✅ Localized
+                              '${t.tyreSize}: ${tyre.sizeName ?? '-'}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             if ((tyre.manufacturerName ?? '').isNotEmpty)
                               Text(
-                                '${t.manufacturer}: ${tyre.manufacturerName}', // ✅ Localized
+                                '${t.manufacturer}: ${tyre.manufacturerName}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                             Text(
-                              '${t.treadDepth}: ${_getTreadDepth(tyre)}', // ✅ Localized
+                              '${t.treadDepth}: ${_getTreadDepth(tyre)}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            // ✅ Offline badge — user ko pata chale
                             if ((tyre.tireId ?? 0) <= 0)
                               Container(
                                 margin: const EdgeInsets.only(top: 4),
@@ -286,14 +285,14 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                                     color: Colors.orange.shade400,
                                   ),
                                 ),
-                                child: Text(
-                                  '⏳ ${t.pendingSync}', // ✅ Localized
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.orange.shade800,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                                // child: Text(
+                                //   '⏳ ${t.pendingSync}', // ✅ Localized
+                                //   style: TextStyle(
+                                //     fontSize: 11,
+                                //     color: Colors.orange.shade800,
+                                //     fontWeight: FontWeight.bold,
+                                //   ),
+                                // ),
                               ),
                           ],
                         ),

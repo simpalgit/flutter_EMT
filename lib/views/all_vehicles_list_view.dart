@@ -185,10 +185,10 @@ class AllVehicleListView extends StatelessWidget {
                             fontSize: 20,
                           ),
                         ),
-                        if (vehicle.isPendingSync) ...[
-                          const SizedBox(width: 8),
-                          AppStatusBadge.pendingSync(label: t.pendingSync),
-                        ],
+                        // if (vehicle.isPendingSync) ...[
+                        //   const SizedBox(width: 8),
+                        //   AppStatusBadge.pendingSync(label: t.pendingSync),
+                        // ],
                       ],
                     ),
                     const SizedBox(height: 4),
