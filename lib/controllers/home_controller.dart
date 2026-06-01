@@ -107,11 +107,13 @@ class HomeController extends GetxController {
   int _getPendingOfflineTyreCount() {
     try {
       return OfflineHiveService.getAllPendingOps()
-          .where((op) =>
-      !op.isSynced &&
-          (op.opType == 'createTyre' ||
-              op.opType == 'addTyre' ||
-              op.opType == 'submitTyre'))
+          .where(
+            (op) =>
+                !op.isSynced &&
+                (op.opType == 'createTyre' ||
+                    op.opType == 'addTyre' ||
+                    op.opType == 'submitTyre'),
+          )
           .length;
     } catch (e) {
       return 0;
@@ -121,11 +123,13 @@ class HomeController extends GetxController {
   int _getPendingOfflineVehicleCount() {
     try {
       return OfflineHiveService.getAllPendingOps()
-          .where((op) =>
-      !op.isSynced &&
-          (op.opType == 'createVehicle' ||
-              op.opType == 'addVehicle' ||
-              op.opType == 'submitVehicle'))
+          .where(
+            (op) =>
+                !op.isSynced &&
+                (op.opType == 'createVehicle' ||
+                    op.opType == 'addVehicle' ||
+                    op.opType == 'submitVehicle'),
+          )
           .length;
     } catch (e) {
       return 0;
@@ -228,8 +232,8 @@ class HomeController extends GetxController {
       lastInspectionDate.value = lastInspe;
     }
 
-    final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
-    final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
+    final cachedVehicle = await SecureStorage.getLastVehicleCount() ?? 0;
+    final cachedTyre = await SecureStorage.getLastTyreCount() ?? 0;
 
     vehicleCount.value = cachedVehicle + _getPendingOfflineVehicleCount();
     tyreCount.value = cachedTyre + _getPendingOfflineTyreCount();
@@ -487,13 +491,14 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadTyreCountByAccount() async {
-    int baseCount = SecureStorage.getLastTyreCount() ?? 0;
+    int baseCount = await SecureStorage.getLastTyreCount() ?? 0;
     try {
       final dash = await HomeService.fetchReportDashboardHomeData();
       if (dash != null) {
         baseCount = dash.totalTiresCount ?? baseCount;
+        final lastVehicleCount = await SecureStorage.getLastVehicleCount() ?? 0;
         await SecureStorage.saveDashboardCounts(
-          vehicleCount: SecureStorage.getLastVehicleCount() ?? 0,
+          vehicleCount: lastVehicleCount,
           tyreCount: baseCount,
         );
       }
@@ -503,14 +508,15 @@ class HomeController extends GetxController {
   }
 
   Future<void> loadVehicleCountByAccount() async {
-    int baseCount = SecureStorage.getLastVehicleCount() ?? 0;
+    int baseCount = await SecureStorage.getLastVehicleCount() ?? 0;
     try {
       final dash = await HomeService.fetchReportDashboardHomeData();
       if (dash != null) {
         baseCount = dash.vehicleCount ?? baseCount;
+        final lastTyreCount = await SecureStorage.getLastTyreCount() ?? 0;
         await SecureStorage.saveDashboardCounts(
           vehicleCount: baseCount,
-          tyreCount: SecureStorage.getLastTyreCount() ?? 0,
+          tyreCount: lastTyreCount,
         );
       }
     } catch (e) {}
