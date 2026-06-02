@@ -75,8 +75,6 @@ class InspectionController extends GetxController
     try {
       final result = await _service.syncAll();
       await loadData();
-
-      // ✅ Home bhi update karo
       _refreshHomeCount();
 
       final success = result['success'] ?? 0;
@@ -98,17 +96,12 @@ class InspectionController extends GetxController
   }
 
   // ─── Hive se data load karo ───────────────────────────────────────────────
-// ✅ KEY FIX: loadData ke baad HomeController ko override mat karo
-// agar HomeController ne already instant update kiya hai
   Future<void> loadData() async {
     isLoading.value = true;
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
       syncedList.value = await _service.getSyncedInspections();
       AppLogger.d('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
-
-      // ✅ Sirf tab HomeController update karo jab InspectionController
-      // khud active hai (Home se sync ke baad nahi)
       _refreshHomeCount();
     } catch (e) {
       AppLogger.d('❌ loadData error: $e');
@@ -122,8 +115,7 @@ class InspectionController extends GetxController
       if (!Get.isRegistered<HomeController>()) return;
       final hc = Get.find<HomeController>();
 
-      // ✅ FIX: Agar HomeController sync chal raha hai toh override mat karo
-      if (hc.isSyncing.value) return; // ← YEH LINE ADD KARO
+      if (hc.isSyncing.value) return;
 
       hc.unsyncedInspectionCount.value = unsyncedList.length;
       hc.syncedInspectionCount.value = syncedList.length;
@@ -137,45 +129,46 @@ class InspectionController extends GetxController
       hc.homeData.refresh();
     } catch (_) {}
   }
-  // ─── Single inspection sync (Optimistic instant update) ──────────────────
+
+  // ─── Single inspection sync ────────────────────────────────────────────────
+  // FIX: Pehle API call karo, SUCCESS hone par hi Synced tab mein move karo.
+  // Loader tab tak ghoomega jab tak actual API response nahi aata.
   Future<void> syncSingle(InspectionHiveModel inspection) async {
     if (!isOnline.value) {
       _showOfflineSnack();
       return;
     }
 
+    // ✅ Loader start karo — response aane tak button spin karega
     syncingIds.add(inspection.id);
 
-    // ✅ INSTANT UI UPDATE — InspectionController list turant update
-    unsyncedList.remove(inspection);
-    syncedList.insert(0, inspection);
+    try {
+      final ok = await _service.syncInspection(inspection);
 
-    // ✅ HomeController bhi INSTANTLY update — Hive ka wait nahi
-    _refreshHomeCount();
-
-    // Background mein API call
-    _service.syncInspection(inspection).then((ok) {
-      if (!ok) {
-        // ❌ API fail — rollback karo
-        syncedList.remove(inspection);
-        unsyncedList.insert(0, inspection);
+      if (ok) {
+        // ✅ API success — ab Hive mein bhi synced hai, fresh load karo
+        await loadData();
         _refreshHomeCount();
+        AppSnackbar.success(
+          'Inspection synced successfully.',
+          title: 'Synced ✅',
+        );
+      } else {
+        // ❌ API fail — item Unsynced mein hi rehti hai, UI nahi badle
         _showSyncFailSnack(inspection.vehicleNumber);
       }
-      // Real Hive data se refresh (background, silent)
-      loadData();
-    }).catchError((e) {
-      // ❌ Exception — rollback karo
-      syncedList.remove(inspection);
-      unsyncedList.insert(0, inspection);
-      _refreshHomeCount();
+    } catch (e) {
+      AppLogger.d('❌ syncSingle error: $e');
       _showSyncFailSnack(inspection.vehicleNumber);
-    }).whenComplete(() {
+    } finally {
+      // ✅ Loader hamesha band hoga — chahe success ho ya fail
       syncingIds.remove(inspection.id);
-    });
+    }
   }
 
-  // ─── Saare unsynced sync karo (Optimistic instant update) ────────────────
+  // ─── Saare unsynced sync karo ─────────────────────────────────────────────
+  // FIX: isSyncingAll = true tab se false hoga jab actual API calls complete
+  // hon. Loader poori sync complete hone tak ghoomega.
   Future<void> syncAll() async {
     if (!isOnline.value) {
       _showOfflineSnack();
@@ -184,79 +177,70 @@ class InspectionController extends GetxController
 
     if (unsyncedList.isEmpty) return;
 
+    // ✅ Loader start karo — poori API process complete hone tak
     isSyncingAll.value = true;
 
-    // ✅ INSTANT UI UPDATE — saari unsynced items turant synced mein move karo
-    final movedItems = List<InspectionHiveModel>.from(unsyncedList);
-    unsyncedList.clear();
-    syncedList.insertAll(0, movedItems);
+    try {
+      // ✅ Actual API calls await karo — loader tab tak chalega
+      final result = await _service.syncAll();
 
-    // ✅ HomeController bhi INSTANTLY update — Hive ka wait nahi
-    _refreshHomeCount();
-
-    // ✅ Snackbar turant dikhao
-    AppSnackbar.success(
-      'ALL Vehicle inspection synced successful',
-      title: 'Syncing Successful.',
-    );
-
-    // Background mein actual API call
-    _service.syncAll().then((result) {
       final success = result['success'] ?? 0;
       final failed = result['failed'] ?? 0;
 
-      if (failed > 0) {
-        // ❌ Kuch fail hua — real Hive data se refresh karo
-        loadData().then((_) => _refreshHomeCount());
+      // ✅ API complete hone ke baad fresh Hive data load karo
+      await loadData();
+      _refreshHomeCount();
+
+      if (failed == 0 && success > 0) {
+        // ✅ Sab success
         AppSnackbar.success(
-          'ALL Vehicle inspection unsynced successful.',
-          title: 'Syncing UnSuccessful.',
+          '$success vehicle inspection(s) synced successfully.',
+          title: 'Sync Successful ✅',
+        );
+      } else if (success > 0 && failed > 0) {
+        // ⚠️ Partial success
+        Get.snackbar(
+          'Partial Sync',
+          '$success synced, $failed failed. Tap sync again to retry.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 5),
         );
       } else {
-        // ✅ Sab success — silent refresh
-        loadData().then((_) => _refreshHomeCount());
+        // ❌ Sab fail
+        Get.snackbar(
+          'Sync Failed',
+          'Could not sync inspections. Please try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+        );
       }
-    }).catchError((e) {
-      // ❌ Exception — rollback karo
-      unsyncedList.addAll(movedItems);
-      syncedList.removeWhere((i) => movedItems.contains(i));
+    } catch (e) {
+      AppLogger.d('❌ syncAll error: $e');
+      // ❌ Exception — data reload karo taaki accurate state dikhe
+      await loadData();
       _refreshHomeCount();
-      AppSnackbar.success(
-        'ALL Vehicle inspection unsynced successful.',
-        title: 'Syncing UnSuccessful.',
+      Get.snackbar(
+        'Sync Error',
+        'An error occurred during sync. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 4),
       );
-    }).whenComplete(() {
+    } finally {
+      // ✅ Loader hamesha band hoga — chahe success ho ya fail ya exception
       isSyncingAll.value = false;
-    });
+    }
   }
-
-  // ✅ KEY FIX: Direct list.length se HomeController instantly update karo
-  // Hive read nahi — zero delay
-  // void _refreshHomeCount() {
-  //   try {
-  //     if (!Get.isRegistered<HomeController>()) return;
-  //     final hc = Get.find<HomeController>();
-  //
-  //     // ✅ Direct assign — no Hive, no async, no delay
-  //     hc.unsyncedInspectionCount.value = unsyncedList.length;
-  //     hc.syncedInspectionCount.value = syncedList.length;
-  //
-  //     // ✅ homeData bhi turant update karo taaki Obx rebuild ho
-  //     if (hc.homeData.value != null) {
-  //       hc.homeData.value = hc.homeData.value!.copyWith(
-  //         unsyncedInspections: unsyncedList.length,
-  //         syncedInspections: syncedList.length,
-  //       );
-  //     }
-  //     hc.homeData.refresh();
-  //   } catch (_) {}
-  // }
 
   // ─── Inspection delete karo ───────────────────────────────────────────────
   Future<void> deleteInspection(InspectionHiveModel inspection) async {
     await _service.deleteInspection(inspection.id);
     await loadData();
-    // ✅ Delete ke baad bhi home update karo
     _refreshHomeCount();
     Get.snackbar(
       'Deleted',
@@ -279,7 +263,14 @@ class InspectionController extends GetxController
   }
 
   void _showSyncFailSnack(String vehicleNo) {
-    // Optional: fail snackbar dikhao
+    Get.snackbar(
+      'Sync Failed',
+      'Could not sync inspection for $vehicleNo. Please try again.',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.red.shade700,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 4),
+    );
   }
 
   String formatDate(String isoDate) {

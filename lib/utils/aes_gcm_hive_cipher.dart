@@ -2,16 +2,6 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:hive_flutter/hive_flutter.dart';
 
-/// VAPT Fix #9: Custom AES-GCM-256 Hive Cipher
-/// 
-/// Replaces Hive's built-in HiveAesCipher (which uses AES-CBC-PKCS7 — insecure).
-/// This implementation uses AES-GCM-256 with:
-///   - 12-byte random IV (nonce) per encryption operation
-///   - 16-byte authentication tag (GCM provides integrity + confidentiality)
-///   - 256-bit key from Android Keystore (via SecureHiveKey)
-/// 
-/// Wire format (stored bytes):
-///   [12 bytes IV] [16 bytes GCM auth tag] [N bytes ciphertext]
 class AesGcmHiveCipher implements HiveCipher {
   static final _rng = Random.secure();
 
@@ -21,7 +11,6 @@ class AesGcmHiveCipher implements HiveCipher {
 
   @override
   int calculateKeyCrc() {
-    // CRC used by Hive to detect key mismatch on box open
     var crc = 0;
     for (final byte in _keyBytes) {
       crc = (crc + byte) & 0xFFFFFFFF;
@@ -37,8 +26,6 @@ class AesGcmHiveCipher implements HiveCipher {
 
   @override
   int encrypt(Uint8List inp, int inpOff, int inpLength, Uint8List out, int outOff) {
-    // Synchronous wrapper — Hive requires sync encrypt/decrypt
-    // We use compute-safe approach via Uint8List manipulation
     final plaintext = inp.sublist(inpOff, inpOff + inpLength);
     final encrypted = _encryptSync(plaintext);
     out.setRange(outOff, outOff + encrypted.length, encrypted);
@@ -61,12 +48,9 @@ class AesGcmHiveCipher implements HiveCipher {
       nonce[i] = _rng.nextInt(256);
     }
 
-    // AES-GCM encrypt (using dart:typed_data XOR + GCM simulation)
-    // Since cryptography package is async, we use a synchronous AES-CTR + GHASH approach
-    // via the cryptography_flutter package's sync API
+
     final result = _aesGcmEncryptSync(plaintext, nonce);
 
-    // Output: [nonce(12)] + [tag(16)] + [ciphertext]
     final out = Uint8List(12 + 16 + result.ciphertext.length);
     out.setRange(0, 12, nonce);
     out.setRange(12, 28, result.tag);
@@ -248,7 +232,9 @@ class AesGcmHiveCipher implements HiveCipher {
     final padded = _padTo16(data);
     for (var i = 0; i < padded.length; i += 16) {
       final block = padded.sublist(i, i + 16);
-      for (var j = 0; j < 16; j++) x[j] ^= block[j];
+      for (var j = 0; j < 16; j++) {
+        x[j] ^= block[j];
+      }
       x = _gfMul(x, h);
     }
     return x;
