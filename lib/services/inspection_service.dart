@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:collection/collection.dart'; // Official collection package for firstWhereOrNull
 import 'package:emtrack/services/offline_hive_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/inspection_hive_models.dart';
 import '../models/offline_hive_models.dart';
 import '../utils/secure_storage.dart';
@@ -283,11 +284,29 @@ class InspectionService {
   Future<Map<String, int>> syncAll() async {
     int success = 0, failed = 0;
 
-    final ops = OfflineHiveService.getPendingOperations()
+    // ✅ SP se tyre/vehicle mappings pehle load karo — tempId → realId resolution ke liye
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys()) {
+      if (key.startsWith('vehicle_real_id_')) {
+        final tempId = key.replaceFirst('vehicle_real_id_', '');
+        final realId = prefs.getInt(key);
+        if (realId != null && realId > 0) {
+          OfflineHiveService.registerVehicleRealId(tempId: tempId, realId: realId);
+        }
+      }
+    }
+
+    final allOps = OfflineHiveService.getPendingOperations()
         .where((op) => _inspOpTypes.contains(op.opType))
         .toList();
 
-    for (final op in ops) {
+    final installOps = allOps.where((op) =>
+    op.opType == 'installTyre' || op.opType == 'rotateTireInstall').toList();
+    final otherOps = allOps.where((op) =>
+    op.opType != 'installTyre' && op.opType != 'rotateTireInstall').toList();
+    final orderedOps = [...installOps, ...otherOps];
+
+    for (final op in orderedOps) {
       final ok = await _callApiForOp(op);
       if (ok) {
         await OfflineHiveService.markOperationSynced(op.id);
@@ -335,7 +354,59 @@ class InspectionService {
       final cookie = await SecureStorage.getCookie() ?? '';
       final payload = Map<String, dynamic>.from(op.payload);
 
-      payload['rimDispositionId'] = '';
+
+      final prefs = await SharedPreferences.getInstance();
+
+      // TireId resolve karo
+      final rawTireId = payload['tireId'];
+      if (rawTireId != null) {
+        final tireIdStr = rawTireId.toString();
+        if (tireIdStr.startsWith('-')) {
+          final realTireId = prefs.getInt('tyre_real_id_$tireIdStr');
+          if (realTireId != null && realTireId > 0) {
+            AppLogger.d('🔑 _callApiForOp: tempTireId $tireIdStr → realId $realTireId');
+            payload['tireId'] = realTireId;
+          } else {
+            // RealId nahi mila — createTyre abhi sync nahi hua, skip karo
+            AppLogger.d('⏳ _callApiForOp [${op.opType}]: tireId $tireIdStr not resolved yet — skipping');
+            return false;
+          }
+        }
+      }
+
+      // VehicleId resolve karo
+      final rawVehicleId = payload['vehicleId'];
+      if (rawVehicleId != null) {
+        final vIdStr = rawVehicleId.toString();
+        if (vIdStr.startsWith('-')) {
+          // Pehle SP se check karo
+          final realVehicleId = prefs.getInt('vehicle_real_id_$vIdStr');
+          if (realVehicleId != null && realVehicleId > 0) {
+            AppLogger.d('🔑 _callApiForOp: tempVehicleId $vIdStr → realId $realVehicleId');
+            payload['vehicleId'] = realVehicleId;
+          } else {
+            // OfflineHiveService in-memory map se check karo
+            final mappings = OfflineHiveService.getVehicleRealIdMappingsSync();
+            final resolvedId = mappings[vIdStr];
+            if (resolvedId != null && resolvedId > 0) {
+              AppLogger.d('🔑 _callApiForOp: tempVehicleId $vIdStr → realId $resolvedId (Hive map)');
+              payload['vehicleId'] = resolvedId;
+            } else {
+              // RealId nahi mila — createVehicle abhi sync nahi hua, skip karo
+              AppLogger.d('⏳ _callApiForOp [${op.opType}]: vehicleId $vIdStr not resolved yet — skipping');
+              return false;
+            }
+          }
+        }
+      }
+
+      // ✅ rimDispositionId integer hona chahiye ('' string server ko 500 deta tha)
+      final existingRim = payload['rimDispositionId'];
+      if (existingRim == null || existingRim == '' || existingRim == 0) {
+        payload['rimDispositionId'] = 0;
+      }
+
+      // UI-only fields remove karo
       payload.remove('isPendingSync');
       payload.remove('vehicleNumber');
       payload.remove('locationName');
@@ -349,13 +420,22 @@ class InspectionService {
         'Content-Type': 'application/json',
         if (cookie.isNotEmpty) 'Cookie': cookie,
       };
-      final body = jsonEncode(payload);
+
+      // removeTyre/rotateTireRemove ke liye payload array mein wrap karo
+      final isRemoveOp = op.opType == 'removeTyre' || op.opType == 'rotateTireRemove';
+      final body = isRemoveOp ? jsonEncode([payload]) : jsonEncode(payload);
+
+      AppLogger.d('📤 _callApiForOp [${op.opType}] PAYLOAD: $body');
 
       final response = op.httpMethod.toUpperCase() == 'PUT'
           ? await http.put(uri, headers: headers, body: body).timeout(const Duration(seconds: 30))
           : await http.post(uri, headers: headers, body: body).timeout(const Duration(seconds: 30));
 
       AppLogger.d('📡 [${op.httpMethod}] ${op.endpoint} → ${response.statusCode}');
+      if (response.statusCode != 200) {
+        AppLogger.d('❌ Response body: ${response.body}');
+      }
+
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
       AppLogger.d('❌ _callApiForOp [${op.opType}]: $e');

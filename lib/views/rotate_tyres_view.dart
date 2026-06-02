@@ -105,11 +105,10 @@ class _RotateTyresViewState extends State<RotateTyresView> {
         ),
       ),
 
-      // ── Stack: scrollable content neeche, buffer pin upar ──────────────────
+
       body: Stack(
         children: [
 
-          // ── LAYER 1: poora scrollable content ────────────────────────────
           SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
