@@ -35,6 +35,10 @@ class InstallTyreController extends GetxController {
   final RxBool isInitialLoading = false.obs;
   final RxBool isOfflineTyre = false.obs;
 
+  /// noOfTreadDepthReadings from location setting (Web Portal → Manage Location → Edit)
+  /// 1 = Only Outside, 2 = Outside + Inside, 3 = Outside + Middle + Inside
+  final RxInt noOfTreadDepthReadings = 3.obs;
+
   Rx<InstallTireModel> model = InstallTireModel().obs;
 
   final wearConditionsList = <String>[].obs;
@@ -215,6 +219,9 @@ class InstallTyreController extends GetxController {
       lastInspectionDateStr.value = _parseDateStr(inspectionDate);
     }
 
+    // Load noOfTreadDepthReadings from SecureStorage (set by Web Portal → Manage Location)
+    noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
+
     loadMasterData();
 
     final online = await NetworkHelper.hasInternet();
@@ -327,10 +334,21 @@ class InstallTyreController extends GetxController {
   });
 
   void _avg(InstallTireModel m) {
-    final mid = m.middleTread;
-    final avg = mid > 0
-        ? (m.outsideTread + mid + m.insideTread) / 3
-        : (m.outsideTread + m.insideTread) / 2;
+    final count = noOfTreadDepthReadings.value;
+    double avg;
+    if (count == 1) {
+      // Only Outside
+      avg = m.outsideTread;
+    } else if (count == 2) {
+      // Outside + Inside
+      avg = (m.outsideTread + m.insideTread) / 2;
+    } else {
+      // Outside + Middle + Inside (count == 3, default)
+      final mid = m.middleTread;
+      avg = mid > 0
+          ? (m.outsideTread + mid + m.insideTread) / 3
+          : (m.outsideTread + m.insideTread) / 2;
+    }
     m.currentTreadDepth = double.parse(avg.toStringAsFixed(2));
   }
 
@@ -493,9 +511,13 @@ class InstallTyreController extends GetxController {
       final tyreData = tyreList.isNotEmpty ? tyreList.first : null;
 
       final double outside = m.outsideTread > 0 ? m.outsideTread : 1.0;
-      final double inside = m.insideTread > 0 ? m.insideTread : 1.0;
-      final double middle = m.middleTread > 0
+      final double inside = noOfTreadDepthReadings.value >= 2
+          ? (m.insideTread > 0 ? m.insideTread : outside)
+          : outside; // When count=1, inside mirrors outside
+      final double middle = noOfTreadDepthReadings.value == 3
+          ? (m.middleTread > 0
           ? m.middleTread
+          : double.parse(((outside + inside) / 2).toStringAsFixed(2)))
           : double.parse(((outside + inside) / 2).toStringAsFixed(2));
 
       final String tireSerialNo = resolvedSerial.isNotEmpty

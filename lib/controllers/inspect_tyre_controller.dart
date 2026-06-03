@@ -36,6 +36,10 @@ class InspectTyreController extends GetxController {
   late InstalledTire tire;
   final RxBool isSubmitting = false.obs;
 
+  /// noOfTreadDepthReadings from location setting (Web Portal → Manage Location → Edit)
+  /// 1 = Only Outside, 2 = Outside + Inside, 3 = Outside + Middle + Inside
+  final RxInt noOfTreadDepthReadings = 3.obs;
+
   final airPressureController = TextEditingController();
 
   // ✅ NEW: Tread TextEditingControllers — user directly type kar sake
@@ -223,6 +227,8 @@ class InspectTyreController extends GetxController {
   @override
   void onInit() async {
     super.onInit();
+    // Load noOfTreadDepthReadings from SecureStorage (set by Web Portal → Manage Location)
+    noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
     tire = Get.arguments as InstalledTire;
     // ✅ FIX: Agar tyre offline-created tha (negative tempId), sync ke baad
     // real ID mil sakti hai — SP keys migrate karo taaki comment/image/hotcold milein
@@ -950,7 +956,12 @@ class InspectTyreController extends GetxController {
       final inside = model.value.insideTread ?? 0;
       final middle = model.value.middleTread ?? 0;
       final pressure = model.value.airPressure ?? 0.0;
-      final avgTread = middle > 0
+      final _treadCount = noOfTreadDepthReadings.value;
+      final avgTread = _treadCount == 1
+          ? outside.toDouble()
+          : _treadCount == 2
+          ? (outside + inside) / 2
+          : middle > 0
           ? (outside + middle + inside) / 3
           : (outside + inside) / 2;
 
