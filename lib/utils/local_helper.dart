@@ -14,7 +14,7 @@ class LocaleHelper {
     if (_lang.toLowerCase().contains('english')) {
       return _isUK ? 'Tyre' : 'Tire';
     }
-    return t?.tyresLabel ?? (_isUK ? 'Tyre' : 'Tire');
+    return t.tyresLabel;
   }
   static bool get isDayFirst => _isUK;
 

@@ -1297,6 +1297,19 @@ class InspectTyreController extends GetxController {
       if (idx == -1) return;
 
       final existing = vehicleCtrl.tires[idx];
+
+      // ✅ FIX: percentageWorn recompute karo agar 0 ya null hai lekin tread data available hai.
+      // Online-created tires ka percentageWorn server pe 0 hota hai (kabhi inspect nahi hua).
+      // Jab user offline inspect karta hai toh existing.percentageWorn = 0 rehta hai — galat.
+      // Fix: originalTread se currentTreadDepth ke basis pe compute karo.
+      final origTread = existing.originalTread ?? 0.0;
+      final currTread = currentTreadDepth;
+      double computedPercent = existing.percentageWorn ?? 0.0;
+      if (origTread > 0 && currTread >= 0) {
+        computedPercent = ((origTread - currTread) / origTread * 100)
+            .clamp(0.0, 100.0);
+      }
+
       final updated = InstalledTire(
         tireId: existing.tireId,
         tireSerialNo: existing.tireSerialNo,
@@ -1317,7 +1330,7 @@ class InspectTyreController extends GetxController {
         typeName: existing.typeName,
         manufacturerName: existing.manufacturerName,
         mountedRimId: existing.mountedRimId,
-        percentageWorn: existing.percentageWorn,
+        percentageWorn: computedPercent,
         originalTread: existing.originalTread,
         removeAt: existing.removeAt,
         dispositionId: existing.dispositionId,

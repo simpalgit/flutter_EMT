@@ -846,11 +846,71 @@ class OfflineHiveService {
   static Future<void> saveTyres(List<Map<String, dynamic>> list) async {
     final box = Hive.box<TyreHiveModel>(_tyreBox);
 
+    // ✅ FIX Bug-A: isPendingSync=true (offline-created) tires preserve karo —
+    // saveTyres box.clear() karta hai jisse sync-pending tires delete ho jaate hain.
+    final pendingTires = box.values
+        .where((t) => t.isPendingSync == true)
+        .toList();
+
+    // ✅ FIX Bug-B: Offline remove kiye gaye tires ki updated disposition preserve karo.
+    // Jab user offline me tire remove karta hai → Hive me disposition update hoti hai
+    // (e.g. Scrap/Repair) lekin isPendingSync=false rehta hai.
+    // saveTyres API data se overwrite karta hai → offline-removed tires wapas
+    // "Installed" ban jaate hain aur Remove Reason me nahi dikhte.
+    // Fix: pendingOps me 'removeTyre' wale tireIds ki Hive entry preserve karo.
+    final pendingRemoveTireIds = <int>{};
+    try {
+      for (final op in getPendingOperations()) {
+        if (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove') {
+          try {
+            final payload = op.payload is Map
+                ? op.payload as Map<String, dynamic>
+                : (jsonDecode(op.payload.toString()) as dynamic);
+            final raw = payload is List ? payload.first : payload;
+            final tId = raw['tireId'];
+            if (tId != null) {
+              pendingRemoveTireIds.add(
+                tId is int ? tId : (int.tryParse(tId.toString()) ?? 0),
+              );
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    // tires whose offline-remove is pending — snapshot before clear
+    final removePendingTires = pendingRemoveTireIds.isEmpty
+        ? <TyreHiveModel>[]
+        : box.values
+        .where((t) =>
+    t.tireId != null &&
+        pendingRemoveTireIds.contains(t.tireId))
+        .toList();
+
     await box.clear();
 
     final items = list.map((e) => TyreHiveModel.fromMap(e)).toList();
-
     await box.addAll(items);
+
+    final savedIds = items.map((t) => t.tireId).toSet();
+
+    // Restore offline-created tires (avoid duplicates by tireId)
+    for (final pt in pendingTires) {
+      if (pt.tireId != null && !savedIds.contains(pt.tireId)) {
+        await box.put(pt.tireId.toString(), pt);
+      }
+    }
+
+    // Restore offline-removed tires — overwrite the server's stale "Installed" entry
+    // so the correct removal disposition (Scrap/Repair/etc) is visible in AllTyre tabs.
+    for (final rt in removePendingTires) {
+      if (rt.tireId != null) {
+        await box.put(rt.tireId.toString(), rt);
+        AppLogger.d(
+          '🔄 saveTyres: offline-removed tireId=${rt.tireId} disposition preserved (${rt.dispositionName})',
+        );
+      }
+    }
   }
 
   static List<TyreHiveModel> getAllTyres({int? parentAccountId}) {
@@ -1409,7 +1469,7 @@ class OfflineHiveService {
       if (Hive.isBoxOpen(name)) await Hive.box(name).close();
     }
   }
-   static Future<void> setVehicleTireCount(int vehicleId, int count) async {
+  static Future<void> setVehicleTireCount(int vehicleId, int count) async {
     VehicleHiveModel? v;
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);

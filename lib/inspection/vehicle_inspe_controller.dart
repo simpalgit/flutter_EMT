@@ -405,6 +405,17 @@ class VehicleInspeController extends GetxController {
                   ? (commentMap[key] ?? '')
                   : serverComment;
 
+              // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
+              // lekin originalTread aur currentTreadDepth available hain.
+              // Online-created naye tires ka percentageWorn server pe 0 hota hai.
+              final origTread = tire.originalTread ?? 0.0;
+              final currTread = tire.currentTreadDepth ?? 0.0;
+              double finalPercent = tire.percentageWorn ?? 0.0;
+              if (finalPercent == 0.0 && origTread > 0 && currTread >= 0) {
+                finalPercent = ((origTread - currTread) / origTread * 100)
+                    .clamp(0.0, 100.0);
+              }
+
               return InstalledTire(
                 tireId: tire.tireId,
                 tireSerialNo: tire.tireSerialNo,
@@ -421,7 +432,7 @@ class VehicleInspeController extends GetxController {
                 dispositionId: tire.dispositionId,
                 casingConditionId: tire.casingConditionId,
                 wearConditionId: tire.wearConditionId,
-                percentageWorn: tire.percentageWorn,
+                percentageWorn: finalPercent,
                 sizeName: tire.sizeName,
                 typeName: tire.typeName,
                 manufacturerName: tire.manufacturerName,
@@ -445,7 +456,7 @@ class VehicleInspeController extends GetxController {
               );
             }).toList();
 
-            tires.assignAll(adjustedTires);
+            tires.assignAll(_sortedByPosition(adjustedTires));
             AppLogger.d(
               '📦 Offline tires loaded: ${adjustedTires.length} | serverH=$_serverHours serverKm=$_serverKm',
             );
@@ -555,6 +566,16 @@ class VehicleInspeController extends GetxController {
             ? (commentMap[key] ?? '')
             : serverComment;
 
+        // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
+        // lekin originalTread aur currentTreadDepth available hain.
+        final origTreadO = tire.originalTread ?? 0.0;
+        final currTreadO = tire.currentTreadDepth ?? 0.0;
+        double finalPercentO = tire.percentageWorn ?? 0.0;
+        if (finalPercentO == 0.0 && origTreadO > 0 && currTreadO >= 0) {
+          finalPercentO = ((origTreadO - currTreadO) / origTreadO * 100)
+              .clamp(0.0, 100.0);
+        }
+
         return InstalledTire(
           tireId: tire.tireId,
           tireSerialNo: tire.tireSerialNo,
@@ -571,7 +592,7 @@ class VehicleInspeController extends GetxController {
           dispositionId: tire.dispositionId,
           casingConditionId: tire.casingConditionId,
           wearConditionId: tire.wearConditionId,
-          percentageWorn: tire.percentageWorn,
+          percentageWorn: finalPercentO,
           sizeName: tire.sizeName,
           typeName: tire.typeName,
           manufacturerName: tire.manufacturerName,
@@ -648,7 +669,7 @@ class VehicleInspeController extends GetxController {
           '🔗 Preserving ${localOnlyTires.length} local-only tire(s) not yet in server response',
         );
       }
-      tires.assignAll([...adjustedTires, ...localOnlyTires]);
+      tires.assignAll(_sortedByPosition([...adjustedTires, ...localOnlyTires]));
 
       // ✅ FIX 2: Online se fresh data aa gaya — purane delta maps stale hain.
       // Server response mein tire hours already server-updated hain.
@@ -668,6 +689,21 @@ class VehicleInspeController extends GetxController {
   /// Unique string key per tire for delta maps
   String _tireKey(InstalledTire tire) =>
       '${tire.tireId ?? 0}_${tire.wheelPosition ?? ""}';
+
+  // ✅ FIX Bug-1: Tires ko wheelPosition ke basis pe stable sort karo
+  // Online remove ke baad positions rearrange nahi hongi.
+  List<InstalledTire> _sortedByPosition(List<InstalledTire> list) {
+    final sorted = List<InstalledTire>.from(list);
+    sorted.sort((a, b) {
+      final pa = a.wheelPosition ?? '';
+      final pb = b.wheelPosition ?? '';
+      final na = int.tryParse(pa.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+      final nb = int.tryParse(pb.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+      if (na != nb) return na.compareTo(nb);
+      return pa.compareTo(pb);
+    });
+    return sorted;
+  }
 
   String _resolveFromAxleConfigId(int axleConfigId) {
     switch (axleConfigId) {
@@ -1417,7 +1453,7 @@ class VehicleInspeController extends GetxController {
       );
     }).toList();
 
-    tires.assignAll(updatedTires);
+    tires.assignAll(_sortedByPosition(updatedTires));
 
     await _saveTireHoursDeltaMap(hoursDeltaMap);
     await _saveTireKmDeltaMap(kmDeltaMap);
