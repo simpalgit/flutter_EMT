@@ -271,29 +271,29 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            if ((tyre.tireId ?? 0) <= 0)
-                              Container(
-                                margin: const EdgeInsets.only(top: 4),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange.shade100,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: Colors.orange.shade400,
-                                  ),
-                                ),
-                                // child: Text(
-                                //   '⏳ ${t.pendingSync}', // ✅ Localized
-                                //   style: TextStyle(
-                                //     fontSize: 11,
-                                //     color: Colors.orange.shade800,
-                                //     fontWeight: FontWeight.bold,
-                                //   ),
-                                // ),
-                              ),
+                            // if ((tyre.tireId ?? 0) <= 0)
+                            //   Container(
+                            //     margin: const EdgeInsets.only(top: 4),
+                            //     padding: const EdgeInsets.symmetric(
+                            //       horizontal: 8,
+                            //       vertical: 2,
+                            //     ),
+                            //     decoration: BoxDecoration(
+                            //       color: Colors.orange.shade100,
+                            //       borderRadius: BorderRadius.circular(4),
+                            //       border: Border.all(
+                            //         color: Colors.orange.shade400,
+                            //       ),
+                            //     ),
+                            //     child: Text(
+                            //       '⏳ ${t.pendingSync}', // ✅ Localized
+                            //       style: TextStyle(
+                            //         fontSize: 11,
+                            //         color: Colors.orange.shade800,
+                            //         fontWeight: FontWeight.bold,
+                            //       ),
+                            //     ),
+                            //   ),
                           ],
                         ),
                         trailing: SvgPicture.asset(
