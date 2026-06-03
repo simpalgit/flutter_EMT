@@ -63,33 +63,23 @@ class InspectionController extends GetxController
     await Future.delayed(const Duration(seconds: 2));
     if (!isOnline.value || unsyncedList.isEmpty) return;
 
-    Get.snackbar(
-      'Internet Connected',
-      'Auto-syncing ${unsyncedList.length} pending inspection(s)...',
-      snackPosition: SnackPosition.TOP,
-      backgroundColor: Colors.blue.shade700,
-      colorText: Colors.white,
-      duration: const Duration(seconds: 3),
-    );
-
+    // ✅ OLD APP STYLE: auto-sync silently, sirf success toast
     try {
       final result = await _service.syncAll();
       await loadData();
       _refreshHomeCount();
-
       final success = result['success'] ?? 0;
-      final failed = result['failed'] ?? 0;
-
-      if (success > 0 && failed > 0) {
+      if (success > 0) {
         Get.snackbar(
-          'Partial Auto-Sync',
-          '$success synced, $failed still pending.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange,
+          'Auto-Sync Complete',
+          '$success inspection(s) synced.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: Colors.green,
           colorText: Colors.white,
-          duration: const Duration(seconds: 4),
+          duration: const Duration(seconds: 3),
         );
       }
+      // ✅ OLD APP STYLE: fail pe koi popup nahi
     } catch (e) {
       AppLogger.d('⚠️ Auto-sync error: $e');
     }
@@ -131,108 +121,80 @@ class InspectionController extends GetxController
   }
 
   // ─── Single inspection sync ────────────────────────────────────────────────
-  // FIX: Pehle API call karo, SUCCESS hone par hi Synced tab mein move karo.
-  // Loader tab tak ghoomega jab tak actual API response nahi aata.
+  // OLD APP STYLE: fire karo, turant return, koi failed/retry popup nahi.
+  // Success toast dikhao, fail silently — next sync pe retry hoga auto.
   Future<void> syncSingle(InspectionHiveModel inspection) async {
     if (!isOnline.value) {
-      _showOfflineSnack();
+      Get.snackbar(
+        'No Internet',
+        'Please connect to internet to sync inspections.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
       return;
     }
 
-    // ✅ Loader start karo — response aane tak button spin karega
     syncingIds.add(inspection.id);
 
     try {
       final ok = await _service.syncInspection(inspection);
-
+      await loadData();
+      _refreshHomeCount();
       if (ok) {
-        // ✅ API success — ab Hive mein bhi synced hai, fresh load karo
-        await loadData();
-        _refreshHomeCount();
         AppSnackbar.success(
           'Inspection synced successfully.',
-          title: 'Synced ✅',
+          title: 'Synced',
         );
-      } else {
-        // ❌ API fail — item Unsynced mein hi rehti hai, UI nahi badle
-        _showSyncFailSnack(inspection.vehicleNumber);
       }
+      // ✅ OLD APP STYLE: fail hone par koi popup nahi — silently skip
     } catch (e) {
       AppLogger.d('❌ syncSingle error: $e');
-      _showSyncFailSnack(inspection.vehicleNumber);
+      // ✅ OLD APP STYLE: exception pe bhi koi popup nahi
     } finally {
-      // ✅ Loader hamesha band hoga — chahe success ho ya fail
       syncingIds.remove(inspection.id);
     }
   }
 
   // ─── Saare unsynced sync karo ─────────────────────────────────────────────
-  // FIX: isSyncingAll = true tab se false hoga jab actual API calls complete
-  // hon. Loader poori sync complete hone tak ghoomega.
+  // OLD APP STYLE: fire & forget — sab API calls fire karo, ek success toast,
+  // koi "Sync Failed" / "Partial Sync" popup nahi.
   Future<void> syncAll() async {
     if (!isOnline.value) {
-      _showOfflineSnack();
+      Get.snackbar(
+        'No Internet',
+        'Please connect to internet to sync inspections.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
       return;
     }
 
     if (unsyncedList.isEmpty) return;
 
-    // ✅ Loader start karo — poori API process complete hone tak
     isSyncingAll.value = true;
 
     try {
-      // ✅ Actual API calls await karo — loader tab tak chalega
       final result = await _service.syncAll();
+      await loadData();
+      _refreshHomeCount();
 
       final success = result['success'] ?? 0;
-      final failed = result['failed'] ?? 0;
-
-      // ✅ API complete hone ke baad fresh Hive data load karo
-      await loadData();
-      _refreshHomeCount();
-
-      if (failed == 0 && success > 0) {
-        // ✅ Sab success
+      // ✅ OLD APP STYLE: sirf success toast — no failed/retry popup
+      if (success > 0) {
         AppSnackbar.success(
-          '$success vehicle inspection(s) synced successfully.',
-          title: 'Sync Successful ✅',
-        );
-      } else if (success > 0 && failed > 0) {
-        // ⚠️ Partial success
-        Get.snackbar(
-          'Partial Sync',
-          '$success synced, $failed failed. Tap sync again to retry.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 5),
-        );
-      } else {
-        // ❌ Sab fail
-        Get.snackbar(
-          'Sync Failed',
-          'Could not sync inspections. Please try again.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade700,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 4),
+          '$success inspection(s) synced successfully.',
+          title: 'Sync Successful',
         );
       }
+      // ✅ OLD APP STYLE: fail ya partial fail pe koi popup nahi
     } catch (e) {
       AppLogger.d('❌ syncAll error: $e');
-      // ❌ Exception — data reload karo taaki accurate state dikhe
+      // ✅ OLD APP STYLE: exception pe bhi koi popup nahi
       await loadData();
       _refreshHomeCount();
-      Get.snackbar(
-        'Sync Error',
-        'An error occurred during sync. Please try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade700,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 4),
-      );
     } finally {
-      // ✅ Loader hamesha band hoga — chahe success ho ya fail ya exception
       isSyncingAll.value = false;
     }
   }
@@ -248,28 +210,6 @@ class InspectionController extends GetxController
       snackPosition: SnackPosition.TOP,
       backgroundColor: Colors.red.shade700,
       colorText: Colors.white,
-    );
-  }
-
-  // ─── Helpers ───────────────────────────────────────────────────────────────
-  void _showOfflineSnack() {
-    Get.snackbar(
-      'No Internet',
-      'Please connect to internet to sync inspections.',
-      snackPosition: SnackPosition.TOP,
-      backgroundColor: Colors.red.shade700,
-      colorText: Colors.white,
-    );
-  }
-
-  void _showSyncFailSnack(String vehicleNo) {
-    Get.snackbar(
-      'Sync Failed',
-      'Could not sync inspection for $vehicleNo. Please try again.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.red.shade700,
-      colorText: Colors.white,
-      duration: const Duration(seconds: 4),
     );
   }
 
