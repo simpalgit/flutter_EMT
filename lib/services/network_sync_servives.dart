@@ -442,10 +442,34 @@ class ManualSyncService {
     otherOps.where((op) => op.opType == 'updateVehicle').toList();
     final updateTyreOps =
     otherOps.where((op) => op.opType == 'updateTyre').toList();
-    final remainingOps2 = otherOps
+    final remainingOps2Raw = otherOps
         .where((op) =>
     op.opType != 'updateVehicle' && op.opType != 'updateTyre')
         .toList();
+
+    // ✅ CRITICAL FIX: rotateTireRemove/rotateTireInstall duplicate ops remove karo
+    // Yeh tab hota tha jab tires list mein duplicate tempId+realId dono the
+    // aur submitRotationOnly ne dono ke liye ops queue kiye.
+    // Fix: same opType+tireId+vehicleId wale ops mein sirf pehla rakho.
+    final seenRotateKeys = <String>{};
+    final remainingOps2 = <PendingOperationHiveModel>[];
+    for (final op in remainingOps2Raw) {
+      if (op.opType == 'rotateTireRemove' || op.opType == 'rotateTireInstall') {
+        final p = Map<String, dynamic>.from(op.payload);
+        final tId = p['tireId']?.toString() ?? '';
+        final vId = p['vehicleId']?.toString() ?? '';
+        final pos = p['wheelPosition']?.toString() ?? '';
+        final key = '${op.opType}_${tId}_${vId}_$pos';
+        if (seenRotateKeys.contains(key)) {
+          AppLogger.d('⚠️ Sync dedup: skipping duplicate ${op.opType} tireId=$tId pos=$pos');
+          // Mark as synced so it doesn't retry
+          OfflineHiveService.markOperationSynced(op.id).catchError((_) {});
+          continue;
+        }
+        seenRotateKeys.add(key);
+      }
+      remainingOps2.add(op);
+    }
 
     await Future.wait([
       // ── updateVehicle parallel ──────────────────────────

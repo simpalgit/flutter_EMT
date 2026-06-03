@@ -151,6 +151,48 @@ class ChangeAccountService {
     await OfflineHiveService.saveLocations([...existing, ...newEntries]);
   }
 
+  // ─── noOfTreadDepthReadings (location setting) ─────────────
+  /// Location ka noOfTreadDepthReadings fetch karo aur SecureStorage mein save karo
+  /// Isi se decide hota hai ki Step3 mein konse thread fields dikhao:
+  ///   1 = sirf Middle
+  ///   2 = Outside + Inside
+  ///   3 = Outside + Middle + Inside (default)
+  Future<int> fetchAndSaveNoOfTreadDepthReadings(int locationId) async {
+    try {
+      final cookie = await SecureStorage.getCookie();
+      if (cookie == null || cookie.isEmpty) {
+        AppLogger.d('⚠️ No cookie — treadDepth default 3 use karega');
+        return SecureStorage.getNoOfTreadDepthReadings();
+      }
+
+      final res = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}/api/Location/GetLocationById/$locationId'),
+        headers: {"Accept": "application/json", "Cookie": cookie},
+      ).timeout(const Duration(seconds: 10));
+
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final model = decoded['model'];
+        if (model != null) {
+          // Currency bhi save karo agar aaya
+          if (model['currency'] != null) {
+            await SecureStorage.saveCurrency(model['currency'].toString());
+          }
+          // noOfTreadDepthReadings fetch karo
+          final int count =
+              (model['noOfTreadDepthReadings'] as num?)?.toInt() ?? 3;
+          await SecureStorage.saveNoOfTreadDepthReadings(count);
+          AppLogger.d('✅ noOfTreadDepthReadings saved: $count (locationId: $locationId)');
+          return count;
+        }
+      }
+    } catch (e) {
+      AppLogger.d('❌ fetchAndSaveNoOfTreadDepthReadings error: $e');
+    }
+    // Fallback: jo pehle se saved hai wahi use karo
+    return SecureStorage.getNoOfTreadDepthReadings();
+  }
+
   // ─── Currency ──────────────────────────────────────────────
   Future<String?> fetchLocationCurrency(int locationId) async {
     try {

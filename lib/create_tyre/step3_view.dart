@@ -132,29 +132,28 @@ class _Step3ViewState extends State<Step3View> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
 
-          // ✅ Heading with dynamic unit + average (outside + middle + inside / 3)
+          // ✅ Heading: sirf visible fields ka average dikhao
           Builder(
             builder: (_) {
-              final outside = double.tryParse(c.outsideTread.text);
-              final middle  = double.tryParse(c.middleTread.text);
-              final inside  = double.tryParse(c.insideTread.text);
+              final treadCount = c.noOfTreadDepthReadings.value;
+              final outside = (treadCount == 2 || treadCount == 3)
+                  ? double.tryParse(c.outsideTread.text) : null;
+              final middle  = (treadCount == 1 || treadCount == 3)
+                  ? double.tryParse(c.middleTread.text)  : null;
+              final inside  = (treadCount == 2 || treadCount == 3)
+                  ? double.tryParse(c.insideTread.text)  : null;
+
               String depthText = "${t.treadDepthUnit}($unit)";
-              if (outside != null && inside != null) {
-                final double avg;
-                if (middle != null && middle > 0) {
-                  avg = (outside + middle + inside) / 3; // ✅ 3 fields se average
-                } else {
-                  avg = (outside + inside) / 2;
-                }
+              final validVals = [outside, middle, inside].whereType<double>().toList();
+              if (validVals.isNotEmpty) {
+                final avg = validVals.reduce((a, b) => a + b) / validVals.length;
                 final avgStr = avg == avg.truncateToDouble()
                     ? avg.toInt().toString()
                     : avg.toStringAsFixed(1);
                 depthText = "${t.treadDepthUnit}: $avgStr $unit";
               }
-              return Text(
-                depthText,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              );
+              return Text(depthText,
+                  style: const TextStyle(fontWeight: FontWeight.bold));
             },
           ),
           const SizedBox(height: 11),
@@ -212,49 +211,61 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
           ),
 
-          // ✅ Outside (a)
-          _label("${t.outsideUnit} ($unit)", required: true),
-          _suffixTF(
-            controller: c.outsideTread,
-            percent: outsidePercen ?? 0,
-            warn: outsideWarn,
-            wornLabel: t.wornPercent,
-            warningMsg: t.wornWarning,
-            validDetails: t.enterValidDetails,
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-          ),
+          // ──────────────────────────────────────────────────────────
+          // ✅ Thread Fields — noOfTreadDepthReadings ke hisaab se:
+          //   1 → sirf Middle
+          //   2 → Outside + Inside
+          //   3 → Outside + Middle + Inside  (default)
+          // ──────────────────────────────────────────────────────────
 
+          // ✅ OUTSIDE — count 2 ya 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 2 ||
+              c.noOfTreadDepthReadings.value == 3) ...[
+            _label("${t.outsideUnit} ($unit)", required: true),
+            _suffixTF(
+              controller: c.outsideTread,
+              percent: outsidePercen ?? 0,
+              warn: outsideWarn,
+              wornLabel: t.wornPercent,
+              warningMsg: t.wornWarning,
+              validDetails: t.enterValidDetails,
+              validator: (v) => _requiredWithWorn(v, t),
+              onChanged: (_) => _calculate(),
+            ),
+          ],
 
+          // ✅ MIDDLE — count 1 ya 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 1 ||
+              c.noOfTreadDepthReadings.value == 3) ...[
+            _label("Middle Tread ($unit)", required: true),
+            _suffixTF(
+              controller: c.middleTread,
+              percent: middlePercent ?? 0,
+              warn: middleWarn,
+              wornLabel: t.wornPercent,
+              warningMsg: t.wornWarning,
+              validDetails: t.enterValidDetails,
+              isRequired: true,
+              validator: (v) => _requiredWithWorn(v, t),
+              onChanged: (_) => _calculate(),
+            ),
+          ],
 
-
-// ✅ Middle Tread (b) - Ab asterisk (*) ke saath
-          _label("Middle Tread ($unit)", required: true),
-          _suffixTF(
-            controller: c.middleTread,
-            percent: middlePercent ?? 0,
-            warn: middleWarn,
-            wornLabel: t.wornPercent,
-            warningMsg: t.wornWarning,
-            validDetails: t.enterValidDetails,
-            isRequired: true, // ✅ Required kar diya
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-          ),
-
-// ...
-          // ✅ Inside (c)
-          _label("${t.insideUnit} ($unit)", required: true),
-          _suffixTF(
-            controller: c.insideTread,
-            percent: insidePercent ?? 0,
-            warn: insideWarn,
-            wornLabel: t.wornPercent,
-            warningMsg: t.wornWarning,
-            validDetails: t.enterValidDetails,
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-          ),
+          // ✅ INSIDE — count 2 ya 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 2 ||
+              c.noOfTreadDepthReadings.value == 3) ...[
+            _label("${t.insideUnit} ($unit)", required: true),
+            _suffixTF(
+              controller: c.insideTread,
+              percent: insidePercent ?? 0,
+              warn: insideWarn,
+              wornLabel: t.wornPercent,
+              warningMsg: t.wornWarning,
+              validDetails: t.enterValidDetails,
+              validator: (v) => _requiredWithWorn(v, t),
+              onChanged: (_) => _calculate(),
+            ),
+          ],
 
           const SizedBox(height: 24),
 

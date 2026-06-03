@@ -252,6 +252,18 @@ class SecureStorage {
     return v != null ? int.tryParse(v) : null;
   }
 
+  // ─── NO OF TREAD DEPTH READINGS (location-based setting) ───
+  /// Location ke noOfTreadDepthReadings ko save karo
+  /// 1 = sirf Middle, 2 = Outside + Inside, 3 = Outside + Middle + Inside
+  static Future<void> saveNoOfTreadDepthReadings(int count) =>
+      _write('no_of_tread_depth_readings', count.toString());
+
+  /// Saved noOfTreadDepthReadings lo (default: 3 agar missing ho)
+  static int getNoOfTreadDepthReadings() {
+    final v = _get('no_of_tread_depth_readings');
+    return v != null ? (int.tryParse(v) ?? 3) : 3;
+  }
+
   // ─── CLEAR ALL ───
   static Future<void> clearAll() async {
     _cache.clear();
