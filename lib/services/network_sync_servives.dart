@@ -303,13 +303,10 @@ class ManualSyncService {
         payload.remove('tireStatusName');
         payload.remove('vehicleId');          // tyre create pe vehicleId nahi chahiye
 
-        // ✅ FIX: mileageType MUST be string — API expects "<string>" not int
-        // "1" = Hours, "2" = Distance, "3" = Both
         final rawMileage = payload['mileageType'];
         if (rawMileage is int) {
           payload['mileageType'] = rawMileage.toString();
         }
-        // Agar null ya empty hai toh default "1" (Hours)
         if (payload['mileageType'] == null ||
             payload['mileageType'].toString().isEmpty) {
           payload['mileageType'] = '1';
@@ -387,8 +384,6 @@ class ManualSyncService {
               realId: realId,
             );
 
-            // ✅ FIX: Inspect cache mein bhi tempTireId → realTireId patch karo
-            // vehicleId offline pe negative tha — resolved vehicleId se cache patch karo
             final rawVehicleIdForCache = op.payload['vehicleId']?.toString() ?? '';
             final resolvedVIdForCache = vehicleTempToReal[rawVehicleIdForCache] ??
                 (rawVehicleIdForCache.isNotEmpty &&
