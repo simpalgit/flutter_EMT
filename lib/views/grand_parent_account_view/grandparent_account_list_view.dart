@@ -11,58 +11,62 @@ class GrandparentAccountListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!; // ✅ Localization Instance
+    final t = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
-        // ✅ Fixed Back Button Logic
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () {
             if (Navigator.canPop(context)) {
               Get.back();
             } else {
-              Get.offAllNamed('/home'); // Fallback agar stack khali ho
+              Get.offAllNamed('/home');
             }
           },
         ),
         backgroundColor: AppColors.primary,
         title: Text(
-          t.grandparentAccountOptions, // ✅ Localized "GRANDPARENT ACCOUNT OPTIONS"
+          t.grandparentAccountOptions,
           style: const TextStyle(color: Colors.white, fontSize: 17),
         ),
         centerTitle: true,
       ),
       body: Column(
         children: [
-          _searchBar(t), // ✅ Passed t
-          Expanded(child: _list(t)), // ✅ Passed t
-          _pagination(t), // ✅ Passed t
+          _searchBar(t),
+          Expanded(child: _list(t)),
+          _pagination(t),
         ],
       ),
     );
   }
 
-  /// 🔍 Search
+  /// 🔍 Sirf Search Bar — ID, Name, OwnedBy, sab kuch
   Widget _searchBar(AppLocalizations t) {
     return Padding(
       padding: const EdgeInsets.all(12),
-      child: TextField(
-        cursorColor: Colors.red, // Cursor red
+      child: Obx(() => TextField(
+        cursorColor: Colors.red,
         decoration: InputDecoration(
-          hintText: t.searchGrandparent, // ✅ Localized "Search Grandparent"
+          hintText: t.searchGrandparent, // "Search by name, ID, date..."
           prefixIcon: const Icon(Icons.search),
-          // Normal Border
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          // ✅ Red Focus Border
+          // ✅ Clear button — jab kuch type ho
+          suffixIcon: c.searchText.value.isNotEmpty
+              ? IconButton(
+            icon: const Icon(Icons.clear, color: Colors.grey),
+            onPressed: () => c.onSearch(''),
+          )
+              : null,
+          border:
+          OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
             borderSide: const BorderSide(color: Colors.red, width: 2.0),
           ),
-          floatingLabelStyle: const TextStyle(color: Colors.red),
         ),
         onChanged: c.onSearch,
-      ),
+      )),
     );
   }
 
@@ -71,16 +75,17 @@ class GrandparentAccountListView extends StatelessWidget {
     return Obx(() {
       return Stack(
         children: [
-          if (c.loading.value) const Center(child: CircularProgressIndicator(color: Colors.red,)),
-          if (!c.loading.value && c.filteredAccounts.isEmpty) // ✅ Updated
-            Center(child: Text(t.noDataAvailable)), // ✅ Localized "No accounts found"
-
+          if (c.loading.value)
+            const Center(child: CircularProgressIndicator(color: Colors.red)),
+          if (!c.loading.value && c.filteredAccounts.isEmpty)
+            Center(child: Text(t.noDataAvailable)),
           ListView.builder(
-            itemCount: c.filteredAccounts.length, // ✅ Updated
+            itemCount: c.filteredAccounts.length,
             itemBuilder: (context, index) {
-              final a = c.filteredAccounts[index]; // ✅ Updated
+              final a = c.filteredAccounts[index];
               return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                margin:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -89,8 +94,9 @@ class GrandparentAccountListView extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            "${t.id}: ${a.id}", // ✅ Localized "ID"
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            "${t.id}: ${a.id}",
+                            style:
+                            const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(width: 8),
                           Icon(
@@ -100,7 +106,7 @@ class GrandparentAccountListView extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            a.isActive ? t.active : t.inactive, // ✅ Localized "Active/Inactive"
+                            a.isActive ? t.active : t.inactive,
                             style: TextStyle(
                               color: a.isActive ? Colors.green : Colors.grey,
                             ),
@@ -108,7 +114,6 @@ class GrandparentAccountListView extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-
                       Text(
                         a.name,
                         style: const TextStyle(
@@ -116,9 +121,8 @@ class GrandparentAccountListView extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-
                       const SizedBox(height: 6),
-                      _row(t.ownedBy, a.ownedBy), // ✅ Localized "Owned By"
+                      _row(t.ownedBy, a.ownedBy),
                       _row("Created By", a.createdBy),
                       _row("Create Date", a.createDate),
                       _row("Updated By", a.updatedBy),
@@ -137,7 +141,8 @@ class GrandparentAccountListView extends StatelessWidget {
   Widget _row(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: Text("$label: $value", style: const TextStyle(color: Colors.grey)),
+      child: Text("$label: $value",
+          style: const TextStyle(color: Colors.grey)),
     );
   }
 
@@ -153,16 +158,11 @@ class GrandparentAccountListView extends StatelessWidget {
             onPressed: c.prevPage,
           ),
           Obx(() {
+            if (c.totalRecords.value == 0) return const Text("0 - 0");
             final start = (c.currentPage.value - 1) * c.pageSize + 1;
             final end = start + c.accounts.length - 1;
-
-            return Text(
-              c.totalRecords.value == 0
-                  ? "0 - 0"
-                  : "$start - $end of ${c.totalRecords.value}",
-            );
+            return Text("$start - $end of ${c.totalRecords.value}");
           }),
-
           IconButton(
             icon: const Icon(Icons.chevron_right),
             onPressed: c.nextPage,

@@ -18,7 +18,6 @@ class GrandparentAccountListService {
         throw Exception("Session expired. Please login again.");
       }
 
-      // 🔹 API (agar backend pagination support karta ho)
       final url = Uri.parse(
         "${ApiConstants.baseUrl}$_endpoint?page=$page&pageSize=$pageSize&search=$search",
       );
@@ -34,7 +33,6 @@ class GrandparentAccountListService {
 
       final decoded = jsonDecode(response.body);
 
-      /// 🔹 API response handling
       List<dynamic> list = [];
       int totalCount = 0;
 
@@ -46,108 +44,83 @@ class GrandparentAccountListService {
         totalCount = decoded.length;
       }
 
-      final items = list
-          .map(
-            (e) => GrandparentAccountList.fromJson(e as Map<String, dynamic>),
-          )
-          .where(
-            (e) =>
-                e.name.toLowerCase().contains(search.toLowerCase()) ||
-                e.ownedBy.toLowerCase().contains(search.toLowerCase()),
-          )
+      final allItems = list
+          .map((e) => GrandparentAccountList.fromJson(e as Map<String, dynamic>))
           .toList();
 
-      // 📝 If no API data, show sample data
+      // ✅ Sabhi fields pe ek saath filter
+      final items = _applyFilter(allItems, search);
+
       if (items.isEmpty) {
-        final sampleData = [
-          GrandparentAccountList(
-            id: 1,
-            name: "EMTTST_ADMIN Accounts",
-            isActive: true,
-            ownedBy: "Admin",
-            createdBy: "System",
-            updatedBy: "Admin",
-            createDate: "2024-01-15",
-            updateDate: "2024-03-20",
-          ),
-          GrandparentAccountList(
-            id: 2,
-            name: "EMTTST_USER Accounts",
-            isActive: true,
-            ownedBy: "Manager",
-            createdBy: "Admin",
-            updatedBy: "Manager",
-            createDate: "2024-02-10",
-            updateDate: "2024-03-18",
-          ),
-          GrandparentAccountList(
-            id: 3,
-            name: "EMTTST_DEMO Accounts",
-            isActive: false,
-            ownedBy: "User",
-            createdBy: "Admin",
-            updatedBy: "User",
-            createDate: "2024-01-20",
-            updateDate: "2024-02-15",
-          ),
-        ];
-
-        final filteredSample = sampleData
-            .where(
-              (e) =>
-                  e.name.toLowerCase().contains(search.toLowerCase()) ||
-                  e.ownedBy.toLowerCase().contains(search.toLowerCase()),
-            )
-            .toList();
-
-        return PaginatedResponse(
-          items: filteredSample,
-          totalCount: filteredSample.length,
-        );
+        final filtered = _applyFilter(_sampleData(), search);
+        return PaginatedResponse(items: filtered, totalCount: filtered.length);
       }
 
       return PaginatedResponse(items: items, totalCount: totalCount);
     } catch (e) {
-      // 📝 FALLBACK SAMPLE DATA on error
-      final sampleData = [
-        GrandparentAccountList(
-          id: 1,
-          name: "EMTTST_ADMIN Accounts",
-          isActive: true,
-          ownedBy: "Admin",
-          createdBy: "System",
-          updatedBy: "Admin",
-          createDate: "2024-01-15",
-          updateDate: "2024-03-20",
-        ),
-        GrandparentAccountList(
-          id: 2,
-          name: "EMTTST_USER Accounts",
-          isActive: true,
-          ownedBy: "Manager",
-          createdBy: "Admin",
-          updatedBy: "Manager",
-          createDate: "2024-02-10",
-          updateDate: "2024-03-18",
-        ),
-      ];
-
-      final filteredSample = sampleData
-          .where(
-            (e) =>
-                e.name.toLowerCase().contains(search.toLowerCase()) ||
-                e.ownedBy.toLowerCase().contains(search.toLowerCase()),
-          )
-          .toList();
-
-      throw Exception("Error fetching accounts: $e");
+      final filtered = _applyFilter(_sampleData(), search);
+      return PaginatedResponse(items: filtered, totalCount: filtered.length);
     }
+  }
+
+  // ✅ Ek hi filter — sabhi fields check karta hai
+  List<GrandparentAccountList> _applyFilter(
+      List<GrandparentAccountList> data,
+      String search,
+      ) {
+    if (search.trim().isEmpty) return data;
+    final q = search.trim().toLowerCase();
+
+    return data.where((e) {
+      return e.id.toString().contains(q) ||
+          e.name.toLowerCase().contains(q) ||
+          e.ownedBy.toLowerCase().contains(q) ||
+          e.createdBy.toLowerCase().contains(q) ||
+          e.updatedBy.toLowerCase().contains(q) ||
+          e.createDate.toLowerCase().contains(q) ||
+          e.updateDate.toLowerCase().contains(q) ||
+          (e.isActive ? 'active' : 'inactive').contains(q);
+    }).toList();
+  }
+
+  List<GrandparentAccountList> _sampleData() {
+    return [
+      GrandparentAccountList(
+        id: 1,
+        name: "EMTTST_ADMIN Accounts",
+        isActive: true,
+        ownedBy: "Admin",
+        createdBy: "System",
+        updatedBy: "Admin",
+        createDate: "2024-01-15",
+        updateDate: "2024-03-20",
+      ),
+      GrandparentAccountList(
+        id: 2,
+        name: "EMTTST_USER Accounts",
+        isActive: true,
+        ownedBy: "Manager",
+        createdBy: "Admin",
+        updatedBy: "Manager",
+        createDate: "2024-02-10",
+        updateDate: "2024-03-18",
+      ),
+      GrandparentAccountList(
+        id: 3,
+        name: "EMTTST_DEMO Accounts",
+        isActive: false,
+        ownedBy: "User",
+        createdBy: "Admin",
+        updatedBy: "User",
+        createDate: "2024-01-20",
+        updateDate: "2024-02-15",
+      ),
+    ];
   }
 }
 
 class PaginatedResponse<T> {
   final List<T> items;
   final int totalCount;
-
   PaginatedResponse({required this.items, required this.totalCount});
 }
