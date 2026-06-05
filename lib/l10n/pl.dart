@@ -305,8 +305,7 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get grandparentAccount => 'Konto nadrzędne wyższe';
   @override
-  String get grandparentAccountList => 'Lista kont nadrzędnych';
-
+  @override String get grandparentAccountView => 'View kont nadrzędnych';
   @override
   String get startInspection => 'Rozpocznij inspekcję';
 

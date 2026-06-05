@@ -164,8 +164,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override String get userManagementList => 'Gestione utenti';
   @override String get grandparentAccount => 'Account superiore';
-  @override String get grandparentAccountList => 'Lista account superiori';
-
+  @override String get grandparentAccountView => 'Vista account superiori';
   @override String get startInspection => 'Inizia ispezione';
 
   @override String get totalVehicles => 'Totale veicoli';
