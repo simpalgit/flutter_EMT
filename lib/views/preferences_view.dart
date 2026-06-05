@@ -164,78 +164,60 @@ class PreferencesView extends GetView<PreferencesController> {
     required String currentValue,
     required Function(String) onSelect,
   }) {
-    final RxString tempValue = currentValue.obs; // ✅ Pehle se selected
+    final RxString tempValue = currentValue.obs; // temporary, controller ko affect nahi karta
     final ScrollController scrollCtrl = ScrollController();
 
-    // ✅ Dialog open hone ke baad selected item tak scroll karo
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final selectedIndex = items.indexOf(currentValue);
       if (selectedIndex != -1 && scrollCtrl.hasClients) {
-        scrollCtrl.jumpTo(selectedIndex * 52.0); // item height ~52
+        scrollCtrl.jumpTo(selectedIndex * 52.0);
       }
     });
 
     Get.dialog(
       AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
+        title: Text(title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         contentPadding: const EdgeInsets.only(top: 12),
         content: SizedBox(
           height: 260,
           width: Get.width * 0.8,
-          child: Obx(
-                () => ListView.builder(
-              controller: scrollCtrl,
-              itemCount: items.length,
-              itemBuilder: (_, i) {
-                final e = items[i];
-                return Obx(() {
-                  final isSelected = tempValue.value == e;
-                  return InkWell(
-                    onTap: () {
-                      tempValue.value = e;
-                      onSelect(e);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? Colors.red.withAlpha(20)
-                            : Colors.transparent,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            e,
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: isSelected ? Colors.red : Colors.black87,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                          if (isSelected)
-                            const Icon(
-                              Icons.check,
-                              color: Colors.red,
-                              size: 20,
-                            ),
-                        ],
-                      ),
+          child: Obx(() => ListView.builder(
+            controller: scrollCtrl,
+            itemCount: items.length,
+            itemBuilder: (_, i) {
+              final e = items[i];
+              return Obx(() {
+                final isSelected = tempValue.value == e;
+                return InkWell(
+                  onTap: () {
+                    tempValue.value = e; // ✅ Sirf temp update, controller nahi
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.red.withAlpha(20) : Colors.transparent,
                     ),
-                  );
-                });
-              },
-            ),
-          ),        ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(e,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: isSelected ? Colors.red : Colors.black87,
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                        ),
+                        if (isSelected) const Icon(Icons.check, color: Colors.red, size: 20),
+                      ],
+                    ),
+                  ),
+                );
+              });
+            },
+          )),
+        ),
         actionsPadding: EdgeInsets.zero,
         actions: [
           const Divider(height: 1, thickness: 1),
@@ -243,42 +225,31 @@ class PreferencesView extends GetView<PreferencesController> {
             children: [
               Expanded(
                 child: TextButton(
-                  onPressed: () => Get.back(),
+                  onPressed: () => Get.back(), // ✅ Cancel = kuch nahi karo
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.red,
                     shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(12),
-                      ),
-                    ),
+                        borderRadius: BorderRadius.only(bottomLeft: Radius.circular(12))),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: Text(
-                    t.cancel,
-                    style: const TextStyle(fontSize: 15),
-                  ),
+                  child: Text(t.cancel, style: const TextStyle(fontSize: 15)),
                 ),
               ),
               Container(width: 1, height: 48, color: Colors.grey.shade300),
               Expanded(
                 child: TextButton(
-                  onPressed: () => Get.back(),
+                  onPressed: () {
+                    onSelect(tempValue.value); // ✅ OK = tabhi controller update karo
+                    Get.back();
+                  },
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.red,
                     shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.only(
-                        bottomRight: Radius.circular(12),
-                      ),
-                    ),
+                        borderRadius: BorderRadius.only(bottomRight: Radius.circular(12))),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: Text(
-                    t.okBtn,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: Text(t.okBtn,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -288,6 +259,7 @@ class PreferencesView extends GetView<PreferencesController> {
       barrierDismissible: false,
     );
   }
+
   Widget _primaryButton({
     required String text,
     required VoidCallback onTap,
