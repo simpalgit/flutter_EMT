@@ -590,13 +590,10 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: InkWell(
         onTap: () async {
-
           await Get.to(() => SearchVehicleTyreView());
           ctrl.fetchHome();
           ctrl.loadTyreCountByAccount();
           ctrl.loadVehicleCountByAccount();
-
-
           ctrl.refreshCounts();
         },
         child: Padding(
