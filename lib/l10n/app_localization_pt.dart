@@ -167,8 +167,8 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override String get userManagementList => 'Gestão de usuários';
   @override String get grandparentAccount => 'Conta superior';
-  @override String get grandparentAccountView => 'View de contas superiores';
   @override String get startInspection => 'Iniciar inspeção';
+  @override String get grandparentAccountView => 'Konta nadrzędne widok';
 
   @override String get totalVehicles => 'Total de veículos';
   @override String get totalTyres => 'Total de pneus';

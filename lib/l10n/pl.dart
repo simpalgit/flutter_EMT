@@ -304,8 +304,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get userManagementList => 'Zarządzanie użytkownikami';
   @override
   String get grandparentAccount => 'Konto nadrzędne wyższe';
-  @override
-  @override String get grandparentAccountView => 'View kont nadrzędnych';
+  @override String get grandparentAccountView => 'Contas superiores vista';        // Portugués (PT)  @override
   @override
   String get startInspection => 'Rozpocznij inspekcję';
 

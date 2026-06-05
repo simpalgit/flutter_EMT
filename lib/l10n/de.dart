@@ -172,7 +172,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override String get userManagementList => 'Benutzerverwaltung';
   @override String get grandparentAccount => 'Haupt-Hauptkonto';
-  @override String get grandparentAccountView => 'Hauptkontenansicht';
+  @override String get grandparentAccountView => 'Hauptkontenansicht';               // Alemán (DE)
   @override String get startInspection => 'Inspektion starten';
 
   @override String get totalVehicles => 'Gesamtfahrzeuge';

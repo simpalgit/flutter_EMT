@@ -173,7 +173,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override String get userManagementList => 'User Management';
   @override String get grandparentAccount => 'Grandparent Account';
-  @override String get grandparentAccountView => 'Grandparent Account View';
+  @override String get grandparentAccountView => 'View Grandparent Account';
 
   @override String get startInspection => 'Start Inspection';
 
