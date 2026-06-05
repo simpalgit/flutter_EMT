@@ -596,15 +596,17 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           ctrl.loadVehicleCountByAccount();
           ctrl.refreshCounts();
         },
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Image.asset('assets/images/Start-Insp.png', height: 47),
-            const SizedBox(height: 20),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 16, right: 0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Image.asset('assets/images/Start-Insp.png', height: 47),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
-      ),
-    );
+      ),    );
   }
 }
 

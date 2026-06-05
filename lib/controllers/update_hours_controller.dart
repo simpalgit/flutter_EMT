@@ -223,7 +223,7 @@ class UpdateHoursController extends GetxController {
                   child: CalendarDatePicker(
                     initialDate: selectedDate,
                     firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
+                    lastDate: DateTime.now(),
                     onDateChanged: (d) => setState(() => selectedDate = d),
                   ),
                 ),
