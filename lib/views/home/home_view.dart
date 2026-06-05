@@ -597,7 +597,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           ctrl.refreshCounts();
         },
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 16, right: 0),
+          padding: const EdgeInsets.only(bottom: 16, right: 16), // ✅ bottom padding add kiya
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
