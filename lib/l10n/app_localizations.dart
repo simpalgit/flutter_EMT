@@ -220,7 +220,7 @@ abstract class AppLocalizations {
 
   String get userManagementList;
   String get grandparentAccount;
-  String get grandparentAccountList;
+  String get grandparentAccountView;
 
   String get startInspection;
 

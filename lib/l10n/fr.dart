@@ -175,7 +175,7 @@ class AppLocalizationsFr extends AppLocalizations {
   @override String get syncInspection => 'Synchronisé';
   @override String get noPermissionCreate => 'Pas de permission';
   @override String get grandparentAccount => 'Compte grand-parent';
-  @override String get grandparentAccountList => 'Liste des comptes grand-parent';
+  @override String get grandparentAccountView => 'Vue des comptes grand-parent';
   @override String get startInspection => 'Commencer l\'inspection';
   @override String get userManagementList => 'Gestion des utilisateurs';
 

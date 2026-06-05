@@ -167,8 +167,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override String get userManagementList => 'Управление пользователями';
   @override String get grandparentAccount => 'Главный аккаунт';
-  @override String get grandparentAccountList => 'Список главных аккаунтов';
-
+  @override String get grandparentAccountView => 'View главных аккаунтов';
   @override String get startInspection => 'Начать осмотр';
 
   @override String get totalVehicles => 'Всего ТС';
