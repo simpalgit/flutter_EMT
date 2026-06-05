@@ -6,14 +6,13 @@ class GrandparentAccountListController extends GetxController {
   final GrandparentAccountListService service = GrandparentAccountListService();
 
   RxList<GrandparentAccountList> accounts = <GrandparentAccountList>[].obs;
-
-  List<GrandparentAccountList> get filteredAccounts => accounts;
-
   RxBool loading = false.obs;
   RxString searchText = ''.obs;
   RxInt currentPage = 1.obs;
   final int pageSize = 10;
   RxInt totalRecords = 0.obs;
+
+  List<GrandparentAccountList> get filteredAccounts => accounts;
 
   int get totalPages => (totalRecords.value / pageSize).ceil();
 
@@ -43,7 +42,7 @@ class GrandparentAccountListController extends GetxController {
   void onSearch(String value) {
     searchText.value = value;
     currentPage.value = 1;
-    fetchData(); // Backend se search mangwayega
+    fetchData();
   }
 
   void nextPage() {
