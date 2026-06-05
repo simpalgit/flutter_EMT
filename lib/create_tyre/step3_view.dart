@@ -29,7 +29,7 @@ class _Step3ViewState extends State<Step3View> {
   void initState() {
     super.initState();
     if (c.removeAt.text.isEmpty) c.removeAt.text = "0";
-    if (c.middleTread.text.isEmpty) c.middleTread.text = "0"; // ✅ NEW
+    if (c.middleTread.text.isEmpty) c.middleTread.text = "0";
     _removeAtText = c.removeAt.text;
     c.removeAt.addListener(_onRemoveAtChanged);
     _calculate();
@@ -171,34 +171,26 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
           ),
 
-          // ✅ Remove At
+          // ✅ Remove At — readonly, value from website/DB
           _label("${t.removeAtUnit} ($unit)", required: true),
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: TextFormField(
-              controller: c.removeAt,
-              focusNode: _removeAtFocusNode,
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return "⚠️ ${t.enterValidDetails}";
-                if (num.tryParse(v) == null) return t.onlyNumeric;
-                return null;
-              },
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              inputFormatters: [_decimalOnlyFormatter()],
-              onChanged: (_) => _calculate(),
-              decoration: _inputDecoration(
-                hint: t.enterRemoveAt,
-                suffixIcon: _removeAtText.isNotEmpty
-                    ? IconButton(
-                  icon: const Icon(Icons.close, color: Colors.black),
-                  onPressed: () {
-                    c.removeAt.clear();
-                    _removeAtFocusNode.requestFocus();
-                    _calculate();
-                  },
-                )
-                    : null,
+            child: Container(
+              height: 50,
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(
+                color: const Color(0xffF5F5F5),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Text(
+                c.removeAt.text.isEmpty ? "0" : c.removeAt.text,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
           ),

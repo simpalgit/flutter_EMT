@@ -30,6 +30,22 @@ class InspectTyreController extends GetxController {
   final commentCtrl = TextEditingController();
   final previousCommentsCtrl = TextEditingController();
 
+  // ✅ Still Relevant checkbox state (old app: stillRelevant boolean)
+  final RxBool stillRelevant = false.obs;
+
+  /// Toggle "Still Relevant" checkbox — same logic as old Ionic app's
+  /// previousCommentsOnChange(). When checked, copy prevComments into
+  /// comment field; when unchecked, clear so user types fresh comment.
+  void previousCommentsOnChange() {
+    stillRelevant.value = !stillRelevant.value;
+    if (stillRelevant.value) {
+      commentCtrl.text = previousCommentsCtrl.text;
+    } else {
+      commentCtrl.text = '';
+    }
+    model.update((m) => m!.comments = commentCtrl.text);
+  }
+
   final RxList<InstalledTire> tires = <InstalledTire>[].obs;
   final picker = ImagePicker();
 
@@ -396,6 +412,8 @@ class InspectTyreController extends GetxController {
   // _setInitialValuesFromTire
   // =========================================================
   Future<void> _setInitialValuesFromTire() async {
+    // ✅ Reset checkbox state for fresh tire load
+    stillRelevant.value = false;
     final persistedComment = await _loadPersistedComment();
 
     final rawTireComment = (tire.comments ?? '').trim();
@@ -825,8 +843,35 @@ class InspectTyreController extends GetxController {
         : (m.outsideTread + m.insideTread) / 2;
 
     String formatted = avg.toStringAsFixed(2);
-
     m.averageTread = formatted.replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
+
+    // ✅ % Worn — same formula as old Ionic app's showAndHideTreadDepth()
+    // Formula: round( (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100 )
+    final removeAt   = tire.removeAt    ?? 0.0;
+    final origTread  = tire.originalTread ?? 0.0;
+    final denominator = origTread - removeAt;
+
+    if (denominator != 0) {
+      final int readingCount = noOfTreadDepthReadings.value;
+      double usd1 = 0, usd2 = 0, usd3 = 0;
+
+      if (readingCount == 1) {
+        // Only Middle
+        usd1 = ((1 - (m.middleTread - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = usd1;
+      } else if (readingCount == 2) {
+        // Outside + Inside
+        usd3 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = (usd3 + usd2) / 2;
+      } else {
+        // Outside + Middle + Inside (default 3)
+        usd3 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
+        usd1 = ((1 - (m.middleTread  - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = (usd1 + usd2 + usd3) / 3;
+      }
+    }
   }  // =========================================================
   // IMAGE PICK
   // =========================================================
@@ -1058,7 +1103,7 @@ class InspectTyreController extends GetxController {
         'dispositionId': tire.dispositionId ?? 0,
         'rimDispositionId': 0,
         'wheelPosition': tire.wheelPosition ?? '',
-        'percentageWorn': tire.percentageWorn ?? 0.0,
+        'percentageWorn': model.value?.percentageWorn ?? tire.percentageWorn ?? 0.0,
         'originalTread': tire.originalTread ?? 0.0,
         'removeAt': tire.removeAt ?? 0.0,
         'pressureType': isHotPressure.value ? 'H' : 'C',

@@ -208,6 +208,34 @@ class InspectTyreView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
+                // ─── REMOVE AT (readonly — value from website/API) ─────────
+                // Column(
+                //   crossAxisAlignment: CrossAxisAlignment.start,
+                //   children: [
+                //     Text(t.removeAtUnit),
+                //     const SizedBox(height: 6),
+                //     Container(
+                //       height: 48,
+                //       width: double.infinity,
+                //       padding: const EdgeInsets.symmetric(horizontal: 12),
+                //       alignment: Alignment.centerLeft,
+                //       decoration: BoxDecoration(
+                //         color: const Color(0xffF5F5F5),
+                //         borderRadius: BorderRadius.circular(8),
+                //         border: Border.all(color: Colors.grey.shade300),
+                //       ),
+                //       child: Text(
+                //         controller.tire.removeAt != null
+                //             ? controller.tire.removeAt!
+                //             .toStringAsFixed(2)
+                //             .replaceAll(RegExp(r'\.?0+$'), '')
+                //             : "0",
+                //         style: const TextStyle(fontWeight: FontWeight.bold),
+                //       ),
+                //     ),
+                //   ],
+                // ),
+
                 // ─── HOT / COLD TOGGLE ─────────────────────────────────────
                 Text("${t.airPressureType}:"),
                 const SizedBox(height: 8),
@@ -314,32 +342,23 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                Row(
+                // ✅ Still Relevant checkbox — same logic as old Ionic app
+                Obx(() => Row(
                   children: [
-                    RadioTheme(
-                      data: RadioThemeData(
-                        fillColor:
-                        WidgetStateProperty.resolveWith<Color>((states) {
-                          if (states.contains(WidgetState.selected)) {
-                            return Colors.red;
-                          }
-                          return Colors.black;
-                        }),
-                      ),
-                      child: RadioGroup<bool>(
-                        groupValue: true,
-                        onChanged: (value) {},
-                        child: const Radio<bool>(value: true),
-                      ),
+                    Checkbox(
+                      value: controller.stillRelevant.value,
+                      activeColor: Colors.red,
+                      onChanged: (_) => controller.previousCommentsOnChange(),
                     ),
                     Text(t.stillRelevant),
                   ],
-                ),
+                )),
                 const SizedBox(height: 12),
 
-                _textBox(
+                 _textBox(
                   t.commentsLabel,
                   controller.commentCtrl,
+                  enabled: true,
                   onChanged: (v) =>
                       controller.model.update((m) => m!.comments = v),
                 ),

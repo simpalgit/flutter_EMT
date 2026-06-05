@@ -393,6 +393,9 @@ class CreateTyreController extends GetxController {
     if (currentHours.text.isEmpty) currentHours.text = "0";
     if (currentKm.text.isEmpty) currentKm.text = "0";
 
+    // ✅ removeAt should always default to "0", never empty (old app: removeAt: [0, Validators.required])
+    if (removeAt.text.isEmpty) removeAt.text = "0";
+
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
       registeredDate.text =
