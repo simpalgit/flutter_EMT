@@ -170,8 +170,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override String get userManagementList => '用户管理';
   @override String get grandparentAccount => '顶级账户';
-  @override String get grandparentAccountList => '顶级账户列表';
-
+  @override String get grandparentAccountView => '顶级账户视图';                        // Chino (ZH)
   @override String get startInspection => '开始检查';
 
   @override String get totalVehicles => '车辆总数';

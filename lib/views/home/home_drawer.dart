@@ -255,7 +255,7 @@ class HomeDrawer extends StatelessWidget {
                           ),
                         ),
                         DrawerItem(
-                          t.grandparentAccountList,
+                          t.grandparentAccountView,
                           color: AppColors.textWhite, // ✅ Localized
                           onTap: () => _checkNetworkAndNavigate(
                             () => Get.off(() => GrandparentAccountListView()),

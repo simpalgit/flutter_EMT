@@ -168,12 +168,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override String get userManagementList => 'إدارة المستخدمين';
   @override String get grandparentAccount => 'الحساب الأعلى';
-  @override String get grandparentAccountList => 'قائمة الحسابات العليا';
-
+  @override String get grandparentAccountView => 'الحسابات العليا عرض';
   @override String get startInspection => 'بدء الفحص';
 
   @override String get totalVehicles => 'إجمالي المركبات';
   @override String get totalTyres => 'إجمالي الإطارات';
+
 
   @override String get lastInspection => 'آخر فحص';
   @override String get sync => 'مزامنة';
