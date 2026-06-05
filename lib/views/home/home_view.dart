@@ -595,6 +595,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           ctrl.fetchHome();
           ctrl.loadTyreCountByAccount();
           ctrl.loadVehicleCountByAccount();
+
           ctrl.refreshCounts();
         },
         child: Padding(
