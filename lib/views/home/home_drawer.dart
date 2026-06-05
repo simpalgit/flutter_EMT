@@ -207,7 +207,7 @@ class HomeDrawer extends StatelessWidget {
                         ), // ✅ Localized
                       if (RoleService.canCreateTire(role))
                         DrawerItem(
-                          "${t.create} ${LocaleHelper.tyreName(context)}", // ✅ Example: "Create Tyre" ya "Create Tire"
+                          "${t.create} ${LocaleHelper.tyreName(context)}",
                           color: AppColors.textWhite,
                           onTap: () => Get.offNamed(AppPages.CREATE_TYRE),
                         ),
