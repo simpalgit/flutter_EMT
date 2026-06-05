@@ -226,6 +226,18 @@ class InstalledTire {
   });
 
   factory InstalledTire.fromJson(Map<String, dynamic> json) {
+    // ✅ FIX: percentageWorn — server 0/null bheje toh khud compute karo
+    // Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
+    final double origTread = (json['originalTread'] as num?)?.toDouble() ?? 0.0;
+    final double removeAt   = (json['removeAt']       as num?)?.toDouble() ?? 0.0;
+    final double currTread  = (json['currentTreadDepth'] as num?)?.toDouble() ?? 0.0;
+    double serverPercent    = (json['percentageWorn']  as num?)?.toDouble() ?? 0.0;
+    final double denominator = origTread - removeAt;
+    if (serverPercent == 0.0 && denominator > 0 && currTread >= 0) {
+      serverPercent = ((1 - (currTread - removeAt) / denominator) * 100)
+          .clamp(0.0, 100.0);
+    }
+
     return InstalledTire(
       tireId: json['tireId'],
       locationId: json['locationId'],
@@ -240,7 +252,7 @@ class InstalledTire {
       currentHours: (json['currentHours'] as num?)?.toDouble(),
       currentMiles: (json['currentMiles'] as num?)?.toDouble(),
       wheelPosition: json['wheelPosition'],
-      percentageWorn: (json['percentageWorn'] as num?)?.toDouble(),
+      percentageWorn: serverPercent,
       wearNonSkid: json['wearNonSkid'],
       currentTreadDepth: (json['currentTreadDepth'] as num?)?.toDouble(),
       currentPressure: (json['currentPressure'] as num?)?.toDouble(),

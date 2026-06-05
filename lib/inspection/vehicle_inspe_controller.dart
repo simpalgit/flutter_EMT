@@ -408,11 +408,13 @@ class VehicleInspeController extends GetxController {
               // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
               // lekin originalTread aur currentTreadDepth available hain.
               // Online-created naye tires ka percentageWorn server pe 0 hota hai.
+              // ✅ Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
               final origTread = tire.originalTread ?? 0.0;
               final currTread = tire.currentTreadDepth ?? 0.0;
+              final removeAt = tire.removeAt ?? 0.0;
               double finalPercent = tire.percentageWorn ?? 0.0;
-              if (finalPercent == 0.0 && origTread > 0 && currTread >= 0) {
-                finalPercent = ((origTread - currTread) / origTread * 100)
+              if (finalPercent == 0.0 && (origTread - removeAt) > 0) {
+                finalPercent = ((1 - (currTread - removeAt) / (origTread - removeAt)) * 100)
                     .clamp(0.0, 100.0);
               }
 
@@ -568,11 +570,13 @@ class VehicleInspeController extends GetxController {
 
         // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
         // lekin originalTread aur currentTreadDepth available hain.
+        // ✅ Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
         final origTreadO = tire.originalTread ?? 0.0;
         final currTreadO = tire.currentTreadDepth ?? 0.0;
+        final removeAtO = tire.removeAt ?? 0.0;
         double finalPercentO = tire.percentageWorn ?? 0.0;
-        if (finalPercentO == 0.0 && origTreadO > 0 && currTreadO >= 0) {
-          finalPercentO = ((origTreadO - currTreadO) / origTreadO * 100)
+        if (finalPercentO == 0.0 && (origTreadO - removeAtO) > 0) {
+          finalPercentO = ((1 - (currTreadO - removeAtO) / (origTreadO - removeAtO)) * 100)
               .clamp(0.0, 100.0);
         }
 
@@ -736,6 +740,16 @@ class VehicleInspeController extends GetxController {
             (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
+      // ✅ FIX: percentageWorn — 0/null hai toh compute karo (old app formula)
+      final double _origT  = tyreModel.originalTread ?? 0.0;
+      final double _remAt  = tyreModel.removeAt ?? 0.0;
+      final double _currT  = tyreModel.currentTreadDepth ?? 0.0;
+      final double _denom  = _origT - _remAt;
+      double _pct = tyreModel.percentageWorn ?? 0.0;
+      if (_pct == 0.0 && _denom > 0) {
+        _pct = ((1 - (_currT - _remAt) / _denom) * 100).clamp(0.0, 100.0);
+      }
+
       final installedTire = InstalledTire(
         tireId: tyreModel.tireId,
         tireSerialNo: tyreModel.tireSerialNo,
@@ -750,7 +764,7 @@ class VehicleInspeController extends GetxController {
         dispositionId: tyreModel.dispositionId,
         casingConditionId: tyreModel.casingConditionId,
         wearConditionId: tyreModel.wearConditionId,
-        percentageWorn: tyreModel.percentageWorn,
+        percentageWorn: _pct,
         originalTread: tyreModel.originalTread,
         sizeName: tyreModel.sizeName,
         typeName: tyreModel.typeName,

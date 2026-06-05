@@ -651,9 +651,11 @@ class InstallTyreController extends GetxController {
       final vehicleCtrl = Get.find<VehicleInspeController>();
 
       final double origTread = tyreData?.originalTread ?? safeOriginalTread;
+      final double removeAt = tyreData?.removeAt ?? safeRemoveAt;
       final double currTread = middle;
-      final double calcPercentWorn = origTread > 0
-          ? ((origTread - currTread) / origTread * 100).clamp(0.0, 100.0)
+      final double denominator = origTread - removeAt;
+      final double calcPercentWorn = denominator > 0
+          ? ((1 - (currTread - removeAt) / denominator) * 100).clamp(0.0, 100.0)
           : (tyreData?.percentageWorn ?? 0.0);
 
       final localTyre = TyreModel(

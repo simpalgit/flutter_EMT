@@ -134,26 +134,31 @@ class InspectTyreView extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // ─── TREAD FIELDS — noOfTreadDepthReadings logic ──────────
-                // 1 = Only Outside Tread
-                // 2 = Outside + Inside Tread
-                // 3 = Outside + Middle + Inside Tread (default)
+                // OLD APP se exact match:
+                // 1 = Only Middle Tread (Tm)
+                // 2 = Outside (To) + Inside (Ti)
+                // 3 = Outside (To) + Middle (Tm) + Inside (Ti) — default
                 // ─────────────────────────────────────────────────────────
 
-                // OUTSIDE — always shown (count 1, 2, or 3)
-                _counterWithTextField(
-                  title: "${t.outside} ${t.treadDepth}:",
-                  unit: controller.measurementUnit.value == "Imperial"
-                      ? "/32"
-                      : "mm",
-                  textCtrl: controller.outsideTreadController,
-                  onChanged: controller.onOutsideTreadChanged,
-                  onMinus: controller.decOutside,
-                  onPlus: controller.incOutside,
-                ),
-                const SizedBox(height: 16),
+                // OUTSIDE — count 2 ya 3 mein dikhao
+                if (controller.noOfTreadDepthReadings.value == 2 ||
+                    controller.noOfTreadDepthReadings.value == 3) ...[
+                  _counterWithTextField(
+                    title: "${t.outside} ${t.treadDepth}:",
+                    unit: controller.measurementUnit.value == "Imperial"
+                        ? "/32"
+                        : "mm",
+                    textCtrl: controller.outsideTreadController,
+                    onChanged: controller.onOutsideTreadChanged,
+                    onMinus: controller.decOutside,
+                    onPlus: controller.incOutside,
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
-                // MIDDLE — only when count is 3
-                if (controller.noOfTreadDepthReadings.value == 3) ...[
+                // MIDDLE — count 1 ya 3 mein dikhao
+                if (controller.noOfTreadDepthReadings.value == 1 ||
+                    controller.noOfTreadDepthReadings.value == 3) ...[
                   _counterWithTextField(
                     title: "Middle ${t.treadDepth}:",
                     unit: controller.measurementUnit.value == "Imperial"
@@ -167,7 +172,7 @@ class InspectTyreView extends StatelessWidget {
                   const SizedBox(height: 16),
                 ],
 
-                // INSIDE — when count is 2 or 3
+                // INSIDE — count 2 ya 3 mein dikhao
                 if (controller.noOfTreadDepthReadings.value == 2 ||
                     controller.noOfTreadDepthReadings.value == 3) ...[
                   _counterWithTextField(
@@ -355,7 +360,7 @@ class InspectTyreView extends StatelessWidget {
                 )),
                 const SizedBox(height: 12),
 
-                 _textBox(
+                _textBox(
                   t.commentsLabel,
                   controller.commentCtrl,
                   enabled: true,

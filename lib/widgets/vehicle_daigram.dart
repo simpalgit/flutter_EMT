@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 import '../controllers/preferences_controller.dart'; // ✅ Preferences link check
 import '../utils/local_helper.dart';
 import '../utils/mesurment_helper_class.dart';
+import '../utils/secure_storage.dart'; // ✅ noOfTreadDepthReadings ke liye
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Design tokens
@@ -97,11 +98,14 @@ class VehicleDiagram extends StatefulWidget {
 
 class _VehicleDiagramState extends State<VehicleDiagram> {
   String? _userRole;
+  int _noOfTreadDepthReadings = 3; // default: Outside + Middle + Inside
 
   @override
   void initState() {
     super.initState();
     _loadUserRole();
+    // ✅ FIX: noOfTreadDepthReadings load karo — same as InspectTyreController
+    _noOfTreadDepthReadings = SecureStorage.getNoOfTreadDepthReadings();
   }
 
   Future<void> _loadUserRole() async {
@@ -159,7 +163,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
           const _LRHeader(),
           const SizedBox(height: 8),
           for (int i = 0; i < axleCount; i++) ...[
-            _buildRow(axleNo: i + 1, tireCount: digits[i], find: find),
+            _buildRow(axleNo: i + 1, tireCount: digits[i], find: find, noOfTreadDepthReadings: _noOfTreadDepthReadings),
             if (i < axleCount - 1) const _ShaftSegment(),
           ],
           const SizedBox(height: 16),
@@ -173,6 +177,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
     required int axleNo,
     required int tireCount,
     required InstalledTire? Function(String) find,
+    required int noOfTreadDepthReadings, // ✅ FIX: conditional tread display
   }) {
     if (tireCount == 4) {
       return _DualAxleRow(
@@ -185,6 +190,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
         vehicleNumber: widget.vehicleNumber,
         onInspect: _goInspect,
         isEditMode: widget.isEditMode, // ✅ NEW
+        noOfTreadDepthReadings: noOfTreadDepthReadings, // ✅ FIX
       );
     }
     return _SingleAxleRow(
@@ -197,6 +203,7 @@ class _VehicleDiagramState extends State<VehicleDiagram> {
       vehicleNumber: widget.vehicleNumber,
       onInspect: _goInspect,
       isEditMode: widget.isEditMode, // ✅ NEW
+      noOfTreadDepthReadings: noOfTreadDepthReadings, // ✅ FIX
     );
   }
 }
@@ -362,6 +369,7 @@ class _SingleAxleRow extends StatelessWidget {
   final String vehicleNumber;
   final Future<void> Function(InstalledTire) onInspect;
   final bool isEditMode; // ✅ NEW
+  final int noOfTreadDepthReadings; // ✅ FIX
 
   const _SingleAxleRow({
     required this.axleNo,
@@ -373,6 +381,7 @@ class _SingleAxleRow extends StatelessWidget {
     required this.vehicleNumber,
     required this.onInspect,
     this.isEditMode = false, // ✅ NEW
+    this.noOfTreadDepthReadings = 3, // ✅ FIX
   });
 
   @override
@@ -392,6 +401,7 @@ class _SingleAxleRow extends StatelessWidget {
             canInspect: canInspect,
             userRole: userRole,
             onTap: () => onInspect(L),
+            noOfTreadDepthReadings: noOfTreadDepthReadings, // ✅ FIX
           )
               : _EmptyTyre(
             position: '${axleNo}L',
@@ -412,6 +422,7 @@ class _SingleAxleRow extends StatelessWidget {
             canInspect: canInspect,
             userRole: userRole,
             onTap: () => onInspect(R),
+            noOfTreadDepthReadings: noOfTreadDepthReadings, // ✅ FIX
           )
               : _EmptyTyre(
             position: '${axleNo}R',
@@ -439,6 +450,7 @@ class _DualAxleRow extends StatelessWidget {
   final String vehicleNumber;
   final Future<void> Function(InstalledTire) onInspect;
   final bool isEditMode; // ✅ NEW
+  final int noOfTreadDepthReadings; // ✅ FIX
 
   const _DualAxleRow({
     required this.axleNo,
@@ -450,6 +462,7 @@ class _DualAxleRow extends StatelessWidget {
     required this.vehicleNumber,
     required this.onInspect,
     this.isEditMode = false, // ✅ NEW
+    this.noOfTreadDepthReadings = 3, // ✅ FIX
   });
 
   @override
@@ -465,6 +478,7 @@ class _DualAxleRow extends StatelessWidget {
       canInspect: canInspect,
       userRole: userRole,
       onTap: () => onInspect(t),
+      noOfTreadDepthReadings: noOfTreadDepthReadings, // ✅ FIX
     )
         : _EmptyTyreDual(
       position: pos,
@@ -516,12 +530,14 @@ class _FilledTyre extends StatelessWidget {
   final bool canInspect;
   final String? userRole;
   final VoidCallback onTap;
+  final int noOfTreadDepthReadings; // ✅ FIX
 
   const _FilledTyre({
     required this.tire,
     required this.canInspect,
     required this.userRole,
     required this.onTap,
+    this.noOfTreadDepthReadings = 3, // ✅ FIX
   });
 
   @override
@@ -541,6 +557,14 @@ class _FilledTyre extends StatelessWidget {
       tire.currentPressure ?? 0.0,
       activeUnit,
     );
+
+    // ✅ FIX: Old app jaise conditional — noOfTreadDepthReadings ke basis pe
+    // 1 = Only Middle (Tm)
+    // 2 = Outside (To) + Inside (Ti)
+    // 3 = Outside (To) + Middle (Tm) + Inside (Ti)
+    final showOutside = noOfTreadDepthReadings == 2 || noOfTreadDepthReadings == 3;
+    final showMiddle  = noOfTreadDepthReadings == 1 || noOfTreadDepthReadings == 3;
+    final showInside  = noOfTreadDepthReadings == 2 || noOfTreadDepthReadings == 3;
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -592,21 +616,25 @@ class _FilledTyre extends StatelessWidget {
                               fontSize: 11,
                             ),
                             const SizedBox(height: 4),
-                            _DataRow(
+                            // ✅ FIX: Conditional tread display (same as old app)
+                            if (showOutside) _DataRow(
                               label: 'To',
                               value: _fmt(tire.outsideTread),
                               fontSize: 11,
-                            ),_DataRow(
+                            ),
+                            if (showMiddle) _DataRow(
                               label: 'Tm',
                               value: _fmt(tire.middleTread),
                               fontSize: 11,
                             ),
-                            const SizedBox(height: 4),
-                            _DataRow(
-                              label: 'Ti',
-                              value: _fmt(tire.insideTread),
-                              fontSize: 11,
-                            ),
+                            if (showInside) ...[
+                              const SizedBox(height: 4),
+                              _DataRow(
+                                label: 'Ti',
+                                value: _fmt(tire.insideTread),
+                                fontSize: 11,
+                              ),
+                            ],
                             if (locked) ...[
                               const SizedBox(height: 8),
                               const Icon(
@@ -648,12 +676,14 @@ class _FilledTyreDual extends StatelessWidget {
   final bool canInspect;
   final String? userRole;
   final VoidCallback onTap;
+  final int noOfTreadDepthReadings; // ✅ FIX
 
   const _FilledTyreDual({
     required this.tire,
     required this.canInspect,
     required this.userRole,
     required this.onTap,
+    this.noOfTreadDepthReadings = 3, // ✅ FIX
   });
 
   @override
@@ -673,6 +703,11 @@ class _FilledTyreDual extends StatelessWidget {
       tire.currentPressure ?? 0.0,
       activeUnit,
     );
+
+    // ✅ FIX: Old app jaise conditional (same logic as _FilledTyre)
+    final showOutside = noOfTreadDepthReadings == 2 || noOfTreadDepthReadings == 3;
+    final showMiddle  = noOfTreadDepthReadings == 1 || noOfTreadDepthReadings == 3;
+    final showInside  = noOfTreadDepthReadings == 2 || noOfTreadDepthReadings == 3;
 
     return GestureDetector(
       onTap: canInspect ? onTap : null,
@@ -723,23 +758,31 @@ class _FilledTyreDual extends StatelessWidget {
                               ), // ✅ CALCULATION FIX BINDED
                               fontSize: 9,
                             ),
-                            const SizedBox(height: 3),
-                            _DataRow(
-                              label: 'To',
-                              value: _fmt(tire.outsideTread),
-                              fontSize: 9,
-                            ),
-                            const SizedBox(height: 3),
-                            _DataRow(
-                              label: 'Ti',
-                              value: _fmt(tire.insideTread),
-                              fontSize: 9,
-                            ),
-                            _DataRow(
-                              label: 'Ti',
-                              value: _fmt(tire. middleTread),
-                              fontSize: 9,
-                            ),
+                            // ✅ FIX: Conditional tread — duplicate 'Ti' bug bhi fix hua
+                            if (showOutside) ...[
+                              const SizedBox(height: 3),
+                              _DataRow(
+                                label: 'To',
+                                value: _fmt(tire.outsideTread),
+                                fontSize: 9,
+                              ),
+                            ],
+                            if (showMiddle) ...[
+                              const SizedBox(height: 3),
+                              _DataRow(
+                                label: 'Tm',
+                                value: _fmt(tire.middleTread),
+                                fontSize: 9,
+                              ),
+                            ],
+                            if (showInside) ...[
+                              const SizedBox(height: 3),
+                              _DataRow(
+                                label: 'Ti',
+                                value: _fmt(tire.insideTread),
+                                fontSize: 9,
+                              ),
+                            ],
                             if (locked) ...[
                               const SizedBox(height: 4),
                               const Icon(
