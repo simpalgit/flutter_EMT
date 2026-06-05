@@ -51,6 +51,7 @@ class _Step3ViewState extends State<Step3View> {
     final original = double.tryParse(c.originalTread.text);
     final removeAt = double.tryParse(c.removeAt.text);
     final outside  = double.tryParse(c.outsideTread.text);
+    final middle   = double.tryParse(c.middleTread.text);
     final inside   = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
@@ -64,6 +65,14 @@ class _Step3ViewState extends State<Step3View> {
       } else {
         outsidePercen = 0;
         outsideWarn = false;
+      }
+
+      if (middle != null) {
+        middlePercent = ((1 - (middle - removeAt) / denominator) * 100).roundToDouble();
+        middleWarn = middlePercent! > 100 || middlePercent! < 0;
+      } else {
+        middlePercent = 0;
+        middleWarn = false;
       }
 
       if (inside != null) {
@@ -122,38 +131,43 @@ class _Step3ViewState extends State<Step3View> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
 
-          // ✅ Heading with dynamic unit + average
+          // ✅ Heading: sirf visible fields ka average dikhao
           Builder(
             builder: (_) {
-              final outside = double.tryParse(c.outsideTread.text);
-              final inside  = double.tryParse(c.insideTread.text);
-              String depthText = "${t.treadDepth}($unit)"; // ✅ Localized
-              if (outside != null && inside != null) {
-                final avg = (outside + inside) / 2;
+              final treadCount = c.noOfTreadDepthReadings.value;
+              final outside = (treadCount == 2 || treadCount == 3)
+                  ? double.tryParse(c.outsideTread.text) : null;
+              final middle  = (treadCount == 1 || treadCount == 3)
+                  ? double.tryParse(c.middleTread.text)  : null;
+              final inside  = (treadCount == 2 || treadCount == 3)
+                  ? double.tryParse(c.insideTread.text)  : null;
+
+              String depthText = "${t.treadDepth}($unit)";
+              final validVals = [outside, middle, inside].whereType<double>().toList();
+              if (validVals.isNotEmpty) {
+                final avg = validVals.reduce((a, b) => a + b) / validVals.length;
                 final avgStr = avg == avg.truncateToDouble()
                     ? avg.toInt().toString()
                     : avg.toStringAsFixed(1);
-                depthText = "${t.treadDepth}: $avgStr $unit"; // ✅ Localized
+                depthText = "${t.treadDepth}: $avgStr $unit";
               }
-              return Text(
-                depthText,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              );
+              return Text(depthText,
+                  style: const TextStyle(fontWeight: FontWeight.bold));
             },
           ),
           const SizedBox(height: 11),
 
           // ✅ Original Tread
-          _label("${t.originalTread} ($unit)", required: true), // ✅ Localized
+          _label("${t.originalTread} ($unit)", required: true),
           _tf(
-            hint: "${t.enter} ${t.originalTread}", // ✅ Localized
+            hint: "${t.enter} ${t.originalTread}",
             controller: c.originalTread,
             validator: (v) => _required(v, t),
             onChanged: (_) => _calculate(),
           ),
 
           // ✅ Remove At
-          _label("${t.removeAt} ($unit)", required: true), // ✅ Localized
+          _label("${t.removeAt} ($unit)", required: true),
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: TextFormField(
@@ -165,7 +179,7 @@ class _Step3ViewState extends State<Step3View> {
               inputFormatters: [_decimalOnlyFormatter()],
               onChanged: (_) => _calculate(),
               decoration: _inputDecoration(
-                hint: t.removeAt, // ✅ Localized
+                hint: t.removeAt,
                 suffixIcon: _removeAtText.isNotEmpty
                     ? IconButton(
                   icon: const Icon(Icons.close, color: Colors.black),
@@ -181,44 +195,61 @@ class _Step3ViewState extends State<Step3View> {
           ),
 
           // ✅ Purchase Tread
-          _label("${t.purchaseTread} ($unit)"), // ✅ Localized
+          _label("${t.purchaseTread} ($unit)"),
           _tf(
-            hint: "${t.enter} ${t.purchaseTread}", // ✅ Localized
+            hint: "${t.enter} ${t.purchaseTread}",
             controller: c.purchasedTread,
             onChanged: (_) => _calculate(),
           ),
 
+          // ──────────────────────────────────────────────────────────
+          // ✅ Thread Fields — noOfTreadDepthReadings ke hisaab se:
+          //   1 → sirf Middle
+          //   2 → Outside + Inside
+          //   3 → Outside + Middle + Inside  (default)
+          // ──────────────────────────────────────────────────────────
 
-          _label("${t.outside} ($unit) (a)", required: true), // ✅ Localized
-          _suffixTF(
-            controller: c.outsideTread,
-            percent: outsidePercen ?? 0,
-            warn: outsideWarn,
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-            t: t,
-          ),
-          // ✅ Outside (a)
-          _label("${t.middleTread} ($unit) (a)", required: true), // ✅ Localized
-          _suffixTF(
-            controller: c.middleTread,
-            percent: middlePercent ?? 0,
-            warn: middleWarn,
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-            t: t,
-          ),
+          // ✅ OUTSIDE — count 2 ya 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 2 ||
+              c.noOfTreadDepthReadings.value == 3) ...[
+            _label("${t.outside} ($unit) (a)", required: true),
+            _suffixTF(
+              controller: c.outsideTread,
+              percent: outsidePercen ?? 0,
+              warn: outsideWarn,
+              validator: (v) => _requiredWithWorn(v, t),
+              onChanged: (_) => _calculate(),
+              t: t,
+            ),
+          ],
 
-          // ✅ Inside (c)
-          _label("${t.inside} ($unit) (c)", required: true), // ✅ Localized
-          _suffixTF(
-            controller: c.insideTread,
-            percent: insidePercent ?? 0,
-            warn: insideWarn,
-            validator: (v) => _requiredWithWorn(v, t),
-            onChanged: (_) => _calculate(),
-            t: t,
-          ),
+          // ✅ MIDDLE — count 1 ya 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 1 ||
+              c.noOfTreadDepthReadings.value == 3) ...[
+            _label("${t.middleTread} ($unit) (b)", required: true),
+            _suffixTF(
+              controller: c.middleTread,
+              percent: middlePercent ?? 0,
+              warn: middleWarn,
+              validator: (v) => _requiredWithWorn(v, t),
+              onChanged: (_) => _calculate(),
+              t: t,
+            ),
+          ],
+
+          // ✅ INSIDE — count 2 ya 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 2 ||
+              c.noOfTreadDepthReadings.value == 3) ...[
+            _label("${t.inside} ($unit) (c)", required: true),
+            _suffixTF(
+              controller: c.insideTread,
+              percent: insidePercent ?? 0,
+              warn: insideWarn,
+              validator: (v) => _requiredWithWorn(v, t),
+              onChanged: (_) => _calculate(),
+              t: t,
+            ),
+          ],
 
 
           const SizedBox(height: 24),

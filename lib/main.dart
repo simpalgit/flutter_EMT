@@ -34,7 +34,6 @@ Locale _localeFromCode(String? code) {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ── VAPT Root Detection + Tamper Detection ──
   final securityResult = await SecurityGuard.runChecks();
   if (securityResult.hasIssues) {
     runApp(_SecurityBlockApp(message: securityResult.message));

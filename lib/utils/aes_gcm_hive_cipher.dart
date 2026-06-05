@@ -182,7 +182,7 @@ class AesGcmHiveCipher implements HiveCipher {
     // J0 = nonce || 0x00000001
     final counter = Uint8List(16)
       ..setRange(0, 12, nonce)
-      ..[15] = 2; // CTR starts at 2 for GCM (1 reserved for auth tag)
+      ..[15] = 2;
 
     var pos = 0;
     while (pos < data.length) {
@@ -201,7 +201,7 @@ class AesGcmHiveCipher implements HiveCipher {
     return out;
   }
 
-  // ─── GHASH for GCM authentication tag ───────────────────
+  // ─── GHASH for GCM authentication tag
   Uint8List _ghash(Uint8List key, Uint8List nonce, Uint8List ciphertext, int plainLen) {
     // H = AES(key, 0^128)
     final h = _aesBlock(key, Uint8List(16));

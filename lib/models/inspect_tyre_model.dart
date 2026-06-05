@@ -53,6 +53,8 @@ class InspectTyreModel {
   /// ---------- CONTROLLER / UI EXTRA ----------
   List<String> images;
   String averageTread;
+  // ✅ Calculated % worn — old app: showAndHideTreadDepth() se milta tha
+  double percentageWorn;
 
   InspectTyreModel({
     this.airPressure,
@@ -92,6 +94,7 @@ class InspectTyreModel {
     this.currentPressure = 0,
     this.comments = '',
     this.averageTread = "0.00",
+    this.percentageWorn = 0.0,
     List<String>? images,
   }) : images = images ?? [];
 

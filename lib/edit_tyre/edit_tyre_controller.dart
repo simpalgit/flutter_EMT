@@ -37,6 +37,10 @@ class EditTyreController extends GetxController {
   // STEP 3
   final middleTread = TextEditingController(text: "0");
 
+  /// Location-based setting: kitne thread fields dikhao Step3 mein
+  /// 1 = sirf Middle | 2 = Outside + Inside | 3 = Outside + Middle + Inside
+  final RxInt noOfTreadDepthReadings = 3.obs;
+
   RxList<String> statusList = <String>[].obs;
   RxList<int> statusIdList = <int>[].obs;
   RxInt selectedstatus = 0.obs;
@@ -176,6 +180,10 @@ class EditTyreController extends GetxController {
     tireId = arg;
 
     isPageLoading.value = true; // ✅ Prevent rendering race condition
+
+    // ✅ Location ka noOfTreadDepthReadings load karo — Step3 thread fields ke liye
+    noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
+
     await loadMasterData(); // ✅ Ensure all dropdown data lists are fully populated first
     await loadTyreDetails(); // ✅ Now parse and bind tyre values safely
 

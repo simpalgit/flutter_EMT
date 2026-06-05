@@ -405,6 +405,19 @@ class VehicleInspeController extends GetxController {
                   ? (commentMap[key] ?? '')
                   : serverComment;
 
+              // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
+              // lekin originalTread aur currentTreadDepth available hain.
+              // Online-created naye tires ka percentageWorn server pe 0 hota hai.
+              // ✅ Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
+              final origTread = tire.originalTread ?? 0.0;
+              final currTread = tire.currentTreadDepth ?? 0.0;
+              final removeAt = tire.removeAt ?? 0.0;
+              double finalPercent = tire.percentageWorn ?? 0.0;
+              if (finalPercent == 0.0 && (origTread - removeAt) > 0) {
+                finalPercent = ((1 - (currTread - removeAt) / (origTread - removeAt)) * 100)
+                    .clamp(0.0, 100.0);
+              }
+
               return InstalledTire(
                 tireId: tire.tireId,
                 tireSerialNo: tire.tireSerialNo,
@@ -421,7 +434,7 @@ class VehicleInspeController extends GetxController {
                 dispositionId: tire.dispositionId,
                 casingConditionId: tire.casingConditionId,
                 wearConditionId: tire.wearConditionId,
-                percentageWorn: tire.percentageWorn,
+                percentageWorn: finalPercent,
                 sizeName: tire.sizeName,
                 typeName: tire.typeName,
                 manufacturerName: tire.manufacturerName,
@@ -445,7 +458,7 @@ class VehicleInspeController extends GetxController {
               );
             }).toList();
 
-            tires.assignAll(adjustedTires);
+            tires.assignAll(_sortedByPosition(adjustedTires));
             AppLogger.d(
               '📦 Offline tires loaded: ${adjustedTires.length} | serverH=$_serverHours serverKm=$_serverKm',
             );
@@ -555,6 +568,18 @@ class VehicleInspeController extends GetxController {
             ? (commentMap[key] ?? '')
             : serverComment;
 
+        // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
+        // lekin originalTread aur currentTreadDepth available hain.
+        // ✅ Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
+        final origTreadO = tire.originalTread ?? 0.0;
+        final currTreadO = tire.currentTreadDepth ?? 0.0;
+        final removeAtO = tire.removeAt ?? 0.0;
+        double finalPercentO = tire.percentageWorn ?? 0.0;
+        if (finalPercentO == 0.0 && (origTreadO - removeAtO) > 0) {
+          finalPercentO = ((1 - (currTreadO - removeAtO) / (origTreadO - removeAtO)) * 100)
+              .clamp(0.0, 100.0);
+        }
+
         return InstalledTire(
           tireId: tire.tireId,
           tireSerialNo: tire.tireSerialNo,
@@ -571,7 +596,7 @@ class VehicleInspeController extends GetxController {
           dispositionId: tire.dispositionId,
           casingConditionId: tire.casingConditionId,
           wearConditionId: tire.wearConditionId,
-          percentageWorn: tire.percentageWorn,
+          percentageWorn: finalPercentO,
           sizeName: tire.sizeName,
           typeName: tire.typeName,
           manufacturerName: tire.manufacturerName,
@@ -599,15 +624,56 @@ class VehicleInspeController extends GetxController {
       // (abhi sync pending) tires bhi merge karo — taaki naya tyre UI se
       // gayab na ho sirf isliye ki server ne abhi usse list mein nahi dikhaya.
       final serverTireIds = adjustedTires.map((t) => t.tireId).toSet();
-      final localOnlyTires = tires
-          .where((t) => t.tireId != null && !serverTireIds.contains(t.tireId))
-          .toList();
+
+      // ✅ CRITICAL FIX: Resolved tempIds ko filter karo
+      // Jab offline tyre sync ho jaata hai: tempId=-1001 → realId=501
+      // SP mein 'tyre_real_id_-1001' = 501 save hota hai.
+      // Agar tires list mein -1001 wala entry abhi bhi hai, aur server ne 501
+      // bheja, toh dono merge ho jayenge → DUPLICATE → rotate/remove bug!
+      // Fix: localOnlyTires mein sirf woh tires rakho jinke tempId ka koi
+      // resolved realId server list mein NAHI hai.
+      if (isClosed) return; // ✅ Guard: controller dispose ho sakta hai async ke baad
+      final localOnlyTires = <InstalledTire>[];
+      for (final t in tires) {
+        if (t.tireId == null) continue;
+        if (serverTireIds.contains(t.tireId)) continue; // server already has it
+
+        // ✅ Check: kya yeh tempId resolve ho chuka hai aur realId server mein hai?
+        if (t.tireId! < 0) {
+          final realId = prefs.getInt('tyre_real_id_${t.tireId}');
+          if (realId != null && realId > 0 && serverTireIds.contains(realId)) {
+            // Yeh tempId already server list mein realId se aa gaya — skip karo
+            AppLogger.d(
+              '🔑 Merge: tempId=${t.tireId} resolved to realId=$realId already in server — skipping duplicate',
+            );
+            continue;
+          }
+        }
+
+        // ✅ Also check by wheelPosition — agar server mein same position ka tyre hai
+        // toh localOnly tyre ko preserve mat karo (server ka naya data sahi hai)
+        final samePositionInServer = adjustedTires.any(
+              (s) =>
+          s.wheelPosition != null &&
+              s.wheelPosition!.isNotEmpty &&
+              s.wheelPosition == t.wheelPosition,
+        );
+        if (samePositionInServer) {
+          AppLogger.d(
+            '🔑 Merge: localTyre tireId=${t.tireId} pos=${t.wheelPosition} — server already has this position — skipping',
+          );
+          continue;
+        }
+
+        localOnlyTires.add(t);
+      }
+
       if (localOnlyTires.isNotEmpty) {
         AppLogger.d(
           '🔗 Preserving ${localOnlyTires.length} local-only tire(s) not yet in server response',
         );
       }
-      tires.assignAll([...adjustedTires, ...localOnlyTires]);
+      tires.assignAll(_sortedByPosition([...adjustedTires, ...localOnlyTires]));
 
       // ✅ FIX 2: Online se fresh data aa gaya — purane delta maps stale hain.
       // Server response mein tire hours already server-updated hain.
@@ -627,6 +693,21 @@ class VehicleInspeController extends GetxController {
   /// Unique string key per tire for delta maps
   String _tireKey(InstalledTire tire) =>
       '${tire.tireId ?? 0}_${tire.wheelPosition ?? ""}';
+
+  // ✅ FIX Bug-1: Tires ko wheelPosition ke basis pe stable sort karo
+  // Online remove ke baad positions rearrange nahi hongi.
+  List<InstalledTire> _sortedByPosition(List<InstalledTire> list) {
+    final sorted = List<InstalledTire>.from(list);
+    sorted.sort((a, b) {
+      final pa = a.wheelPosition ?? '';
+      final pb = b.wheelPosition ?? '';
+      final na = int.tryParse(pa.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+      final nb = int.tryParse(pb.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+      if (na != nb) return na.compareTo(nb);
+      return pa.compareTo(pb);
+    });
+    return sorted;
+  }
 
   String _resolveFromAxleConfigId(int axleConfigId) {
     switch (axleConfigId) {
@@ -659,6 +740,16 @@ class VehicleInspeController extends GetxController {
             (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
+      // ✅ FIX: percentageWorn — 0/null hai toh compute karo (old app formula)
+      final double _origT  = tyreModel.originalTread ?? 0.0;
+      final double _remAt  = tyreModel.removeAt ?? 0.0;
+      final double _currT  = tyreModel.currentTreadDepth ?? 0.0;
+      final double _denom  = _origT - _remAt;
+      double _pct = tyreModel.percentageWorn ?? 0.0;
+      if (_pct == 0.0 && _denom > 0) {
+        _pct = ((1 - (_currT - _remAt) / _denom) * 100).clamp(0.0, 100.0);
+      }
+
       final installedTire = InstalledTire(
         tireId: tyreModel.tireId,
         tireSerialNo: tyreModel.tireSerialNo,
@@ -673,7 +764,7 @@ class VehicleInspeController extends GetxController {
         dispositionId: tyreModel.dispositionId,
         casingConditionId: tyreModel.casingConditionId,
         wearConditionId: tyreModel.wearConditionId,
-        percentageWorn: tyreModel.percentageWorn,
+        percentageWorn: _pct,
         originalTread: tyreModel.originalTread,
         sizeName: tyreModel.sizeName,
         typeName: tyreModel.typeName,
@@ -1045,11 +1136,41 @@ class VehicleInspeController extends GetxController {
         tires.map((tire) => _resolveTyreId(tire.tireId ?? 0)),
       );
 
+      // ✅ CRITICAL FIX: Duplicate tireIds remove karo (same tyre twice nahi jaaye)
+      // Yeh tab hota hai jab localOnlyTires merge ke baad duplicate aa gaye
+      final seenTireIds = <int>{};
+      final uniqueIndexes = <int>[];
+      for (int i = 0; i < tires.length; i++) {
+        final resolvedId = resolvedTireIds[i];
+        if (resolvedId > 0 && !seenTireIds.contains(resolvedId)) {
+          seenTireIds.add(resolvedId);
+          uniqueIndexes.add(i);
+        } else if (resolvedId <= 0) {
+          // tempId unresolved — skip from online rotation (sync pending)
+          AppLogger.d(
+            '⚠️ submitRotationOnly: tireId=${tires[i].tireId} unresolved — skipping from online rotate',
+          );
+        } else {
+          AppLogger.d(
+            '⚠️ submitRotationOnly: duplicate tireId=$resolvedId — skipping',
+          );
+        }
+      }
+
+      // ✅ Sirf unique + resolved tires use karo
+      final validTires = uniqueIndexes.map((i) => tires[i]).toList();
+      final validResolvedIds = uniqueIndexes.map((i) => resolvedTireIds[i]).toList();
+
+      if (validTires.isEmpty) {
+        AppLogger.d('⚠️ submitRotationOnly: no valid tires to rotate');
+        return {'success': false, 'savedOffline': false};
+      }
+
       final List<Map<String, dynamic>> removeList = List.generate(
-        tires.length,
+        validTires.length,
             (i) {
-          final tire = tires[i];
-          final resolvedTireId = resolvedTireIds[i];
+          final tire = validTires[i];
+          final resolvedTireId = validResolvedIds[i];
           return {
             "action": "Remove",
             "inspectionDate": now,
@@ -1117,9 +1238,9 @@ class VehicleInspeController extends GetxController {
 
       bool allInstalled = true;
       bool installSavedOffline = false;
-      for (int i = 0; i < tires.length; i++) {
-        final tire = tires[i];
-        final resolvedTireId = resolvedTireIds[i];
+      for (int i = 0; i < validTires.length; i++) {
+        final tire = validTires[i];
+        final resolvedTireId = validResolvedIds[i];
         final installData = {
           "action": "Install",
           "inspectionDate": DateTime.now().toIso8601String(),
@@ -1179,7 +1300,7 @@ class VehicleInspeController extends GetxController {
       final savedOffline = removeSavedOffline || installSavedOffline;
 
       if (allInstalled && resolvedVId > 0) {
-        _updateRotationInCache(resolvedVId);
+        _updateRotationInCache(resolvedVId, tiresOverride: validTires);
       }
 
       return {'success': allInstalled, 'savedOffline': savedOffline};
@@ -1189,7 +1310,7 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  void _updateRotationInCache(int vehicleId) {
+  void _updateRotationInCache(int vehicleId, {List<InstalledTire>? tiresOverride}) {
     try {
       final cacheKey = 'insp_$vehicleId';
       final cached = OfflineHiveService.getInspectionCache(
@@ -1201,8 +1322,10 @@ class VehicleInspeController extends GetxController {
       final model = jsonData['model'] as Map<String, dynamic>?;
       if (model == null) return;
 
+      // ✅ FIX: tiresOverride use karo agar diya gaya (validTires — no duplicates)
+      final tiresToUpdate = tiresOverride ?? tires;
       final cachedTiles = model['installedTires'] as List? ?? [];
-      for (final updatedTire in tires) {
+      for (final updatedTire in tiresToUpdate) {
         final tireId = updatedTire.tireId ?? 0;
         final newPosition = updatedTire.wheelPosition ?? '';
         for (final cached in cachedTiles) {
@@ -1344,7 +1467,7 @@ class VehicleInspeController extends GetxController {
       );
     }).toList();
 
-    tires.assignAll(updatedTires);
+    tires.assignAll(_sortedByPosition(updatedTires));
 
     await _saveTireHoursDeltaMap(hoursDeltaMap);
     await _saveTireKmDeltaMap(kmDeltaMap);

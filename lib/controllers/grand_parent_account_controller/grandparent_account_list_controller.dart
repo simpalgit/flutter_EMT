@@ -47,6 +47,7 @@ class GrandparentAccountListController extends GetxController {
 
   void nextPage() {
     if (currentPage.value < totalPages) {
+
       currentPage.value++;
       fetchData();
     }

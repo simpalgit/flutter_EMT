@@ -30,11 +30,31 @@ class InspectTyreController extends GetxController {
   final commentCtrl = TextEditingController();
   final previousCommentsCtrl = TextEditingController();
 
+  // ✅ Still Relevant checkbox state (old app: stillRelevant boolean)
+  final RxBool stillRelevant = false.obs;
+
+  /// Toggle "Still Relevant" checkbox — same logic as old Ionic app's
+  /// previousCommentsOnChange(). When checked, copy prevComments into
+  /// comment field; when unchecked, clear so user types fresh comment.
+  void previousCommentsOnChange() {
+    stillRelevant.value = !stillRelevant.value;
+    if (stillRelevant.value) {
+      commentCtrl.text = previousCommentsCtrl.text;
+    } else {
+      commentCtrl.text = '';
+    }
+    model.update((m) => m!.comments = commentCtrl.text);
+  }
+
   final RxList<InstalledTire> tires = <InstalledTire>[].obs;
   final picker = ImagePicker();
 
   late InstalledTire tire;
   final RxBool isSubmitting = false.obs;
+
+  /// noOfTreadDepthReadings from location setting (Web Portal → Manage Location → Edit)
+  /// 1 = Only Outside, 2 = Outside + Inside, 3 = Outside + Middle + Inside
+  final RxInt noOfTreadDepthReadings = 3.obs;
 
   final airPressureController = TextEditingController();
 
@@ -223,6 +243,8 @@ class InspectTyreController extends GetxController {
   @override
   void onInit() async {
     super.onInit();
+    // Load noOfTreadDepthReadings from SecureStorage (set by Web Portal → Manage Location)
+    noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
     tire = Get.arguments as InstalledTire;
     // ✅ FIX: Agar tyre offline-created tha (negative tempId), sync ke baad
     // real ID mil sakti hai — SP keys migrate karo taaki comment/image/hotcold milein
@@ -390,6 +412,8 @@ class InspectTyreController extends GetxController {
   // _setInitialValuesFromTire
   // =========================================================
   Future<void> _setInitialValuesFromTire() async {
+    // ✅ Reset checkbox state for fresh tire load
+    stillRelevant.value = false;
     final persistedComment = await _loadPersistedComment();
 
     final rawTireComment = (tire.comments ?? '').trim();
@@ -819,8 +843,35 @@ class InspectTyreController extends GetxController {
         : (m.outsideTread + m.insideTread) / 2;
 
     String formatted = avg.toStringAsFixed(2);
-
     m.averageTread = formatted.replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
+
+    // ✅ % Worn — same formula as old Ionic app's showAndHideTreadDepth()
+    // Formula: round( (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100 )
+    final removeAt   = tire.removeAt    ?? 0.0;
+    final origTread  = tire.originalTread ?? 0.0;
+    final denominator = origTread - removeAt;
+
+    if (denominator != 0) {
+      final int readingCount = noOfTreadDepthReadings.value;
+      double usd1 = 0, usd2 = 0, usd3 = 0;
+
+      if (readingCount == 1) {
+        // Only Middle
+        usd1 = ((1 - (m.middleTread - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = usd1;
+      } else if (readingCount == 2) {
+        // Outside + Inside
+        usd3 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = (usd3 + usd2) / 2;
+      } else {
+        // Outside + Middle + Inside (default 3)
+        usd3 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
+        usd1 = ((1 - (m.middleTread  - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = (usd1 + usd2 + usd3) / 3;
+      }
+    }
   }  // =========================================================
   // IMAGE PICK
   // =========================================================
@@ -950,7 +1001,12 @@ class InspectTyreController extends GetxController {
       final inside = model.value.insideTread ?? 0;
       final middle = model.value.middleTread ?? 0;
       final pressure = model.value.airPressure ?? 0.0;
-      final avgTread = middle > 0
+      final _treadCount = noOfTreadDepthReadings.value;
+      final avgTread = _treadCount == 1
+          ? outside.toDouble()
+          : _treadCount == 2
+          ? (outside + inside) / 2
+          : middle > 0
           ? (outside + middle + inside) / 3
           : (outside + inside) / 2;
 
@@ -1047,7 +1103,7 @@ class InspectTyreController extends GetxController {
         'dispositionId': tire.dispositionId ?? 0,
         'rimDispositionId': 0,
         'wheelPosition': tire.wheelPosition ?? '',
-        'percentageWorn': tire.percentageWorn ?? 0.0,
+        'percentageWorn': model.value?.percentageWorn ?? tire.percentageWorn ?? 0.0,
         'originalTread': tire.originalTread ?? 0.0,
         'removeAt': tire.removeAt ?? 0.0,
         'pressureType': isHotPressure.value ? 'H' : 'C',
@@ -1297,6 +1353,18 @@ class InspectTyreController extends GetxController {
       if (idx == -1) return;
 
       final existing = vehicleCtrl.tires[idx];
+
+      // ✅ FIX: percentageWorn recompute — old app formula:
+      // round( (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100 )
+      final origTread = existing.originalTread ?? 0.0;
+      final removeAt = existing.removeAt ?? 0.0;
+      final denominator = origTread - removeAt;
+      double computedPercent = existing.percentageWorn ?? 0.0;
+      if (denominator > 0) {
+        computedPercent = ((1 - (currentTreadDepth - removeAt) / denominator) * 100)
+            .clamp(0.0, 100.0);
+      }
+
       final updated = InstalledTire(
         tireId: existing.tireId,
         tireSerialNo: existing.tireSerialNo,
@@ -1317,7 +1385,7 @@ class InspectTyreController extends GetxController {
         typeName: existing.typeName,
         manufacturerName: existing.manufacturerName,
         mountedRimId: existing.mountedRimId,
-        percentageWorn: existing.percentageWorn,
+        percentageWorn: computedPercent,
         originalTread: existing.originalTread,
         removeAt: existing.removeAt,
         dispositionId: existing.dispositionId,

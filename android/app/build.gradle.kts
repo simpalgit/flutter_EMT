@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -21,7 +20,6 @@ android {
 
     defaultConfig {
         applicationId = "com.example.emtrack"
-        // VAPT Fix: minSdk raised to 30 (Android 10) for modern security features
         minSdk = 30
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -30,9 +28,7 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
             signingConfig = signingConfigs.getByName("debug")
-            // Enable R8/ProGuard to obfuscate code (VAPT: reduce reverse engineering risk)
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

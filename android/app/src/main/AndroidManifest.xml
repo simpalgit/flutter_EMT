@@ -1,12 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- VAPT Fix #7: Only minimum required permissions retained -->
-    <!-- INTERNET: Required for API communication -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- CAMERA: Required for tyre photo capture during inspection -->
     <uses-permission android:name="android.permission.CAMERA"/>
-    <!-- READ_MEDIA_IMAGES: Required for gallery image selection (Android 13+) -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-    <!-- Removed: WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, RECORD_AUDIO -->
 
     <application
         android:label="Yokohama EmTrack"
@@ -38,7 +33,6 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- VAPT Fix #6: FileProvider for scoped storage - prevents external storage exposure -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

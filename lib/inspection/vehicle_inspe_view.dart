@@ -31,24 +31,15 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
   void initState() {
     super.initState();
 
-    // ✅ FIX: Pehle purana controller force delete karo, phir naya banao.
-    // dispose() mein delete BILKUL mat karo — Get.off() sequence mein
-    // naya initState pehle chalta hai, phir purana dispose chalta hai.
-    // Agar dispose() mein delete karo toh naya controller wipe ho jaata hai.
     if (Get.isRegistered<VehicleInspeController>()) {
       Get.delete<VehicleInspeController>(force: true);
     }
-    // ✅ permanent:true — route lifecycle se independent rakho
-    // Get.off() ke baad GetX route cleanup mein delete na ho
     c = Get.put(VehicleInspeController(), permanent: true);
   }
 
   @override
   void dispose() {
-    // ✅ permanent:true controller ko manually delete karna zaroori hai
-    // Lekin sirf tab jab naya VehicleInspeView nahi aa raha — yani normal back/close pe
-    // Get.off() mein naya initState pehle chalta hai jo purana delete kar deta hai,
-    // isliye yahan delete karne se naya controller delete nahi hoga (already replaced)
+
     if (Get.isRegistered<VehicleInspeController>()) {
       try {
         final registered = Get.find<VehicleInspeController>();

@@ -35,7 +35,6 @@ class ChangeAccountController extends GetxController {
   }
 
   Future<void> _init() async {
-    // ✅ Network check — user ko pata chale offline hai
     await _checkConnectivity();
     await _restoreRadio();
     await loadParentAccounts();
@@ -124,6 +123,14 @@ class ChangeAccountController extends GetxController {
         final fetched = await service.fetchLocationCurrency(
             selectedLocation.value!.locationId);
         newCurrency = fetched ?? '';
+      }
+
+      // ✅ noOfTreadDepthReadings bhi update karo naye location ke liye
+      if (!isOffline.value) {
+        unawaited(
+          service.fetchAndSaveNoOfTreadDepthReadings(
+              selectedLocation.value!.locationId),
+        );
       }
 
       final username = await SecureStorage.getUserName() ?? '';

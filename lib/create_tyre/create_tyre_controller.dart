@@ -53,6 +53,10 @@ class CreateTyreController extends GetxController {
   // ================= STEP 3 ================= ke under
   final middleTread = TextEditingController(text: "0"); // ✅ NEW
 
+  /// Location-based setting: kitne thread fields dikhao Step3 mein
+  /// 1 = sirf Middle | 2 = Outside + Inside | 3 = Outside + Middle + Inside
+  final RxInt noOfTreadDepthReadings = 3.obs;
+
   final RxInt selectedStatusId = 0.obs;
   final RxInt selectedManufacturerId = 0.obs;
   final RxInt selectedSizeId = 0.obs;
@@ -189,6 +193,9 @@ class CreateTyreController extends GetxController {
     try {
       isPageLoading.value = true;
       await loadMasterData();
+
+      // ✅ Location ka noOfTreadDepthReadings load karo — Step3 thread fields ke liye
+      noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
 
       final arg = Get.arguments;
       AppLogger.d("📦 CREATE_TYRE arguments: $arg");
@@ -385,6 +392,9 @@ class CreateTyreController extends GetxController {
 
     if (currentHours.text.isEmpty) currentHours.text = "0";
     if (currentKm.text.isEmpty) currentKm.text = "0";
+
+    // ✅ removeAt should always default to "0", never empty (old app: removeAt: [0, Validators.required])
+    if (removeAt.text.isEmpty) removeAt.text = "0";
 
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
@@ -917,7 +927,7 @@ class CreateTyreController extends GetxController {
     super.onClose();
   }
 
-   // ========================== CLONE LOAD ==========================
+  // ========================== CLONE LOAD ==========================
   Future<void> loadTyreForClone(int tyreId) async {
     try {
       final tyre = await TyreService().cloneTyresById(tyreId);

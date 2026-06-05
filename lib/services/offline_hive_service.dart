@@ -7,25 +7,21 @@ import '../utils/aes_gcm_hive_cipher.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
 class OfflineHiveService {
-  // ─── Box Names ────────────────────────────────────────────
+  // ─── Box Names
   static const _masterBox = 'masterDataBox';
   static const _vehicleBox = 'vehicleBox';
   static const _tyreBox = 'tyreBox';
   static const _accountBox = 'accountBox';
   static const _locationBox = 'locationBox';
   static const _pendingBox = 'pendingOpsBox';
-  static const _inspectionCacheBox = 'inspectionCacheBox'; // JSON string cache
+  static const _inspectionCacheBox = 'inspectionCacheBox';
 
-  // ✅ BUG FIX: In-memory tempId → realId map.
-  // SP async hai, isliye _groupOpsByVehicle (sync) yahan se read karta hai.
-  // Network sync service is map mein write karta hai jab createVehicle sync hota hai.
+
   static final Map<String, int> _vehicleRealIdMap = {};
 
-  /// Sync (non-async) access to tempId → realId mappings.
   static Map<String, int> getVehicleRealIdMappingsSync() =>
       Map.unmodifiable(_vehicleRealIdMap);
 
-  /// Sync ke time network_sync_service yahan write karta hai.
   static void registerVehicleRealId({required String tempId, required int realId}) {
     _vehicleRealIdMap[tempId] = realId;
   }
@@ -53,7 +49,6 @@ class OfflineHiveService {
       );
     }
 
-    // VAPT Fix #4: All Hive boxes opened with AES encryption
     // Key is generated securely and stored in Android Keystore via flutter_secure_storage
     final cipher = await _getCipher();
 
@@ -66,11 +61,11 @@ class OfflineHiveService {
     await _openIfClosedEncrypted<String>(_inspectionCacheBox, cipher);
   }
 
-  // ─── ENCRYPTION KEY (VAPT Fix #4 #5) ─────────────────────
+  // ─── ENCRYPTION KEY
   static AesGcmHiveCipher? _cipher;
 
   static Future<AesGcmHiveCipher> _getCipher() async {
-    // VAPT Fix #9: Using AES-GCM-256 (replaces insecure HiveAesCipher which uses CBC)
+    // Using AES-GCM-256 (replaces insecure HiveAesCipher which uses CBC)
     _cipher ??= AesGcmHiveCipher(await SecureHiveKey.getEncryptionKey());
     return _cipher!;
   }
@@ -87,7 +82,7 @@ class OfflineHiveService {
     }
   }
 
-  // VAPT Fix #4: Encrypted box opener
+  //  Encrypted box opener
   static Future<void> _openIfClosedEncrypted<T>(String name, HiveCipher cipher) async {
     if (!Hive.isBoxOpen(name)) {
       await Hive.openBox<T>(name, encryptionCipher: cipher);
@@ -112,20 +107,18 @@ class OfflineHiveService {
   //  MASTER DATA
   // ════════════════════════════════════════════════════════════
 
-  /// API response save karo (ek hi entry — 'master' key)
   static Future<void> saveMasterData(Map<String, dynamic> data) async {
     final box = Hive.box<MasterDataHiveModel>(_masterBox);
 
     final model = MasterDataHiveModel.fromApiMap(data);
 
-    await box.put('master', model); // ✅ key based save
+    await box.put('master', model);
   }
 
   static MasterDataHiveModel? getMasterData() => _master.get('master');
 
   static bool hasMasterData() => _master.containsKey('master');
 
-  // ─── Helpers — dropdown lists ke liye ────────────────────
   static List<Map<String, dynamic>> getAxleConfigs() =>
       _castList(_master.get('master')?.axleConfigs);
 
@@ -199,32 +192,21 @@ class OfflineHiveService {
   //  VEHICLES
   // ════════════════════════════════════════════════════════════
 
-  /// API list save karo (bulk)
   static Future<void> saveVehicles(List<Map<String, dynamic>> list) async {
     final box = Hive.box<VehicleHiveModel>(_vehicleBox);
 
-    // ✅ Server se aaye IDs collect karo
     final serverIds = list
         .map((e) => e['vehicleId'])
         .where((id) => id != null)
         .toSet();
 
-    // ✅ Pending vehicles bachao — LEKIN sirf woh jo server list mein NAHI aaye
-    // (agar server ne realId return kar diya toh uski tempId entry restore mat karo)
     final pendingVehicles = box.toMap().entries.where((e) {
       final v = e.value;
       if (v.isPendingSync != true) return false;
-      // ✅ KEY FIX: Agar is vehicle ka koi mapping already hai server IDs mein
-      // toh restore mat karo (sync ho chuka hai)
       if (serverIds.contains(v.vehicleId)) return false;
       return true;
     }).toList();
 
-    // ✅ BUG FIX: saveVehicles ke baad pending vehicle purane data se restore hoti thi.
-    // Agar offline mein updateVehicle kiya tha, toh Hive mein updated fields
-    // (vehicleNumber, manufacturer, etc.) save the — lekin pendingVehicles list
-    // box.clear() se PEHLE collect hoti hai, isliye woh stale data tha.
-    // Fix: Latest unsynced updateVehicle ops se payload nikaalo aur restore ke waqt apply karo.
     final Map<int, Map<String, dynamic>> latestUpdatePayloads = {};
     try {
       final allOps = getAllPendingOps();
@@ -247,16 +229,13 @@ class OfflineHiveService {
     final items = list.map((e) => VehicleHiveModel.fromMap(e)).toList();
     await box.addAll(items);
 
-    // Pending restore (sirf genuine unsync wale)
     for (final entry in pendingVehicles) {
       var pending = entry.value;
       final alreadyExists = box.values.any(
             (v) => v.vehicleId == pending.vehicleId,
       );
       if (!alreadyExists) {
-        // ✅ BUG FIX: Agar is vehicle ka updateVehicle pending op hai,
-        // toh latest payload se fields patch karke restore karo — nahi toh
-        // old vehicleNumber/manufacturer card pe dikhta tha.
+
         final updatePayload = latestUpdatePayloads[pending.vehicleId];
         if (updatePayload != null) {
           final merged = pending.toMap()..addAll(updatePayload);
@@ -272,22 +251,22 @@ class OfflineHiveService {
       }
     }
   }
-  /// Saari vehicles (by account/location filter)
   static List<VehicleHiveModel> getVehicles({
     int? parentAccountId,
     int? locationId,
   }) {
     return _vehicles.values.where((v) {
-      if (parentAccountId != null && v.parentAccountId != parentAccountId)
+      if (parentAccountId != null && v.parentAccountId != parentAccountId) {
         return false;
-      if (locationId != null && locationId != 0 && v.locationId != locationId)
+      }
+      if (locationId != null && locationId != 0 && v.locationId != locationId) {
         return false;
+      }
       return true;
     }).toList();
   }
 
   static VehicleHiveModel? getVehicleById(int vehicleId) {
-    // ✅ FIX: keys are auto-increment ints (addAll), not vehicleId strings
     try {
       return _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
     } catch (_) {
@@ -302,9 +281,8 @@ class OfflineHiveService {
         .length;
   }
 
-  /// Offline mein naya vehicle save karo (pending sync)
   static Future<String> saveOfflineVehicle(Map<String, dynamic> data) async {
-    final tempId = -DateTime.now().millisecondsSinceEpoch; // negative = temp
+    final tempId = -DateTime.now().millisecondsSinceEpoch;
     data['vehicleId'] = tempId;
     data['isPendingSync'] = true;
     final v = VehicleHiveModel.fromMap(data);
@@ -317,8 +295,6 @@ class OfflineHiveService {
     await _vehicles.delete(vehicleId.toString());
   }
 
-  /// ✅ NEW: Offline vehicle ka tempId (negative) ko real server ID se replace karo
-  /// Sync ke baad call karo taaki local Hive mein sahi vehicleId rahe
   static Future<void> replaceVehicleTempId({
     required int tempId,
     required int realId,
@@ -359,15 +335,12 @@ class OfflineHiveService {
     await _vehicles.put(realId.toString(), updated);
     AppLogger.d('🔄 VehicleBox: tempId=$tempId replaced with realId=$realId');
 
-    // ✅ FIX: InspectionCache key bhi tempId → realId migrate karo
-    // Warna sync ke baad vehicle view karne pe blank dikhta hai
-    // (cache 'insp_-123' pe hai lekin lookup 'insp_456' se hota hai)
+
     final oldCacheKey = 'insp_$tempId';
     final newCacheKey = 'insp_$realId';
     final cachedJson = _inspCache.get(oldCacheKey);
     if (cachedJson != null) {
       try {
-        // vehicleId andar bhi update karo
         final decoded = jsonDecode(cachedJson) as Map<String, dynamic>;
         final model = decoded['model'] as Map<String, dynamic>?;
         if (model != null) {
@@ -378,7 +351,6 @@ class OfflineHiveService {
         await _inspCache.delete(oldCacheKey);
         AppLogger.d('🔄 InspectionCache migrated: $oldCacheKey → $newCacheKey');
       } catch (e) {
-        // fallback: bina parse ke as-is copy
         await _inspCache.put(newCacheKey, cachedJson);
         await _inspCache.delete(oldCacheKey);
         AppLogger.d('🔄 InspectionCache migrated (raw): $oldCacheKey → $newCacheKey');
@@ -386,8 +358,6 @@ class OfflineHiveService {
     }
   }
 
-  /// ✅ NEW: Offline tyre ka tempId (negative) ko real server ID se replace karo
-  /// Sync ke baad call karo taaki local Hive mein sahi tireId rahe
   static Future<void> replaceTyreTempId({
     required int tempId,
     required int realId,
@@ -430,9 +400,7 @@ class OfflineHiveService {
     await _tyres.put(realId.toString(), updated);
     AppLogger.d('🔄 TyreBox: tempId=$tempId replaced with realId=$realId');
 
-    // ✅ FIX: InspectionCache ke andar installedTires list mein bhi tireId update karo
-    // Warna sync ke baad tire view karne pe tireId purana (negative) rehta hai
-    // Saare vehicles ki cache scan karo aur jo bhi tempTireId match kare update karo
+
     final prefix = 'insp_';
     final keysToUpdate = _inspCache.keys
         .where((k) => k.toString().startsWith(prefix))
@@ -472,7 +440,6 @@ class OfflineHiveService {
       }
     }
 
-    // ✅ FIX: Tire detail cache key bhi migrate karo (tire_<tempId> → tire_<realId>)
     final oldTireKey = 'tire_$tempId';
     final newTireKey = 'tire_$realId';
     final tireCached = _inspCache.get(oldTireKey);
@@ -483,12 +450,10 @@ class OfflineHiveService {
     }
   }
 
-  /// ✅ NEW: Tyre ka vehicleId update karo (jab vehicle tempId → realId replace ho)
   static Future<void> updateTyreVehicleId({
     required int tireId,
     required int vehicleId,
   }) async {
-    // ✅ FIX: keys are auto-increment ints (addAll), not tireId strings
     TyreHiveModel? t;
     try {
       t = _tyres.values.firstWhere((e) => e.tireId == tireId);
@@ -504,10 +469,7 @@ class OfflineHiveService {
 
   static Future<void> clearVehicles() async => await _vehicles.clear();
 
-  /// ✅ Vehicle ka tireCount update karo (install/remove ke baad)
   static Future<void> updateVehicleTireCount(int vehicleId, int delta) async {
-    // ✅ FIX: saveVehicles addAll() use karta hai — keys auto-increment integers hain,
-    // vehicleId string nahi. Isliye values mein iterate karke sahi vehicle dhundho.
     VehicleHiveModel? v;
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
@@ -523,14 +485,12 @@ class OfflineHiveService {
     AppLogger.d('🔄 VehicleBox tireCount updated: vehicleId=$vehicleId → $newCount');
   }
 
-  /// ✅ Vehicle ke currentHours/Miles aur lastRecordedDate update karo
   static Future<void> updateVehicleHours(
       int vehicleId,
       double hours,
       double miles, {
         String? lastRecordedDate,
       }) async {
-    // ✅ FIX: keys are auto-increment ints (addAll), not vehicleId strings
     VehicleHiveModel? v;
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
@@ -543,7 +503,6 @@ class OfflineHiveService {
     if (hours > 0) v.currentHours = hours;
     if (miles > 0) v.currentMiles = miles;
 
-    // ✅ FIX: lastRecordedDate bhi persist karo (offline reload ke liye)
     if (lastRecordedDate != null && lastRecordedDate.isNotEmpty) {
       v.lastRecordedDate = lastRecordedDate;
     }
@@ -555,7 +514,6 @@ class OfflineHiveService {
     );
   }
 
-  /// ✅ Helper: trackingMethod int ko string mein convert karo
   static String _mileageTypeToStr(int trackingMethod) {
     switch (trackingMethod) {
       case 1: return 'Hours';
@@ -565,8 +523,7 @@ class OfflineHiveService {
     }
   }
 
-  /// ✅ Inspection cache mein installed tire add/update karo
-  /// (offline install ke baad diagram aur view screen sahi dikhe)
+
   static Future<void> addTireToInspectionCache(
       String vehicleId,
       Map<String, dynamic> tirePayload,
@@ -580,12 +537,11 @@ class OfflineHiveService {
         return;
       }
     } else {
-      // ✅ FIX: Offline naye vehicle ke liye bhi cache create karo
-      // Hive se vehicle info lo aur empty cache banao
+
       final vIdInt = int.tryParse(vehicleId);
       if (vIdInt == null) return;
       final h = getVehicleById(vIdInt);
-      if (h == null) return; // vehicle hi nahi mila
+      if (h == null) return;
 
       jsonData = {
         'didError': false,
@@ -601,7 +557,6 @@ class OfflineHiveService {
           'tireSizeId': h.tireSizeId ?? 0,
           'lastRecordedHours': h.currentHours,
           'lastRecordedMiles': h.currentMiles,
-          // ✅ FIX: comments field add karo taaki VehicleInspeView mein dikhe
           'comments': h.severityComments ?? '',
           'vehicleMileageType': _mileageTypeToStr(h.trackingMethod ?? 1),
           'installedTires': <dynamic>[],
@@ -615,14 +570,12 @@ class OfflineHiveService {
     final List<dynamic> existingTires =
         (model['installedTires'] as List<dynamic>?) ?? [];
 
-    // Remove existing tire at same wheelPosition
     final wheelPos = tirePayload['wheelPosition']?.toString() ?? '';
     existingTires.removeWhere((t) {
       final pos = (t is Map) ? t['wheelPosition']?.toString() ?? '' : '';
       return pos == wheelPos;
     });
 
-    // Build new tire entry matching InstalledTire.fromJson format
     final newTire = <String, dynamic>{
       'tireId': tirePayload['tireId'],
       'tireSerialNo': tirePayload['tireSerialNo'],
@@ -652,7 +605,6 @@ class OfflineHiveService {
     AppLogger.d('🔄 InspectionCache updated: vehicleId=$vehicleId, wheel=$wheelPos');
   }
 
-  /// ✅ Inspection cache se tire ka data update karo (inspect ke baad tread/pressure update)
   static Future<void> updateTireInInspectionCache(
       String vehicleId,
       Map<String, dynamic> tirePayload,
@@ -679,58 +631,79 @@ class OfflineHiveService {
       if (t is Map &&
           (t['tireId'] == tireId ||
               t['wheelPosition']?.toString() == wheelPos)) {
-        // ✅ FIX: Update ALL editable fields — identity, display AND inspection fields
         final updated = Map<String, dynamic>.from(t);
-        // ── Identity / display fields (edit tyre se aate hain) ──
-        if (tirePayload['tireSerialNo'] != null)
+        if (tirePayload['tireSerialNo'] != null) {
           updated['tireSerialNo'] = tirePayload['tireSerialNo'];
-        if (tirePayload['serialNumber'] != null)
+        }
+        if (tirePayload['serialNumber'] != null) {
           updated['tireSerialNo'] = tirePayload['serialNumber'];
-        if (tirePayload['sizeName'] != null)
+        }
+        if (tirePayload['sizeName'] != null) {
           updated['sizeName'] = tirePayload['sizeName'];
-        if (tirePayload['typeName'] != null)
+        }
+        if (tirePayload['typeName'] != null) {
           updated['typeName'] = tirePayload['typeName'];
-        if (tirePayload['manufacturerName'] != null)
+        }
+        if (tirePayload['manufacturerName'] != null) {
           updated['manufacturerName'] = tirePayload['manufacturerName'];
-        if (tirePayload['brandNo'] != null)
+        }
+        if (tirePayload['brandNo'] != null) {
           updated['brandNo'] = tirePayload['brandNo'];
-        if (tirePayload['dispositionId'] != null)
+        }
+        if (tirePayload['dispositionId'] != null) {
           updated['dispositionId'] = tirePayload['dispositionId'];
-        if (tirePayload['dispositionName'] != null)
+        }
+        if (tirePayload['dispositionName'] != null) {
           updated['dispositionName'] = tirePayload['dispositionName'];
-        if (tirePayload['sizeId'] != null)
+        }
+        if (tirePayload['sizeId'] != null) {
           updated['sizeId'] = tirePayload['sizeId'];
-        if (tirePayload['typeId'] != null)
+        }
+        if (tirePayload['typeId'] != null) {
           updated['typeId'] = tirePayload['typeId'];
-        if (tirePayload['manufacturerId'] != null)
+        }
+        if (tirePayload['manufacturerId'] != null) {
           updated['manufacturerId'] = tirePayload['manufacturerId'];
-        if (tirePayload['originalTread'] != null)
+        }
+        if (tirePayload['originalTread'] != null) {
           updated['originalTread'] = tirePayload['originalTread'];
-        if (tirePayload['removeAt'] != null)
+        }
+        if (tirePayload['removeAt'] != null) {
           updated['removeAt'] = tirePayload['removeAt'];
-        // ── Inspection / measurement fields ──
-        if (tirePayload['outsideTread'] != null)
+        }
+        if (tirePayload['outsideTread'] != null) {
           updated['outsideTread'] = tirePayload['outsideTread'];
-        if (tirePayload['middleTread'] != null)
+        }
+        if (tirePayload['middleTread'] != null) {
           updated['middleTread'] = tirePayload['middleTread'];
-        if (tirePayload['insideTread'] != null)
+        }
+        if (tirePayload['insideTread'] != null) {
           updated['insideTread'] = tirePayload['insideTread'];
-        if (tirePayload['currentTreadDepth'] != null)
+        }
+        if (tirePayload['currentTreadDepth'] != null) {
           updated['currentTreadDepth'] = tirePayload['currentTreadDepth'];
-        if (tirePayload['currentPressure'] != null)
+        }
+        if (tirePayload['currentPressure'] != null) {
           updated['currentPressure'] = tirePayload['currentPressure'];
-        if (tirePayload['currentHours'] != null)
+        }
+        if (tirePayload['currentHours'] != null) {
           updated['currentHours'] = tirePayload['currentHours'];
-        if (tirePayload['currentMiles'] != null)
+        }
+        if (tirePayload['currentMiles'] != null) {
           updated['currentMiles'] = tirePayload['currentMiles'];
-        if (tirePayload['percentageWorn'] != null)
+        }
+        if (tirePayload['percentageWorn'] != null) {
           updated['percentageWorn'] = tirePayload['percentageWorn'];
-        if (tirePayload['casingConditionId'] != null)
+        }
+        if (tirePayload['casingConditionId'] != null) {
           updated['casingConditionId'] = tirePayload['casingConditionId'];
-        if (tirePayload['wearConditionId'] != null)
+        }
+        if (tirePayload['wearConditionId'] != null) {
           updated['wearConditionId'] = tirePayload['wearConditionId'];
-        if (tirePayload['comments'] != null)
+        }
+        if (tirePayload['comments'] != null) {
           updated['comments'] = tirePayload['comments'];
+        }
         updated['inspectionDate'] =
             tirePayload['inspectionDate'] ?? DateTime.now().toIso8601String();
         existingTires[i] = updated;
@@ -746,8 +719,6 @@ class OfflineHiveService {
     );
   }
 
-  // ✅ FIX: Saare inspection caches mein ek specific tireId ke fields patch karo
-  // edit_tyre_service (online + offline save) aur network_sync_servives (updateTyre sync) dono use karte hain
   static Future<void> patchTireInAllInspectionCaches(
       int tireId, Map<String, dynamic> payload) async {
     try {
@@ -781,48 +752,64 @@ class OfflineHiveService {
           if (tIdInt != tireId) continue;
 
           final updated = Map<String, dynamic>.from(t);
-          // Identity / display fields
-          if (payload['tireSerialNo'] != null)
+          if (payload['tireSerialNo'] != null) {
             updated['tireSerialNo'] = payload['tireSerialNo'];
-          if (payload['serialNumber'] != null)
+          }
+          if (payload['serialNumber'] != null) {
             updated['tireSerialNo'] = payload['serialNumber'];
-          if (payload['sizeName'] != null)
+          }
+          if (payload['sizeName'] != null) {
             updated['sizeName'] = payload['sizeName'];
-          if (payload['typeName'] != null)
+          }
+          if (payload['typeName'] != null) {
             updated['typeName'] = payload['typeName'];
-          if (payload['manufacturerName'] != null)
+          }
+          if (payload['manufacturerName'] != null) {
             updated['manufacturerName'] = payload['manufacturerName'];
-          if (payload['brandNo'] != null)
+          }
+          if (payload['brandNo'] != null) {
             updated['brandNo'] = payload['brandNo'];
-          if (payload['dispositionId'] != null)
+          }
+          if (payload['dispositionId'] != null) {
             updated['dispositionId'] = payload['dispositionId'];
-          if (payload['dispositionName'] != null)
+          }
+          if (payload['dispositionName'] != null) {
             updated['dispositionName'] = payload['dispositionName'];
+          }
           if (payload['sizeId'] != null) updated['sizeId'] = payload['sizeId'];
           if (payload['typeId'] != null) updated['typeId'] = payload['typeId'];
-          if (payload['manufacturerId'] != null)
+          if (payload['manufacturerId'] != null) {
             updated['manufacturerId'] = payload['manufacturerId'];
-          if (payload['originalTread'] != null)
+          }
+          if (payload['originalTread'] != null) {
             updated['originalTread'] = payload['originalTread'];
-          if (payload['removeAt'] != null)
+          }
+          if (payload['removeAt'] != null) {
             updated['removeAt'] = payload['removeAt'];
+          }
           // Measurement fields
-          if (payload['outsideTread'] != null)
+          if (payload['outsideTread'] != null) {
             updated['outsideTread'] = payload['outsideTread'];
-          if (payload['middleTread'] != null)
+          }
+          if (payload['middleTread'] != null) {
             updated['middleTread'] = payload['middleTread'];
-          if (payload['insideTread'] != null)
+          }
+          if (payload['insideTread'] != null) {
             updated['insideTread'] = payload['insideTread'];
-          if (payload['currentTreadDepth'] != null)
+          }
+          if (payload['currentTreadDepth'] != null) {
             updated['currentTreadDepth'] = payload['currentTreadDepth'];
-          if (payload['currentPressure'] != null)
+          }
+          if (payload['currentPressure'] != null) {
             updated['currentPressure'] = payload['currentPressure'];
-          // ✅ FIX: Offline edit ke baad hours/miles bhi inspection cache mein update karo
-          // Pehle yeh 2 fields missing the — isliye vehicle screen pe purani values dikhti thin
-          if (payload['currentHours'] != null)
+          }
+
+          if (payload['currentHours'] != null) {
             updated['currentHours'] = payload['currentHours'];
-          if (payload['currentMiles'] != null)
+          }
+          if (payload['currentMiles'] != null) {
             updated['currentMiles'] = payload['currentMiles'];
+          }
 
           tires[i] = updated;
           changed = true;
@@ -843,11 +830,7 @@ class OfflineHiveService {
     }
   }
 
-  // ════════════════════════════════════════════════════════════
   //  TYRES
-  // ════════════════════════════════════════════════════════════
-
-  // ✅ Helper: dispositionId se name resolve karo
   static String _dispositionIdToName(int id) {
     switch (id) {
       case 1: return 'Scrap';
@@ -863,23 +846,82 @@ class OfflineHiveService {
   static Future<void> saveTyres(List<Map<String, dynamic>> list) async {
     final box = Hive.box<TyreHiveModel>(_tyreBox);
 
+    // ✅ FIX Bug-A: isPendingSync=true (offline-created) tires preserve karo —
+    // saveTyres box.clear() karta hai jisse sync-pending tires delete ho jaate hain.
+    final pendingTires = box.values
+        .where((t) => t.isPendingSync == true)
+        .toList();
+
+    // ✅ FIX Bug-B: Offline remove kiye gaye tires ki updated disposition preserve karo.
+    // Jab user offline me tire remove karta hai → Hive me disposition update hoti hai
+    // (e.g. Scrap/Repair) lekin isPendingSync=false rehta hai.
+    // saveTyres API data se overwrite karta hai → offline-removed tires wapas
+    // "Installed" ban jaate hain aur Remove Reason me nahi dikhte.
+    // Fix: pendingOps me 'removeTyre' wale tireIds ki Hive entry preserve karo.
+    final pendingRemoveTireIds = <int>{};
+    try {
+      for (final op in getPendingOperations()) {
+        if (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove') {
+          try {
+            final payload = op.payload is Map
+                ? op.payload as Map<String, dynamic>
+                : (jsonDecode(op.payload.toString()) as dynamic);
+            final raw = payload is List ? payload.first : payload;
+            final tId = raw['tireId'];
+            if (tId != null) {
+              pendingRemoveTireIds.add(
+                tId is int ? tId : (int.tryParse(tId.toString()) ?? 0),
+              );
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    // tires whose offline-remove is pending — snapshot before clear
+    final removePendingTires = pendingRemoveTireIds.isEmpty
+        ? <TyreHiveModel>[]
+        : box.values
+        .where((t) =>
+    t.tireId != null &&
+        pendingRemoveTireIds.contains(t.tireId))
+        .toList();
+
     await box.clear();
 
     final items = list.map((e) => TyreHiveModel.fromMap(e)).toList();
-
     await box.addAll(items);
+
+    final savedIds = items.map((t) => t.tireId).toSet();
+
+    // Restore offline-created tires (avoid duplicates by tireId)
+    for (final pt in pendingTires) {
+      if (pt.tireId != null && !savedIds.contains(pt.tireId)) {
+        await box.put(pt.tireId.toString(), pt);
+      }
+    }
+
+    // Restore offline-removed tires — overwrite the server's stale "Installed" entry
+    // so the correct removal disposition (Scrap/Repair/etc) is visible in AllTyre tabs.
+    for (final rt in removePendingTires) {
+      if (rt.tireId != null) {
+        await box.put(rt.tireId.toString(), rt);
+        AppLogger.d(
+          '🔄 saveTyres: offline-removed tireId=${rt.tireId} disposition preserved (${rt.dispositionName})',
+        );
+      }
+    }
   }
 
-  /// Saare tyres by account (All Tyres screen ke liye)
   static List<TyreHiveModel> getAllTyres({int? parentAccountId}) {
     return _tyres.values.where((t) {
-      if (parentAccountId != null && t.parentAccountId != parentAccountId)
+      if (parentAccountId != null && t.parentAccountId != parentAccountId) {
         return false;
+      }
       return true;
     }).toList();
   }
 
-  /// Inventory tyres (vehicleId == null or 0) — Search Install & Inspect ke liye
   static List<TyreHiveModel> getInventoryTyres({
     int? parentAccountId,
     int? locationId,
@@ -903,12 +945,10 @@ class OfflineHiveService {
       return true;
     }).toList();
   }
-  /// Vehicle pe installed tyres
   static List<TyreHiveModel> getTyresByVehicle(int vehicleId) =>
       _tyres.values.where((t) => t.vehicleId == vehicleId).toList();
 
   static TyreHiveModel? getTyreById(int tireId) {
-    // ✅ FIX: keys are auto-increment ints (addAll), not tireId strings
     try {
       return _tyres.values.firstWhere((e) => e.tireId == tireId);
     } catch (_) {
@@ -923,7 +963,6 @@ class OfflineHiveService {
         .length;
   }
 
-  /// Offline mein naya tyre save karo
   static Future<String> saveOfflineTyre(Map<String, dynamic> data) async {
     final tempId = -DateTime.now().millisecondsSinceEpoch;
     data['tireId'] = tempId;
@@ -934,15 +973,12 @@ class OfflineHiveService {
     return tempId.toString();
   }
 
-  /// Tyre ki disposition update karo (install/remove ke baad)
   static Future<void> updateTyreDisposition({
     required int tireId,
     required int dispositionId,
     required String dispositionName,
     String? wheelPosition,
     int? vehicleId,
-    // ✅ FIX: Install ke baad measurement fields bhi update karo
-    // Taaki SearchVehicleTyreController se inspect karne pe latest values milein
     double? outsideTread,
     double? middleTread,
     double? insideTread,
@@ -950,12 +986,10 @@ class OfflineHiveService {
     double? currentPressure,
     double? currentHours,
     double? currentMiles,
-    // ✅ FIX: wear/casing condition aur comments bhi save karo
     int? wearConditionId,
     int? casingConditionId,
     String? comments,
   }) async {
-    // ✅ FIX: keys are auto-increment ints (addAll), not tireId strings
     TyreHiveModel? t;
     try {
       t = _tyres.values.firstWhere((e) => e.tireId == tireId);
@@ -963,18 +997,13 @@ class OfflineHiveService {
       return;
     }
     t.dispositionId = dispositionId;
-    // ✅ FIX: dispositionName empty nahi honi chahiye — agar empty hai toh id se resolve karo
     t.dispositionName = dispositionName.isNotEmpty
         ? dispositionName
         : _dispositionIdToName(dispositionId);
-    // ✅ FIX: tireStatusName bhi sync karo — _hiveToTyreModels() isme se read karta hai
     t.tireStatusName = t.dispositionName;
-    // ✅ FIX: null se existing values overwrite mat karo
-    // lekin 0 ya '' explicitly pass kiya gaya toh clear karo (remove ke liye)
     if (wheelPosition != null) t.wheelPosition = wheelPosition.isEmpty ? null : wheelPosition;
     if (vehicleId != null) t.vehicleId = (vehicleId == 0) ? null : vehicleId;
 
-    // ✅ FIX: Measurement fields update karo agar pass kiye gaye hain
     if (outsideTread != null && outsideTread > 0) t.outsideTread = outsideTread;
     if (middleTread != null && middleTread > 0) t.middleTread = middleTread;
     if (insideTread != null && insideTread > 0) t.insideTread = insideTread;
@@ -982,7 +1011,6 @@ class OfflineHiveService {
     if (currentPressure != null && currentPressure > 0) t.currentPressure = currentPressure;
     if (currentHours != null && currentHours > 0) t.currentHours = currentHours;
     if (currentMiles != null && currentMiles > 0) t.currentMiles = currentMiles;
-    // ✅ FIX: wear/casing/comments update karo
     if (wearConditionId != null && wearConditionId > 0) t.wearConditionId = wearConditionId;
     if (casingConditionId != null && casingConditionId > 0) t.casingConditionId = casingConditionId;
     if (comments != null && comments.isNotEmpty) t.comments = comments;
@@ -990,8 +1018,6 @@ class OfflineHiveService {
     await t.save();
     AppLogger.d('🔄 Tyre disposition updated: $tireId → $dispositionName');
 
-    // ✅ FIX: Tire detail cache (JSON) bhi patch karo
-    // Edit screen offline mein detail cache se load karta hai — wahan purana dispositionId rehta tha
     await _patchTireDetailCacheDisposition(
       tireId: tireId,
       dispositionId: dispositionId,
@@ -1001,7 +1027,6 @@ class OfflineHiveService {
     );
   }
 
-  /// Tire detail cache (JSON string) mein disposition patch karo
   static Future<void> _patchTireDetailCacheDisposition({
     required int tireId,
     required int dispositionId,
@@ -1017,12 +1042,10 @@ class OfflineHiveService {
       final model = decoded['model'] as Map<String, dynamic>?;
       if (model == null) return;
 
-      // disposition fields patch karo
       model['dispositionId'] = dispositionId;
       model['dispositionName'] = dispositionName;
       model['tireStatusId'] = dispositionId;
 
-      // ✅ FIX: vehicleId=0 aur vehicleId=null dono ko "remove" treat karo
       if (vehicleId == null || vehicleId == 0) {
         model['vehicleId'] = null;
         model['vehicleNumber'] = null;
@@ -1044,12 +1067,10 @@ class OfflineHiveService {
     }
   }
 
-  /// Edit Tyre ke baad TyreBox mein bhi update karo (All Tyres list refresh ke liye)
   static Future<void> updateTyreInBox(
       int tireId,
       Map<String, dynamic> payload,
       ) async {
-    // ✅ FIX: keys are auto-increment ints (addAll), not tireId strings
     TyreHiveModel? t;
     try {
       t = _tyres.values.firstWhere((e) => e.tireId == tireId);
@@ -1057,90 +1078,121 @@ class OfflineHiveService {
       return;
     }
 
-    // Update all editable fields from payload
-    if (payload['tireSerialNo'] != null)
+    if (payload['tireSerialNo'] != null) {
       t.serialNumber = payload['tireSerialNo'].toString();
-    if (payload['serialNumber'] != null)
+    }
+    if (payload['serialNumber'] != null) {
       t.serialNumber = payload['serialNumber'].toString();
-    if (payload['manufacturerId'] != null)
+    }
+    if (payload['manufacturerId'] != null) {
       t.manufacturerId = _toIntSafe(payload['manufacturerId']);
+    }
     if (payload['sizeId'] != null) t.tireSizeId = _toIntSafe(payload['sizeId']);
     if (payload['typeId'] != null) t.tireTypeId = _toIntSafe(payload['typeId']);
-    if (payload['dispositionId'] != null)
+    if (payload['dispositionId'] != null) {
       t.dispositionId = _toIntSafe(payload['dispositionId']);
-    if (payload['tireStatusId'] != null)
+    }
+    if (payload['tireStatusId'] != null) {
       t.tireStatusId = _toIntSafe(payload['tireStatusId']);
-    // ✅ FIX Bug3&4: tireStatusName bhi update karo so offline list pe status dikhay
-    if (payload['tireStatusName'] != null && payload['tireStatusName'].toString().isNotEmpty)
+    }
+    if (payload['tireStatusName'] != null && payload['tireStatusName'].toString().isNotEmpty) {
       t.tireStatusName = payload['tireStatusName'].toString();
-    if (payload['mileageType'] != null)
+    }
+    if (payload['mileageType'] != null) {
       t.mileageType = payload['mileageType'].toString();
-    if (payload['starRatingId'] != null)
+    }
+    if (payload['starRatingId'] != null) {
       t.starRatingId = _toIntSafe(payload['starRatingId']);
-    if (payload['outsideTread'] != null)
+    }
+    if (payload['outsideTread'] != null) {
       t.outsideTread = _toDoubleSafe(payload['outsideTread']);
-    if (payload['insideTread'] != null)
+    }
+    if (payload['insideTread'] != null) {
       t.insideTread = _toDoubleSafe(payload['insideTread']);
-    // ✅ FIX Bug 1: currentPressure, wearConditionId, casingConditionId bhi update karo
-    // Taaki next offline inspect mein fresh values aayein (0 se nahi)
-    if (payload['currentPressure'] != null)
+    }
+    if (payload['currentPressure'] != null) {
       t.currentPressure = _toDoubleSafe(payload['currentPressure']);
-    if (payload['wearConditionId'] != null)
+    }
+    if (payload['wearConditionId'] != null) {
       t.wearConditionId = _toIntSafe(payload['wearConditionId']);
-    if (payload['casingConditionId'] != null)
+    }
+    if (payload['casingConditionId'] != null) {
       t.casingConditionId = _toIntSafe(payload['casingConditionId']);
-    if (payload['originalTread'] != null)
+    }
+    if (payload['originalTread'] != null) {
       t.originalTread = _toDoubleSafe(payload['originalTread']);
-    if (payload['removeAt'] != null)
+    }
+    if (payload['removeAt'] != null) {
       t.removeAt = _toDoubleSafe(payload['removeAt']);
-    if (payload['purchasedTread'] != null)
+    }
+    if (payload['purchasedTread'] != null) {
       t.purchasedTread = _toDoubleSafe(payload['purchasedTread']);
-    if (payload['currentHours'] != null)
+    }
+    if (payload['currentHours'] != null) {
       t.currentHours = _toDoubleSafe(payload['currentHours']);
-    if (payload['currentMiles'] != null)
+    }
+    if (payload['currentMiles'] != null) {
       t.currentMiles = _toDoubleSafe(payload['currentMiles']);
-    if (payload['purchaseCost'] != null)
+    }
+    if (payload['purchaseCost'] != null) {
       t.purchaseCost = _toDoubleSafe(payload['purchaseCost']);
-    if (payload['casingValue'] != null)
+    }
+    if (payload['casingValue'] != null) {
       t.casingValue = _toDoubleSafe(payload['casingValue']);
-    if (payload['fillCost'] != null)
+    }
+    if (payload['fillCost'] != null) {
       t.fillCost = _toDoubleSafe(payload['fillCost']);
-    if (payload['repairCost'] != null)
+    }
+    if (payload['repairCost'] != null) {
       t.repairCost = _toDoubleSafe(payload['repairCost']);
-    if (payload['retreadCost'] != null)
+    }
+    if (payload['retreadCost'] != null) {
       t.retreadCost = _toDoubleSafe(payload['retreadCost']);
-    if (payload['warrantyAdjustment'] != null)
+    }
+    if (payload['warrantyAdjustment'] != null) {
       t.warrantyAdjustment = _toDoubleSafe(payload['warrantyAdjustment']);
-    if (payload['costAdjustment'] != null)
+    }
+    if (payload['costAdjustment'] != null) {
       t.costAdjustment = _toDoubleSafe(payload['costAdjustment']);
-    if (payload['soldAmount'] != null)
+    }
+    if (payload['soldAmount'] != null) {
       t.soldAmount = _toDoubleSafe(payload['soldAmount']);
-    if (payload['netCost'] != null)
+    }
+    if (payload['netCost'] != null) {
       t.netCost = _toDoubleSafe(payload['netCost']);
-    if (payload['loadRatingId'] != null)
+    }
+    if (payload['loadRatingId'] != null) {
       t.loadRatingId = _toIntSafe(payload['loadRatingId']);
-    if (payload['speedRatingId'] != null)
+    }
+    if (payload['speedRatingId'] != null) {
       t.speedRatingId = _toIntSafe(payload['speedRatingId']);
-    if (payload['compoundId'] != null)
+    }
+    if (payload['compoundId'] != null) {
       t.compoundId = _toIntSafe(payload['compoundId']);
-    if (payload['indCodeId'] != null)
+    }
+    if (payload['indCodeId'] != null) {
       t.indCodeId = _toIntSafe(payload['indCodeId']);
-    if (payload['fillTypeId'] != null)
+    }
+    if (payload['fillTypeId'] != null) {
       t.fillTypeId = _toIntSafe(payload['fillTypeId']);
+    }
     if (payload['lotNo'] != null) t.lotNo = payload['lotNo'].toString();
     if (payload['poNo'] != null) t.poNo = payload['poNo'].toString();
-    if (payload['evaluationNo'] != null)
+    if (payload['evaluationNo'] != null) {
       t.evaluationNo = payload['evaluationNo'].toString();
-    if (payload['registeredDate'] != null)
+    }
+    if (payload['registeredDate'] != null) {
       t.registeredDate = payload['registeredDate'].toString();
-    // ✅ FIX: plyId aur middleTread bhi update karo offline edit ke baad
-    if (payload['plyId'] != null)
+    }
+    if (payload['plyId'] != null) {
       t.plyId = _toIntSafe(payload['plyId']);
-    if (payload['middleTread'] != null)
+    }
+    if (payload['middleTread'] != null) {
       t.middleTread = _toDoubleSafe(payload['middleTread']);
-    // ✅ FIX: comments save karo taaki SearchVehicleTyre se inspect karne pe dikhe
-    if (payload['comments'] != null && payload['comments'].toString().isNotEmpty)
+    }
+    if (payload['comments'] != null && payload['comments'].toString().isNotEmpty) {
       t.comments = payload['comments'].toString();
+    }
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();
@@ -1165,10 +1217,7 @@ class OfflineHiveService {
 
   static Future<void> clearTyres() async => await _tyres.clear();
 
-  // ════════════════════════════════════════════════════════════
   //  ACCOUNTS
-  // ════════════════════════════════════════════════════════════
-
   static Future<void> saveAccounts(List<Map<String, dynamic>> list) async {
     final box = Hive.box<AccountHiveModel>(_accountBox);
 
@@ -1186,10 +1235,7 @@ class OfflineHiveService {
 
   static Future<void> clearAccounts() async => await _accounts.clear();
 
-  // ════════════════════════════════════════════════════════════
   //  LOCATIONS
-  // ════════════════════════════════════════════════════════════
-
   static Future<void> saveLocations(List<Map<String, dynamic>> list) async {
     final box = Hive.box<LocationHiveModel>(_locationBox);
 
@@ -1208,13 +1254,7 @@ class OfflineHiveService {
   }
 
   static Future<void> clearLocations() async => await _locs.clear();
-
-  // ════════════════════════════════════════════════════════════
   //  PENDING OPERATIONS QUEUE
-  //  Ionic: createVehicle, editTire, updateHours tables ka equivalent
-  // ════════════════════════════════════════════════════════════
-
-  /// Offline operation queue mein daalo
   static Future<String> addPendingOperation({
     required String opType,
     required Map<String, dynamic> payload,
@@ -1237,7 +1277,7 @@ class OfflineHiveService {
 
   static List<PendingOperationHiveModel> getPendingOperations() =>
       _pending.values.where((op) => !op.isSynced).toList()
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt)); // FIFO
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   static List<PendingOperationHiveModel> getAllPendingOps() =>
       _pending.values.toList();
@@ -1275,14 +1315,7 @@ class OfflineHiveService {
     AppLogger.d('🧹 Cleared ${synced.length} synced operations');
   }
 
-  // ════════════════════════════════════════════════════════════
-  //  PENDING INSTALL TIRE IDs (Rotate block logic ke liye)
-  //  Old app: SELECT * FROM inspectTires WHERE action='Install' AND vehicleId=X
-  //  Flutter: Hive pending ops mein se 'installTyre' type dhundo
-  // ════════════════════════════════════════════════════════════
 
-  /// Wo tireIds return karo jinpar offline Install pending hai aur abhi sync nahi hua.
-  /// Rotate ke waqt in tires ko drag-drop se block kiya jayega.
   static Set<int> getPendingInstallTireIds(int vehicleId) {
     final pendingTireIds = <int>{};
 
@@ -1303,7 +1336,6 @@ class OfflineHiveService {
         final tId = payloadTireId is int
             ? payloadTireId
             : int.tryParse(payloadTireId.toString());
-        // ✅ FIX: tId > 0 condition hatao — negative tempIds bhi include karo
         if (tId != null) {
           pendingTireIds.add(tId);
           AppLogger.d('⚠️ PendingInstall tireId=$tId for vehicleId=$vehicleId');
@@ -1313,9 +1345,7 @@ class OfflineHiveService {
 
     return pendingTireIds;
   }
-  // ════════════════════════════════════════════════════════════
-  //  SUMMARY / COUNT (Dashboard ke liye)
-  // ════════════════════════════════════════════════════════════
+
 
   static Map<String, int> getSummaryCounts({int? parentAccountId}) {
     return {
@@ -1325,13 +1355,7 @@ class OfflineHiveService {
     };
   }
 
-  // ════════════════════════════════════════════════════════════
-  //  VEHICLE INSPECTION CACHE
-  //  Online response JSON ko vehicleId key se save karo
-  //  Offline pe isi se load karo
-  // ════════════════════════════════════════════════════════════
 
-  /// API response JSON string save karo (vehicleId key se)
   static Future<void> saveInspectionCache(
       String vehicleId,
       String jsonString,
@@ -1340,31 +1364,24 @@ class OfflineHiveService {
     AppLogger.d('💾 Inspection cache saved: vehicleId=$vehicleId');
   }
 
-  /// Cached JSON string lo (null if not found)
   static String? getInspectionCache(String vehicleId) =>
       _inspCache.get('insp_$vehicleId');
 
-  // ✅ FIX: inspectTyre sync vehicleId resolution ke liye
-  // Saare inspection cache keys return karo (vehicle IDs without 'insp_' prefix)
   static List<String> listInspectionCacheKeys() {
     return _inspCache.keys
         .whereType<String>()
         .where((k) => k.startsWith('insp_'))
         .map((k) => k.replaceFirst('insp_', ''))
-        .where((k) => int.tryParse(k) != null) // sirf numeric vehicleIds
+        .where((k) => int.tryParse(k) != null)
         .toList();
   }
 
-  /// Kya cache available hai?
   static bool hasInspectionCache(String vehicleId) =>
       _inspCache.containsKey('insp_$vehicleId');
 
-  /// Ek vehicle ki cache delete karo
   static Future<void> clearInspectionCache(String vehicleId) async =>
       await _inspCache.delete('insp_$vehicleId');
 
-  /// Saare positive vehicleIds return karo jinka inspection cache exist karta hai
-  /// (Used for: purane tempId wale synced vehicles ko dhundne ke liye)
   static List<int> getAllCachedPositiveVehicleIds() {
     const prefix = 'insp_';
     final result = <int>[];
@@ -1378,12 +1395,8 @@ class OfflineHiveService {
     return result;
   }
 
-  // ════════════════════════════════════════════════════════════
-  //  VEHICLE DETAIL CACHE (View + Edit Vehicle offline ke liye)
-  //  key = 'vehicleDetail_<vehicleId>'
-  // ════════════════════════════════════════════════════════════
 
-  /// Vehicle detail API response JSON save karo (online pe auto-cache)
+
   static Future<void> saveVehicleDetailCache(
       int vehicleId,
       String jsonString,
@@ -1392,60 +1405,43 @@ class OfflineHiveService {
     AppLogger.d('💾 Vehicle detail cache saved: vehicleId=$vehicleId');
   }
 
-  /// Cached vehicle detail JSON lo (null if not found)
   static String? getVehicleDetailCache(int vehicleId) =>
       _inspCache.get('vehicleDetail_$vehicleId');
 
-  /// Kya vehicle detail cache available hai?
   static bool hasVehicleDetailCache(int vehicleId) =>
       _inspCache.containsKey('vehicleDetail_$vehicleId');
 
-  /// Vehicle detail cache delete karo
   static Future<void> clearVehicleDetailCache(int vehicleId) async =>
       await _inspCache.delete('vehicleDetail_$vehicleId');
 
-  // ════════════════════════════════════════════════════════════
-  //  TIRE DETAIL CACHE (View Tire offline ke liye)
-  //  Same inspectionCacheBox use karta hai, key = 'tire_<tireId>'
-  // ════════════════════════════════════════════════════════════
 
-  /// Tire detail API response JSON save karo
+
   static Future<void> saveTireDetailCache(int tireId, String jsonString) async {
     await _inspCache.put('tire_$tireId', jsonString);
     AppLogger.d('💾 Tire detail cache saved: tireId=$tireId');
   }
 
-  /// Cached tire detail JSON lo (null if not found)
   static String? getTireDetailCache(int tireId) =>
       _inspCache.get('tire_$tireId');
 
-  /// Kya tire detail cache available hai?
   static bool hasTireDetailCache(int tireId) =>
       _inspCache.containsKey('tire_$tireId');
 
-  /// ✅ FIX: Web portal edits ke baad stale cache clear karo
   static Future<void> clearTireDetailCache(int tireId) async {
     await _inspCache.delete('tire_$tireId');
     AppLogger.d('🗑️ Tire detail cache cleared: tireId=$tireId');
   }
 
-  // ════════════════════════════════════════════════════════════
-  //  MASTER DATA CACHE (View Tire offline ke liye)
-  //  key = 'master_data_json'
-  // ════════════════════════════════════════════════════════════
 
-  /// Master data API response JSON save karo
+
   static Future<void> saveMasterDataJson(String jsonString) async {
     await _inspCache.put('master_data_json', jsonString);
     AppLogger.d('💾 Master data JSON cached');
   }
 
-  /// Cached master data JSON lo
   static String? getMasterDataJson() => _inspCache.get('master_data_json');
 
-  // ════════════════════════════════════════════════════════════
-  //  CLEAR ALL (logout ke waqt)
-  // ════════════════════════════════════════════════════════════
+
 
   static Future<void> clearAll() async {
     await _master.clear();
@@ -1458,9 +1454,7 @@ class OfflineHiveService {
     AppLogger.d('🧹 OfflineHiveService: All boxes cleared');
   }
 
-  // ════════════════════════════════════════════════════════════
-  //  CLOSE (app close ke waqt — optional)
-  // ════════════════════════════════════════════════════════════
+
 
   static Future<void> closeAll() async {
     for (final name in [
@@ -1475,10 +1469,7 @@ class OfflineHiveService {
       if (Hive.isBoxOpen(name)) await Hive.box(name).close();
     }
   }
-
-  // offline_hive_service.dart mein add karo
   static Future<void> setVehicleTireCount(int vehicleId, int count) async {
-    // ✅ FIX: keys are auto-increment ints (addAll), not vehicleId strings
     VehicleHiveModel? v;
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
@@ -1490,7 +1481,6 @@ class OfflineHiveService {
     AppLogger.d('🔄 VehicleBox tireCount set: vehicleId=$vehicleId → $count');
   }
 
-  // ─── private helper ───────────────────────────────────────
   static List<Map<String, dynamic>> _castList(
       List<Map<dynamic, dynamic>>? raw,
       ) {

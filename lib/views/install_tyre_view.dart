@@ -117,7 +117,13 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 20),
 
-                // ─── OUTSIDE TREAD ─────────────────────────────────────────
+                // ─── TREAD FIELDS — noOfTreadDepthReadings logic ──────────
+                // 1 = Only Outside Tread
+                // 2 = Outside + Inside Tread
+                // 3 = Outside + Middle + Inside Tread (default)
+                // ─────────────────────────────────────────────────────────
+
+                // OUTSIDE — always shown (count 1, 2, or 3)
                 _counterWithTextField(
                   title: "${t.outside} ${t.treadDepth}",
                   unit: controller.measurementUnit.value == "Imperial"
@@ -130,31 +136,36 @@ class InstallTyreView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // ─── MIDDLE TREAD ──────────────────────────────────────────
-                _counterWithTextField(
-                  title: "Middle ${t.treadDepth}",
-                  unit: controller.measurementUnit.value == "Imperial"
-                      ? "/32"
-                      : "mm",
-                  textCtrl: controller.middleTreadController,
-                  onChanged: controller.onMiddleTreadChanged,
-                  onMinus: controller.decMiddle,
-                  onPlus: controller.incMiddle,
-                ),
-                const SizedBox(height: 16),
+                // MIDDLE — only when count is 3
+                if (controller.noOfTreadDepthReadings.value == 3) ...[
+                  _counterWithTextField(
+                    title: "Middle ${t.treadDepth}",
+                    unit: controller.measurementUnit.value == "Imperial"
+                        ? "/32"
+                        : "mm",
+                    textCtrl: controller.middleTreadController,
+                    onChanged: controller.onMiddleTreadChanged,
+                    onMinus: controller.decMiddle,
+                    onPlus: controller.incMiddle,
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
-                // ─── INSIDE TREAD ──────────────────────────────────────────
-                _counterWithTextField(
-                  title: "${t.inside} ${t.treadDepth}",
-                  unit: controller.measurementUnit.value == "Imperial"
-                      ? "/32"
-                      : "mm",
-                  textCtrl: controller.insideTreadController,
-                  onChanged: controller.onInsideTreadChanged,
-                  onMinus: controller.decInside,
-                  onPlus: controller.incInside,
-                ),
-                const SizedBox(height: 16),
+                // INSIDE — when count is 2 or 3
+                if (controller.noOfTreadDepthReadings.value == 2 ||
+                    controller.noOfTreadDepthReadings.value == 3) ...[
+                  _counterWithTextField(
+                    title: "${t.inside} ${t.treadDepth}",
+                    unit: controller.measurementUnit.value == "Imperial"
+                        ? "/32"
+                        : "mm",
+                    textCtrl: controller.insideTreadController,
+                    onChanged: controller.onInsideTreadChanged,
+                    onMinus: controller.decInside,
+                    onPlus: controller.incInside,
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 // ─── AVERAGE TREAD (readonly) ──────────────────────────────
                 Column(

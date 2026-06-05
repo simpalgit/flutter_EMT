@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' as http_parser show MediaType;
 import 'package:get/get.dart';
 import '../inspection/vehicle_inspe_controller.dart';
 import '../models/offline_hive_models.dart';
@@ -302,13 +303,10 @@ class ManualSyncService {
         payload.remove('tireStatusName');
         payload.remove('vehicleId');          // tyre create pe vehicleId nahi chahiye
 
-        // ✅ FIX: mileageType MUST be string — API expects "<string>" not int
-        // "1" = Hours, "2" = Distance, "3" = Both
         final rawMileage = payload['mileageType'];
         if (rawMileage is int) {
           payload['mileageType'] = rawMileage.toString();
         }
-        // Agar null ya empty hai toh default "1" (Hours)
         if (payload['mileageType'] == null ||
             payload['mileageType'].toString().isEmpty) {
           payload['mileageType'] = '1';
@@ -386,8 +384,6 @@ class ManualSyncService {
               realId: realId,
             );
 
-            // ✅ FIX: Inspect cache mein bhi tempTireId → realTireId patch karo
-            // vehicleId offline pe negative tha — resolved vehicleId se cache patch karo
             final rawVehicleIdForCache = op.payload['vehicleId']?.toString() ?? '';
             final resolvedVIdForCache = vehicleTempToReal[rawVehicleIdForCache] ??
                 (rawVehicleIdForCache.isNotEmpty &&
@@ -442,10 +438,34 @@ class ManualSyncService {
     otherOps.where((op) => op.opType == 'updateVehicle').toList();
     final updateTyreOps =
     otherOps.where((op) => op.opType == 'updateTyre').toList();
-    final remainingOps2 = otherOps
+    final remainingOps2Raw = otherOps
         .where((op) =>
     op.opType != 'updateVehicle' && op.opType != 'updateTyre')
         .toList();
+
+    // ✅ CRITICAL FIX: rotateTireRemove/rotateTireInstall duplicate ops remove karo
+    // Yeh tab hota tha jab tires list mein duplicate tempId+realId dono the
+    // aur submitRotationOnly ne dono ke liye ops queue kiye.
+    // Fix: same opType+tireId+vehicleId wale ops mein sirf pehla rakho.
+    final seenRotateKeys = <String>{};
+    final remainingOps2 = <PendingOperationHiveModel>[];
+    for (final op in remainingOps2Raw) {
+      if (op.opType == 'rotateTireRemove' || op.opType == 'rotateTireInstall') {
+        final p = Map<String, dynamic>.from(op.payload);
+        final tId = p['tireId']?.toString() ?? '';
+        final vId = p['vehicleId']?.toString() ?? '';
+        final pos = p['wheelPosition']?.toString() ?? '';
+        final key = '${op.opType}_${tId}_${vId}_$pos';
+        if (seenRotateKeys.contains(key)) {
+          AppLogger.d('⚠️ Sync dedup: skipping duplicate ${op.opType} tireId=$tId pos=$pos');
+          // Mark as synced so it doesn't retry
+          OfflineHiveService.markOperationSynced(op.id).catchError((_) {});
+          continue;
+        }
+        seenRotateKeys.add(key);
+      }
+      remainingOps2.add(op);
+    }
 
     await Future.wait([
       // ── updateVehicle parallel ──────────────────────────
@@ -754,6 +774,76 @@ class ManualSyncService {
             }
           }
 
+          // ✅ FIX: inspectTyre — offline images upload during sync
+          // Jab inspect tyre offline save hota tha, image locally save hoti thi.
+          // Sync ke baad yeh images server pe upload honi chahiye, warna image nahi dikhti.
+          if (op.opType == 'inspectTyre') {
+            final currentImagesLocation =
+                payload['imagesLocation']?.toString() ?? '';
+            if (currentImagesLocation.isEmpty) {
+              try {
+                final tireIdForImages =
+                    payload['tireId']?.toString() ?? '';
+                if (tireIdForImages.isNotEmpty) {
+                  final localPaths =
+                      prefs.getStringList('inspect_tire_images_$tireIdForImages') ??
+                          [];
+                  final localFiles = localPaths
+                      .map((p) => File(p))
+                      .where((f) =>
+                  !f.path.startsWith('http') && f.existsSync())
+                      .toList();
+                  if (localFiles.isNotEmpty) {
+                    AppLogger.d(
+                        '📸 inspectTyre sync: ${localFiles.length} image(s) — uploading for tireId=$tireIdForImages...');
+                    // InspectTyreService ka uploadTireImages use karo
+                    final tireIdInt = int.tryParse(tireIdForImages) ?? 0;
+                    if (tireIdInt > 0) {
+                      final uploadReq = http.MultipartRequest(
+                        'POST',
+                        Uri.parse('${_baseUrl ?? ''}/api/Tire/CreateImages?tireId=$tireIdInt'),
+                      );
+                      uploadReq.headers.addAll({
+                        'Accept': 'application/json',
+                        if (cookie.isNotEmpty) 'Cookie': cookie,
+                      });
+                      for (final file in localFiles) {
+                        final ext = file.path.split('.').last.toLowerCase();
+                        final mediaType = ext == 'png'
+                            ? 'image/png'
+                            : 'image/jpeg';
+                        uploadReq.files.add(await http.MultipartFile.fromPath(
+                          'imgsrc',
+                          file.path,
+                          contentType: http_parser.MediaType.parse(mediaType),
+                        ));
+                      }
+                      try {
+                        final streamed = await uploadReq.send();
+                        final uploadResp = await http.Response.fromStream(streamed);
+                        if (uploadResp.statusCode == 200) {
+                          try {
+                            final j = jsonDecode(uploadResp.body);
+                            final loc = j['imagesLocation'] ?? j['imageUrl'] ?? '';
+                            if (loc.toString().isNotEmpty) {
+                              payload['imagesLocation'] = loc;
+                              await prefs.remove('inspect_tire_images_$tireIdForImages');
+                              AppLogger.d('✅ inspectTyre images uploaded: $loc');
+                            }
+                          } catch (_) {}
+                        }
+                      } catch (e) {
+                        AppLogger.d('⚠️ inspectTyre image upload failed: $e');
+                      }
+                    }
+                  }
+                }
+              } catch (e) {
+                AppLogger.d('⚠️ inspectTyre sync image upload error: $e');
+              }
+            }
+          }
+
           // Cleanup before API call
           if (op.opType == 'installTyre' ||
               op.opType == 'inspectTyre' ||
@@ -890,6 +980,57 @@ class ManualSyncService {
                       .catchError((_) {});
                 }
               } catch (e) {}
+
+              // ✅ FIX: inspectTyre ke baad imagesLocation Hive + cache mein save karo
+              // Sync ke baad image upload hoti hai aur imagesLocation milta hai.
+              // Agar yeh Hive mein save nahi hua toh user ko image nahi dikhegi.
+              if (op.opType == 'inspectTyre') {
+                final uploadedLoc = payload['imagesLocation']?.toString() ?? '';
+                final rawTireId = payload['tireId'];
+                if (uploadedLoc.isNotEmpty && rawTireId != null) {
+                  final tIdInt = rawTireId is int
+                      ? rawTireId
+                      : (int.tryParse(rawTireId.toString()) ?? 0);
+                  if (tIdInt > 0) {
+                    try {
+                      // 1. Hive tyre box update
+                      await OfflineHiveService.updateTyreInBox(tIdInt, {
+                        'imagesLocation': uploadedLoc,
+                      });
+
+                      // 2. Tire detail cache update
+                      final existing = OfflineHiveService.getTireDetailCache(tIdInt);
+                      if (existing != null) {
+                        try {
+                          final map = jsonDecode(existing) as Map<String, dynamic>;
+                          final model = map['model'] as Map<String, dynamic>?;
+                          if (model != null) {
+                            model['imagesLocation'] = uploadedLoc;
+                            map['model'] = model;
+                            await OfflineHiveService.saveTireDetailCache(
+                              tIdInt,
+                              jsonEncode(map),
+                            );
+                          }
+                        } catch (_) {}
+                      }
+
+                      // 3. All inspection caches update
+                      await OfflineHiveService.patchTireInAllInspectionCaches(
+                        tIdInt,
+                        {'imagesLocation': uploadedLoc},
+                      );
+
+                      // 4. SP key cleanup — local image paths ab zaroorat nahi
+                      await prefs.remove('inspect_tire_images_$tIdInt');
+
+                      AppLogger.d('✅ inspectTyre imagesLocation saved to Hive: tireId=$tIdInt loc=$uploadedLoc');
+                    } catch (e) {
+                      AppLogger.d('⚠️ inspectTyre post-sync imagesLocation save error: $e');
+                    }
+                  }
+                }
+              }
             }
           } else {
             await OfflineHiveService.incrementRetryCount(op.id,

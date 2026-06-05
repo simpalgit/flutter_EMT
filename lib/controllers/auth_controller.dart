@@ -47,7 +47,8 @@ class AuthController extends GetxController {
       }
 
       await SecureStorage.saveUserName(username);
-      await SecureStorage.savePassword(password);
+
+
       await SecureStorage.saveToken(loggedUser.token ?? 'session_active');
 
       await SecureStorage.saveParentAccount(id: '', name: '');
@@ -62,7 +63,6 @@ class AuthController extends GetxController {
         Get.delete<HomeController>();
       }
 
-      // ✅ Session timer reset — ab 5 min tak validate nahi hoga
       SessionGuard.resetValidationTimer();
 
       Get.offAllNamed(AppPages.DOWNLOAD);
@@ -72,40 +72,51 @@ class AuthController extends GetxController {
       return loggedUser;
     } catch (e) {
       LoadingHelper.hideLoading();
-      Get.snackbar('Error', 'Connection problem.', backgroundColor: Colors.orange);
+      Get.snackbar('Error', 'Connection problem.',
+          backgroundColor: Colors.orange);
       AppSnackbar.error(
         '$errorMessage',
         title: 'Error',
-      );      return null;
+      );
+      return null;
     }
   }
 
   Future<void> _restoreLastLocationForUser(String username) async {
     await SecureStorage.loadAll();
 
-    final lastLocId      = await SecureStorage.getLocationIdForUser(username);
-    final lastLocName    = await SecureStorage.getLocationNameForUser(username);
-    final lastParentId   = await SecureStorage.getParentAccountIdForUser(username);
-    final lastParentName = await SecureStorage.getParentAccountNameForUser(username);
+    final lastLocId = await SecureStorage.getLocationIdForUser(username);
+    final lastLocName = await SecureStorage.getLocationNameForUser(username);
+    final lastParentId =
+    await SecureStorage.getParentAccountIdForUser(username);
+    final lastParentName =
+    await SecureStorage.getParentAccountNameForUser(username);
 
     if (lastLocId != null && lastLocId.isNotEmpty) {
-      await SecureStorage.saveLocation(id: lastLocId, name: lastLocName ?? '');
-      AppLogger.d('✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
+      await SecureStorage.saveLocation(
+          id: lastLocId, name: lastLocName ?? '');
+      AppLogger.d(
+          '✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
     } else {
-      AppLogger.d('ℹ️ No saved location found for $username — global location already cleared');
+      AppLogger.d(
+          'ℹ️ No saved location found for $username — global location already cleared');
     }
 
     if (lastParentId != null && lastParentId.isNotEmpty) {
-      await SecureStorage.saveParentAccount(id: lastParentId, name: lastParentName ?? '');
-      AppLogger.d('✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
+      await SecureStorage.saveParentAccount(
+          id: lastParentId, name: lastParentName ?? '');
+      AppLogger.d(
+          '✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
     } else {
-      AppLogger.d('ℹ️ No saved parent account found for $username — global parent already cleared');
+      AppLogger.d(
+          'ℹ️ No saved parent account found for $username — global parent already cleared');
     }
   }
 
   Future<void> _syncUserPreferences() async {
     try {
-      final PreferencesController prefCtrl = Get.isRegistered<PreferencesController>()
+      final PreferencesController prefCtrl =
+      Get.isRegistered<PreferencesController>()
           ? Get.find<PreferencesController>()
           : Get.put(PreferencesController());
       await prefCtrl.syncFromApi();
@@ -134,9 +145,8 @@ class AuthController extends GetxController {
     }
   }
 
-  /// ✅ User ne khud logout kiya — SessionGuard centralized logout use karo
   Future<void> logout() async {
     user.value = null;
-    await SessionGuard.manualLogout(); // Sab clear + LOGIN navigate
+    await SessionGuard.manualLogout();
   }
 }

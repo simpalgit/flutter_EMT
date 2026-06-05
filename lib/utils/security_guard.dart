@@ -1,21 +1,18 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 
-/// VAPT Fix: Root Detection, Tamper Detection, Tapjacking Protection
-/// Issue #1 - Root detection not present (High)
-/// Issue #2 - Tamper detection not present (High)
-/// Issue #10 - Tapjacking detection not present (Low)
+
 class SecurityGuard {
   static const _channel = MethodChannel('com.example.emtrack/security');
 
-  // ─── ROOT DETECTION ──────────────────────────────────────
-  /// Returns true if device appears to be rooted.
+  static const String _expectedSignatureSha256 =
+      'REPLACE_WITH_YOUR_RELEASE_CERT_SHA256_FINGERPRINT_64_HEX_CHARS';
   static Future<bool> isDeviceRooted() async {
     try {
       if (Platform.isAndroid) {
-        // Check common root indicators
-        final rootPaths = [
+        const rootPaths = [
           '/system/app/Superuser.apk',
+          '/system/app/SuperSU.apk',
           '/sbin/su',
           '/system/bin/su',
           '/system/xbin/su',
@@ -25,17 +22,32 @@ class SecurityGuard {
           '/system/bin/failsafe/su',
           '/data/local/su',
           '/su/bin/su',
+          '/system/xbin/which',
         ];
-
         for (final path in rootPaths) {
           if (await File(path).exists()) return true;
         }
 
-        // Check for test-keys in build tags
         try {
           final result = await Process.run('getprop', ['ro.build.tags']);
           if (result.stdout.toString().contains('test-keys')) return true;
         } catch (_) {}
+
+        const rootPackages = [
+          'com.topjohnwu.magisk',
+          'com.noshufou.android.su',
+          'com.thirdparty.superuser',
+          'eu.chainfire.supersu',
+          'com.koushikdutta.superuser',
+          'com.zachspong.temprootremovejb',
+          'com.ramdroid.appquarantine',
+        ];
+        for (final pkg in rootPackages) {
+          try {
+            final r = await Process.run('pm', ['list', 'packages', pkg]);
+            if (r.stdout.toString().contains(pkg)) return true;
+          } catch (_) {}
+        }
       }
       return false;
     } catch (_) {
@@ -43,41 +55,43 @@ class SecurityGuard {
     }
   }
 
-  // ─── TAMPER DETECTION ────────────────────────────────────
-  /// Returns true if the APK signature matches the expected value.
-  /// In production: replace [expectedPackageName] with your actual package.
+
   static Future<bool> isAppTampered() async {
+    if (_expectedSignatureSha256.startsWith('REPLACE_')) {
+      return false;
+    }
+
     try {
-      final packageName = 'com.example.emtrack';
-      // Verify we are running as the expected package
-      // Extended checks can be done via platform channel calling PackageManager
-      // For now, verify via process identity
       if (Platform.isAndroid) {
-        try {
-          final result = await Process.run(
-              'pm', ['list', 'packages', packageName]);
-          final output = result.stdout.toString();
-          // If our package is not listed, something is wrong
-          if (!output.contains(packageName)) return true;
-        } catch (_) {}
+        final String? actualFingerprint =
+        await _channel.invokeMethod<String>('getSignatureFingerprint');
+
+        if (actualFingerprint == null || actualFingerprint.isEmpty) {
+          return true;
+        }
+
+        final normalised = actualFingerprint
+            .toUpperCase()
+            .replaceAll(':', '')
+            .replaceAll(' ', '');
+
+        return normalised != _expectedSignatureSha256.toUpperCase();
       }
+      return false;
+    } on MissingPluginException {
+      assert(() {
+        return true;
+      }());
       return false;
     } catch (_) {
       return false;
     }
   }
 
-  // ─── SECURITY CHECK ON APP START ─────────────────────────
-  /// Call this in main() before runApp().
-  /// Returns SecurityCheckResult with details.
   static Future<SecurityCheckResult> runChecks() async {
     final rooted = await isDeviceRooted();
     final tampered = await isAppTampered();
-
-    return SecurityCheckResult(
-      isRooted: rooted,
-      isTampered: tampered,
-    );
+    return SecurityCheckResult(isRooted: rooted, isTampered: tampered);
   }
 }
 
@@ -94,7 +108,8 @@ class SecurityCheckResult {
 
   String get message {
     if (isRooted && isTampered) {
-      return 'This device is rooted and the app may have been tampered with. For security reasons, the app cannot run.';
+      return 'This device is rooted and the app may have been tampered with. '
+          'For security reasons, the app cannot run.';
     } else if (isRooted) {
       return 'This app cannot run on a rooted device for security reasons.';
     } else if (isTampered) {

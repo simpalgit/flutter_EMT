@@ -422,6 +422,7 @@ class DownloadController extends GetxController {
       if (currency.isNotEmpty) {
         await SecureStorage.saveCurrency(currency);
       }
+      await svc.fetchAndSaveNoOfTreadDepthReadings(firstLoc.locationId);
     }
   }
 

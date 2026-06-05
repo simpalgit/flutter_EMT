@@ -133,44 +133,60 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 20),
 
-                // ─── OUTSIDE TREAD ─────────────────────────────────────────
-                _counterWithTextField(
-                  title: "${t.outside} ${t.treadDepth}:",
-                  unit: controller.measurementUnit.value == "Imperial"
-                      ? "/32"
-                      : "mm",
-                  textCtrl: controller.outsideTreadController,
-                  onChanged: controller.onOutsideTreadChanged,
-                  onMinus: controller.decOutside,
-                  onPlus: controller.incOutside,
-                ),
-                const SizedBox(height: 16),
+                // ─── TREAD FIELDS — noOfTreadDepthReadings logic ──────────
+                // OLD APP se exact match:
+                // 1 = Only Middle Tread (Tm)
+                // 2 = Outside (To) + Inside (Ti)
+                // 3 = Outside (To) + Middle (Tm) + Inside (Ti) — default
+                // ─────────────────────────────────────────────────────────
 
-                // ─── MIDDLE TREAD ──────────────────────────────────────────
-                _counterWithTextField(
-                  title: "Middle ${t.treadDepth}:",
-                  unit: controller.measurementUnit.value == "Imperial"
-                      ? "/32"
-                      : "mm",
-                  textCtrl: controller.middleTreadController,
-                  onChanged: controller.onMiddleTreadChanged,
-                  onMinus: controller.decMiddle,
-                  onPlus: controller.incMiddle,
-                ),
-                const SizedBox(height: 16),
+                // OUTSIDE — count 2 ya 3 mein dikhao
+                if (controller.noOfTreadDepthReadings.value == 2 ||
+                    controller.noOfTreadDepthReadings.value == 3) ...[
+                  _counterWithTextField(
+                    title: "${t.outside} ${t.treadDepth}:",
+                    unit: controller.measurementUnit.value == "Imperial"
+                        ? "/32"
+                        : "mm",
+                    textCtrl: controller.outsideTreadController,
+                    onChanged: controller.onOutsideTreadChanged,
+                    onMinus: controller.decOutside,
+                    onPlus: controller.incOutside,
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
-                // ─── INSIDE TREAD ──────────────────────────────────────────
-                _counterWithTextField(
-                  title: "${t.inside} ${t.treadDepth}:",
-                  unit: controller.measurementUnit.value == "Imperial"
-                      ? "/32"
-                      : "mm",
-                  textCtrl: controller.insideTreadController,
-                  onChanged: controller.onInsideTreadChanged,
-                  onMinus: controller.decInside,
-                  onPlus: controller.incInside,
-                ),
-                const SizedBox(height: 16),
+                // MIDDLE — count 1 ya 3 mein dikhao
+                if (controller.noOfTreadDepthReadings.value == 1 ||
+                    controller.noOfTreadDepthReadings.value == 3) ...[
+                  _counterWithTextField(
+                    title: "Middle ${t.treadDepth}:",
+                    unit: controller.measurementUnit.value == "Imperial"
+                        ? "/32"
+                        : "mm",
+                    textCtrl: controller.middleTreadController,
+                    onChanged: controller.onMiddleTreadChanged,
+                    onMinus: controller.decMiddle,
+                    onPlus: controller.incMiddle,
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // INSIDE — count 2 ya 3 mein dikhao
+                if (controller.noOfTreadDepthReadings.value == 2 ||
+                    controller.noOfTreadDepthReadings.value == 3) ...[
+                  _counterWithTextField(
+                    title: "${t.inside} ${t.treadDepth}:",
+                    unit: controller.measurementUnit.value == "Imperial"
+                        ? "/32"
+                        : "mm",
+                    textCtrl: controller.insideTreadController,
+                    onChanged: controller.onInsideTreadChanged,
+                    onMinus: controller.decInside,
+                    onPlus: controller.incInside,
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 // ─── AVERAGE TREAD (readonly) ──────────────────────────────
                 Column(
@@ -196,6 +212,34 @@ class InspectTyreView extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
+
+                // ─── REMOVE AT (readonly — value from website/API) ─────────
+                // Column(
+                //   crossAxisAlignment: CrossAxisAlignment.start,
+                //   children: [
+                //     Text(t.removeAtUnit),
+                //     const SizedBox(height: 6),
+                //     Container(
+                //       height: 48,
+                //       width: double.infinity,
+                //       padding: const EdgeInsets.symmetric(horizontal: 12),
+                //       alignment: Alignment.centerLeft,
+                //       decoration: BoxDecoration(
+                //         color: const Color(0xffF5F5F5),
+                //         borderRadius: BorderRadius.circular(8),
+                //         border: Border.all(color: Colors.grey.shade300),
+                //       ),
+                //       child: Text(
+                //         controller.tire.removeAt != null
+                //             ? controller.tire.removeAt!
+                //             .toStringAsFixed(2)
+                //             .replaceAll(RegExp(r'\.?0+$'), '')
+                //             : "0",
+                //         style: const TextStyle(fontWeight: FontWeight.bold),
+                //       ),
+                //     ),
+                //   ],
+                // ),
 
                 // ─── HOT / COLD TOGGLE ─────────────────────────────────────
                 Text("${t.airPressureType}:"),
@@ -303,32 +347,23 @@ class InspectTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                Row(
+                // ✅ Still Relevant checkbox — same logic as old Ionic app
+                Obx(() => Row(
                   children: [
-                    RadioTheme(
-                      data: RadioThemeData(
-                        fillColor:
-                        WidgetStateProperty.resolveWith<Color>((states) {
-                          if (states.contains(WidgetState.selected)) {
-                            return Colors.red;
-                          }
-                          return Colors.black;
-                        }),
-                      ),
-                      child: RadioGroup<bool>(
-                        groupValue: true,
-                        onChanged: (value) {},
-                        child: const Radio<bool>(value: true),
-                      ),
+                    Checkbox(
+                      value: controller.stillRelevant.value,
+                      activeColor: Colors.red,
+                      onChanged: (_) => controller.previousCommentsOnChange(),
                     ),
                     Text(t.stillRelevant),
                   ],
-                ),
+                )),
                 const SizedBox(height: 12),
 
                 _textBox(
                   t.commentsLabel,
                   controller.commentCtrl,
+                  enabled: true,
                   onChanged: (v) =>
                       controller.model.update((m) => m!.comments = v),
                 ),
