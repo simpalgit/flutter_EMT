@@ -21,6 +21,7 @@ class InspectTyreView extends StatelessWidget {
   String _clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
+
     if (d == null) return val.toString();
     return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }

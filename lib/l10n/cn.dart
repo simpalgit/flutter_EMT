@@ -14,6 +14,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override String get addTyre => '添加轮胎';
   @override String get save => '保存';
 
+
+
+
   // Screen labels
   @override String get vehicleId => '车辆编号';
   @override String get currentHours => '当前小时数';

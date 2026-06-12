@@ -38,7 +38,7 @@ class EditTyreController extends GetxController {
   final middleTread = TextEditingController(text: "0");
 
   /// Location-based setting: kitne thread fields dikhao Step3 mein
-  /// 1 = sirf Middle | 2 = Outside + Inside | 3 = Outside + Middle + Inside
+  /// 1 = sirf Outside | 2 = Outside + Inside | 3 = Outside + Middle + Inside
   final RxInt noOfTreadDepthReadings = 3.obs;
 
   RxList<String> statusList = <String>[].obs;
@@ -229,9 +229,12 @@ class EditTyreController extends GetxController {
       model.vehicleId = tyre.vehicleId;
       model.vehicleNumber = tyre.vehicleNumber;
 
-      outsideTread.text = formatNum(tyre.outsideTread);
-      middleTread.text = formatNum(tyre.middleTread);
-      insideTread.text = formatNum(tyre.insideTread);
+      // ✅ Pre-fill tread fields — treadCount ke hisaab se
+      // Agar field hidden thi creation time pe (null ya galat value) → "0" prefill
+      final int tc = noOfTreadDepthReadings.value;
+      outsideTread.text = formatNum(tyre.outsideTread);  // Outside always show
+      middleTread.text  = tc == 3 ? formatNum(tyre.middleTread) : "0";   // Middle sirf count=3
+      insideTread.text  = (tc == 2 || tc == 3) ? formatNum(tyre.insideTread) : "0"; // Inside count=2,3
 
       model.dispositionId = tyre.dispositionId ?? 8;
       selectedDispositionId.value = tyre.dispositionId ?? 8;
@@ -604,13 +607,30 @@ class EditTyreController extends GetxController {
     model.originalTread = double.tryParse(originalTread.text) ?? 0;
     model.removeAt = double.tryParse(removeAt.text) ?? 0;
     model.purchasedTread = double.tryParse(purchasedTread.text) ?? 0;
-    model.outsideTread = outTread;
-    model.insideTread = insTread;
-    model.middleTread = midTread;
 
-    final double average = midTread > 0
-        ? (outTread + midTread + insTread) / 3
-        : (outTread + insTread) / 2;
+    // ✅ noOfTreadDepthReadings ke hisaab se model tread values set karo
+    final int treadCount = noOfTreadDepthReadings.value;
+    double average;
+    if (treadCount == 1) {
+      // count=1: sirf Outside field show hoti hai
+      // ✅ middle/inside user ne enter nahi kiya — 0 bhejo
+      model.outsideTread = outTread;
+      model.middleTread  = 0;
+      model.insideTread  = 0;
+      average = outTread;
+    } else if (treadCount == 2) {
+      // count=2: Outside + Inside show hoti hai, Middle hidden
+      // ✅ middleTread = 0 bhejo (user ne enter nahi kiya)
+      model.outsideTread = outTread;
+      model.middleTread  = 0;
+      model.insideTread  = insTread;
+      average = (outTread + insTread) / 2;
+    } else {
+      model.outsideTread = outTread;
+      model.middleTread  = midTread;
+      model.insideTread  = insTread;
+      average = (outTread + midTread + insTread) / 3;
+    }
 
     model.averageTreadDepth = average;
     model.currentTreadDepth = average;
@@ -700,9 +720,14 @@ class EditTyreController extends GetxController {
                 double.tryParse(outsideTread.text) ?? old.outsideTread ?? 0;
             final insTreadVal =
                 double.tryParse(insideTread.text) ?? old.insideTread ?? 0;
-            final avgTread = midTreadVal > 0
-                ? (outTreadVal + midTreadVal + insTreadVal) / 3
-                : (outTreadVal + insTreadVal) / 2;
+            // ✅ noOfTreadDepthReadings ke hisaab se avg compute
+            final int treadCnt = noOfTreadDepthReadings.value;
+            final double midForAvg = treadCnt == 3 ? midTreadVal : 0;
+            final double avgTread = treadCnt == 1
+                ? outTreadVal
+                : treadCnt == 2
+                ? (outTreadVal + insTreadVal) / 2
+                : (outTreadVal + midTreadVal + insTreadVal) / 3;
 
             allTyreCtrl.allTyres[idx] = TyreModel(
               tireId: old.tireId,
@@ -745,7 +770,7 @@ class EditTyreController extends GetxController {
                   : old.manufacturerId,
               currentTreadDepth: avgTread,
               outsideTread: outTreadVal,
-              middleTread: midTreadVal,
+              middleTread: midForAvg,
               insideTread: insTreadVal,
               currentPressure: old.currentPressure,
               inspectionDate: old.inspectionDate,

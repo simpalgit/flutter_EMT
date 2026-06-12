@@ -63,10 +63,18 @@ class InstallTyreController extends GetxController {
   double safeRemoveAt = 0.0;
 
   final commentsController = TextEditingController();
-  final previousCommentController = TextEditingController(
-    text: 'List Of Previous Comments',
-  );
+  final previousCommentController = TextEditingController();
   final airPressureController = TextEditingController();
+
+  // ✅ Still Relevant checkbox state — same as old Ionic app & inspect_tyre_controller
+  final RxBool stillRelevant = false.obs;
+
+  /// Toggle stillRelevant checkbox.
+  /// When checked → previous comments copy hote hain comments field mein
+  /// Submit pe: stillRelevant ? prevComments : typed comments use hoga
+  void previousCommentsOnChange() {
+    stillRelevant.value = !stillRelevant.value;
+  }
 
   // ✅ NEW: Tread TextEditingControllers — user directly type kar sake
   final outsideTreadController = TextEditingController();
@@ -151,19 +159,22 @@ class InstallTyreController extends GetxController {
     AppLogger.d(
         '🔍 InstallTyre Args => tireId: $tId | serialNo: $serialNo | vehicleId: $vId | middleTread: $middleTread | currentTreadDepth: $currentTreadDepth');
 
-    final double avgTreadVal = currentTreadDepth > 0
-        ? currentTreadDepth
-        : (middleTread > 0)
-        ? middleTread
-        : (outsideTread > 0 || insideTread > 0)
-        ? double.parse(
-      ((outsideTread +
-          (middleTread > 0 ? middleTread : 0.0) +
-          insideTread) /
-          (middleTread > 0 ? 3 : 2))
-          .toStringAsFixed(2),
-    )
-        : 0.0;
+    // ✅ FIX: Teeno values available hain toh proper average lo
+    // Pehle sirf middleTread return hota tha — jo galat tha (4rfgg case: o=122 m=55 i=44 → 55 aata tha, sahi 73.3 hona chahiye)
+    final double avgTreadVal = () {
+      if (currentTreadDepth > 0) return currentTreadDepth;
+
+      // Available values count karo
+      final List<double> available = [];
+      if (outsideTread > 0) available.add(outsideTread);
+      if (middleTread > 0) available.add(middleTread);
+      if (insideTread > 0) available.add(insideTread);
+
+      if (available.isEmpty) return 0.0;
+
+      final sum = available.fold(0.0, (a, b) => a + b);
+      return double.parse((sum / available.length).toStringAsFixed(2));
+    }();
 
     vehicleNumber.value = vNumber;
 
@@ -181,7 +192,7 @@ class InstallTyreController extends GetxController {
       m.currentMiles = currentMiles;
     });
 
-    // ✅ TextControllers initial values set karo
+    // TextControllers initial values set karo
     outsideTreadController.text = clean(model.value.outsideTread);
     middleTreadController.text = clean(model.value.middleTread);
     insideTreadController.text = clean(model.value.insideTread);
@@ -337,13 +348,10 @@ class InstallTyreController extends GetxController {
     final count = noOfTreadDepthReadings.value;
     double avg;
     if (count == 1) {
-      // Only Outside
       avg = m.outsideTread;
     } else if (count == 2) {
-      // Outside + Inside
       avg = (m.outsideTread + m.insideTread) / 2;
     } else {
-      // Outside + Middle + Inside (count == 3, default)
       final mid = m.middleTread;
       avg = mid > 0
           ? (m.outsideTread + mid + m.insideTread) / 3
@@ -391,7 +399,6 @@ class InstallTyreController extends GetxController {
         m.currentTreadDepth = double.parse(avg.toStringAsFixed(2));
       });
 
-      // ✅ API load ke baad TextControllers bhi update karo
       outsideTreadController.text = clean(model.value.outsideTread);
       middleTreadController.text = clean(model.value.middleTread);
       insideTreadController.text = clean(model.value.insideTread);
@@ -510,15 +517,24 @@ class InstallTyreController extends GetxController {
 
       final tyreData = tyreList.isNotEmpty ? tyreList.first : null;
 
-      final double outside = m.outsideTread > 0 ? m.outsideTread : 1.0;
-      final double inside = noOfTreadDepthReadings.value >= 2
-          ? (m.insideTread > 0 ? m.insideTread : outside)
-          : outside; // When count=1, inside mirrors outside
-      final double middle = noOfTreadDepthReadings.value == 3
-          ? (m.middleTread > 0
-          ? m.middleTread
-          : double.parse(((outside + inside) / 2).toStringAsFixed(2)))
-          : double.parse(((outside + inside) / 2).toStringAsFixed(2));
+      // ✅ FIX: Form submission ke dauran inputs ke actual entered values ko strictly capture karein
+      final double actualOutside =
+          double.tryParse(outsideTreadController.text) ?? m.outsideTread;
+      final double actualInside = noOfTreadDepthReadings.value >= 2
+          ? (double.tryParse(insideTreadController.text) ?? m.insideTread)
+          : actualOutside;
+      final double actualMiddle = noOfTreadDepthReadings.value == 3
+          ? (double.tryParse(middleTreadController.text) ?? m.middleTread)
+          : double.parse(
+          ((actualOutside + actualInside) / 2).toStringAsFixed(2));
+
+      final double finalOutside = actualOutside > 0 ? actualOutside : 1.0;
+      final double finalInside =
+      actualInside > 0 ? actualInside : finalOutside;
+      final double finalMiddle = actualMiddle > 0
+          ? actualMiddle
+          : double.parse(
+          ((finalOutside + finalInside) / 2).toStringAsFixed(2));
 
       final String tireSerialNo = resolvedSerial.isNotEmpty
           ? resolvedSerial
@@ -543,7 +559,7 @@ class InstallTyreController extends GetxController {
         'wheelPosition': wheelPosition,
         'tireId': resolvedTireId,
         'currentHours': tireHours,
-        'currentTreadDepth': middle,
+        'currentTreadDepth': finalMiddle,
         'currentMiles': tireMiles,
         'tireSerialNo': tireSerialNo,
         'vehicleId': m.vehicleId ?? 0,
@@ -555,10 +571,12 @@ class InstallTyreController extends GetxController {
         'casingConditionId': selectedCasingConditionId.value,
         'wearConditionId': selectedWearConditionsId.value,
         'brandNo': tyreData?.brandNo ?? '',
-        'comments': commentsController.text.trim(),
-        'outsideTread': outside,
-        'insideTread': inside,
-        'middleTread': middle,
+        'comments': stillRelevant.value
+            ? previousCommentController.text.trim()
+            : commentsController.text.trim(),
+        'outsideTread': finalOutside,
+        'insideTread': finalInside,
+        'middleTread': finalMiddle,
         'dispositionId': installedDispositionId.value,
         'percentageWorn': tyreData?.percentageWorn ?? 0.0,
         'isOfflineTyre': isOfflineTyre.value,
@@ -569,13 +587,14 @@ class InstallTyreController extends GetxController {
 
         lastInspectionDateStr.value = _formatDate(now);
 
+        // ✅ FIX: _updateDiagram ko accurate inputs pass kiye hain taaki diagram data corrupt na ho
         _updateDiagram(
           m: m,
           tyreData: tyreData,
           tireSerialNo: tireSerialNo,
-          outside: outside,
-          inside: inside,
-          middle: middle,
+          outside: finalOutside,
+          inside: finalInside,
+          middle: finalMiddle,
           wheelPos: wheelPosition,
           tireHours: tireHours,
           tireMiles: tireMiles,
@@ -600,9 +619,9 @@ class InstallTyreController extends GetxController {
             m: m,
             tyreData: tyreData,
             tireSerialNo: tireSerialNo,
-            outside: outside,
-            inside: inside,
-            middle: middle,
+            outside: finalOutside,
+            inside: finalInside,
+            middle: finalMiddle,
             wheelPos: wheelPosition,
             tireHours: tireHours,
             tireMiles: tireMiles,
@@ -655,7 +674,8 @@ class InstallTyreController extends GetxController {
       final double currTread = middle;
       final double denominator = origTread - removeAt;
       final double calcPercentWorn = denominator > 0
-          ? ((1 - (currTread - removeAt) / denominator) * 100).clamp(0.0, 100.0)
+          ? ((1 - (currTread - removeAt) / denominator) * 100)
+          .clamp(0.0, 100.0)
           : (tyreData?.percentageWorn ?? 0.0);
 
       final localTyre = TyreModel(
@@ -664,6 +684,7 @@ class InstallTyreController extends GetxController {
         wheelPosition: wheelPos,
         currentTreadDepth: middle,
         outsideTread: outside,
+        middleTread: middle,
         insideTread: inside,
         currentPressure: _sanitizePressure(m.currentPressure),
         currentHours: tireHours,
@@ -715,13 +736,33 @@ class InstallTyreController extends GetxController {
 
       final installTireId = m.tireId ?? 0;
       if (installTireId != 0) {
+        // ✅ FIX: tread/pressure/hours/miles sab pass karo taaki
+        // Hive TyreBox mein fresh values store ho aur SearchInstallView
+        // refresh pe sahi data dikhe
         OfflineHiveService.updateTyreDisposition(
           tireId: installTireId,
           dispositionId: installedDispositionId.value,
           dispositionName: 'Installed',
           wheelPosition: wheelPos,
           vehicleId: m.vehicleId ?? 0,
-        ).catchError((e) => AppLogger.d('⚠️ TyreDisposition update error: $e'));
+          outsideTread: outside,
+          middleTread: middle,
+          insideTread: inside,
+          currentTreadDepth: middle,
+          currentPressure: _sanitizePressure(m.currentPressure),
+          currentHours: tireHours,
+          currentMiles: tireMiles,
+          wearConditionId: selectedWearConditionsId.value > 0
+              ? selectedWearConditionsId.value
+              : null,
+          casingConditionId: selectedCasingConditionId.value > 0
+              ? selectedCasingConditionId.value
+              : null,
+          comments: commentsController.text.trim().isNotEmpty
+              ? commentsController.text.trim()
+              : null,
+        ).catchError(
+                (e) => AppLogger.d('⚠️ TyreDisposition update error: $e'));
       }
     } catch (e) {
       AppLogger.d('⚠️ _updateDiagram error: $e');
@@ -776,7 +817,6 @@ class InstallTyreController extends GetxController {
     wearConditionsId.dispose();
     casingConditionsId.dispose();
     airPressureController.dispose();
-    // ✅ NEW controllers dispose
     outsideTreadController.dispose();
     middleTreadController.dispose();
     insideTreadController.dispose();

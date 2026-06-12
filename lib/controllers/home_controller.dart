@@ -48,6 +48,8 @@ class HomeController extends GetxController {
   // Inspection count cards
   RxInt unsyncedInspectionCount = 0.obs;
   RxInt syncedInspectionCount = 0.obs;
+  final RxInt vehicleInspectionCount = 0.obs;
+  final RxInt tireInspectionCount = 0.obs;
 
   // Last inspection date
   RxString lastInspectionDate = ''.obs;

@@ -264,6 +264,16 @@ class SecureStorage {
     return v != null ? (int.tryParse(v) ?? 3) : 3;
   }
 
+  // ─── DEFAULT REMOVAL TREAD DEPTH (from location setting) ───
+  static Future<void> saveDefaultRemovalTreadDepth(double val) =>
+      _write('default_removal_tread_depth', val.toString());
+
+  /// Web portal pe set kiya gaya default removeAt value (0 = not set)
+  static double getDefaultRemovalTreadDepth() {
+    final v = _get('default_removal_tread_depth');
+    return v != null ? (double.tryParse(v) ?? 0.0) : 0.0;
+  }
+
   // ─── CLEAR ALL ───
   static Future<void> clearAll() async {
     _cache.clear();

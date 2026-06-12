@@ -29,7 +29,6 @@ class SearchInstallTireController extends GetxController {
     super.onInit();
     fetchInventoryTyres();
 
-    // Auto-refresh jab internet aaye
     _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
       final online = results.any((r) => r != ConnectivityResult.none);
       if (online && isOffline.value) {
@@ -37,6 +36,69 @@ class SearchInstallTireController extends GetxController {
         fetchInventoryTyres();
       }
     });
+  }
+
+  /// ✅ FIX: Offline tyre ke liye outside/inside/middle properly resolve karo.
+  /// Hive mein create-tyre ke time sirf ek tread value save hoti hai
+  /// (originalTread ya currentTreadDepth). Agar outside/inside null hai toh
+  /// middleTread/currentTreadDepth se fill karo taaki InstallTyreController
+  /// ko correct values milein.
+  TyreModel _hiveToTyreModel(dynamic h) {
+    // Hive se jo bhi tread value available hai use resolve karo
+    final double rawOutside  = h.outsideTread ?? 0.0;
+    final double rawMiddle   = h.middleTread ?? h.currentTreadDepth ?? 0.0;
+    final double rawInside   = h.insideTread ?? 0.0;
+
+    // Sabse reliable single value (create-tyre time jo enter ki thi)
+    final double bestSingle  = rawMiddle > 0
+        ? rawMiddle
+        : (rawOutside > 0 ? rawOutside : rawInside);
+
+    // ✅ Agar outside ya inside 0 hai toh bestSingle se fill karo
+    final double resolvedOutside = rawOutside > 0 ? rawOutside : bestSingle;
+    final double resolvedInside  = rawInside  > 0 ? rawInside  : bestSingle;
+    final double resolvedMiddle  = rawMiddle  > 0 ? rawMiddle  : bestSingle;
+
+    // currentTreadDepth bhi set karo
+    final double resolvedCtd = resolvedMiddle > 0
+        ? resolvedMiddle
+        : (resolvedOutside + resolvedInside) / 2;
+
+    AppLogger.d(
+      '🔄 _hiveToTyreModel: serial=${h.serialNumber} '
+          'raw(o=$rawOutside m=$rawMiddle i=$rawInside) '
+          '→ resolved(o=$resolvedOutside m=$resolvedMiddle i=$resolvedInside)',
+    );
+
+    return TyreModel(
+      tireId:            h.tireId,
+      tireSerialNo:      h.serialNumber,
+      brandNo:           h.brandNo,
+      sizeName:          h.tireSizeName,
+      typeName:          h.tireTypeName ?? h.typeName,
+      tireStatusName:    (h.tireStatusName != null && h.tireStatusName!.isNotEmpty)
+          ? h.tireStatusName
+          : (h.dispositionName != null && h.dispositionName!.isNotEmpty)
+          ? h.dispositionName
+          : 'Inventory',
+      vehicleId:         h.vehicleId,
+      vehicleNumber:     null,
+      wheelPosition:     h.wheelPosition,
+      dispositionId:     h.dispositionId,
+      dispositionName:   h.dispositionName,
+      dispositionGroupId:h.dispositionGroupId,
+      manufacturerName:  h.manufacturerName,
+      currentTreadDepth: resolvedCtd,
+      outsideTread:      resolvedOutside,
+      middleTread:       resolvedMiddle,
+      insideTread:       resolvedInside,
+      currentPressure:   h.currentPressure,
+      percentageWorn:    h.percentageWorn,
+      originalTread:     h.originalTread,
+      currentHours:      h.currentHours,
+      currentMiles:      h.currentMiles,
+      inspectionDate:    null,
+    );
   }
 
   Future<void> fetchInventoryTyres() async {
@@ -88,63 +150,57 @@ class SearchInstallTireController extends GetxController {
         inventoryTyres = tyres.where((t) {
           final dispId   = t.dispositionId ?? 0;
           final dispName = (t.dispositionName ?? '').toLowerCase().trim();
-
           if (dispId == 7 || dispName == 'installed') return false;
           if (t.vehicleId != null && t.vehicleId! > 0) return false;
-
           if (dispId != 8) return false;
-
           return true;
         }).toList();
+
         AppLogger.d("API inventory tyres: ${inventoryTyres.length}");
 
-        final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
+        // ✅ FIX Bug-G2: Offline remove pending tyres ko inventory list se hatao.
+        // Agar Hive mein kisi tyre ki disposition non-inventory hai (pending remove),
+        // toh API ka stale "Inventory" result override karo.
+        final hiveTyresAll = OfflineHiveService.getAllTyres(parentAccountId: accId);
+        final hiveMap = {for (final h in hiveTyresAll) h.tireId: h};
+        inventoryTyres = inventoryTyres.where((t) {
+          if (t.tireId == null) return true;
+          final h = hiveMap[t.tireId];
+          if (h == null) return true;
+          // Hive mein agar vehicleId set hai ya disposition installed/removed hai
+          // toh inventory se hatao — offline action pending hai
+          final hDispId = h.dispositionId ?? 0;
+          final hVehId = h.vehicleId;
+          if (hVehId != null && hVehId > 0 && hDispId == 7) {
+            AppLogger.d('🚫 SearchInstall: tireId=${t.tireId} Hive mein installed — inventory se exclude');
+            return false;
+          }
+          if (hDispId != 0 && hDispId != 8 && hDispId != 7) {
+            // Non-inventory, non-installed disposition (scrap/repair etc) — pending remove
+            AppLogger.d('🚫 SearchInstall: tireId=${t.tireId} Hive mein disposed ($hDispId) — inventory se exclude');
+            return false;
+          }
+          return true;
+        }).toList();
 
+        AppLogger.d("API inventory tyres (after Hive filter): \${inventoryTyres.length}");
+
+        // ✅ Pending offline-created tyres bhi include karo
+        final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
         final pendingTyres = cached.where((h) {
           if (h.isPendingSync != true) return false;
-
           final dispId   = h.dispositionId ?? 0;
           final dispName = (h.dispositionName ?? '').toLowerCase().trim();
-
-          // Installed wale exclude
           if (dispId == 7 || dispName == 'installed') return false;
-
-          // ✅ vehicleId > 0 = remove ho chuka — mat dikhao
           if (h.vehicleId != null && h.vehicleId! > 0) return false;
-
-          // ✅ Sirf naye offline created tyres (Inventory/0) dikhao
           if (dispId != 8 && dispId != 0) return false;
-
           return true;
         }).toList();
 
         if (pendingTyres.isNotEmpty) {
           AppLogger.d("Pending offline tyres: ${pendingTyres.length}");
-          final pendingConverted = pendingTyres.map((h) => TyreModel(
-            tireId:            h.tireId,
-            tireSerialNo:      h.serialNumber,
-            brandNo:           h.brandNo,
-            sizeName:          h.tireSizeName,
-            typeName:          h.tireTypeName ?? h.typeName,
-            tireStatusName:    h.tireStatusName,
-            vehicleId:         h.vehicleId,
-            vehicleNumber:     null,
-            wheelPosition:     h.wheelPosition,
-            dispositionId:     h.dispositionId,
-            dispositionName:   h.dispositionName,
-            dispositionGroupId:h.dispositionGroupId,
-            manufacturerName:  h.manufacturerName,
-            currentTreadDepth: h.currentTreadDepth,
-            outsideTread:      h.outsideTread,
-            middleTread:       h.middleTread ?? h.currentTreadDepth,
-            insideTread:       h.insideTread,
-            currentPressure:   h.currentPressure,
-            percentageWorn:    h.percentageWorn,
-            originalTread:     h.originalTread,
-            currentHours:      h.currentHours,
-            currentMiles:      h.currentMiles,
-            inspectionDate:    null,
-          )).toList();
+          // ✅ FIX: _hiveToTyreModel use karo tread values properly resolve karne ke liye
+          final pendingConverted = pendingTyres.map(_hiveToTyreModel).toList();
           final existingIds = inventoryTyres.map((t) => t.tireId).toSet();
           final newPending = pendingConverted
               .where((t) => !existingIds.contains(t.tireId))
@@ -159,35 +215,7 @@ class SearchInstallTireController extends GetxController {
         final cached = OfflineHiveService.getInventoryTyres(parentAccountId: accId);
         AppLogger.d("Hive inventory tyres: ${cached.length}");
 
-        inventoryTyres = cached.map((h) => TyreModel(
-          tireId:            h.tireId,
-          tireSerialNo:      h.serialNumber,
-          brandNo:           h.brandNo,
-          sizeName:          h.tireSizeName,
-          typeName:          h.tireTypeName ?? h.typeName,
-          tireStatusName:    (h.tireStatusName != null && h.tireStatusName!.isNotEmpty)
-              ? h.tireStatusName
-              : (h.dispositionName != null && h.dispositionName!.isNotEmpty)
-              ? h.dispositionName
-              : 'Inventory',
-          vehicleId:         h.vehicleId,
-          vehicleNumber:     null,
-          wheelPosition:     h.wheelPosition,
-          dispositionId:     h.dispositionId,
-          dispositionName:   h.dispositionName,
-          dispositionGroupId:h.dispositionGroupId,
-          manufacturerName:  h.manufacturerName,
-          currentTreadDepth: h.currentTreadDepth,
-          outsideTread:      h.outsideTread,
-          middleTread:       h.middleTread ?? h.currentTreadDepth,
-          insideTread:       h.insideTread,
-          currentPressure:   h.currentPressure,
-          percentageWorn:    h.percentageWorn,
-          originalTread:     h.originalTread,
-          currentHours:      h.currentHours,
-          currentMiles:      h.currentMiles,
-          inspectionDate:    null,
-        )).toList();
+        inventoryTyres = cached.map(_hiveToTyreModel).toList();
       }
 
       allTyres.assignAll(inventoryTyres);
@@ -203,6 +231,7 @@ class SearchInstallTireController extends GetxController {
       isLoading.value = false;
     }
   }
+
   Future<void> _loadFromHiveFallback() async {
     try {
       final parentAccountId = await SecureStorage.getParentAccountId();
@@ -211,35 +240,8 @@ class SearchInstallTireController extends GetxController {
 
       final cached = OfflineHiveService.getInventoryTyres(parentAccountId: accId);
       if (cached.isNotEmpty) {
-        final converted = cached.map((h) => TyreModel(
-          tireId:            h.tireId,
-          tireSerialNo:      h.serialNumber,
-          brandNo:           h.brandNo,
-          sizeName:          h.tireSizeName,
-          typeName:          h.tireTypeName ?? h.typeName,
-          tireStatusName:    (h.tireStatusName != null && h.tireStatusName!.isNotEmpty)
-              ? h.tireStatusName
-              : (h.dispositionName != null && h.dispositionName!.isNotEmpty)
-              ? h.dispositionName
-              : 'Inventory',
-          vehicleId:         h.vehicleId,
-          vehicleNumber:     null,
-          wheelPosition:     h.wheelPosition,
-          dispositionId:     h.dispositionId,
-          dispositionName:   h.dispositionName,
-          dispositionGroupId:h.dispositionGroupId,
-          manufacturerName:  h.manufacturerName,
-          currentTreadDepth: h.currentTreadDepth,
-          outsideTread:      h.outsideTread,
-          middleTread:       h.middleTread ?? h.currentTreadDepth, // ✅ FIX
-          insideTread:       h.insideTread,
-          currentPressure:   h.currentPressure,
-          percentageWorn:    h.percentageWorn,
-          originalTread:     h.originalTread,
-          currentHours:      h.currentHours,
-          currentMiles:      h.currentMiles,
-          inspectionDate:    null,
-        )).toList();
+        // ✅ FIX: _hiveToTyreModel use karo fallback mein bhi
+        final converted = cached.map(_hiveToTyreModel).toList();
         allTyres.assignAll(converted);
         visibleTyres.assignAll(converted);
         isOffline.value = true;
@@ -253,6 +255,7 @@ class SearchInstallTireController extends GetxController {
       }
     } catch (_) {}
   }
+
   void onSearch(String value) {
     searchText.value = value;
     if (value.trim().isEmpty) {
@@ -283,15 +286,24 @@ class SearchInstallTireController extends GetxController {
           children: [
             ListTile(
               title: const Center(child: Text('View')),
-              onTap: () { Get.back(); Get.to(() => TyreView(), arguments: tyre.tireId); },
+              onTap: () {
+                Get.back();
+                Get.to(() => TyreView(), arguments: tyre.tireId);
+              },
             ),
             ListTile(
               title: const Center(child: Text('Edit')),
-              onTap: () { Get.back(); Get.toNamed(AppPages.EDIT_TIRE_SCREEN, arguments: tyre.tireId); },
+              onTap: () {
+                Get.back();
+                Get.toNamed(AppPages.EDIT_TIRE_SCREEN, arguments: tyre.tireId);
+              },
             ),
             ListTile(
               title: const Center(child: Text('Clone')),
-              onTap: () { Get.back(); Get.toNamed(AppPages.CREATE_TYRE); },
+              onTap: () {
+                Get.back();
+                Get.toNamed(AppPages.CREATE_TYRE);
+              },
             ),
           ],
         ),

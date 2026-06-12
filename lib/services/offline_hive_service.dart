@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models/offline_hive_adaptive.dart';
 import '../models/offline_hive_models.dart';
-import '../utils/secure_hive_key.dart';
-import '../utils/aes_gcm_hive_cipher.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
 class OfflineHiveService {
@@ -49,25 +47,14 @@ class OfflineHiveService {
       );
     }
 
-    // Key is generated securely and stored in Android Keystore via flutter_secure_storage
-    final cipher = await _getCipher();
-
-    await _openIfClosedEncrypted<MasterDataHiveModel>(_masterBox, cipher);
-    await _openIfClosedEncrypted<VehicleHiveModel>(_vehicleBox, cipher);
-    await _openIfClosedEncrypted<TyreHiveModel>(_tyreBox, cipher);
-    await _openIfClosedEncrypted<AccountHiveModel>(_accountBox, cipher);
-    await _openIfClosedEncrypted<LocationHiveModel>(_locationBox, cipher);
-    await _openIfClosedEncrypted<PendingOperationHiveModel>(_pendingBox, cipher);
-    await _openIfClosedEncrypted<String>(_inspectionCacheBox, cipher);
-  }
-
-  // ─── ENCRYPTION KEY
-  static AesGcmHiveCipher? _cipher;
-
-  static Future<AesGcmHiveCipher> _getCipher() async {
-    // Using AES-GCM-256 (replaces insecure HiveAesCipher which uses CBC)
-    _cipher ??= AesGcmHiveCipher(await SecureHiveKey.getEncryptionKey());
-    return _cipher!;
+    // Encryption hata di — Android Keystore call splash ko 5+ min block karta tha
+    await _openIfClosed<MasterDataHiveModel>(_masterBox);
+    await _openIfClosed<VehicleHiveModel>(_vehicleBox);
+    await _openIfClosed<TyreHiveModel>(_tyreBox);
+    await _openIfClosed<AccountHiveModel>(_accountBox);
+    await _openIfClosed<LocationHiveModel>(_locationBox);
+    await _openIfClosed<PendingOperationHiveModel>(_pendingBox);
+    await _openIfClosed<String>(_inspectionCacheBox);
   }
 
   static void _registerIfNeeded(int id, TypeAdapter adapter) {
@@ -82,12 +69,7 @@ class OfflineHiveService {
     }
   }
 
-  //  Encrypted box opener
-  static Future<void> _openIfClosedEncrypted<T>(String name, HiveCipher cipher) async {
-    if (!Hive.isBoxOpen(name)) {
-      await Hive.openBox<T>(name, encryptionCipher: cipher);
-    }
-  }
+
 
   // ─── Box Getters ──────────────────────────────────────────
   static Box<MasterDataHiveModel> get _master =>

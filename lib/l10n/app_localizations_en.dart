@@ -385,7 +385,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override String get updateHoursKm => 'Update Hours / KM';
   @override String get tireSerialNo => 'Tire Serial Number';
   @override String get inspectedTire => 'Inspected Tire';
-  @override String get notInspectedTire => 'Not Inspected Tire';
+  @override String get notInspectedTire => 'Not Inspected';
   @override String get rotateTyres => 'Rotate';
   @override String get uploadedImages => 'Uploaded Images';
   @override String get confirmRemoveImg => 'Confirm Remove Image';

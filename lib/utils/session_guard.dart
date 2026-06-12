@@ -1,22 +1,4 @@
-// ============================================================
-//  session_guard.dart  (NEW FILE)
-//
-//  Centralized session check utility.
-//  Har API call se pehle ya jab bhi session validate karna ho.
-//
-//  Usage:
-//    final isValid = await SessionGuard.validateSession();
-//    if (!isValid) return; // already redirected to login
-//
-//  KABHI AUTO-LOGOUT NAHI ye cases mein:
-//    ❌ Network nahi
-//    ❌ API timeout
-//    ❌ App kill / background
-//    ❌ Offline work
-//
-//  AUTO-LOGOUT sirf ye case mein:
-//    ✅ Server 401/403 (password changed, account locked/deleted)
-// ============================================================
+
 
 import 'dart:async';
 
@@ -30,22 +12,11 @@ class SessionGuard {
 
   static bool _isValidating = false;
   static DateTime? _lastValidated;
-
-  /// ─────────────────────────────────────────────────────────
-  /// Session valid hai? (Silently check karo)
-  ///
-  /// Returns:
-  ///   true  → session valid, proceed
-  ///   false → session invalid (server rejected), user logged out
-  ///
-  /// Network nahi → true return karta hai (offline work allowed)
-  /// ─────────────────────────────────────────────────────────
   static Future<bool> validateSession({
     bool forceRefresh = false,
   }) async {
-    if (_isValidating) return true; // Already validating
+    if (_isValidating) return true;
 
-    // Last 5 min mein already validate kiya → skip (throttle)
     if (!forceRefresh && _lastValidated != null) {
       final elapsed = DateTime.now().difference(_lastValidated!).inMinutes;
       if (elapsed < 5) {
@@ -60,7 +31,6 @@ class SessionGuard {
       final password = await SecureStorage.getPassword();
       final cookie   = await SecureStorage.getCookie();
 
-      // Credentials hi nahi → login pe bhejo
       if (username == null || username.isEmpty ||
           password == null || password.isEmpty) {
         AppLogger.d('⚠️ SessionGuard: No credentials found');
@@ -68,19 +38,16 @@ class SessionGuard {
         return false;
       }
 
-      // Cookie nahi → try refresh
       if (cookie == null || cookie.isEmpty) {
         AppLogger.d('🔄 SessionGuard: No cookie — attempting refresh');
         return await _refreshAndValidate(username, password);
       }
 
-      // Cookie hai → assume valid (server call avoid karo jab tak zaruri nahi)
       _lastValidated = DateTime.now();
       AppLogger.d('✅ SessionGuard: Cookie present — session assumed valid');
       return true;
 
     } catch (e) {
-      // Any error → assume valid (offline safety)
       AppLogger.d('📡 SessionGuard: Error checking session (kept): $e');
       return true;
     } finally {
@@ -88,13 +55,7 @@ class SessionGuard {
     }
   }
 
-  /// ─────────────────────────────────────────────────────────
-  /// Cookie refresh attempt
-  ///
-  /// Network nahi → true (offline work allow karo)
-  /// Server reject → false + logout
-  /// Success → true
-  /// ─────────────────────────────────────────────────────────
+
   static Future<bool> _refreshAndValidate(
       String username, String password) async {
     try {

@@ -239,27 +239,18 @@ class InstallTyreView extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                Row(
+                // ✅ Still Relevant checkbox — old app (Ionic) se exact match
+                // inspect_tyre_view.dart ke jaise same Checkbox widget
+                Obx(() => Row(
                   children: [
-                    RadioTheme(
-                      data: RadioThemeData(
-                        fillColor:
-                        WidgetStateProperty.resolveWith<Color>((states) {
-                          if (states.contains(WidgetState.selected)) {
-                            return Colors.red;
-                          }
-                          return Colors.black;
-                        }),
-                      ),
-                      child: RadioGroup<bool>(
-                        groupValue: true,
-                        onChanged: (value) {},
-                        child: const Radio<bool>(value: true),
-                      ),
+                    Checkbox(
+                      value: controller.stillRelevant.value,
+                      activeColor: Colors.red,
+                      onChanged: (_) => controller.previousCommentsOnChange(),
                     ),
                     Text(t.stillRelevant),
                   ],
-                ),
+                )),
 
                 const SizedBox(height: 12),
 

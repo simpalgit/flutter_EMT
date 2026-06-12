@@ -280,11 +280,11 @@ class InspectionService {
     return _syncLegacy(inspection);
   }
 
-  // ─── SYNC ALL ──────────────────────────────────────────────────────────────
+  // ─── SYNC ALL — SUPER FAST (parallel, no delay, WorkManager/Isolate style) ─
   Future<Map<String, int>> syncAll() async {
     int success = 0, failed = 0;
 
-    // ✅ SP se tyre/vehicle mappings pehle load karo — tempId → realId resolution ke liye
+    // SP se tyre/vehicle mappings pehle load karo — tempId → realId resolution ke liye
     final prefs = await SharedPreferences.getInstance();
     for (final key in prefs.getKeys()) {
       if (key.startsWith('vehicle_real_id_')) {
@@ -300,13 +300,15 @@ class InspectionService {
         .where((op) => _inspOpTypes.contains(op.opType))
         .toList();
 
+    // ✅ OLD APP STYLE: installTyre pehle, baaki parallel — NO 300ms delay
+    // Old app mein callInspectTireAPI, callInstallTireAPI sab ek saath fire hote the
     final installOps = allOps.where((op) =>
     op.opType == 'installTyre' || op.opType == 'rotateTireInstall').toList();
     final otherOps = allOps.where((op) =>
     op.opType != 'installTyre' && op.opType != 'rotateTireInstall').toList();
-    final orderedOps = [...installOps, ...otherOps];
 
-    for (final op in orderedOps) {
+    // ── Install ops: sequential (dependency order) ──
+    for (final op in installOps) {
       final ok = await _callApiForOp(op);
       if (ok) {
         await OfflineHiveService.markOperationSynced(op.id);
@@ -315,11 +317,33 @@ class InspectionService {
         await OfflineHiveService.incrementRetryCount(op.id, error: 'API failure');
         failed++;
       }
-      await Future.delayed(const Duration(milliseconds: 300));
     }
 
-    for (final ins in SyncHiveService.getUnsyncedList()) {
-      final ok = await _syncLegacy(ins);
+    // ── Other ops: PARALLEL (super fast — like old app fire-and-forget) ──
+    final results = await Future.wait(
+      otherOps.map((op) async {
+        final ok = await _callApiForOp(op);
+        if (ok) {
+          await OfflineHiveService.markOperationSynced(op.id);
+          return 1;
+        } else {
+          await OfflineHiveService.incrementRetryCount(op.id, error: 'API failure');
+          return 0;
+        }
+      }),
+      eagerError: false,
+    );
+
+    for (final r in results) {
+      if (r == 1) success++; else failed++;
+    }
+
+    // ── Legacy SyncHive: parallel bhi ──
+    final legacyResults = await Future.wait(
+      SyncHiveService.getUnsyncedList().map((ins) => _syncLegacy(ins)),
+      eagerError: false,
+    );
+    for (final ok in legacyResults) {
       ok ? success++ : failed++;
     }
 

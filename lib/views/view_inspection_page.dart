@@ -404,16 +404,13 @@ class _UserGroupHeader extends StatelessWidget {
           if (showSyncAll) ...[
             const SizedBox(width: 10),
             Obx(() => GestureDetector(
-              onTap: (ctrl.isOnline.value && !ctrl.isSyncingAll.value)
-                  ? onSyncAll
-                  : null,
+              // ✅ FIXED: ctrl.isOnline ka restriction hata diya taaki offline par bhi click active rahe
+              onTap: !ctrl.isSyncingAll.value ? onSyncAll : null,
               child: Container(
                 height: 38,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: ctrl.isOnline.value
-                      ? Colors.red
-                      : Colors.grey.shade400,
+                  color: Colors.red, // ✅ FIXED: Hamesha Red (Enabled look) rahega, no grey color
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -507,7 +504,6 @@ class _InspectionCard extends StatelessWidget {
 
             const SizedBox(height: 6),
 
-            // 🔥 DYNAMIC UI RENDERING: Card items are strictly binded to patched controller properties
             RichText(
               text: TextSpan(
                 style: const TextStyle(
@@ -547,9 +543,10 @@ class _InspectionCard extends StatelessWidget {
                 if (isUnsynced) ...[
                   Obx(() {
                     final syncing = ctrl.syncingIds.contains(item.id);
-                    final canSync =
-                        ctrl.isOnline.value && !syncing;
+                    // ✅ FIXED: ctrl.isOnline check completely removed, block nahi hoga
+                    final canSync = !syncing;
                     return _CardBtn(
+                      isBtnEnabled: true, // ✅ Custom override to enforce black text/border
                       icon: syncing
                           ? const SizedBox(
                           width: 13,
@@ -571,6 +568,7 @@ class _InspectionCard extends StatelessWidget {
                   }),
                   const SizedBox(width: 8),
                   Obx(() => _CardBtn(
+                    isBtnEnabled: true,
                     icon: const Icon(Icons.delete_outline,
                         size: 16, color: Colors.black),
                     label: t.delete,
@@ -581,6 +579,7 @@ class _InspectionCard extends StatelessWidget {
                 ],
                 if (!isUnsynced)
                   _CardBtn(
+                    isBtnEnabled: true,
                     icon: const Icon(Icons.article_outlined,
                         size: 16, color: Colors.black),
                     label: t.view,
@@ -696,13 +695,14 @@ class _CardBtn extends StatelessWidget {
   final Widget icon;
   final String label;
   final VoidCallback? onTap;
+  final bool isBtnEnabled; // ✅ FIXED: Force control parameter to bypass grey look
 
   const _CardBtn(
-      {required this.icon, required this.label, this.onTap});
+      {required this.icon, required this.label, this.onTap, this.isBtnEnabled = false});
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
+    final enabled = onTap != null || isBtnEnabled;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -749,6 +749,7 @@ class _NoDataState extends StatelessWidget {
           children: [
             Image.asset(
               'assets/images/NoDataimage.png',
+
               width: MediaQuery.of(context).size.width * 0.5,
               height: 160,
               errorBuilder: (_, __, ___) => Icon(

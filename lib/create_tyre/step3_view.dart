@@ -16,10 +16,10 @@ class _Step3ViewState extends State<Step3View> {
   final CreateTyreController c = Get.find<CreateTyreController>();
 
   double? outsidePercen;
-  double? middlePercent; // ✅ NEW
+  double? middlePercent;
   double? insidePercent;
   bool outsideWarn = false;
-  bool middleWarn = false; // ✅ NEW
+  bool middleWarn = false;
   bool insideWarn = false;
 
   final FocusNode _removeAtFocusNode = FocusNode();
@@ -32,6 +32,7 @@ class _Step3ViewState extends State<Step3View> {
     if (c.middleTread.text.isEmpty) c.middleTread.text = "0";
     _removeAtText = c.removeAt.text;
     c.removeAt.addListener(_onRemoveAtChanged);
+
     _calculate();
   }
 
@@ -51,9 +52,9 @@ class _Step3ViewState extends State<Step3View> {
   void _calculate() {
     final original = double.tryParse(c.originalTread.text);
     final removeAt = double.tryParse(c.removeAt.text);
-    final outside  = double.tryParse(c.outsideTread.text);
-    final middle   = double.tryParse(c.middleTread.text); // ✅ NEW
-    final inside   = double.tryParse(c.insideTread.text);
+    final outside = double.tryParse(c.outsideTread.text);
+    final middle = double.tryParse(c.middleTread.text);
+    final inside = double.tryParse(c.insideTread.text);
 
     if (original == null || removeAt == null) return;
     final denominator = original - removeAt;
@@ -62,16 +63,17 @@ class _Step3ViewState extends State<Step3View> {
     setState(() {
       // Outside
       if (outside != null) {
-        outsidePercen = ((1 - (outside - removeAt) / denominator) * 100).roundToDouble();
+        outsidePercen = ((1 - (outside - removeAt) / denominator) * 100)
+            .roundToDouble();
         outsideWarn = outsidePercen! > 100 || outsidePercen! < 0;
       } else {
         outsidePercen = 0;
         outsideWarn = false;
       }
 
-      // ✅ Middle
       if (middle != null) {
-        middlePercent = ((1 - (middle - removeAt) / denominator) * 100).roundToDouble();
+        middlePercent = ((1 - (middle - removeAt) / denominator) * 100)
+            .roundToDouble();
         middleWarn = middlePercent! > 100 || middlePercent! < 0;
       } else {
         middlePercent = 0;
@@ -80,7 +82,8 @@ class _Step3ViewState extends State<Step3View> {
 
       // Inside
       if (inside != null) {
-        insidePercent = ((1 - (inside - removeAt) / denominator) * 100).roundToDouble();
+        insidePercent = ((1 - (inside - removeAt) / denominator) * 100)
+            .roundToDouble();
         insideWarn = insidePercent! > 100 || insidePercent! < 0;
       } else {
         insidePercent = 0;
@@ -109,7 +112,9 @@ class _Step3ViewState extends State<Step3View> {
       suffixText: suffixText,
       suffixStyle: suffixStyle,
       border: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
-      enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
+      enabledBorder: OutlineInputBorder(
+        borderSide: BorderSide(color: borderColor),
+      ),
       focusedBorder: const OutlineInputBorder(
         borderSide: BorderSide(color: Colors.red, width: 2),
       ),
@@ -131,71 +136,74 @@ class _Step3ViewState extends State<Step3View> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
-          // ✅ Heading: sirf visible fields ka average dikhao
           Builder(
             builder: (_) {
               final treadCount = c.noOfTreadDepthReadings.value;
-              final outside = (treadCount == 2 || treadCount == 3)
-                  ? double.tryParse(c.outsideTread.text) : null;
-              final middle  = (treadCount == 1 || treadCount == 3)
-                  ? double.tryParse(c.middleTread.text)  : null;
-              final inside  = (treadCount == 2 || treadCount == 3)
-                  ? double.tryParse(c.insideTread.text)  : null;
+              final outside = double.tryParse(c.outsideTread.text);
+              final middle = (treadCount == 3)
+                  ? double.tryParse(c.middleTread.text)
+                  : null;
+              final inside = (treadCount == 2 || treadCount == 3)
+                  ? double.tryParse(c.insideTread.text)
+                  : null;
 
               String depthText = "${t.treadDepthUnit}($unit)";
-              final validVals = [outside, middle, inside].whereType<double>().toList();
+              final validVals = [
+                outside,
+                middle,
+                inside,
+              ].whereType<double>().toList();
               if (validVals.isNotEmpty) {
-                final avg = validVals.reduce((a, b) => a + b) / validVals.length;
+                final avg =
+                    validVals.reduce((a, b) => a + b) / validVals.length;
                 final avgStr = avg == avg.truncateToDouble()
                     ? avg.toInt().toString()
                     : avg.toStringAsFixed(1);
                 depthText = "${t.treadDepthUnit}: $avgStr $unit";
               }
-              return Text(depthText,
-                  style: const TextStyle(fontWeight: FontWeight.bold));
+              return Text(
+                depthText,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              );
             },
           ),
           const SizedBox(height: 11),
 
-          // ✅ Original Tread
           _label("${t.originalTreadUnit} ($unit)", required: true),
           _tf(
             hint: t.enterOriginalTread,
             controller: c.originalTread,
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return "⚠️ ${t.enterValidDetails}";
+              if (v == null || v.trim().isEmpty)
+                return "⚠️ ${t.enterValidDetails}";
               if (num.tryParse(v) == null) return t.onlyNumeric;
               return null;
             },
             onChanged: (_) => _calculate(),
           ),
+          //
+          // _label("${t.removeAtUnit} ($unit)", required: true),
+          // Padding(
+          //   padding: const EdgeInsets.only(bottom: 14),
+          //   child: TextFormField(
+          //     controller: c.removeAt,
+          //     focusNode: _removeAtFocusNode,
+          //     readOnly: true,
+          //     keyboardType: TextInputType.number,
+          //     validator: (v) {
+          //       if (v == null || v.trim().isEmpty) {
+          //         return "⚠️ ${t.enterValidDetails}";
+          //       }
+          //       if (num.tryParse(v) == null) return t.onlyNumeric;
+          //       return null;
+          //     },
+          //     autovalidateMode: AutovalidateMode.onUserInteraction,
+          //     inputFormatters: [_decimalOnlyFormatter()],
+          //     onChanged: (_) => _calculate(),
+          //     decoration: _inputDecoration(hint: t.removeAt),
+          //   ),
+          // ),
 
-          // ✅ Remove At — readonly, value from website/DB
-          _label("${t.removeAtUnit} ($unit)", required: true),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Container(
-              height: 50,
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: const Color(0xffF5F5F5),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Text(
-                c.removeAt.text.isEmpty ? "0" : c.removeAt.text,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-          ),
-
-          // ✅ Purchase Tread
           _label("${t.purchaseTreadUnit} ($unit)"),
           _tf(
             hint: t.enterPurchaseTread,
@@ -203,32 +211,20 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
           ),
 
-          // ──────────────────────────────────────────────────────────
-          // ✅ Thread Fields — noOfTreadDepthReadings ke hisaab se:
-          //   1 → sirf Middle
-          //   2 → Outside + Inside
-          //   3 → Outside + Middle + Inside  (default)
-          // ──────────────────────────────────────────────────────────
+          _label("${t.outsideUnit} ($unit)", required: true),
+          _suffixTF(
+            controller: c.outsideTread,
+            percent: outsidePercen ?? 0,
+            warn: outsideWarn,
+            wornLabel: t.wornPercent,
+            warningMsg: t.wornWarning,
+            validDetails: t.enterValidDetails,
+            validator: (v) => _requiredWithWorn(v, t),
+            onChanged: (_) => _calculate(),
+          ),
 
-          // ✅ OUTSIDE — count 2 ya 3 par dikhao
-          if (c.noOfTreadDepthReadings.value == 2 ||
-              c.noOfTreadDepthReadings.value == 3) ...[
-            _label("${t.outsideUnit} ($unit)", required: true),
-            _suffixTF(
-              controller: c.outsideTread,
-              percent: outsidePercen ?? 0,
-              warn: outsideWarn,
-              wornLabel: t.wornPercent,
-              warningMsg: t.wornWarning,
-              validDetails: t.enterValidDetails,
-              validator: (v) => _requiredWithWorn(v, t),
-              onChanged: (_) => _calculate(),
-            ),
-          ],
-
-          // ✅ MIDDLE — count 1 ya 3 par dikhao
-          if (c.noOfTreadDepthReadings.value == 1 ||
-              c.noOfTreadDepthReadings.value == 3) ...[
+          // ✅ Middle — sirf case 3 mein dikhao
+          if (c.noOfTreadDepthReadings.value == 3) ...[
             _label("Middle Tread ($unit)", required: true),
             _suffixTF(
               controller: c.middleTread,
@@ -243,7 +239,7 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ],
 
-          // ✅ INSIDE — count 2 ya 3 par dikhao
+          // ✅ Inside — case 2 aur 3 mein dikhao
           if (c.noOfTreadDepthReadings.value == 2 ||
               c.noOfTreadDepthReadings.value == 3) ...[
             _label("${t.insideUnit} ($unit)", required: true),
@@ -294,8 +290,6 @@ class _Step3ViewState extends State<Step3View> {
     );
   }
 
-// Step3View.dart ke andar ye changes karein
-
   Widget _suffixTF({
     required TextEditingController controller,
     required double percent,
@@ -321,14 +315,12 @@ class _Step3ViewState extends State<Step3View> {
             validator: validator,
             onChanged: (val) {
               onChanged?.call(val);
-              // Force calculation refresh even on empty
               _calculate();
             },
-            autovalidateMode: AutovalidateMode.always, // ✅ Always taaki turant error aaye
+            autovalidateMode: AutovalidateMode.always,
             inputFormatters: [_decimalOnlyFormatter()],
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              // ✅ Border color logic: Empty par red dikhao
               enabledBorder: OutlineInputBorder(
                 borderSide: BorderSide(
                   color: (isRequired && isEmpty) ? Colors.red : Colors.grey,
@@ -337,8 +329,9 @@ class _Step3ViewState extends State<Step3View> {
               focusedBorder: const OutlineInputBorder(
                 borderSide: BorderSide(color: Colors.red, width: 2),
               ),
-              // Suffix tabhi dikhega jab user ne kuch likha ho
-              suffixText: !isEmpty ? "${percent.toStringAsFixed(0)}$wornLabel" : null,
+              suffixText: !isEmpty
+                  ? "${percent.toStringAsFixed(0)}$wornLabel"
+                  : null,
               suffixStyle: const TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
@@ -346,22 +339,18 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ),
 
-          // ✅ FORCE SHOW VALIDATIONS WHEN EMPTY
-          // Agar field Required hai aur Empty hai, toh dono messages dikhayenge
           if ((isRequired && isEmpty) || (!isEmpty && warn))
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Worn Warning Message (Ab ye upar dikhega)
-                  // ✅ Jab empty hota hai toh default warning dikhayega
                   if (warn || (isEmpty && isRequired))
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 2), // Dono ke beech thoda gap
+                      padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
                         isEmpty
-                            ? "500$wornLabel - $warningMsg" // Default warning jab khali ho
+                            ? "500$wornLabel - $warningMsg"
                             : "${percent.toInt()}$wornLabel - $warningMsg",
                         style: const TextStyle(
                           color: Colors.red,
@@ -371,7 +360,6 @@ class _Step3ViewState extends State<Step3View> {
                       ),
                     ),
 
-                  // 2. Required Details Message (Ab ye niche dikhega)
                   if (isEmpty && isRequired)
                     Text(
                       "⚠️ $validDetails",
@@ -381,12 +369,14 @@ class _Step3ViewState extends State<Step3View> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                ],              ),
+                ],
+              ),
             ),
         ],
       ),
     );
   }
+
   TextInputFormatter _decimalOnlyFormatter() {
     return TextInputFormatter.withFunction((oldValue, newValue) {
       final text = newValue.text;
@@ -424,7 +414,10 @@ class _Step3ViewState extends State<Step3View> {
           child: Center(
             child: Text(
               text,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),
@@ -446,7 +439,10 @@ class _Step3ViewState extends State<Step3View> {
           child: Center(
             child: Text(
               text,
-              style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.red,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),
