@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:emtrack/inspection_tyre_vehicle/inspect_tyre_controller2.dart';
 import 'package:emtrack/inspection_tyre_vehicle/inspection_vehicle_tyre_controller.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -98,37 +99,42 @@ class InspectTyreViewGetData extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Old Data of Outside & Inside Tread Depth",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                      const Text(
+                        "Old Data of Tread Depth",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      const SizedBox(height: 20),
+                      // ✅ noOfTreadDepthReadings logic: 1=Middle, 2=Outside+Inside, 3=all
+                      if (SecureStorage.getNoOfTreadDepthReadings() == 2 ||
+                          SecureStorage.getNoOfTreadDepthReadings() == 3) ...[
+                        _counter32(
+                          title: "Outside Tread Depth",
+                          value: "${m.outsideTread} /32nds",
+                          onMinus: controller.decOutside,
+                          onPlus: controller.incOutside,
                         ),
-                      ),
-                      SizedBox(height: 20),
-                      _counter32(
-                        title: "Outside Tread Depth",
-                        value: "${m.outsideTread} /32nds",
-                        onMinus: controller.decOutside,
-                        onPlus: controller.incOutside,
-                      ),
-                      const SizedBox(height: 16),
-                      // ✅ FIX: Middle Tread Depth counter added
-                      _counter32(
-                        title: "Middle Tread Depth",
-                        value: "${m.middleTread} /32nds",
-                        onMinus: controller.decMiddle,
-                        onPlus: controller.incMiddle,
-                      ),
-                      const SizedBox(height: 16),
-                      // 🔹 Inside Tread Depth
-                      _counter32(
-                        title: "Inside Tread Depth",
-                        value: "${m.insideTread} /32nds",
-                        onMinus: controller.decInside,
-                        onPlus: controller.incInside,
-                      ),
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                      ],
+                      if (SecureStorage.getNoOfTreadDepthReadings() == 1 ||
+                          SecureStorage.getNoOfTreadDepthReadings() == 3) ...[
+                        _counter32(
+                          title: "Middle Tread Depth",
+                          value: "${m.middleTread} /32nds",
+                          onMinus: controller.decMiddle,
+                          onPlus: controller.incMiddle,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      if (SecureStorage.getNoOfTreadDepthReadings() == 2 ||
+                          SecureStorage.getNoOfTreadDepthReadings() == 3) ...[
+                        _counter32(
+                          title: "Inside Tread Depth",
+                          value: "${m.insideTread} /32nds",
+                          onMinus: controller.decInside,
+                          onPlus: controller.incInside,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                     ],
                   ),
                 ),
@@ -143,64 +149,69 @@ class InspectTyreViewGetData extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "New Data of Outside & Inside Tread Depth",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                      const Text(
+                        "New Data of Tread Depth",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      const SizedBox(height: 20),
+                      // ✅ noOfTreadDepthReadings logic: 1=Middle, 2=Outside+Inside, 3=all
+                      if (SecureStorage.getNoOfTreadDepthReadings() == 2 ||
+                          SecureStorage.getNoOfTreadDepthReadings() == 3) ...[
+                        _counter32(
+                          title: "Outside Tread Depth",
+                          value: "${m.outsideTread} /32nds",
+                          onMinus: controller.decOutside,
+                          onPlus: controller.incOutside,
                         ),
-                      ),
-                      SizedBox(height: 20),
-                      _counter32(
-                        title: "Outside Tread Depth",
-                        value: "${m.outsideTread} /32nds",
-                        onMinus: controller.decOutside,
-                        onPlus: controller.incOutside,
-                      ),
-                      const SizedBox(height: 16),
-                      // ✅ FIX: Middle Tread in New Data section
-                      _counter32(
-                        title: "Middle Tread Depth",
-                        value: "${m.middleTread} /32nds",
-                        onMinus: controller.decMiddle,
-                        onPlus: controller.incMiddle,
-                      ),
-                      const SizedBox(height: 16),
-                      // 🔹 Inside Tread Depth
-                      _counter32(
-                        title: "Inside Tread Depth",
-                        value: "${m.insideTread} /32nds",
-                        onMinus: controller.decInside,
-                        onPlus: controller.incInside,
-                      ),
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                      ],
+                      if (SecureStorage.getNoOfTreadDepthReadings() == 1 ||
+                          SecureStorage.getNoOfTreadDepthReadings() == 3) ...[
+                        _counter32(
+                          title: "Middle Tread Depth",
+                          value: "${m.middleTread} /32nds",
+                          onMinus: controller.decMiddle,
+                          onPlus: controller.incMiddle,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      if (SecureStorage.getNoOfTreadDepthReadings() == 2 ||
+                          SecureStorage.getNoOfTreadDepthReadings() == 3) ...[
+                        _counter32(
+                          title: "Inside Tread Depth",
+                          value: "${m.insideTread} /32nds",
+                          onMinus: controller.decInside,
+                          onPlus: controller.incInside,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                     ],
                   ),
                 ),
 
                 // 🔹 Average Tread (Readonly)
-                // Column(
-                //   crossAxisAlignment: CrossAxisAlignment.start,
-                //   children: [
-                //     const Text("Average Tread"),
-                //     const SizedBox(height: 6),
-                //     Container(
-                //       height: 48,
-                //       width: double.infinity,
-                //       padding: const EdgeInsets.symmetric(horizontal: 12),
-                //       alignment: Alignment.centerLeft,
-                //       decoration: BoxDecoration(
-                //         color: const Color(0xffF5F5F5),
-                //         borderRadius: BorderRadius.circular(8),
-                //       ),
-                //       child: Text(
-                //         m.averageTread,
-                //         style: const TextStyle(fontWeight: FontWeight.bold),
-                //       ),
-                //     ),
-                //   ],
-                // ),
-                SizedBox(height: 11),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("Average Tread"),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 48,
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.centerLeft,
+                      decoration: BoxDecoration(
+                        color: const Color(0xffF5F5F5),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        m.averageTread.isNotEmpty ? m.averageTread : "0.00",
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 11),
                 Obx(
                   () => Column(
                     mainAxisAlignment: MainAxisAlignment.start,

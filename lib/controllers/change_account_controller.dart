@@ -125,12 +125,11 @@ class ChangeAccountController extends GetxController {
         newCurrency = fetched ?? '';
       }
 
-      // ✅ noOfTreadDepthReadings bhi update karo naye location ke liye
+      // ✅ noOfTreadDepthReadings update karo naye location ke liye
+      // ⚠️ FIX: unawaited hataya — pehle save hona chahiye submit se pehle
       if (!isOffline.value) {
-        unawaited(
-          service.fetchAndSaveNoOfTreadDepthReadings(
-              selectedLocation.value!.locationId),
-        );
+        await service.fetchAndSaveNoOfTreadDepthReadings(
+            selectedLocation.value!.locationId);
       }
 
       final username = await SecureStorage.getUserName() ?? '';

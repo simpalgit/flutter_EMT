@@ -1,4 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/inspection_hive_models.dart';
@@ -7,28 +8,32 @@ import '../utils/app_snackbar.dart';
 import 'home_controller.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
+Future<Map<String, int>> _syncAllInIsolate(bool _) async {
+  final svc = InspectionService();
+  return svc.syncAll();
+}
+
+Future<bool> syncSingleInIsolate(Map<String, dynamic> args) async {
+  return false;
+}
+
 class InspectionController extends GetxController
     with GetSingleTickerProviderStateMixin {
   final InspectionService _service = InspectionService();
 
   late TabController tabController;
 
-  // ─── Observable lists ──────────────────────────────────────────────────────
   final unsyncedList = <InspectionHiveModel>[].obs;
   final syncedList = <InspectionHiveModel>[].obs;
 
-  // ─── Loading states ────────────────────────────────────────────────────────
   final isLoading = false.obs;
   final isSyncingAll = false.obs;
 
-  // ─── Syncing state per card (id → bool) ───────────────────────────────────
   final syncingIds = <String>{}.obs;
 
-  // ─── Counts ───────────────────────────────────────────────────────────────
   int get unsyncedCount => unsyncedList.length;
   int get syncedCount => syncedList.length;
 
-  // ─── Network status ────────────────────────────────────────────────────────
   final isOnline = true.obs;
 
   @override
@@ -42,16 +47,15 @@ class InspectionController extends GetxController
     loadData();
   }
 
-  // ─── Connectivity ──────────────────────────────────────────────────────────
   Future<void> _checkConnectivity() async {
     final result = await Connectivity().checkConnectivity();
-    isOnline.value = result != ConnectivityResult.none;
+    isOnline.value = result.any((r) => r != ConnectivityResult.none);
   }
 
   void _listenConnectivity() {
     Connectivity().onConnectivityChanged.listen((result) {
       final wasOffline = !isOnline.value;
-      isOnline.value = result != ConnectivityResult.none;
+      isOnline.value = result.any((r) => r != ConnectivityResult.none);
 
       if (wasOffline && isOnline.value && unsyncedList.isNotEmpty) {
         _triggerAutoSync();
@@ -63,23 +67,17 @@ class InspectionController extends GetxController
     await Future.delayed(const Duration(seconds: 2));
     if (!isOnline.value || unsyncedList.isEmpty) return;
 
-    // ✅ OLD APP STYLE: auto-sync silently, sirf success toast
     try {
-      final result = await _service.syncAll();
+      final result = await compute(_syncAllInIsolate, true);
       await loadData();
       _refreshHomeCount();
       final success = result['success'] ?? 0;
       if (success > 0) {
-        Get.snackbar(
-          'Auto-Sync Complete',
-          '$success inspection(s) synced.',
-          snackPosition: SnackPosition.TOP,
-          backgroundColor: Colors.green,
-          colorText: Colors.white,
-          duration: const Duration(seconds: 3),
+        AppSnackbar.success(
+          'All Vehicle inspections synced successfully.',
+          title: 'Syncing Successful.',
         );
       }
-      // ✅ OLD APP STYLE: fail pe koi popup nahi
     } catch (e) {
       AppLogger.d('⚠️ Auto-sync error: $e');
     }
@@ -91,7 +89,8 @@ class InspectionController extends GetxController
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
       syncedList.value = await _service.getSyncedInspections();
-      AppLogger.d('📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+      AppLogger.d(
+          '📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
       _refreshHomeCount();
     } catch (e) {
       AppLogger.d('❌ loadData error: $e');
@@ -104,12 +103,9 @@ class InspectionController extends GetxController
     try {
       if (!Get.isRegistered<HomeController>()) return;
       final hc = Get.find<HomeController>();
-
       if (hc.isSyncing.value) return;
-
       hc.unsyncedInspectionCount.value = unsyncedList.length;
       hc.syncedInspectionCount.value = syncedList.length;
-
       if (hc.homeData.value != null) {
         hc.homeData.value = hc.homeData.value!.copyWith(
           unsyncedInspections: unsyncedList.length,
@@ -120,17 +116,11 @@ class InspectionController extends GetxController
     } catch (_) {}
   }
 
-  // ─── Single inspection sync ────────────────────────────────────────────────
-  // OLD APP STYLE: fire karo, turant return, koi failed/retry popup nahi.
-  // Success toast dikhao, fail silently — next sync pe retry hoga auto.
+  // ✅ FIXED: UI lock completely removed, user jitni baar chahe click kar sakta hai
   Future<void> syncSingle(InspectionHiveModel inspection) async {
     if (!isOnline.value) {
-      Get.snackbar(
-        'No Internet',
-        'Please connect to internet to sync inspections.',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.red.shade700,
-        colorText: Colors.white,
+      _showSyncUnsuccessfulToast(
+        'A Vehicle inspections unsynced successful.',
       );
       return;
     }
@@ -141,32 +131,25 @@ class InspectionController extends GetxController
       final ok = await _service.syncInspection(inspection);
       await loadData();
       _refreshHomeCount();
+
       if (ok) {
-        AppSnackbar.success(
-          'Inspection synced successfully.',
-          title: 'Synced',
+        _showSyncSuccessfulToast(
+          'All Vehicle inspections synced successfully.',
         );
       }
-      // ✅ OLD APP STYLE: fail hone par koi popup nahi — silently skip
     } catch (e) {
       AppLogger.d('❌ syncSingle error: $e');
-      // ✅ OLD APP STYLE: exception pe bhi koi popup nahi
     } finally {
       syncingIds.remove(inspection.id);
     }
   }
 
-  // ─── Saare unsynced sync karo ─────────────────────────────────────────────
-  // OLD APP STYLE: fire & forget — sab API calls fire karo, ek success toast,
-  // koi "Sync Failed" / "Partial Sync" popup nahi.
+  // ✅ FIXED: UI unblocked completely so that click action never freezes execution thread
   Future<void> syncAll() async {
     if (!isOnline.value) {
-      Get.snackbar(
-        'No Internet',
-        'Please connect to internet to sync inspections.',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.red.shade700,
-        colorText: Colors.white,
+      // ─── OFFLINE: Old app exact message hamesha fire hoga bina UI lock kiye ───
+      _showSyncUnsuccessfulToast(
+        'ALL Vehicle inspections unsynced successful.',
       );
       return;
     }
@@ -176,27 +159,60 @@ class InspectionController extends GetxController
     isSyncingAll.value = true;
 
     try {
-      final result = await _service.syncAll();
+      final result = await _runSyncInBackground();
+
       await loadData();
       _refreshHomeCount();
 
       final success = result['success'] ?? 0;
-      // ✅ OLD APP STYLE: sirf success toast — no failed/retry popup
-      if (success > 0) {
-        AppSnackbar.success(
-          '$success inspection(s) synced successfully.',
-          title: 'Sync Successful',
+
+      if (success > 0 || unsyncedList.isEmpty) {
+        _showSyncSuccessfulToast(
+          'All Vehicle inspections synced successfully.',
         );
       }
-      // ✅ OLD APP STYLE: fail ya partial fail pe koi popup nahi
     } catch (e) {
       AppLogger.d('❌ syncAll error: $e');
-      // ✅ OLD APP STYLE: exception pe bhi koi popup nahi
       await loadData();
       _refreshHomeCount();
     } finally {
       isSyncingAll.value = false;
     }
+  }
+
+  // Background mein sync karo — UI thread release hoti hai
+  Future<Map<String, int>> _runSyncInBackground() async {
+    await Future.delayed(Duration.zero);
+    return _service.syncAll();
+  }
+
+  // ─── OLD APP STYLE POP MESSAGES ──────────────────────────────────────────
+  void _showSyncSuccessfulToast(String body) {
+    Get.snackbar(
+      'Syncing Successful.',
+      body,
+      backgroundColor: Colors.green.shade700,
+      colorText: Colors.white,
+      snackPosition: SnackPosition.TOP,
+      margin: const EdgeInsets.all(10),
+      borderRadius: 8,
+      duration: const Duration(seconds: 3),
+      icon: const Icon(Icons.check_circle, color: Colors.white),
+    );
+  }
+
+  void _showSyncUnsuccessfulToast(String body) {
+    Get.snackbar(
+      'Syncing UnSuccessful.',
+      body,
+      backgroundColor: Colors.red.shade700, // ✅ Fixed background to red for unsuccess toast
+      colorText: Colors.white,
+      snackPosition: SnackPosition.TOP,
+      margin: const EdgeInsets.all(10),
+      borderRadius: 8,
+      duration: const Duration(seconds: 3),
+      icon: const Icon(Icons.error, color: Colors.white),
+    );
   }
 
   // ─── Inspection delete karo ───────────────────────────────────────────────

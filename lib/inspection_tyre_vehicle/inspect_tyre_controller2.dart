@@ -1,5 +1,6 @@
 import 'package:emtrack/models/inspect_tyre_model.dart';
 import 'package:emtrack/services/inspect_tyre_service.dart';
+import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/remove_tyre_view.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,9 @@ class InspectTyreController2 extends GetxController {
   final picker = ImagePicker();
   final RxBool isHot = false.obs;
   Rx<InspectTyreModel> model = InspectTyreModel().obs;
+
+  /// noOfTreadDepthReadings from SecureStorage (set by Web Portal → Manage Location)
+  int get _noOfTreadDepthReadings => SecureStorage.getNoOfTreadDepthReadings();
 
   // 🔹 Counters
   void incAir() => model.update((m) {
@@ -54,7 +58,18 @@ class InspectTyreController2 extends GetxController {
 
   // 🧮 Average Calculation — outside + middle + inside / 3
   void _calcAverage(InspectTyreModel m) {
-    m.averageTread = ((m.outsideTread + m.middleTread + m.insideTread) / 3).toStringAsFixed(2);
+    // ✅ noOfTreadDepthReadings from SecureStorage
+    final int count = _noOfTreadDepthReadings;
+    double avg;
+    if (count == 1) {
+      avg = m.middleTread;
+    } else if (count == 2) {
+      avg = (m.outsideTread + m.insideTread) / 2;
+    } else {
+      avg = (m.outsideTread + m.middleTread + m.insideTread) / 3;
+    }
+    m.averageTread = avg.toStringAsFixed(2);
+    m.currentTreadDepth = avg;
   }
 
   // 📷 Upload Image

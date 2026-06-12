@@ -183,6 +183,13 @@ class ChangeAccountService {
               (model['noOfTreadDepthReadings'] as num?)?.toInt() ?? 3;
           await SecureStorage.saveNoOfTreadDepthReadings(count);
           AppLogger.d('✅ noOfTreadDepthReadings saved: $count (locationId: $locationId)');
+
+          // defaultRemovalTreadDepth bhi save karo (web portal → Manage Location → removeAt default)
+          final double defaultRemoveAt =
+              (model['defaultRemovalTreadDepth'] as num?)?.toDouble() ?? 0.0;
+          await SecureStorage.saveDefaultRemovalTreadDepth(defaultRemoveAt);
+          AppLogger.d('✅ defaultRemovalTreadDepth saved: $defaultRemoveAt');
+
           return count;
         }
       }

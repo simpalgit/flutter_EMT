@@ -52,13 +52,11 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
     return d == d.truncateToDouble() ? d.toInt().toString() : d.toString();
   }
 
-  // ✅ FIXED: offline tyre (tireId=0) bhi allow karo
   void _goToInstallView({
     required int tireId,
     required String serialNo,
     required TyreModel tyre,
   }) {
-    // ✅ Dono missing ho tabhi error
     if (tireId <= 0 && serialNo.trim().isEmpty) {
       Get.snackbar(
         'Error',
@@ -93,10 +91,10 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         'serialNo': serialNo,
         'inspectionDate': inspectionDate,
         'outsideTread': tyre.outsideTread ?? 0.0,
-        'middleTread': tyre.middleTread ?? 0.0,       // ✅ FIX: middleTread Install Tire view mein show hoga
+        'middleTread': tyre.middleTread ?? 0.0,
         'insideTread': tyre.insideTread ?? 0.0,
         'currentPressure': tyre.currentPressure ?? 0.0,
-        'currentTreadDepth': tyre.currentTreadDepth ?? 0.0,
+        'currentTreadDepth': 0.0,
         'currentHours': tyre.currentHours ?? 0.0,
         'currentMiles': tyre.currentMiles ?? 0.0,
         'manufacturerName': tyre.manufacturerName ?? '',
@@ -121,7 +119,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: Text(
-          "${t.searchHint}, ${t.install} & ${t.inspect} ${LocaleHelper.tyreName(context)}", // ✅ Localized
+          "${t.searchHint}, ${t.install} & ${t.inspect} ${LocaleHelper.tyreName(context)}",
           style: const TextStyle(color: Colors.white),
         ),
         centerTitle: true,
@@ -143,14 +141,14 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("${t.vehicleId}:"), // ✅ Localized
+                Text("${t.vehicleId}:"),
                 Text(
                   vehicleNumber,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const Divider(),
                 Text(
-                  "${t.wheelPosition}:", // ✅ Localized
+                  "${t.wheelPosition}:",
                   style: const TextStyle(fontSize: 12),
                 ),
                 Text(
@@ -168,7 +166,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
               onChanged: controller.onSearch,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: t.searchInventory, // ✅ Localized
+                hintText: t.searchInventory,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -206,7 +204,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        t.noInventoryFound, // ✅ Localized
+                        t.noInventoryFound,
                         style: const TextStyle(
                           fontSize: 16,
                           color: AppColors.primary,
@@ -247,7 +245,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${t.status}: ${tyre.tireStatusName ?? tyre.dispositionName ?? '-'}', // ✅ Localized
+                              '${t.status}: ${tyre.tireStatusName ?? tyre.dispositionName ?? '-'}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -271,33 +269,10 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            // if ((tyre.tireId ?? 0) <= 0)
-                            //   Container(
-                            //     margin: const EdgeInsets.only(top: 4),
-                            //     padding: const EdgeInsets.symmetric(
-                            //       horizontal: 8,
-                            //       vertical: 2,
-                            //     ),
-                            //     decoration: BoxDecoration(
-                            //       color: Colors.orange.shade100,
-                            //       borderRadius: BorderRadius.circular(4),
-                            //       border: Border.all(
-                            //         color: Colors.orange.shade400,
-                            //       ),
-                            //     ),
-                            //     child: Text(
-                            //       '⏳ ${t.pendingSync}', // ✅ Localized
-                            //       style: TextStyle(
-                            //         fontSize: 11,
-                            //         color: Colors.orange.shade800,
-                            //         fontWeight: FontWeight.bold,
-                            //       ),
-                            //     ),
-                            //   ),
                           ],
                         ),
                         trailing: SvgPicture.asset(
-                          'assets/svgImage/TIRE.svg',
+                          'assets/svgImage/tire.svg',
                           height: 30,
                           colorFilter: const ColorFilter.mode(
                             Colors.red,
@@ -332,21 +307,53 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
     );
   }
 
+  // ✅ FIX: middleTread bhi consider karo — outside+inside average se galat
+  // value aati thi jab middle alag hoti thi. Ab teen values ka proper
+  // weighted average liya jata hai jitni available hain.
   String _getTreadDepth(TyreModel tyre) {
-    final outside = tyre.outsideTread;
-    final inside = tyre.insideTread;
+    final outside = tyre.outsideTread ?? 0.0;
+    final middle = tyre.middleTread ?? 0.0;
+    final inside = tyre.insideTread ?? 0.0;
 
-    if (outside != null && inside != null && (outside > 0 || inside > 0)) {
+    // ✅ Saari teen values available hain toh proper average
+    if (outside > 0 && middle > 0 && inside > 0) {
+      final avg = (outside + middle + inside) / 3;
+      return avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(1);
+    }
+
+    // ✅ Middle + ek aur available hai
+    if (middle > 0 && outside > 0) {
+      final avg = (outside + middle) / 2;
+      return avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(1);
+    }
+    if (middle > 0 && inside > 0) {
+      final avg = (middle + inside) / 2;
+      return avg == avg.truncateToDouble()
+          ? avg.toInt().toString()
+          : avg.toStringAsFixed(1);
+    }
+
+    // ✅ Sirf outside + inside
+    if (outside > 0 && inside > 0) {
       final avg = (outside + inside) / 2;
       return avg == avg.truncateToDouble()
           ? avg.toInt().toString()
           : avg.toStringAsFixed(1);
     }
-    if (outside != null && outside > 0) return clean(outside);
-    if (inside != null && inside > 0) return clean(inside);
-    if (tyre.currentTreadDepth != null && tyre.currentTreadDepth! > 0) {
-      return clean(tyre.currentTreadDepth);
-    }
+
+    // ✅ Single value fallbacks
+    if (middle > 0) return clean(middle);
+    if (outside > 0) return clean(outside);
+    if (inside > 0) return clean(inside);
+
+    // ✅ currentTreadDepth last resort
+    final ctd = tyre.currentTreadDepth ?? 0.0;
+    if (ctd > 0) return clean(ctd);
+
     return '-';
   }
 }

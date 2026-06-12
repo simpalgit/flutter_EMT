@@ -291,14 +291,14 @@ class _VehicleInspeViewState extends State<VehicleInspeView> {
                       const Icon(Icons.circle, color: Colors.green, size: 10),
                       const SizedBox(width: 4),
                       Text(
-                        t.inspectedTire,
+                      '${t.inspected} ${LocaleHelper.tyreName(context)}',
                         style: const TextStyle(fontSize: 12),
                       ),
                       const SizedBox(width: 12),
                       const Icon(Icons.circle, color: Colors.blue, size: 10),
                       const SizedBox(width: 4),
                       Text(
-                        t.notInspectedTire,
+                        '${t.notInspectedTire} ${LocaleHelper.tyreName(context)}',
                         style: const TextStyle(fontSize: 12),
                       ),
                     ],

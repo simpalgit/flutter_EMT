@@ -8,6 +8,7 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/services/master_data_service.dart';
 import 'package:emtrack/controllers/home_controller.dart';
 import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/services/change_account_service.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -54,7 +55,7 @@ class CreateTyreController extends GetxController {
   final middleTread = TextEditingController(text: "0"); // ✅ NEW
 
   /// Location-based setting: kitne thread fields dikhao Step3 mein
-  /// 1 = sirf Middle | 2 = Outside + Inside | 3 = Outside + Middle + Inside
+  /// 1 = sirf Outside | 2 = Outside + Inside | 3 = Outside + Middle + Inside
   final RxInt noOfTreadDepthReadings = 3.obs;
 
   final RxInt selectedStatusId = 0.obs;
@@ -194,8 +195,21 @@ class CreateTyreController extends GetxController {
       isPageLoading.value = true;
       await loadMasterData();
 
-      // ✅ Location ka noOfTreadDepthReadings load karo — Step3 thread fields ke liye
+      // ✅ noOfTreadDepthReadings load karo
+      // pehle cache se (instant), phir API se refresh (latest value)
       noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
+      try {
+        final locationIdStr = await SecureStorage.getLocationId();
+        final locationId = int.tryParse(locationIdStr ?? '');
+        if (locationId != null && locationId > 0) {
+          final fresh = await ChangeAccountService()
+              .fetchAndSaveNoOfTreadDepthReadings(locationId);
+          noOfTreadDepthReadings.value = fresh;
+          AppLogger.d('🔄 noOfTreadDepthReadings refreshed: $fresh');
+        }
+      } catch (e) {
+        AppLogger.d('⚠️ noOfTreadDepthReadings refresh failed: $e');
+      }
 
       final arg = Get.arguments;
       AppLogger.d("📦 CREATE_TYRE arguments: $arg");
@@ -393,8 +407,17 @@ class CreateTyreController extends GetxController {
     if (currentHours.text.isEmpty) currentHours.text = "0";
     if (currentKm.text.isEmpty) currentKm.text = "0";
 
-    // ✅ removeAt should always default to "0", never empty (old app: removeAt: [0, Validators.required])
-    if (removeAt.text.isEmpty) removeAt.text = "0";
+    // ✅ removeAt default: web portal ka defaultRemovalTreadDepth use karo, warna 0
+    if (removeAt.text.isEmpty || removeAt.text == "0") {
+      final locDefault = SecureStorage.getDefaultRemovalTreadDepth();
+      if (locDefault > 0) {
+        removeAt.text = locDefault == locDefault.truncateToDouble()
+            ? locDefault.toInt().toString()
+            : locDefault.toString();
+      } else {
+        removeAt.text = "0";
+      }
+    }
 
     if (registeredDate.text.isEmpty) {
       final now = DateTime.now();
@@ -478,14 +501,34 @@ class CreateTyreController extends GetxController {
     final double inside = double.tryParse(insideTread.text) ?? 0;
 
     model.originalTread = original;
-    model.purchasedTread = purchased; // ✅ Assignment Check
-    model.removeAt = rAt;             // ✅ Assignment Check
-    model.outsideTread = outside;
-    model.middleTread = middle;
-    model.insideTread = inside;
+    model.purchasedTread = purchased;
+    model.removeAt = rAt;
 
-    // 5. % WORN & AVERAGE
-    final double avgTread = (outside + middle + inside) / 3;
+    // 5. % WORN & AVERAGE — noOfTreadDepthReadings ke hisaab se
+    final int treadCount = noOfTreadDepthReadings.value;
+    double avgTread;
+    if (treadCount == 1) {
+      // count=1: sirf Outside field show hoti hai
+      // ✅ middle/inside user ne enter nahi kiya — 0 bhejo, average nahi
+      model.outsideTread = outside;
+      model.middleTread  = 0;
+      model.insideTread  = 0;
+      avgTread = outside;
+    } else if (treadCount == 2) {
+      // count=2: Outside + Inside field show hoti hai, Middle hidden
+      // ✅ middleTread = 0 bhejo (user ne enter nahi kiya)
+      model.outsideTread = outside;
+      model.middleTread  = 0;
+      model.insideTread  = inside;
+      avgTread = (outside + inside) / 2;
+    } else {
+      // count=3: teeno fields — all three
+      model.outsideTread = outside;
+      model.middleTread  = middle;
+      model.insideTread  = inside;
+      avgTread = (outside + middle + inside) / 3;
+    }
+
     final double denom = (original - rAt);
     double percent = 0;
     if (denom > 0) {
@@ -532,9 +575,6 @@ class CreateTyreController extends GetxController {
       final ctx = Get.context;
       AppLoader.hide();
 
-      // ✅ FIX: Pehle save karo (online ya offline Hive mein), PHIR navigate karo.
-      // Warna HomeController load hota hai before Hive mein op save hota hai,
-      // toh _getPendingOfflineTyreCount() = 0 aata hai aur count gayab dikhi tha.
       final bool savedOnline = await CreateTyreService.saveTyre(
         model,
         manufacturerName: manufacturerId.text.trim().isNotEmpty ? manufacturerId.text.trim() : null,
@@ -543,8 +583,6 @@ class CreateTyreController extends GetxController {
         tireTypeName: typeId.text.trim().isNotEmpty ? typeId.text.trim() : null,
       );
 
-      // ✅ Count SecureStorage mein update karo BEFORE navigate
-      // Taaki naya HomeController sahi base count load kare
       final cachedTyre = SecureStorage.getLastTyreCount() ?? 0;
       final cachedVehicle = SecureStorage.getLastVehicleCount() ?? 0;
       if (savedOnline) {
@@ -554,7 +592,6 @@ class CreateTyreController extends GetxController {
           tyreCount: cachedTyre + 1,
         );
       }
-      // Offline save: Hive mein op save ho gaya hai, _getPendingOfflineTyreCount() sahi count dega
 
       // Snackbar + navigate
       if (ctx != null) {
@@ -573,10 +610,8 @@ class CreateTyreController extends GetxController {
         }
       }
 
-      // Navigate — ab Hive/cache already updated hai
       Get.offAllNamed(AppPages.HOME, arguments: {"refreshOnly": true});
 
-      // Background mein AllTyreController refresh karo (non-blocking)
       unawaited(_postSaveRefresh());
     } catch (e) {
       AppLoader.hide();
@@ -584,8 +619,6 @@ class CreateTyreController extends GetxController {
     }
   }
 
-  // ✅ FIX: Save ab submitTyre() mein navigate se PEHLE hota hai.
-  // Yeh method sirf AllTyreController refresh ke liye hai (non-blocking background task).
   Future<void> _postSaveRefresh() async {
     try {
       if (Get.isRegistered<AllTyreController>()) {
@@ -596,8 +629,7 @@ class CreateTyreController extends GetxController {
     }
   }
 
-  // Legacy method — saveAndClone ke liye use hota hai
-  Future<void> _finishSaveAndNotify(String serial, String parentAccountId) async {
+  Future<void> finishSaveAndNotify(String serial, String parentAccountId) async {
     try {
       final bool savedOnline = await CreateTyreService.saveTyre(
         model,
@@ -963,10 +995,12 @@ class CreateTyreController extends GetxController {
     currentHours.text = formatNum(tyre.currentHours);
     currentKm.text = formatNum(tyre.currentMiles);
 
-    // ── Tread ke section mein ──
-    outsideTread.text = formatNum(tyre.outsideTread);
-    middleTread.text = formatNum(tyre.middleTread); // ✅ NEW
-    insideTread.text = formatNum(tyre.insideTread);
+    // ── Tread ke section mein — treadCount ke hisaab se prefill ──
+    // ✅ Hidden field → "0" prefill (user ne kabhi enter nahi kiya tha)
+    final int tc = noOfTreadDepthReadings.value;
+    outsideTread.text = formatNum(tyre.outsideTread);                           // always
+    middleTread.text  = tc == 3 ? formatNum(tyre.middleTread) : "0";           // sirf count=3
+    insideTread.text  = (tc == 2 || tc == 3) ? formatNum(tyre.insideTread) : "0"; // count=2,3
 
     // ── Date ─────────────────────────────────────────────────────
     try {

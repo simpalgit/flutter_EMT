@@ -1,26 +1,21 @@
-// ============================================================
-//  splash_view.dart  (UPDATED — Offline-First Instant Load)
+// ─────────────────────────────────────────────────────────────
+//  splash_view.dart — OLD APP JAISA SIMPLE FLOW
 //
-//  FLOW:
-//    App reopen → SecureStorage.loadAll() [~1ms, in-memory]
-//      ↓
-//    Cookie + Credentials exist?
-//      YES → Hive data exist? → HOME instantly (cached data)
-//             + Background silent re-login (cookie refresh)
-//      NO  → LOGIN screen
-//
-//  KABHI LOGOUT NAHI HOGA jab tak:
-//    - User khud logout kare
-//    - Server credentials explicitly reject kare (password changed)
-// ============================================================
+//  App open → Logo dikhao → Token check → HOME ya LOGIN
+//  Koi Security check nahi, koi encryption nahi, koi hang nahi
+// ─────────────────────────────────────────────────────────────
 
+import 'package:emtrack/services/api_constants.dart';
+import 'package:emtrack/services/global_logout_handler.dart';
+import 'package:emtrack/services/network_sync_servives.dart';
+import 'package:emtrack/services/offline_hive_service.dart';
+import 'package:emtrack/utils/app_lifecycle.dart';
+import 'package:emtrack/utils/app_logger.dart';
+import 'package:emtrack/utils/secure_storage.dart';
+import 'package:emtrack/utils/sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../routes/app_pages.dart';
-import '../services/auth_service.dart';
-import '../services/offline_hive_service.dart';
-import '../utils/secure_storage.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -37,157 +32,71 @@ class _SplashViewState extends State<SplashView>
   @override
   void initState() {
     super.initState();
+
+    // Logo fade in — turant, koi delay nahi
     _anim = AnimationController(
-        vsync: this, duration: const Duration(seconds: 2));
-    _fade = Tween<double>(begin: 0, end: 1).animate(_anim);
+        vsync: this, duration: const Duration(milliseconds: 500));
+    _fade = Tween<double>(begin: 0.0, end: 1.0).animate(_anim);
     _anim.forward();
 
-    // Splash animation ke saath parallel mein navigate check shuru
-    Future.delayed(const Duration(seconds: 2), _navigateWithHiveCheck);
+    _start();
   }
 
-  /// ─────────────────────────────────────────────────────────
-  /// MAIN NAVIGATION LOGIC
-  ///
-  /// Priority order:
-  ///   1. Credentials check (SecureStorage — instant, in-memory)
-  ///   2. Hive cache check (koi bhi data saved hai?)
-  ///   3. Navigate HOME (instant) + background cookie refresh
-  ///   4. Agar credentials nahi → LOGIN
-  /// ─────────────────────────────────────────────────────────
-  Future<void> _navigateWithHiveCheck() async {
-    // Step 1: SecureStorage in-memory cache load karo (~1ms)
-    await SecureStorage.loadAll();
+  Future<void> _start() async {
+    // Hive + Storage init aur 2s timer — dono parallel
+    await Future.wait([
+      Future.delayed(const Duration(seconds: 2)),
+      _initServices(),
+    ]);
 
-    final cookie = await SecureStorage.getCookie();
-    final user   = await SecureStorage.getUserName();
-    final pass   = await SecureStorage.getPassword();
+    if (mounted) _navigate();
+  }
 
-    final hasCredentials =
-        cookie != null && cookie.isNotEmpty &&
-            user   != null && user.isNotEmpty   &&
-            pass   != null && pass.isNotEmpty;
+  Future<void> _initServices() async {
+    try {
+      await SyncHiveService.init();
+      await OfflineHiveService.init();
+      await SecureStorage.loadAll();
 
-    AppLogger.d('🚀 Splash: hasCredentials=$hasCredentials, user=$user');
+      ManualSyncService.setup(
+        baseUrl: ApiConstants.baseUrl,
+        getCookie: SecureStorage.getCookie,
+        enableAutoSync: true,
+      );
 
-    if (!hasCredentials) {
-      // Credentials nahi hain → fresh login
-      AppLogger.d('ℹ️ Splash: No credentials — going to LOGIN');
+      Get.put(GlobalLogoutHandler(), permanent: true);
+      Get.put(AppLifecycleService(), permanent: true);
+
+      AppLogger.d('✅ Services ready');
+    } catch (e) {
+      AppLogger.d('⚠️ Init error (continuing): $e');
+    }
+  }
+
+  void _navigate() async {
+    // Old app jaisa: sirf token check — hai to andar, nahi to login
+    final username = await SecureStorage.getUserName();
+    final token    = await SecureStorage.getToken();
+
+    final loggedIn = username != null && username.isNotEmpty
+        && token    != null && token.isNotEmpty;
+
+    AppLogger.d('🚀 user=$username | token=${token != null ? "OK" : "NULL"} | loggedIn=$loggedIn');
+
+    if (!loggedIn) {
       Get.offAllNamed(AppPages.LOGIN);
       return;
     }
 
-    // Step 2: Hive mein koi data hai?
-    final hiveHasData = _checkHiveHasData();
-    AppLogger.d('🚀 Splash: hiveHasData=$hiveHasData');
-
-    if (hiveHasData) {
-      // ✅ INSTANT: Cached data se seedha HOME
-      AppLogger.d('⚡ Splash: Hive data found — going HOME instantly');
-      Get.offAllNamed(AppPages.HOME);
-
-      // Background mein silently cookie refresh + fresh data sync
-      // User ko koi loading nahi dikhegi — HOME already open hai
-      _silentBackgroundRefresh(user!, pass!);
-    } else {
-      // Hive empty hai (fresh install ya clear) — Download screen
-      // Silent login pehle karo, phir download
-      AppLogger.d('📥 Splash: No Hive data — going to DOWNLOAD screen');
-      _navigateToDownloadWithLogin(user!, pass!);
-    }
-  }
-
-  /// ─────────────────────────────────────────────────────────
-  /// Hive mein koi useful data hai?
-  /// (Vehicles ya Master data saved hai to enough hai)
-  /// ─────────────────────────────────────────────────────────
-  bool _checkHiveHasData() {
+    // Hive mein data hai to HOME, warna DOWNLOAD
+    bool hasData = false;
     try {
-      final vehicles = OfflineHiveService.getVehicles();
-      final master   = OfflineHiveService.getMasterData();
-      return vehicles.isNotEmpty || master != null;
-    } catch (e) {
-      AppLogger.d('⚠️ Splash: Hive check error: $e');
-      return false;
-    }
-  }
+      hasData = OfflineHiveService.getVehicles().isNotEmpty
+          || OfflineHiveService.getMasterData() != null;
+    } catch (_) {}
 
-  /// ─────────────────────────────────────────────────────────
-  /// SILENT BACKGROUND REFRESH
-  ///
-  /// User HOME screen dekh raha hai — background mein:
-  ///   1. Cookie silently refresh karo
-  ///   2. DownloadController via HOME handle karega fresh sync
-  ///
-  /// KABHI LOGOUT NAHI KARTA agar:
-  ///   - Network nahi hai (offline)
-  ///   - Server timeout
-  ///   Sirf logout karta hai agar server 401/403 de
-  ///   (matlab password change hua ya account locked)
-  /// ─────────────────────────────────────────────────────────
-  void _silentBackgroundRefresh(String username, String password) {
-    Future.delayed(const Duration(seconds: 3), () async {
-      try {
-        AppLogger.d('🔄 Background: Silent cookie refresh for $username');
-        final result = await AuthService.login(username, password)
-            .timeout(const Duration(seconds: 20));
-
-        if (result != null) {
-          await SecureStorage.saveToken(result.token ?? 'session_active');
-          AppLogger.d('✅ Background: Cookie refreshed silently — user stays logged in');
-          // Note: HomeController apna data refresh khud manage karta hai
-          // Ya DownloadController trigger karo agar fresh data chahiye:
-          // Get.find<HomeController>().refreshDashboard(); // optional
-        } else {
-          // Server ne reject kiya — 401/403 case
-          // Ye tab hoga jab password change hua ya account locked
-          AppLogger.d('❌ Background: Server rejected credentials — logging out');
-          _safeLogout();
-        }
-      } catch (e) {
-        // Network error / timeout — LOGOUT NAHI
-        // User offline tha — session valid rehta hai
-        AppLogger.d('📡 Background: Refresh skipped (no network) — session kept: $e');
-      }
-    });
-  }
-
-  /// ─────────────────────────────────────────────────────────
-  /// Download screen pe navigate karo (Hive empty case)
-  /// Pehle silent login try karo
-  /// ─────────────────────────────────────────────────────────
-  Future<void> _navigateToDownloadWithLogin(
-      String username, String password) async {
-    try {
-      // Try silent login (network available ho to)
-      final result = await AuthService.login(username, password)
-          .timeout(const Duration(seconds: 15));
-
-      if (result != null) {
-        await SecureStorage.saveToken(result.token ?? 'session_active');
-        AppLogger.d('✅ Splash: Pre-login success — going to DOWNLOAD');
-      } else {
-        // Server reject — but phir bhi download try karo
-        // (download controller apna error handle karega)
-        AppLogger.d('⚠️ Splash: Login returned null — going to DOWNLOAD anyway');
-      }
-    } catch (e) {
-      // Network nahi → download screen dikhao (wahan bhi retry option hoga)
-      AppLogger.d('📡 Splash: No network for pre-login — going to DOWNLOAD: $e');
-    }
-
-    Get.offAllNamed(AppPages.DOWNLOAD);
-  }
-
-  /// Safe logout — sirf tab jab server explicitly reject kare
-  void _safeLogout() {
-    try {
-      final current = Get.currentRoute;
-      if (current == AppPages.LOGIN || current == AppPages.SPLASH) return;
-      Get.offAllNamed(AppPages.LOGIN);
-    } catch (_) {
-      Get.offAllNamed(AppPages.LOGIN);
-    }
+    AppLogger.d('→ ${hasData ? "HOME" : "DOWNLOAD"}');
+    Get.offAllNamed(hasData ? AppPages.HOME : AppPages.DOWNLOAD);
   }
 
   @override

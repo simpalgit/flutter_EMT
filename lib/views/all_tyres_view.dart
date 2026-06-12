@@ -182,7 +182,7 @@ class AllTyresView extends StatelessWidget {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   SvgPicture.asset(
-                                    'assets/svgImage/TIRE.svg',
+                                    'assets/svgImage/tire.svg',
                                     height: 24,
                                     colorFilter: const ColorFilter.mode(Colors.red, BlendMode.srcIn),
                                   ),

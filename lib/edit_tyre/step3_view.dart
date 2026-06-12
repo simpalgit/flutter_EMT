@@ -124,20 +124,17 @@ class _Step3ViewState extends State<Step3View> {
     final t = AppLocalizations.of(context)!; // ✅ Added localization instance
 
     return Obx(() {
-      // ✅ Dynamic unit — Imperial = /32, Metric = mm
       final unit = c.measurementUnit.value;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
 
-          // ✅ Heading: sirf visible fields ka average dikhao
           Builder(
             builder: (_) {
               final treadCount = c.noOfTreadDepthReadings.value;
-              final outside = (treadCount == 2 || treadCount == 3)
-                  ? double.tryParse(c.outsideTread.text) : null;
-              final middle  = (treadCount == 1 || treadCount == 3)
+              final outside = double.tryParse(c.outsideTread.text);
+              final middle  = (treadCount == 3)
                   ? double.tryParse(c.middleTread.text)  : null;
               final inside  = (treadCount == 2 || treadCount == 3)
                   ? double.tryParse(c.insideTread.text)  : null;
@@ -156,8 +153,6 @@ class _Step3ViewState extends State<Step3View> {
             },
           ),
           const SizedBox(height: 11),
-
-          // ✅ Original Tread
           _label("${t.originalTread} ($unit)", required: true),
           _tf(
             hint: "${t.enter} ${t.originalTread}",
@@ -166,35 +161,25 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
           ),
 
-          // ✅ Remove At
-          _label("${t.removeAt} ($unit)", required: true),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: TextFormField(
-              controller: c.removeAt,
-              focusNode: _removeAtFocusNode,
-              keyboardType: TextInputType.number,
-              validator: (v) => _required(v, t),
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              inputFormatters: [_decimalOnlyFormatter()],
-              onChanged: (_) => _calculate(),
-              decoration: _inputDecoration(
-                hint: t.removeAt,
-                suffixIcon: _removeAtText.isNotEmpty
-                    ? IconButton(
-                  icon: const Icon(Icons.close, color: Colors.black),
-                  onPressed: () {
-                    c.removeAt.clear();
-                    _removeAtFocusNode.requestFocus();
-                    _calculate();
-                  },
-                )
-                    : null,
-              ),
-            ),
-          ),
+          // _label("${t.removeAt} ($unit)", required: true),
+          // Padding(
+          //   padding: const EdgeInsets.only(bottom: 14),
+          //   child: TextFormField(
+          //     controller: c.removeAt,
+          //     focusNode: _removeAtFocusNode,
+          //     readOnly: true, /
+          //     keyboardType: TextInputType.number,
+          //     validator: (v) => _required(v, t),
+          //     autovalidateMode: AutovalidateMode.onUserInteraction,
+          //     inputFormatters: [_decimalOnlyFormatter()],
+          //     onChanged: (_) => _calculate(),
+          //     decoration: _inputDecoration(
+          //       hint: t.removeAt,
+          //       suffixIcon: null,
+          //     ),
+          //   ),
+          // ),
 
-          // ✅ Purchase Tread
           _label("${t.purchaseTread} ($unit)"),
           _tf(
             hint: "${t.enter} ${t.purchaseTread}",
@@ -202,30 +187,18 @@ class _Step3ViewState extends State<Step3View> {
             onChanged: (_) => _calculate(),
           ),
 
-          // ──────────────────────────────────────────────────────────
-          // ✅ Thread Fields — noOfTreadDepthReadings ke hisaab se:
-          //   1 → sirf Middle
-          //   2 → Outside + Inside
-          //   3 → Outside + Middle + Inside  (default)
-          // ──────────────────────────────────────────────────────────
+          _label("${t.outside} ($unit) (a)", required: true),
+          _suffixTF(
+            controller: c.outsideTread,
+            percent: outsidePercen ?? 0,
+            warn: outsideWarn,
+            validator: (v) => _requiredWithWorn(v, t),
+            onChanged: (_) => _calculate(),
+            t: t,
+          ),
 
-          // ✅ OUTSIDE — count 2 ya 3 par dikhao
-          if (c.noOfTreadDepthReadings.value == 2 ||
-              c.noOfTreadDepthReadings.value == 3) ...[
-            _label("${t.outside} ($unit) (a)", required: true),
-            _suffixTF(
-              controller: c.outsideTread,
-              percent: outsidePercen ?? 0,
-              warn: outsideWarn,
-              validator: (v) => _requiredWithWorn(v, t),
-              onChanged: (_) => _calculate(),
-              t: t,
-            ),
-          ],
-
-          // ✅ MIDDLE — count 1 ya 3 par dikhao
-          if (c.noOfTreadDepthReadings.value == 1 ||
-              c.noOfTreadDepthReadings.value == 3) ...[
+          // ✅ MIDDLE — sirf count 3 par dikhao
+          if (c.noOfTreadDepthReadings.value == 3) ...[
             _label("${t.middleTread} ($unit) (b)", required: true),
             _suffixTF(
               controller: c.middleTread,

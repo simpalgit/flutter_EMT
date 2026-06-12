@@ -448,9 +448,9 @@ abstract class AppLocalizations {
 
   String get tireSerialNo => "${LocaleHelper.tyreName(Get.context!)} Serial No";
 
-  String get inspectedTire => "Inspected ${LocaleHelper.tyreName(Get.context!)}";
+  String get inspectedTire => "Inspected";
 
-  String get notInspectedTire => "Not Inspected ${LocaleHelper.tyreName(Get.context!)}";
+  String get notInspectedTire => "Not Inspected";
   String get rotateTyres => 'Rotate ${LocaleHelper.tyreName(Get.context!)}s';
   String get uploadedImages;
   String get confirmRemoveImg;

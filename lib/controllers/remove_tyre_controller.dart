@@ -193,24 +193,21 @@ class RemoveTyreController extends GetxController {
       if (directFound) return realTireId;
     }
 
-    // Direct nahi mila — SP mein reverse lookup karo (realId → tempId)
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final allKeys = prefs.getKeys();
-      for (final key in allKeys) {
-        if (!key.startsWith('tyre_real_id_')) continue;
-        final storedRealId = prefs.getInt(key);
-        if (storedRealId == realTireId) {
-          final tempIdStr = key.replaceFirst('tyre_real_id_', '');
-          final tempId = int.tryParse(tempIdStr);
-          if (tempId != null) {
-            AppLogger.d('🔑 _resolveToListTireId: realId=$realTireId → tempId=$tempId (SP reverse lookup)');
-            return tempId;
-          }
+    // ✅ FIX Bug-1+2: SP reverse lookup SIRF negative (temp) IDs ke liye karo.
+    // Positive real IDs ke liye kabhi reverse lookup mat karo — warna
+    // ek alag tire ka purana SP mapping galti se match ho sakta hai aur
+    // wrong tire remove ho jaata hai (e.g. G2 remove pe G1 bhi remove hona).
+    if (realTireId < 0) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final realId = prefs.getInt('tyre_real_id_$realTireId');
+        if (realId != null && realId > 0) {
+          AppLogger.d('🔑 _resolveToListTireId: tempId=$realTireId → realId=$realId');
+          return realId;
         }
+      } catch (e) {
+        AppLogger.d('⚠️ _resolveToListTireId SP lookup error: $e');
       }
-    } catch (e) {
-      AppLogger.d('⚠️ _resolveToListTireId SP scan error: $e');
     }
 
     // Kuch nahi mila — as-is return
@@ -268,31 +265,24 @@ class RemoveTyreController extends GetxController {
             (t) => t is Map && t['tireId']?.toString() == targetTireId.toString(),
       );
 
-      // ✅ FIX: Direct nahi mila — SP se tempId dhundho
-      if (!directFound) {
+      // ✅ FIX Bug-1+2: Direct nahi mila — SIRF negative (temp) IDs ke liye SP lookup karo.
+      // Positive IDs ke liye reverse scan kabhi mat karo — isse galat tire
+      // match ho sakta hai (G2 remove karne pe G1 bhi remove hona).
+      if (!directFound && targetTireId < 0) {
         try {
           final prefs = await SharedPreferences.getInstance();
-          final allKeys = prefs.getKeys();
-          for (final key in allKeys) {
-            if (!key.startsWith('tyre_real_id_')) continue;
-            final storedRealId = prefs.getInt(key);
-            if (storedRealId == targetTireId) {
-              final tempIdStr = key.replaceFirst('tyre_real_id_', '');
-              final tempId = int.tryParse(tempIdStr);
-              if (tempId != null) {
-                final foundByTemp = installedTires.any(
-                      (t) => t is Map && t['tireId']?.toString() == tempId.toString(),
-                );
-                if (foundByTemp) {
-                  AppLogger.d('🔑 _removeFromInspectionCache: realId=$targetTireId matched via tempId=$tempId');
-                  targetTireId = tempId;
-                  break;
-                }
-              }
+          final realId = prefs.getInt('tyre_real_id_$targetTireId');
+          if (realId != null && realId > 0) {
+            final foundByReal = installedTires.any(
+                  (t) => t is Map && t['tireId']?.toString() == realId.toString(),
+            );
+            if (foundByReal) {
+              AppLogger.d('🔑 _removeFromInspectionCache: tempId=$targetTireId → realId=$realId');
+              targetTireId = realId;
             }
           }
         } catch (e) {
-          AppLogger.d('⚠️ SP scan error in _removeFromInspectionCache: $e');
+          AppLogger.d('⚠️ SP lookup error in _removeFromInspectionCache: $e');
         }
       }
 

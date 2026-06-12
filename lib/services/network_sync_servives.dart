@@ -1021,10 +1021,18 @@ class ManualSyncService {
                         {'imagesLocation': uploadedLoc},
                       );
 
-                      // 4. SP key cleanup — local image paths ab zaroorat nahi
-                      await prefs.remove('inspect_tire_images_$tIdInt');
+                      // 4. SP key: local paths ki jagah server URL save karo
+                      // Taaki _loadSavedImages dobara open hone pe server images dikhaaye
+                      await prefs.setStringList(
+                        'inspect_tire_images_$tIdInt',
+                        uploadedLoc
+                            .split(',')
+                            .map((e) => e.trim())
+                            .where((e) => e.startsWith('http'))
+                            .toList(),
+                      );
 
-                      AppLogger.d('✅ inspectTyre imagesLocation saved to Hive: tireId=$tIdInt loc=$uploadedLoc');
+                      AppLogger.d('✅ inspectTyre imagesLocation saved to Hive+SP: tireId=$tIdInt loc=$uploadedLoc');
                     } catch (e) {
                       AppLogger.d('⚠️ inspectTyre post-sync imagesLocation save error: $e');
                     }
