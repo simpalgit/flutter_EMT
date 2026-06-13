@@ -992,16 +992,15 @@ class InspectTyreController extends GetxController {
     final int readingCount = noOfTreadDepthReadings.value;
     double avg;
 
-    // ✅ Old app se exact match — showAndHideTreadDepth() logic:
-    // count=1: Only Middle
+    // ✅ Step3View se exact match:
+    // count=1: Only Outside
     // count=2: Outside + Inside
-    // count=3: Outside + Middle + Inside (ALWAYS divide by 3)
+    // count=3: Outside + Middle + Inside
     if (readingCount == 1) {
-      avg = m.middleTread;
+      avg = m.outsideTread;
     } else if (readingCount == 2) {
       avg = (m.outsideTread + m.insideTread) / 2;
     } else {
-      // count==3: always (outside + inside + middle) / 3
       avg = (m.outsideTread + m.insideTread + m.middleTread) / 3;
     }
 
@@ -1009,28 +1008,29 @@ class InspectTyreController extends GetxController {
     m.averageTread = formatted.replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
     m.currentTreadDepth = avg;
 
-    // ✅ % Worn — same formula as old Ionic app's showAndHideTreadDepth()
-    final removeAt   = tire.removeAt    ?? 0.0;
-    final origTread  = tire.originalTread ?? 0.0;
+    // ✅ % Worn — Step3View se exact match
+    final removeAt  = tire.removeAt    ?? 0.0;
+    final origTread = tire.originalTread ?? 0.0;
     final denominator = origTread - removeAt;
 
     if (denominator != 0) {
-      double usd1 = 0, usd2 = 0, usd3 = 0;
       if (readingCount == 1) {
-        usd1 = ((1 - (m.middleTread - removeAt) / denominator) * 100).roundToDouble();
-        m.percentageWorn = usd1;
+        final usd = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = usd;
       } else if (readingCount == 2) {
-        usd3 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
-        usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
-        m.percentageWorn = (usd3 + usd2) / 2;
+        final usd1 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        final usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
+        m.percentageWorn = (usd1 + usd2) / 2;
       } else {
-        usd3 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
-        usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
-        usd1 = ((1 - (m.middleTread  - removeAt) / denominator) * 100).roundToDouble();
+        final usd1 = ((1 - (m.outsideTread - removeAt) / denominator) * 100).roundToDouble();
+        final usd2 = ((1 - (m.insideTread  - removeAt) / denominator) * 100).roundToDouble();
+        final usd3 = ((1 - (m.middleTread  - removeAt) / denominator) * 100).roundToDouble();
         m.percentageWorn = (usd1 + usd2 + usd3) / 3;
       }
     }
-  }  // =========================================================
+  }
+
+  // =========================================================
   // IMAGE PICK
   // =========================================================
   Future<void> pickImage(ImageSource source) async {
@@ -1165,7 +1165,7 @@ class InspectTyreController extends GetxController {
       // count=2: (outside + inside) / 2
       // count=3: (outside + inside + middle) / 3 — always
       final double avgTread = _treadCount == 1
-          ? middle.toDouble()
+          ? outside.toDouble()           // ✅ Step3 match: count=1 → Outside only
           : _treadCount == 2
           ? (outside + inside) / 2
           : (outside + inside + middle) / 3;
