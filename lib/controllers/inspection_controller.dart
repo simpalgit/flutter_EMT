@@ -127,6 +127,11 @@ class InspectionController extends GetxController
 
     syncingIds.add(inspection.id);
 
+    // ✅ FIX: Ek pura frame paint hone do taaki loader turant screen pe dikhe.
+    // Iske bina, agla heavy/sync kaam UI thread ko turant occupy kar leta tha
+    // aur tap "freeze" jaisa lagta tha (loader baad mein, dusre tap par dikhta tha).
+    await WidgetsBinding.instance.endOfFrame;
+
     try {
       final ok = await _service.syncInspection(inspection);
       await loadData();
@@ -158,6 +163,13 @@ class InspectionController extends GetxController
 
     isSyncingAll.value = true;
 
+    // ✅ FIX: Ek pura frame paint hone do taaki "Sync All" loader turant dikhe.
+    // Pehle yahan sirf `Future.delayed(Duration.zero)` tha jo ek microtask
+    // skip karta tha, par ek pura frame render hone ki guarantee nahi deta.
+    // Isliye loader render hone se pehle hi heavy sync kaam shuru ho jaata
+    // tha aur UI freeze jaisa feel hota tha — tap "lost" lagta tha.
+    await WidgetsBinding.instance.endOfFrame;
+
     try {
       final result = await _runSyncInBackground();
 
@@ -180,9 +192,8 @@ class InspectionController extends GetxController
     }
   }
 
-  // Background mein sync karo — UI thread release hoti hai
+  // Background mein sync karo — UI ko frame yield (syncAll mein) pehle hi mil gaya hai
   Future<Map<String, int>> _runSyncInBackground() async {
-    await Future.delayed(Duration.zero);
     return _service.syncAll();
   }
 
