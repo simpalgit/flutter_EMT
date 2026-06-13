@@ -6,6 +6,7 @@ import io.flutter.plugin.common.MethodChannel
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import java.security.MessageDigest
 import java.security.Security
 
@@ -14,6 +15,9 @@ class MainActivity : FlutterActivity() {
     private val SECURITY_CHANNEL = "com.example.emtrack/security"
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 12+ native splash — logo turant dikhta hai, koi blank screen nahi
+        installSplashScreen()
+
         try {
             Security.insertProviderAt(
                 Class.forName("com.android.org.conscrypt.OpenSSLProvider")
@@ -42,7 +46,6 @@ class MainActivity : FlutterActivity() {
                 }
             }
     }
-
 
     @Suppress("DEPRECATION")
     private fun getSignatureFingerprint(): String {

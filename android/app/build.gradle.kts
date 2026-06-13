@@ -42,3 +42,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Android 12+ native splash screen support
+    implementation("androidx.core:core-splashscreen:1.0.1")
+}

@@ -13,7 +13,7 @@ dependencies:
 
     cupertino_icons: ^1.0.8
     get: ^4.7.3
-    flutter_secure_storage: ^9.0.0
+    flutter_secure_storage: ^10.3.1
     # AES-GCM-256 implemented in pure Dart (aes_gcm_hive_cipher.dart) - no extra package needed
     # crypto package removed (VAPT Fix #5: was used with hardcoded key, now using Android Keystore)
     http: ^1.1.0
@@ -31,7 +31,7 @@ dependencies:
     hive_flutter: ^1.1.0
     path_provider: ^2.1.2
 
-    connectivity_plus: ^6.0.3
+    connectivity_plus: ^7.1.1
     url_launcher: ^6.3.0
     flutter_inappwebview: ^6.0.0
 
@@ -40,7 +40,7 @@ dev_dependencies:
     flutter_test:
         sdk: flutter
     flutter_launcher_icons: ^0.14.4
-    flutter_lints: ^5.0.0
+    flutter_lints: ^6.0.0
     hive_generator: ^2.0.1
     build_runner: ^2.4.9
 
@@ -56,5 +56,4 @@ flutter:
     assets:
         - assets/images/
         - assets/svgImage/
-        - assets/svgImage/TIRE.svg
 

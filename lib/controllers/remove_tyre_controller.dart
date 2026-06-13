@@ -377,11 +377,15 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  void _refreshAllTyreDisposition({
+  // ✅ FIX Bug-1+3: async banaya — agar idx==-1 ho toh fetchData() ki jagah
+  // sirf Hive update karo. fetchData() mein saveTyres() call hoti hai jo
+  // Hive box clear karke server se rebuild karti hai — agar server pe cloned
+  // tyre (CV1) ka data abhi reflect nahi hua toh woh wipe ho jaata hai.
+  Future<void> _refreshAllTyreDisposition({
     required int tireId,
     required int dispositionId,
     required String dispositionName,
-  }) {
+  }) async {
     try {
       final resolvedName = dispositionName.isNotEmpty
           ? dispositionName
@@ -397,8 +401,18 @@ class RemoveTyreController extends GetxController {
 
       final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
       if (idx == -1) {
-        AppLogger.d('⚠️ tireId=$tireId not found in allTyres list — force refresh triggered for newly synced tyre');
-        allTyreCtrl.fetchData();
+        // ✅ FIX Bug-1+3: fetchData() mat karo — woh Hive wipe karke server se
+        // rebuild karta hai. Agar server pe abhi cloned tyre reflect nahi hua
+        // (e.g. CV1 clone recently synced) toh woh AllTires se gayab ho jaata hai.
+        // Sirf Hive mein disposition update karo — UI next AllTires open pe refresh hoga.
+        AppLogger.d('⚠️ tireId=$tireId not found in allTyres list — Hive-only update (no fetchData to avoid wiping cloned/synced tires)');
+        await OfflineHiveService.updateTyreDisposition(
+          tireId: tireId,
+          dispositionId: dispositionId,
+          dispositionName: resolvedName,
+          vehicleId: 0,
+          wheelPosition: '',
+        );
         return;
       }
 
@@ -602,7 +616,8 @@ class RemoveTyreController extends GetxController {
         // ✅ FIX 2: await lagao — async ban gaya
         await _removeFromInspectionCache(model.value.vehicleId);
         _refreshAllVehicleTireCount(model.value.vehicleId);
-        _refreshAllTyreDisposition(
+        // ✅ FIX: await — method is now async
+        await _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
           dispositionName: resolvedDispName,
@@ -638,26 +653,40 @@ class RemoveTyreController extends GetxController {
         // ✅ FIX 2: await lagao
         await _removeFromInspectionCache(vehicleId);
         _refreshAllVehicleTireCount(vehicleId);
-        _refreshAllTyreDisposition(
+        // ✅ FIX Bug-1+3: _refreshAllTyreDisposition is now async — await it
+        await _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
           dispositionName: resolvedDispName,
         );
 
+        // ✅ FIX Bug-1: .refresh() triggers fetchData() → saveTyres() → Hive box clear+rebuild.
+        // If server hasn't reflected the recently-synced cloned tyre (CV1), it gets wiped.
+        // Use reapplyFilters() instead — only refreshes the UI filter, no network call.
         try {
           if (Get.isRegistered<AllTyreController>()) {
-            Get.find<AllTyreController>().refresh();
+            Get.find<AllTyreController>().reapplyFilters();
           }
         } catch (e) {
           AppLogger.d('⚠️ AllTyre refresh error: $e');
         }
 
+        // ✅ FIX Bug-2: Cache protection clear karne ki bajaye, RE-PROTECT karo.
+        // Pehle clear kiya tha — lekin clear ke baad _navigateAfterRemove() creates
+        // a new VehicleInspeController which immediately calls fetchInspectionData().
+        // Online hone ki wajah se woh server se data fetch karta hai aur
+        // GetInspectionRecordForVehicle returns a STALE snapshot that still has
+        // CV3/CV4 (already removed before sync). Re-protecting ensures the controller
+        // loads the local cache (which already has CV3/CV4 removed) instead.
         try {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.remove('cache_protected_$vehicleId');
-          AppLogger.d('🔓 Cache protection cleared after remove: vehicleId=$vehicleId');
+          await prefs.setInt(
+            'cache_protected_$vehicleId',
+            DateTime.now().millisecondsSinceEpoch,
+          );
+          AppLogger.d('🔒 Cache re-protected after online remove: vehicleId=$vehicleId');
         } catch (e) {
-          AppLogger.d('⚠️ Cache protection clear error: $e');
+          AppLogger.d('⚠️ Cache re-protection error: $e');
         }
 
         _navigateAfterRemove();

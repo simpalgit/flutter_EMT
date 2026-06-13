@@ -558,12 +558,11 @@ class _FilledTyre extends StatelessWidget {
       activeUnit,
     );
 
-    // ✅ FIX: Old app jaise conditional — noOfTreadDepthReadings ke basis pe
-    // 1 = Only Middle (Tm)
-    // 2 = Outside (To) + Inside (Ti)
-    // 3 = Outside (To) + Middle (Tm) + Inside (Ti)
-    final showOutside = noOfTreadDepthReadings == 2 || noOfTreadDepthReadings == 3;
-    final showMiddle  = noOfTreadDepthReadings == 1 || noOfTreadDepthReadings == 3;
+// count=1: Only Outside (To)
+// count=2: Outside (To) + Inside (Ti)
+// count=3: Outside (To) + Middle (Tm) + Inside (Ti)
+    final showOutside = true;
+    final showMiddle  = noOfTreadDepthReadings == 3;
     final showInside  = noOfTreadDepthReadings == 2 || noOfTreadDepthReadings == 3;
 
     return GestureDetector(
