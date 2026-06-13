@@ -275,7 +275,8 @@ class _TyreViewState extends State<TyreView>
     final pref = Get.find<PreferencesController>();
     final unit = pref.selectedMeasurement.value == 'Imperial' ? '/32' : 'mm';
 
-    final treadCount = SecureStorage.getNoOfTreadDepthReadings();
+    // ✅ FIX: Reactive treadCount — Obx se wrap kiya taki web portal update instantly dikhe
+    // Pehle yahan plain SecureStorage.getNoOfTreadDepthReadings() tha jo reactive nahi tha
 
     String wornPct(double? tread) {
       if (orig <= remove) return '0';
@@ -313,33 +314,38 @@ class _TyreViewState extends State<TyreView>
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        // ✅ Unit label sab tread rows mein
-        _row("${t.originalTread} ($unit)",  _fmt(tyre.originalTread)),
-        _row("${t.removeAt} ($unit)",       _fmt(remove)),
-        _row("${t.purchasedTread} ($unit)", _fmt(tyre.purchasedTread)),
+    return Obx(() {
+      // ✅ FIX: controller.noOfTreadDepthReadings reactive hai — web portal change immediately reflect hoga
+      final treadCount = controller.noOfTreadDepthReadings.value;
 
-        // ✅ CORRECT LOGIC — same as step3_view.dart & web portal:
-        //   Outside → always show (1, 2, 3)
-        //   Middle  → only when treadCount == 3
-        //   Inside  → only when treadCount == 2 or 3
-        // ✅ ?? 0.0 — null = user ne kabhi enter nahi kiya → 0 dikhao
-        rowWithWarn("${t.outside} ($unit)", tyre.outsideTread ?? 0.0),
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // ✅ Unit label sab tread rows mein
+          _row("${t.originalTread} ($unit)",  _fmt(tyre.originalTread)),
+          _row("${t.removeAt} ($unit)",       _fmt(remove)),
+          _row("${t.purchasedTread} ($unit)", _fmt(tyre.purchasedTread)),
 
-        if (treadCount == 3)
-          rowWithWarn("Middle Tread ($unit)", tyre.middleTread ?? 0.0),
+          // ✅ CORRECT LOGIC — same as step3_view.dart & web portal:
+          //   Outside → always show (1, 2, 3)
+          //   Middle  → only when treadCount == 3
+          //   Inside  → only when treadCount == 2 or 3
+          // ✅ ?? 0.0 — null = user ne kabhi enter nahi kiya → 0 dikhao
+          rowWithWarn("${t.outside} ($unit)", tyre.outsideTread ?? 0.0),
 
-        if (treadCount == 2 || treadCount == 3)
-          rowWithWarn("${t.inside} ($unit)", tyre.insideTread ?? 0.0),
+          if (treadCount == 3)
+            rowWithWarn("Middle Tread ($unit)", tyre.middleTread ?? 0.0),
 
-        _row("${t.currentTreadDepth} ($unit)", _fmt(tyre.currentTreadDepth)),
-        _row(t.percentageWorn,    "${_fmt(tyre.percentageWorn)}%"),
-        _row("${t.recommendedPressure} ($_pressureUnitLabel)", _fmt(tyre.recommendedPressure)),
-        _row("${t.currentPressure} ($_pressureUnitLabel)",     _fmt(tyre.currentPressure)),
-      ],
-    );
+          if (treadCount == 2 || treadCount == 3)
+            rowWithWarn("${t.inside} ($unit)", tyre.insideTread ?? 0.0),
+
+          _row("${t.currentTreadDepth} ($unit)", _fmt(tyre.currentTreadDepth)),
+          _row(t.percentageWorn,    "${_fmt(tyre.percentageWorn)}%"),
+          _row("${t.recommendedPressure} ($_pressureUnitLabel)", _fmt(tyre.recommendedPressure)),
+          _row("${t.currentPressure} ($_pressureUnitLabel)",     _fmt(tyre.currentPressure)),
+        ],
+      );
+    });
   }
 
   // ─── Tab 4: Costs ─────────────────────────────────────────────────────────────

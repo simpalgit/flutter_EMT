@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:http/http.dart' as http;
 import 'package:collection/collection.dart'; // Official collection package for firstWhereOrNull
 import 'package:emtrack/services/offline_hive_service.dart';
@@ -20,6 +21,8 @@ const _inspOpTypes = {
 
 const _baseUrl = 'https://emtrackotrapi-staging.azurewebsites.net';
 
+String _encodeJsonPayload(dynamic data) => jsonEncode(data);
+
 class InspectionService {
 
   // ─── UNSYNCED LIST (pending tab) ─────────────────────────────────────────
@@ -28,7 +31,6 @@ class InspectionService {
         .where((op) => _inspOpTypes.contains(op.opType))
         .toList();
 
-    // Group by vehicleId → ek vehicle = ek card
     final grouped = _groupOpsByVehicle(ops, isSynced: false);
 
     // Legacy SyncHiveService
@@ -38,14 +40,11 @@ class InspectionService {
     return grouped;
   }
 
-  // ─── SYNCED LIST (history tab) ───────────────────────────────────────────
   Future<List<InspectionHiveModel>> getSyncedInspections() async {
     final allOps = OfflineHiveService.getAllPendingOps()
         .where((op) => _inspOpTypes.contains(op.opType))
         .toList();
 
-    // Kisi bhi vehicleId ke liye agar ek bhi unsynced op hai toh
-    // us vehicle ko SYNCED tab mein mat dikhao — woh UNSYNCED tab mein hai.
     final vehicleIdsWithAnyPending = <String>{};
     for (final op in allOps) {
       if (!op.isSynced) {
@@ -65,21 +64,17 @@ class InspectionService {
       return true;
     }).toList();
 
-    // Group by vehicleId → ek vehicle = ek card
     final grouped = _groupOpsByVehicle(syncedOps, isSynced: true);
 
-    // Legacy SyncHiveService
     grouped.addAll(SyncHiveService.getSyncedList());
 
     grouped.sort((a, b) => (b.syncedAt ?? '').compareTo(a.syncedAt ?? ''));
     return grouped;
   }
 
-  // ─── GROUP ops by vehicleId → returns one card per vehicle ───────────────
   static List<InspectionHiveModel> _groupOpsByVehicle(
       List<PendingOperationHiveModel> ops, {required bool isSynced}) {
 
-    // Group strictly by vehicleId
     final Map<String, List<PendingOperationHiveModel>> groups = {};
 
     for (final op in ops) {
@@ -89,7 +84,6 @@ class InspectionService {
       groups.putIfAbsent(vid, () => []).add(op);
     }
 
-    // Get all pending operations to look for updateVehicle op globally
     final allPendingDeviceOps = OfflineHiveService.getAllPendingOps();
 
     final result = <InspectionHiveModel>[];
@@ -98,7 +92,6 @@ class InspectionService {
       final vehicleId  = entry.key;
       final opsInGroup = entry.value;
 
-      // Sort chronologically — first op = representative
       opsInGroup.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       final rep = opsInGroup.first;
 
@@ -112,7 +105,6 @@ class InspectionService {
       String inspectionDate  = rep.createdAt;
       String? syncedAt       = rep.syncedAt;
 
-      // Dhoondho agar pure queue mein is vehicleId ka updateVehicle pending hai
       final globalUpdateVehicleOp = allPendingDeviceOps.firstWhereOrNull((op) {
         if (op.opType == 'updateVehicle') {
           final uvp = Map<String, dynamic>.from(op.payload);
@@ -130,7 +122,6 @@ class InspectionService {
         }
       }
 
-      // Check inside the inspection group as a fallback if not found globally
       if (vehicleNumber.isEmpty) {
         final updateVehicleOp = opsInGroup.firstWhereOrNull(
               (op) => op.opType == 'updateVehicle',
@@ -175,7 +166,6 @@ class InspectionService {
           .where((op) => _tireOps.contains(op.opType))
           .toList();
 
-      // Ek position par multiple operations ko control karne ke liye tracker map banaya
       final Map<String, String> uniquePositionToTireMap = {};
 
       for (final op in tireOpsInGroup) {
@@ -183,12 +173,9 @@ class InspectionService {
         final tid = pp['tireId']?.toString() ?? '';
         final wp  = pp['wheelPosition']?.toString() ?? '';
 
-        // Unique reference key select karein
         final positionKey = wp.isNotEmpty ? wp : (tid.isNotEmpty && tid != '0' ? tid : '');
 
         if (positionKey.isNotEmpty) {
-          // Agar us single position par dusri important transactional operation aayi,
-          // toh data map overwrite hoga (taaki count real distinct single transaction hi rahe)
           uniquePositionToTireMap[positionKey] = tid;
         }
       }
@@ -284,7 +271,6 @@ class InspectionService {
   Future<Map<String, int>> syncAll() async {
     int success = 0, failed = 0;
 
-    // SP se tyre/vehicle mappings pehle load karo — tempId → realId resolution ke liye
     final prefs = await SharedPreferences.getInstance();
     for (final key in prefs.getKeys()) {
       if (key.startsWith('vehicle_real_id_')) {
@@ -300,8 +286,7 @@ class InspectionService {
         .where((op) => _inspOpTypes.contains(op.opType))
         .toList();
 
-    // ✅ OLD APP STYLE: installTyre pehle, baaki parallel — NO 300ms delay
-    // Old app mein callInspectTireAPI, callInstallTireAPI sab ek saath fire hote the
+
     final installOps = allOps.where((op) =>
     op.opType == 'installTyre' || op.opType == 'rotateTireInstall').toList();
     final otherOps = allOps.where((op) =>
@@ -447,7 +432,11 @@ class InspectionService {
 
       // removeTyre/rotateTireRemove ke liye payload array mein wrap karo
       final isRemoveOp = op.opType == 'removeTyre' || op.opType == 'rotateTireRemove';
-      final body = isRemoveOp ? jsonEncode([payload]) : jsonEncode(payload);
+
+      final body = await compute(
+        _encodeJsonPayload,
+        isRemoveOp ? [payload] : payload,
+      );
 
       AppLogger.d('📤 _callApiForOp [${op.opType}] PAYLOAD: $body');
 

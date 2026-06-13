@@ -2,6 +2,7 @@ import 'package:emtrack/edit_tyre/edit_tyre_model.dart';
 import 'package:emtrack/edit_tyre/edit_tyre_service.dart';
 import 'package:emtrack/routes/app_pages.dart';
 import 'package:emtrack/services/master_data_service.dart';
+import 'package:emtrack/services/change_account_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:emtrack/views/home/home_view.dart';
 import 'package:flutter/material.dart';
@@ -181,8 +182,12 @@ class EditTyreController extends GetxController {
 
     isPageLoading.value = true; // ✅ Prevent rendering race condition
 
-    // ✅ Location ka noOfTreadDepthReadings load karo — Step3 thread fields ke liye
+    // ✅ FIX: SecureStorage se instantly load karo (cached value)
     noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
+
+    // ✅ FIX: Background mein API se latest value refresh karo
+    // Taki web portal pe change kiya hua setting edit tyre step3 mein instantly dikhe
+    _refreshTreadDepthFromApi();
 
     await loadMasterData(); // ✅ Ensure all dropdown data lists are fully populated first
     await loadTyreDetails(); // ✅ Now parse and bind tyre values safely
@@ -210,6 +215,27 @@ class EditTyreController extends GetxController {
     model.numberOfRetreads = model.numberOfRetreads ?? 0;
     numberOfRetreadsVal.value = model.numberOfRetreads ?? 0;
     update();
+  }
+
+  // ✅ FIX: Background mein latest noOfTreadDepthReadings API se refresh karo
+  // Taki web portal pe change kiya hua setting edit tyre step3 mein instantly dikhe
+  void _refreshTreadDepthFromApi() {
+    Future(() async {
+      try {
+        final locationId = await SecureStorage.getLocationId();
+        if (locationId != null && locationId.isNotEmpty) {
+          final id = int.tryParse(locationId);
+          if (id != null && id > 0) {
+            final svc = ChangeAccountService();
+            final fresh = await svc.fetchAndSaveNoOfTreadDepthReadings(id);
+            noOfTreadDepthReadings.value = fresh;
+            AppLogger.d('🔄 EditTyre: noOfTreadDepthReadings refreshed: $fresh');
+          }
+        }
+      } catch (e) {
+        AppLogger.d('⚠️ EditTyre: _refreshTreadDepthFromApi error (non-fatal): $e');
+      }
+    });
   }
 
   Future<void> loadTyreDetails() async {

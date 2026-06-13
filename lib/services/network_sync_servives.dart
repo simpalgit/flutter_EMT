@@ -637,6 +637,22 @@ class ManualSyncService {
     // ═══════════════════════════════════════════════════════
     // PASS 3: installTyre, vehicleInspect, removeTyre etc — PARALLEL
     // ═══════════════════════════════════════════════════════
+    // ✅ FIX Bug-3: PASS 2 ke baad tyreTempToReal map refresh karo SharedPreferences se.
+    // createTyre PASS 2 mein prefs.setInt karta hai. Lekin agar same run mein
+    // tyreTempToReal map pehle load hua tha (aur createTyre tab nahi tha),
+    // toh installTyre PASS 3 mein tempId unresolved reh jaata tha.
+    // Fix: PASS 2 complete hone ke baad prefs se sabhi tyre_real_id_ mappings reload karo.
+    for (final key in prefs.getKeys()) {
+      if (key.startsWith('tyre_real_id_')) {
+        final tempKey = key.replaceFirst('tyre_real_id_', '');
+        final realId = prefs.getInt(key);
+        if (realId != null && realId > 0 && !tyreTempToReal.containsKey(tempKey)) {
+          tyreTempToReal[tempKey] = realId;
+          AppLogger.d('🔑 PASS3 reload: tempTireId $tempKey → $realId');
+        }
+      }
+    }
+
     await Future.wait(
       remainingOps2.map((op) async {
         try {

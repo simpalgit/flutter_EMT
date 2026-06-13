@@ -842,7 +842,7 @@ class OfflineHiveService {
     // Fix: pendingOps me 'removeTyre' wale tireIds ki Hive entry preserve karo.
     final pendingRemoveTireIds = <int>{};
     try {
-      for (final op in getPendingOperations()) {
+      for (final op in getAllPendingOps()) {
         if (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove') {
           try {
             final payload = op.payload is Map
@@ -892,6 +892,60 @@ class OfflineHiveService {
           '🔄 saveTyres: offline-removed tireId=${rt.tireId} disposition preserved (${rt.dispositionName})',
         );
       }
+    }
+
+    // ✅ FIX Bug-4: Pending updateTyre ops ko API fresh data ke upar re-apply karo.
+    // Jab user offline mein tyre edit karta hai (e.g. serialNo 0123 → 0123A),
+    // saveTyres() API ka original data overwrite kar deta tha — rename revert ho jaata tha.
+    // Fix: unsynced updateTyre ops ke payloads ko fresh Hive entry par patch karo.
+    try {
+      for (final op in getPendingOperations()) {
+        if (op.opType != 'updateTyre') continue;
+        final payload = Map<String, dynamic>.from(op.payload);
+        final rawId = payload['tireId'];
+        if (rawId == null) continue;
+        final tId = rawId is int ? rawId : (int.tryParse(rawId.toString()) ?? 0);
+        if (tId <= 0) continue;
+        final existing = _tyres.values.where((t) => t.tireId == tId).toList();
+        if (existing.isEmpty) continue;
+        final t = existing.first;
+        // Re-apply only the fields that were changed — same logic as updateTyreInBox
+        if (payload['tireSerialNo'] != null) t.serialNumber = payload['tireSerialNo'].toString();
+        if (payload['serialNumber'] != null) t.serialNumber = payload['serialNumber'].toString();
+        if (payload['dispositionId'] != null) {
+          t.dispositionId = _toIntSafe(payload['dispositionId']);
+        }
+        if (payload['tireStatusId'] != null) {
+          t.tireStatusId = _toIntSafe(payload['tireStatusId']);
+        }
+        if (payload['manufacturerId'] != null) {
+          t.manufacturerId = _toIntSafe(payload['manufacturerId']);
+        }
+        if (payload['sizeId'] != null) t.tireSizeId = _toIntSafe(payload['sizeId']);
+        if (payload['typeId'] != null) t.tireTypeId = _toIntSafe(payload['typeId']);
+        if (payload['outsideTread'] != null) {
+          t.outsideTread = _toDoubleSafe(payload['outsideTread']);
+        }
+        if (payload['insideTread'] != null) {
+          t.insideTread = _toDoubleSafe(payload['insideTread']);
+        }
+        if (payload['middleTread'] != null) {
+          t.middleTread = _toDoubleSafe(payload['middleTread']);
+        }
+        if (payload['originalTread'] != null) {
+          t.originalTread = _toDoubleSafe(payload['originalTread']);
+        }
+        if (payload['removeAt'] != null) {
+          t.removeAt = _toDoubleSafe(payload['removeAt']);
+        }
+        if (payload['purchasedTread'] != null) {
+          t.purchasedTread = _toDoubleSafe(payload['purchasedTread']);
+        }
+        await t.save();
+        AppLogger.d('🔄 saveTyres: pending updateTyre re-applied for tireId=$tId (serialNo=${t.serialNumber})');
+      }
+    } catch (e) {
+      AppLogger.d('⚠️ saveTyres: updateTyre re-apply error: $e');
     }
   }
 

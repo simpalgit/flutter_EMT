@@ -23,6 +23,9 @@ class TyreViewController extends GetxController {
   // ✅ TabController ab View mein hai — controller mein sirf index track karo
   final RxInt currentTabIndex = 0.obs;
 
+  // ✅ FIX: Reactive treadCount — web portal se change ke baad instantly update hoga
+  final RxInt noOfTreadDepthReadings = 3.obs;
+
   final distLabel = MeasurementHelper.distanceLabel;
   final int? tireId;
 
@@ -48,6 +51,9 @@ class TyreViewController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+
+    // ✅ FIX: Tread depth setting load karo SecureStorage se
+    noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
 
     final dynamic args = Get.arguments;
 

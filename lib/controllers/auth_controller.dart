@@ -7,6 +7,7 @@ import 'package:emtrack/routes/app_pages.dart';
 import '../controllers/preferences_controller.dart';
 import '../controllers/home_controller.dart';
 import '../services/auth_service.dart';
+import '../services/change_account_service.dart';
 import '../utils/diolog_helper.dart';
 import '../utils/secure_storage.dart';
 import '../utils/session_guard.dart';
@@ -55,6 +56,11 @@ class AuthController extends GetxController {
       await SecureStorage.saveLocation(id: '', name: '');
 
       await _restoreLastLocationForUser(username);
+
+      // ✅ FIX: Login ke baad noOfTreadDepthReadings refresh karo
+      // Ye ensure karta hai ki web portal pe set ki gayi tread depth settings
+      // edit tyre aur tyre view mein instantly reflect hon
+      await _refreshTreadDepthSettings();
 
       await getUserProfile();
       await _syncUserPreferences();
@@ -142,6 +148,25 @@ class AuthController extends GetxController {
     } catch (e) {
       errorMessage.value = 'Failed to load profile';
       return null;
+    }
+  }
+
+  // ✅ FIX: Login ke baad location ke hisaab se noOfTreadDepthReadings refresh karo
+  // Taki web portal se change kiya hua setting immediately edit tyre & tyre view mein dikhe
+  Future<void> _refreshTreadDepthSettings() async {
+    try {
+      final locationId = await SecureStorage.getLocationId();
+      if (locationId != null && locationId.isNotEmpty) {
+        final id = int.tryParse(locationId);
+        if (id != null && id > 0) {
+          final svc = ChangeAccountService();
+          await svc.fetchAndSaveNoOfTreadDepthReadings(id);
+          AppLogger.d('✅ noOfTreadDepthReadings refreshed on login (locationId: $id)');
+        }
+      }
+    } catch (e) {
+      AppLogger.d('⚠️ _refreshTreadDepthSettings error (non-fatal): $e');
+      // Non-fatal: jo pehle SecureStorage mein save tha wahi use hoga
     }
   }
 
