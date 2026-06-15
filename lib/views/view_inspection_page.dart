@@ -404,7 +404,6 @@ class _UserGroupHeader extends StatelessWidget {
           if (showSyncAll) ...[
             const SizedBox(width: 10),
             Obx(() => GestureDetector(
-              // ✅ FIXED: ctrl.isOnline ka restriction hata diya taaki offline par bhi click active rahe
               onTap: !ctrl.isSyncingAll.value ? onSyncAll : null,
               child: Container(
                 height: 38,
