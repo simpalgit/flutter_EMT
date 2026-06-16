@@ -359,7 +359,6 @@ class InstallTyreController extends GetxController {
     }
     m.currentTreadDepth = double.parse(avg.toStringAsFixed(2));
   }
-
   Future<void> _loadTyreFromApi(int tireId) async {
     if (tireId <= 0) return;
 
