@@ -83,7 +83,6 @@ class InspectionController extends GetxController
     }
   }
 
-  // ─── Hive se data load karo ───────────────────────────────────────────────
   Future<void> loadData() async {
     isLoading.value = true;
     try {
@@ -116,7 +115,6 @@ class InspectionController extends GetxController
     } catch (_) {}
   }
 
-  // ✅ FIXED: UI lock completely removed, user jitni baar chahe click kar sakta hai
   Future<void> syncSingle(InspectionHiveModel inspection) async {
     if (!isOnline.value) {
       _showSyncUnsuccessfulToast(
@@ -127,9 +125,6 @@ class InspectionController extends GetxController
 
     syncingIds.add(inspection.id);
 
-    // ✅ FIX: Ek pura frame paint hone do taaki loader turant screen pe dikhe.
-    // Iske bina, agla heavy/sync kaam UI thread ko turant occupy kar leta tha
-    // aur tap "freeze" jaisa lagta tha (loader baad mein, dusre tap par dikhta tha).
     await WidgetsBinding.instance.endOfFrame;
 
     try {
@@ -139,7 +134,7 @@ class InspectionController extends GetxController
 
       if (ok) {
         _showSyncSuccessfulToast(
-          'All Vehicle inspections synced successfully.',
+          'A Vehicle inspections synced successfully.',
         );
       }
     } catch (e) {
@@ -149,10 +144,9 @@ class InspectionController extends GetxController
     }
   }
 
-  // ✅ FIXED: UI unblocked completely so that click action never freezes execution thread
   Future<void> syncAll() async {
     if (!isOnline.value) {
-      // ─── OFFLINE: Old app exact message hamesha fire hoga bina UI lock kiye ───
+
       _showSyncUnsuccessfulToast(
         'ALL Vehicle inspections unsynced successful.',
       );
@@ -163,11 +157,6 @@ class InspectionController extends GetxController
 
     isSyncingAll.value = true;
 
-    // ✅ FIX: Ek pura frame paint hone do taaki "Sync All" loader turant dikhe.
-    // Pehle yahan sirf `Future.delayed(Duration.zero)` tha jo ek microtask
-    // skip karta tha, par ek pura frame render hone ki guarantee nahi deta.
-    // Isliye loader render hone se pehle hi heavy sync kaam shuru ho jaata
-    // tha aur UI freeze jaisa feel hota tha — tap "lost" lagta tha.
     await WidgetsBinding.instance.endOfFrame;
 
     try {
@@ -192,12 +181,10 @@ class InspectionController extends GetxController
     }
   }
 
-  // Background mein sync karo — UI ko frame yield (syncAll mein) pehle hi mil gaya hai
   Future<Map<String, int>> _runSyncInBackground() async {
     return _service.syncAll();
   }
 
-  // ─── OLD APP STYLE POP MESSAGES ──────────────────────────────────────────
   void _showSyncSuccessfulToast(String body) {
     Get.snackbar(
       'Syncing Successful.',
@@ -216,7 +203,7 @@ class InspectionController extends GetxController
     Get.snackbar(
       'Syncing UnSuccessful.',
       body,
-      backgroundColor: Colors.red.shade700, // ✅ Fixed background to red for unsuccess toast
+      backgroundColor: Colors.green.shade700,
       colorText: Colors.white,
       snackPosition: SnackPosition.TOP,
       margin: const EdgeInsets.all(10),
@@ -226,7 +213,7 @@ class InspectionController extends GetxController
     );
   }
 
-  // ─── Inspection delete karo ───────────────────────────────────────────────
+
   Future<void> deleteInspection(InspectionHiveModel inspection) async {
     await _service.deleteInspection(inspection.id);
     await loadData();

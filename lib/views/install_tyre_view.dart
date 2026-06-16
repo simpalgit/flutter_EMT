@@ -20,12 +20,9 @@ class InstallTyreView extends StatelessWidget {
     final d = double.tryParse(val.toString());
     if (d == null) return val.toString();
 
-    // Check karo ki kya value integer hai (yani .00 hai)
     if (d == d.truncateToDouble()) {
-      return d.toInt().toString(); // .00 hata kar sirf integer dikhao
+      return d.toInt().toString();
     } else {
-      // Agar decimal values hain, toh toStringAsFixed(2) use karo
-      // lekin trailing zeros (jaise 51.60 -> 51.6) hatane ke liye RegExp lagao
       return d.toStringAsFixed(2).replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
     }
   }  @override
@@ -118,12 +115,13 @@ class InstallTyreView extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // ─── TREAD FIELDS — noOfTreadDepthReadings logic ──────────
+                // Create/Edit Tyre se exact match:
                 // 1 = Only Outside Tread
                 // 2 = Outside + Inside Tread
                 // 3 = Outside + Middle + Inside Tread (default)
                 // ─────────────────────────────────────────────────────────
 
-                // OUTSIDE — always shown (count 1, 2, or 3)
+                // OUTSIDE — count 1, 2, or 3 — always shown
                 _counterWithTextField(
                   title: "${t.outside} ${t.treadDepth}",
                   unit: controller.measurementUnit.value == "Imperial"
@@ -136,7 +134,7 @@ class InstallTyreView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // MIDDLE — only when count is 3
+                // MIDDLE — sirf count 3 par dikhao
                 if (controller.noOfTreadDepthReadings.value == 3) ...[
                   _counterWithTextField(
                     title: "Middle ${t.treadDepth}",
@@ -151,7 +149,7 @@ class InstallTyreView extends StatelessWidget {
                   const SizedBox(height: 16),
                 ],
 
-                // INSIDE — when count is 2 or 3
+                // INSIDE — count 2 ya 3 par dikhao
                 if (controller.noOfTreadDepthReadings.value == 2 ||
                     controller.noOfTreadDepthReadings.value == 3) ...[
                   _counterWithTextField(
@@ -167,7 +165,6 @@ class InstallTyreView extends StatelessWidget {
                   const SizedBox(height: 16),
                 ],
 
-                // ─── AVERAGE TREAD (readonly) ──────────────────────────────
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

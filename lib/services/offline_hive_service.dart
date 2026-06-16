@@ -1311,6 +1311,51 @@ class OfflineHiveService {
     return id;
   }
 
+  // ✅ FIX (clone/serial sync bug): jab koi offline-created tyre
+  // (negative/temp tireId, jiska 'createTyre' pending op abhi sync nahi hua)
+  // edit kiya jaata hai, to nayi 'updateTyre' op queue karne ke bajaye
+  // edit ko seedha pending 'createTyre' op ke payload mein merge karo.
+  //
+  // ❌ PURANA BEHAVIOUR (bug): createTyre op apna STALE payload (jis waqt
+  // tyre create hua tha, us waqt ka serial no.) leke sync hota tha, aur
+  // rename sirf ek ALAG 'updateTyre' op mein jaata tha jo baad mein resolve
+  // hoti thi. Isse server pe tyre PURANE serial (e.g. "TI1") ke saath thodi
+  // der ke liye ban jaata — aur agar isi window mein koi DUSRA tyre wahi
+  // purana serial use kar raha ho (jaise clone karte waqt), uska createTyre
+  // clash/fail ho jaata. Wo tyre kabhi server/web portal pe banta hi nahi
+  // (sirf local mobile cache mein "pending" dikhta reh jaata), aur us pe
+  // rotation jaisi actions bhi fail hoti (kyunki usko kabhi real tireId
+  // milta hi nahi).
+  //
+  // ✅ FIX: edit ko create payload mein merge karo, taaki create hote hi
+  // LATEST/correct data (renamed serial included) ek hi shot mein server pe
+  // jaaye — koi stale intermediate state kabhi bane hi na.
+  static Future<bool> mergeIntoPendingCreateTyre(
+      int tempTireId, Map<String, dynamic> updates) async {
+    final matches = _pending.values
+        .where((op) =>
+    !op.isSynced &&
+        op.opType == 'createTyre' &&
+        op.payload['tireId']?.toString() == tempTireId.toString())
+        .toList();
+
+    if (matches.isEmpty) return false;
+
+    for (final op in matches) {
+      final merged = Map<String, dynamic>.from(op.payload);
+      updates.forEach((key, value) {
+        if (key == 'tireId') return; // temp ID kabhi overwrite nahi karna
+        merged[key] = value;
+      });
+      op.payload = Map<dynamic, dynamic>.from(merged);
+      await op.save();
+    }
+
+    AppLogger.d(
+        '🔁 Edit pending createTyre payload mein merge ki — tempId=$tempTireId (stale-serial race se bachne ke liye)');
+    return true;
+  }
+
   static List<PendingOperationHiveModel> getPendingOperations() =>
       _pending.values.where((op) => !op.isSynced).toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));

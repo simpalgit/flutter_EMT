@@ -1160,12 +1160,12 @@ class InspectTyreController extends GetxController {
       final middle = model.value.middleTread ?? 0;
       final pressure = model.value.airPressure ?? 0.0;
       final _treadCount = noOfTreadDepthReadings.value;
-      // ✅ Old app exact match — showAndHideTreadDepth():
-      // count=1: middle only
+      // ✅ Create/Edit Tyre (Step3) se exact match:
+      // count=1: Outside only
       // count=2: (outside + inside) / 2
-      // count=3: (outside + inside + middle) / 3 — always
+      // count=3: (outside + inside + middle) / 3
       final double avgTread = _treadCount == 1
-          ? outside.toDouble()           // ✅ Step3 match: count=1 → Outside only
+          ? outside.toDouble()           // count=1 → Outside only
           : _treadCount == 2
           ? (outside + inside) / 2
           : (outside + inside + middle) / 3;

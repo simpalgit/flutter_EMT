@@ -97,12 +97,28 @@ class EditTyreService {
     }
 
     // ── OFFLINE: pending queue mein save karo ─────────────
-    await OfflineHiveService.addPendingOperation(
-      opType: 'updateTyre',
-      payload: payload,
-      endpoint: '/api/Tire',
-      httpMethod: 'PUT',
-    );
+    // ✅ FIX (clone/serial sync bug): agar yeh tyre abhi tak server pe
+    // create hi nahi hua (negative/temp tireId — uska 'createTyre' pending
+    // op abhi sync hone ka wait kar raha hai), to nayi 'updateTyre' op
+    // queue mat karo — usse stale-payload race ban jaata tha (dekho
+    // OfflineHiveService.mergeIntoPendingCreateTyre ka comment). Edit ko
+    // seedha pending create ke payload mein hi merge kar do.
+    bool mergedIntoCreate = false;
+    if (model.tireId != null && model.tireId! < 0) {
+      mergedIntoCreate = await OfflineHiveService.mergeIntoPendingCreateTyre(
+        model.tireId!,
+        payload,
+      );
+    }
+
+    if (!mergedIntoCreate) {
+      await OfflineHiveService.addPendingOperation(
+        opType: 'updateTyre',
+        payload: payload,
+        endpoint: '/api/Tire',
+        httpMethod: 'PUT',
+      );
+    }
     if (model.tireId != null) {
       await OfflineHiveService.saveTireDetailCache(
         model.tireId!,
@@ -113,7 +129,7 @@ class EditTyreService {
       await OfflineHiveService.patchTireInAllInspectionCaches(
           model.tireId!, payload);
     }
-    AppLogger.d('📦 Tyre update saved offline: tireId=${model.tireId}');
+    AppLogger.d('📦 Tyre update saved offline: tireId=${model.tireId} (mergedIntoCreate=$mergedIntoCreate)');
     return false; // ✅ Offline save
   }
   // ═══════════════════════════════════════════════════════

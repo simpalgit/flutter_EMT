@@ -151,8 +151,6 @@ class AuthController extends GetxController {
     }
   }
 
-  // ✅ FIX: Login ke baad location ke hisaab se noOfTreadDepthReadings refresh karo
-  // Taki web portal se change kiya hua setting immediately edit tyre & tyre view mein dikhe
   Future<void> _refreshTreadDepthSettings() async {
     try {
       final locationId = await SecureStorage.getLocationId();
@@ -166,8 +164,7 @@ class AuthController extends GetxController {
       }
     } catch (e) {
       AppLogger.d('⚠️ _refreshTreadDepthSettings error (non-fatal): $e');
-      // Non-fatal: jo pehle SecureStorage mein save tha wahi use hoga
-    }
+     }
   }
 
   Future<void> logout() async {
