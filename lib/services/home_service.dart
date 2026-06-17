@@ -311,8 +311,8 @@ class HomeService {
         return null;
       }
     } catch (e) {
-      AppLogger.d('🔥 Dashboard API Exception: $e');
-      AppLogger.d('🔥 Stack Trace: ${StackTrace.current}');
+      // VAPT Fix #4 (Info): printStackTrace removed — no internal stack exposure in logs
+      AppLogger.e('Dashboard API Exception', e);
       return null;
     }
   }
