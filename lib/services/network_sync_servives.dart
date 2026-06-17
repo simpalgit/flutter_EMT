@@ -913,12 +913,36 @@ class ManualSyncService {
               try {
                 final tireId = payload['tireId'];
                 final dispId = payload['dispositionId'] ?? 8;
-                final dispName = payload['dispositionName'] ?? 'Inventory';
+                final dispName = payload['dispositionName'] != null &&
+                    payload['dispositionName'].toString().isNotEmpty
+                    ? payload['dispositionName'].toString()
+                    : 'Inventory';
+                final tIdInt = tireId is int
+                    ? tireId
+                    : (int.tryParse(tireId.toString()) ?? 0);
+                final resolvedDispId = dispId is int
+                    ? dispId
+                    : (int.tryParse(dispId.toString()) ?? 8);
+
+                // ✅ FIX Bug-app2+app5: Sync ke baad Hive mein bhi disposition update karo.
+                // Pehle sirf AllTyreController in-memory update hota tha. Jab screen dobara
+                // open hoti hai toh Hive se data load hota hai — Hive mein vehicleId/wheelPosition
+                // purana tha isliye tyre Installed tab mein wapas dikhta tha.
+                if (tIdInt > 0) {
+                  await OfflineHiveService.updateTyreDisposition(
+                    tireId: tIdInt,
+                    dispositionId: resolvedDispId,
+                    dispositionName: dispName,
+                    vehicleId: 0,       // vehicleId clear karo (no longer installed)
+                    wheelPosition: '',  // wheelPosition clear karo
+                  );
+                  AppLogger.d(
+                      '✅ Sync removeTyre: Hive updated tireId=$tIdInt → $dispName (vehicleId cleared)');
+                }
+
+                // AllTyreController in-memory update (agar screen open hai)
                 if (Get.isRegistered<AllTyreController>()) {
                   final allTyreCtrl = Get.find<AllTyreController>();
-                  final tIdInt = tireId is int
-                      ? tireId
-                      : (int.tryParse(tireId.toString()) ?? 0);
                   final idx = allTyreCtrl.allTyres
                       .indexWhere((t) => t.tireId == tIdInt);
                   if (idx != -1) {
@@ -931,14 +955,12 @@ class ManualSyncService {
                       sizeId: old.sizeId,
                       typeName: old.typeName,
                       typeId: old.typeId,
-                      tireStatusName: dispName.toString(),
+                      tireStatusName: dispName,
                       vehicleId: null,
                       vehicleNumber: null,
                       wheelPosition: null,
-                      dispositionId: dispId is int
-                          ? dispId
-                          : (int.tryParse(dispId.toString()) ?? 8),
-                      dispositionName: dispName.toString(),
+                      dispositionId: resolvedDispId,
+                      dispositionName: dispName,
                       dispositionGroupId: old.dispositionGroupId,
                       manufacturerName: old.manufacturerName,
                       manufacturerId: old.manufacturerId,
@@ -971,9 +993,19 @@ class ManualSyncService {
                     );
                     allTyreCtrl.allTyres.refresh();
                     allTyreCtrl.reapplyFilters();
+                    AppLogger.d(
+                        '✅ Sync removeTyre: AllTyreController updated tireId=$tIdInt');
+                  } else {
+                    // ✅ FIX Bug-app5: tireId list mein nahi mila (cloned+installed offline tire).
+                    // Hive update upar ho chuka hai. reapplyFilters() se UI theek ho jaayegi.
+                    allTyreCtrl.reapplyFilters();
+                    AppLogger.d(
+                        '⚠️ Sync removeTyre: tireId=$tIdInt not in allTyres — Hive updated, reapplyFilters called');
                   }
                 }
-              } catch (e) {}
+              } catch (e) {
+                AppLogger.d('⚠️ Sync removeTyre post-update error: $e');
+              }
             }
 
             if (op.opType == 'installTyre' ||
@@ -981,6 +1013,43 @@ class ManualSyncService {
                 op.opType == 'inspectTyre' ||
                 op.opType == 'rotateTireRemove' ||
                 op.opType == 'rotateTireInstall') {
+              // ✅ FIX Bug-app5: installTyre sync ke baad Hive mein vehicleId +
+              // wheelPosition + dispositionId=7 (Installed) update karo.
+              // Pehle yeh nahi hota tha — isliye agar user offline mein install karta tha
+              // aur phir offline mein remove karta tha, removeTyre ke Hive update ke baad
+              // vehicleId null ho jaata tha. Lekin agar installTyre ne kabhi Hive update
+              // nahi kiya tha toh Hive mein pehle se hi vehicleId null/0 tha —
+              // aur _isInstalledOffline check vehicleId se bhi decide karta hai.
+              // Yeh fix ensure karta hai ki installTyre sync ke baad Hive correct state mein ho.
+              if (op.opType == 'installTyre') {
+                try {
+                  final rawTireIdForInstall = payload['tireId'];
+                  final rawVIdForInstall = payload['vehicleId'];
+                  final wheelPosForInstall = payload['wheelPosition']?.toString() ?? '';
+                  if (rawTireIdForInstall != null) {
+                    final tIdInstall = rawTireIdForInstall is int
+                        ? rawTireIdForInstall
+                        : (int.tryParse(rawTireIdForInstall.toString()) ?? 0);
+                    final vIdInstall = rawVIdForInstall is int
+                        ? rawVIdForInstall
+                        : (int.tryParse(rawVIdForInstall?.toString() ?? '0') ?? 0);
+                    if (tIdInstall > 0) {
+                      await OfflineHiveService.updateTyreDisposition(
+                        tireId: tIdInstall,
+                        dispositionId: 7, // Installed
+                        dispositionName: 'Installed',
+                        vehicleId: vIdInstall,
+                        wheelPosition: wheelPosForInstall,
+                      );
+                      AppLogger.d(
+                          '✅ Sync installTyre: Hive updated tireId=$tIdInstall → Installed (vehicleId=$vIdInstall pos=$wheelPosForInstall)');
+                    }
+                  }
+                } catch (e) {
+                  AppLogger.d('⚠️ Sync installTyre Hive update error: $e');
+                }
+              }
+
               try {
                 final vId2 = payload['vehicleId'];
                 if (vId2 != null && vId2.toString().isNotEmpty) {
