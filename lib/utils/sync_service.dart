@@ -33,7 +33,6 @@ class SyncHiveService {
 
     final model = InspectionHiveModel.fromMap(data);
     await _box.put(id, model);
-    AppLogger.d('📦 Hive: Saved unsynced inspection [$id] — ${model.vehicleNumber}');
     return id;
   }
 
@@ -68,19 +67,16 @@ class SyncHiveService {
   static Future<void> markAsSynced(String id) async {
     final model = _box.get(id);
     if (model == null) {
-      AppLogger.d('⚠️ Hive: markAsSynced — id [$id] not found');
       return;
     }
     model.isSynced = true;
     model.syncedAt = DateTime.now().toIso8601String();
     await model.save(); // HiveObject ka save() — in-place update
-    AppLogger.d('✅ Hive: Marked synced [$id] — ${model.vehicleNumber}');
   }
 
   // ─── DELETE: Unsynced inspection delete karo ─────────────────────────────
   static Future<void> deleteInspection(String id) async {
     await _box.delete(id);
-    AppLogger.d('🗑️ Hive: Deleted inspection [$id]');
   }
 
   // ─── STATUS UPDATE: status field update karo ─────────────────────────────
@@ -91,13 +87,11 @@ class SyncHiveService {
     model.status = newStatus;
     if (rejectionReason != null) model.rejectionReason = rejectionReason;
     await model.save();
-    AppLogger.d('🔄 Hive: Updated status [$id] → $newStatus');
   }
 
   // ─── CLEAR ALL (logout ke waqt) ───────────────────────────────────────────
   static Future<void> clearAll() async {
     await _box.clear();
-    AppLogger.d('🧹 Hive: inspectionBox cleared');
   }
 
   // ─── BOX CLOSE (app close ke waqt) ───────────────────────────────────────

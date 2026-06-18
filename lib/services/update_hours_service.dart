@@ -17,7 +17,6 @@ class UpdateHoursService {
         final ok = await _callApi(model);
         if (ok) return true;
       } catch (e) {
-        AppLogger.d('⚠️ UpdateHours online failed: $e — saving offline');
       }
     }
 
@@ -28,22 +27,18 @@ class UpdateHoursService {
       endpoint:   '/api/Inspection/UpdateHoursForVehicle',
       httpMethod: 'PUT',
     );
-    AppLogger.d('📦 UpdateHours saved offline (will sync later)');
     return false; // false = saved offline
   }
 
   Future<bool> _callApi(UpdateHoursModel model) async {
     final cookie = await SecureStorage.getCookie();
     if (cookie == null || cookie.isEmpty) {
-      AppLogger.d("❌ COOKIE IS NULL OR EMPTY");
       throw Exception('Session expired.');
     }
 
     final url      = "${ApiConstants.baseUrl}/api/Inspection/UpdateHoursForVehicle";
     final bodyData = jsonEncode(model.toJson());
 
-    AppLogger.d("🟢 PUT URL => $url");
-    AppLogger.d("🟢 BODY => $bodyData");
 
     final response = await http.put(
       Uri.parse(url),
@@ -55,8 +50,6 @@ class UpdateHoursService {
       body: bodyData,
     ).timeout(const Duration(seconds: 20));
 
-    AppLogger.d("🟡 STATUS CODE => ${response.statusCode}");
-    AppLogger.d("🟡 RESPONSE BODY => ${response.body}");
 
     if (response.statusCode == 200) return true;
     if (response.statusCode == 401 || response.statusCode == 403) {

@@ -17,21 +17,6 @@ import 'package:emtrack/controllers/tyre_view_controller.dart';
 import 'package:emtrack/controllers/inspect_tyre_controller.dart';
 import 'package:emtrack/controllers/install_tyre_controller.dart';
 
-/// ─── AppRefreshService ───────────────────────────────────────────────────────
-/// Web portal pe koi bhi change kare — bina logout ke app mein reflect ho.
-///
-/// Kab refresh hota hai:
-///   1. App background se foreground aaye (WidgetsBindingObserver → resumed)
-///   2. Periodic timer — har [_kPeriodicMinutes] minutes mein
-///   3. Manual call: AppRefreshService.triggerNow()
-///
-/// Kya refresh hota hai:
-///   • Location settings (noOfTreadDepthReadings, defaultRemovalTreadDepth)
-///   • User preferences (language, measurement system, pressure unit)
-///   • Master data (manufacturers, sizes, types, wear/casing conditions etc.)
-///   • Vehicle list (Hive cache update)
-///   • Registered controllers ko instantly notify karo
-/// ─────────────────────────────────────────────────────────────────────────────
 class AppRefreshService with WidgetsBindingObserver {
   AppRefreshService._();
   static final AppRefreshService _instance = AppRefreshService._();
@@ -55,7 +40,6 @@ class AppRefreshService with WidgetsBindingObserver {
     _instance._initialized = true;
     WidgetsBinding.instance.addObserver(_instance);
     _instance._startPeriodicTimer();
-    AppLogger.d('✅ AppRefreshService: initialized');
   }
 
   /// Call on logout to clean up
@@ -67,14 +51,12 @@ class AppRefreshService with WidgetsBindingObserver {
     }
     _instance._initialized = false;
     _instance._lastRefreshAt = null;
-    AppLogger.d('🛑 AppRefreshService: disposed');
   }
 
   // ─── Lifecycle Observer ──────────────────────────────────────────────────────
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      AppLogger.d('📱 AppRefreshService: App resumed → triggering refresh');
       triggerNow(reason: 'app_resume');
     }
   }
@@ -86,7 +68,6 @@ class AppRefreshService with WidgetsBindingObserver {
       Duration(minutes: _kPeriodicMinutes),
           (_) => triggerNow(reason: 'periodic_timer'),
     );
-    AppLogger.d('⏱️ AppRefreshService: periodic timer started (${_kPeriodicMinutes}min)');
   }
 
   // ─── Manual trigger ──────────────────────────────────────────────────────────
@@ -98,13 +79,11 @@ class AppRefreshService with WidgetsBindingObserver {
   // ─── Core refresh logic ──────────────────────────────────────────────────────
   Future<void> _doRefresh({required String reason}) async {
     if (_isRefreshing) {
-      AppLogger.d('⏭️ AppRefreshService: skip ($reason) — already refreshing');
       return;
     }
     final now = DateTime.now();
     if (_lastRefreshAt != null &&
         now.difference(_lastRefreshAt!).inSeconds < _kDebounceSeconds) {
-      AppLogger.d('⏭️ AppRefreshService: skip ($reason) — debounce');
       return;
     }
 
@@ -112,20 +91,17 @@ class AppRefreshService with WidgetsBindingObserver {
     final connectivity = await Connectivity().checkConnectivity();
     final isOnline = connectivity.any((r) => r != ConnectivityResult.none);
     if (!isOnline) {
-      AppLogger.d('📵 AppRefreshService: skip ($reason) — offline');
       return;
     }
 
     // Cookie check — sirf logged-in users ke liye
     final cookie = await SecureStorage.getCookie();
     if (cookie == null || cookie.isEmpty) {
-      AppLogger.d('🔑 AppRefreshService: skip ($reason) — no cookie (not logged in)');
       return;
     }
 
     _isRefreshing = true;
     _lastRefreshAt = now;
-    AppLogger.d('🔄 AppRefreshService: START ($reason)');
 
     try {
       // Sab parallel mein refresh karo — fast
@@ -139,17 +115,13 @@ class AppRefreshService with WidgetsBindingObserver {
       // Registered controllers ko instantly update karo
       _notifyControllers();
 
-      AppLogger.d('✅ AppRefreshService: DONE ($reason)');
     } catch (e) {
-      AppLogger.d('⚠️ AppRefreshService: error ($reason): $e');
     } finally {
       _isRefreshing = false;
     }
   }
 
-  // ─── 1. Location Settings ────────────────────────────────────────────────────
-  /// noOfTreadDepthReadings aur defaultRemovalTreadDepth web portal se fresh fetch karo
-  /// Web portal → Manage Location → Edit → yahan change kare → bina logout instantly reflect ho
+
   Future<void> _refreshLocationSettings() async {
     try {
       final locationIdStr = await SecureStorage.getLocationId();
@@ -159,12 +131,10 @@ class AppRefreshService with WidgetsBindingObserver {
       final svc = ChangeAccountService();
       final newCount = await svc.fetchAndSaveNoOfTreadDepthReadings(locationId);
 
-      AppLogger.d('✅ LocationSettings refreshed: noOfTreadDepthReadings=$newCount');
 
       // Registered controllers mein turant update karo
       _updateTreadDepthInControllers(newCount);
     } catch (e) {
-      AppLogger.d('⚠️ _refreshLocationSettings error: $e');
     }
   }
 
@@ -174,7 +144,6 @@ class AppRefreshService with WidgetsBindingObserver {
     try {
       if (Get.isRegistered<TyreViewController>()) {
         Get.find<TyreViewController>().noOfTreadDepthReadings.value = newCount;
-        AppLogger.d('✅ TyreViewController.noOfTreadDepthReadings = $newCount');
       }
     } catch (_) {}
 
@@ -182,7 +151,6 @@ class AppRefreshService with WidgetsBindingObserver {
     try {
       if (Get.isRegistered<InspectTyreController>()) {
         Get.find<InspectTyreController>().noOfTreadDepthReadings.value = newCount;
-        AppLogger.d('✅ InspectTyreController.noOfTreadDepthReadings = $newCount');
       }
     } catch (_) {}
 
@@ -190,14 +158,11 @@ class AppRefreshService with WidgetsBindingObserver {
     try {
       if (Get.isRegistered<InstallTyreController>()) {
         Get.find<InstallTyreController>().noOfTreadDepthReadings.value = newCount;
-        AppLogger.d('✅ InstallTyreController.noOfTreadDepthReadings = $newCount');
       }
     } catch (_) {}
   }
 
-  // ─── 2. User Preferences (Language / Measurement / Pressure) ─────────────────
-  /// Web portal pe user apni preferences change kare → bina logout instantly reflect ho
-  /// In-app preferences screen se change kare tab bhi same flow
+
   Future<void> _refreshUserPreferences() async {
     try {
       final username = await SecureStorage.getUserName();
@@ -206,7 +171,6 @@ class AppRefreshService with WidgetsBindingObserver {
       final svc = PreferencesService();
       final prefs = await svc.fetchPreferences(username);
       if (prefs == null) {
-        AppLogger.d('ℹ️ _refreshUserPreferences: no server record — keeping local');
         return;
       }
 
@@ -216,13 +180,11 @@ class AppRefreshService with WidgetsBindingObserver {
       HivePref.set('pref_measurement', prefs.measurementSystem);
       HivePref.set('pref_pressure', prefs.pressureUnit);
 
-      AppLogger.d('✅ UserPreferences refreshed: lang=${prefs.language}, '
-          'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}');
+
 
       // PreferencesController registered hai toh instantly update karo
       _updatePreferencesInControllers(prefs.language, prefs.measurementSystem, prefs.pressureUnit);
     } catch (e) {
-      AppLogger.d('⚠️ _refreshUserPreferences error: $e');
     }
   }
 
@@ -242,8 +204,7 @@ class AppRefreshService with WidgetsBindingObserver {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           Get.updateLocale(locale);
         });
-        AppLogger.d('✅ PreferencesController updated: lang=$langDisplay, '
-            'measure=$measurement, pressure=$pressure');
+
       }
     } catch (_) {}
 
@@ -254,7 +215,6 @@ class AppRefreshService with WidgetsBindingObserver {
         c.pressureUnit.value = pressure.toUpperCase();
         c.measurementUnit.value = measurement.toLowerCase() == 'metric' ? 'mm' : '/32nds';
         c.kmMilesLabel.value = measurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
-        AppLogger.d('✅ InspectTyreController preferences updated');
       }
     } catch (_) {}
 
@@ -265,7 +225,6 @@ class AppRefreshService with WidgetsBindingObserver {
         c.pressureUnit.value = pressure.toUpperCase();
         c.measurementUnit.value = measurement.toLowerCase() == 'metric' ? 'mm' : '/32nds';
         c.kmMilesLabel.value = measurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
-        AppLogger.d('✅ InstallTyreController preferences updated');
       }
     } catch (_) {}
   }
@@ -274,10 +233,7 @@ class AppRefreshService with WidgetsBindingObserver {
   /// Manufacturers, sizes, types, wear/casing conditions etc. web portal se fresh fetch
   Future<void> _refreshMasterData() async {
     try {
-      await MasterDataService().fetchMasterData(forceRefresh: true);
-      AppLogger.d('✅ MasterData refreshed');
     } catch (e) {
-      AppLogger.d('⚠️ _refreshMasterData error: $e');
     }
   }
 
@@ -297,9 +253,7 @@ class AppRefreshService with WidgetsBindingObserver {
         vehicles.map((v) => v.toJson()..['parentAccountId'] = parentId).toList(),
       );
 
-      AppLogger.d('✅ Vehicles refreshed: ${vehicles.length}');
     } catch (e) {
-      AppLogger.d('⚠️ _refreshVehicles error: $e');
     }
   }
 
@@ -309,20 +263,16 @@ class AppRefreshService with WidgetsBindingObserver {
     try {
       if (Get.isRegistered<AllVehicleController>()) {
         Get.find<AllVehicleController>().loadVehicles();
-        AppLogger.d('✅ AllVehicleController.loadVehicles() called');
       }
     } catch (e) {
-      AppLogger.d('⚠️ AllVehicleController notify error: $e');
     }
 
     // AllTyreController — tyre list reload karo
     try {
       if (Get.isRegistered<AllTyreController>()) {
         Get.find<AllTyreController>().fetchData();
-        AppLogger.d('✅ AllTyreController.fetchData() called');
       }
     } catch (e) {
-      AppLogger.d('⚠️ AllTyreController notify error: $e');
     }
 
     // HomeController — counts refresh karo (circular dependency avoid ke liye dynamic)

@@ -31,7 +31,6 @@ class PreferencesService {
     }
 
     final url = Uri.parse('$_getPrefByUserIdBase$userId');
-    AppLogger.d('📡 GET PREFERENCES => $url');
 
     final response = await http.get(
       url,
@@ -41,11 +40,8 @@ class PreferencesService {
       },
     );
 
-    AppLogger.d('📡 PREF GET STATUS => ${response.statusCode}');
-    AppLogger.d('📡 PREF GET BODY   => ${response.body}');
 
     if (response.statusCode == 401 || response.statusCode == 403) {
-      AppLogger.d('🔐 SESSION EXPIRED — forcing logout');
       Get.find<GlobalLogoutHandler>().forceLogout();
       return null;
     }
@@ -88,7 +84,6 @@ class PreferencesService {
       'UserPressureUnit': model.pressureUnit,
     };
 
-    AppLogger.d('📤 UPDATE PREF REQUEST => $body');
 
     final response = await http.put(
       Uri.parse(_updatePrefUrl),
@@ -96,8 +91,7 @@ class PreferencesService {
       body: jsonEncode(body),
     );
 
-    AppLogger.d('📡 UPDATE PREF STATUS => ${response.statusCode}');
-    AppLogger.d('📡 UPDATE PREF BODY   => ${response.body}');
+
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return true;
@@ -120,7 +114,6 @@ class PreferencesService {
     );
 
     if (response.statusCode == 401 || response.statusCode == 403) {
-      AppLogger.d('🔐 SESSION EXPIRED');
       Get.find<GlobalLogoutHandler>().forceLogout();
       return getCountries();
     }

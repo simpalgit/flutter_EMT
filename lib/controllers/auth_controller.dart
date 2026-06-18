@@ -11,7 +11,6 @@ import '../services/change_account_service.dart';
 import '../utils/diolog_helper.dart';
 import '../utils/secure_storage.dart';
 import '../utils/session_guard.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class AuthController extends GetxController {
   final isLoading = false.obs;
@@ -57,9 +56,7 @@ class AuthController extends GetxController {
 
       await _restoreLastLocationForUser(username);
 
-      // ✅ FIX: Login ke baad noOfTreadDepthReadings refresh karo
-      // Ye ensure karta hai ki web portal pe set ki gayi tread depth settings
-      // edit tyre aur tyre view mein instantly reflect hon
+
       await _refreshTreadDepthSettings();
 
       await getUserProfile();
@@ -101,21 +98,15 @@ class AuthController extends GetxController {
     if (lastLocId != null && lastLocId.isNotEmpty) {
       await SecureStorage.saveLocation(
           id: lastLocId, name: lastLocName ?? '');
-      AppLogger.d(
-          '✅ Restored last location for $username: $lastLocName (id: $lastLocId)');
     } else {
-      AppLogger.d(
-          'ℹ️ No saved location found for $username — global location already cleared');
     }
 
     if (lastParentId != null && lastParentId.isNotEmpty) {
       await SecureStorage.saveParentAccount(
           id: lastParentId, name: lastParentName ?? '');
-      AppLogger.d(
-          '✅ Restored last parent account for $username: $lastParentName (id: $lastParentId)');
+
     } else {
-      AppLogger.d(
-          'ℹ️ No saved parent account found for $username — global parent already cleared');
+
     }
   }
 
@@ -127,7 +118,6 @@ class AuthController extends GetxController {
           : Get.put(PreferencesController());
       await prefCtrl.syncFromApi();
     } catch (e) {
-      AppLogger.d('⚠️ Sync error: $e');
     }
   }
 
@@ -159,11 +149,9 @@ class AuthController extends GetxController {
         if (id != null && id > 0) {
           final svc = ChangeAccountService();
           await svc.fetchAndSaveNoOfTreadDepthReadings(id);
-          AppLogger.d('✅ noOfTreadDepthReadings refreshed on login (locationId: $id)');
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ _refreshTreadDepthSettings error (non-fatal): $e');
      }
   }
 

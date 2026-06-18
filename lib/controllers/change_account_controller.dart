@@ -16,7 +16,6 @@ class ChangeAccountController extends GetxController {
   RxBool isLoading      = false.obs;
   RxnString accountType = RxnString();
 
-  // ✅ NEW: Offline indicator — view mein banner dikhao
   RxBool isOffline = false.obs;
 
   RxList<ParentAccountModel> accounts  = <ParentAccountModel>[].obs;
@@ -45,7 +44,6 @@ class ChangeAccountController extends GetxController {
     final results = await Connectivity().checkConnectivity();
     isOffline.value = results.every((r) => r == ConnectivityResult.none);
     if (isOffline.value) {
-      AppLogger.d('📡 ChangeAccountController: Offline — will use Hive cache');
     }
   }
 
@@ -62,7 +60,6 @@ class ChangeAccountController extends GetxController {
       accounts.value  = await service.fetchParentAccounts();
 
       if (accounts.isEmpty && isOffline.value) {
-        AppLogger.d('⚠️ No accounts found — Hive cache empty');
       }
     } finally {
       isLoading.value = false;
@@ -141,9 +138,7 @@ class ChangeAccountController extends GetxController {
           parentAccountId: newAccountId,
           locationId:      newLocationId,
           userId:          userId,
-        ).then((ok) => AppLogger.d(ok
-            ? '✅ Account/Location change notified to server'
-            : '⚠️ Account/Location change notify failed (non-critical)')),
+        ),
       );
 
       await Future.wait([

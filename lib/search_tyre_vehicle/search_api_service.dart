@@ -30,8 +30,6 @@ class SearchApi {
         },
       );
 
-      AppLogger.d("📡 VEHICLE STATUS: ${response.statusCode}");
-      AppLogger.d("📥 VEHICLE BODY: ${response.body}");
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
@@ -48,7 +46,6 @@ class SearchApi {
 
       throw Exception("Vehicle API failed");
     } catch (e) {
-      AppLogger.d("❌ fetchVehicles Error: $e");
       rethrow;
     }
   }
@@ -71,8 +68,6 @@ class SearchApi {
         },
       );
 
-      AppLogger.d("📡 TYRE STATUS: ${response.statusCode}");
-      AppLogger.d("📥 TYRE BODY: ${response.body}");
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
@@ -89,7 +84,6 @@ class SearchApi {
 
       throw Exception("Tyre API failed");
     } catch (e) {
-      AppLogger.d("❌ fetchTyres Error: $e");
       rethrow;
     }
   }

@@ -15,21 +15,17 @@ class ApiService {
     final user = await SecureStorage.getUserName();
     final pass = await SecureStorage.getPassword();
     if (user != null && pass != null) {
-      AppLogger.d("🔄 Session Expired. Attempting Silent Login...");
       try {
         final result = await AuthService.login(user, pass);
         return result != null;
       } catch (e) {
-        AppLogger.d("⚠️ Silent login attempt failed: $e");
         return false;
       }
     }
     return false;
   }
 
-  // ✅ FIX (MAIN LOGOUT BUG):
-  // Offline ya network error ke waqt "session expired" treat nahi karna chahiye.
-  // Pehle check karo ki error network ki wajah se hai ya sach mein 401.
+
   static bool _isNetworkError(dynamic e) {
     return e is SocketException ||
         e is HttpException ||
@@ -64,7 +60,6 @@ class ApiService {
       // Caller (jaise offline-aware service) is exception ko catch karke offline
       // queue mein save karega. Logout sirf sach mein 401 pe hona chahiye.
       if (_isNetworkError(e)) {
-        AppLogger.d("📡 postApi: Network error (offline?) — $e");
         throw Exception("Network unavailable: $e");
       }
       rethrow;
@@ -93,7 +88,6 @@ class ApiService {
       } else {
         // ✅ Sirf tab logout karo jab silent login genuinely fail ho
         // (user ka password change hua ya account lock hua)
-        AppLogger.d("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }
@@ -126,7 +120,6 @@ class ApiService {
     } catch (e) {
       // ✅ FIX: Network error pe logout nahi — exception throw karo
       if (_isNetworkError(e)) {
-        AppLogger.d("📡 getApi: Network error (offline?) — $e");
         throw Exception("Network unavailable: $e");
       }
       rethrow;
@@ -150,7 +143,6 @@ class ApiService {
           rethrow;
         }
       } else {
-        AppLogger.d("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }
@@ -187,7 +179,6 @@ class ApiService {
     } catch (e) {
       // ✅ FIX: Network error pe logout nahi
       if (_isNetworkError(e)) {
-        AppLogger.d("📡 deleteApi: Network error (offline?) — $e");
         throw Exception("Network unavailable: $e");
       }
       rethrow;
@@ -204,7 +195,6 @@ class ApiService {
           rethrow;
         }
       } else {
-        AppLogger.d("❌ Silent login failed — genuine session expiry. Logging out.");
         Get.offAllNamed(AppPages.LOGIN);
         throw Exception("Session Expired");
       }

@@ -14,7 +14,6 @@ import '../services/tyre_view_service.dart';
 import '../services/offline_hive_service.dart';
 import '../utils/network_helper.dart';
 import '../views/tyre_view.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class AllTyreController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -59,11 +58,9 @@ class AllTyreController extends GetxController
       }
     });
 
-    // Auto-refresh jab internet aaye
     _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
       final online = results.any((r) => r != ConnectivityResult.none);
       if (online && isOffline.value) {
-        AppLogger.d('AllTyre: Internet aaya — auto refresh...');
         fetchData();
       }
     });
@@ -84,7 +81,6 @@ class AllTyreController extends GetxController
       if (online) {
         isOffline.value = false;
         final tyres = await service.getTyresByAccount(accId);
-        AppLogger.d("API tyres: ${tyres.length}");
 
         await OfflineHiveService.saveTyres(
           tyres
@@ -163,9 +159,7 @@ class AllTyreController extends GetxController
         _preCacheAllTyres(tyres);
       } else {
         isOffline.value = true;
-        AppLogger.d("Offline — Hive se load...");
         final cached = OfflineHiveService.getAllTyres(parentAccountId: accId);
-        AppLogger.d("Hive tyres: ${cached.length}");
 
         final converted = _hiveToTyreModels(cached);
         allTyres.assignAll(converted);
@@ -173,13 +167,11 @@ class AllTyreController extends GetxController
 
       _applyTabFilter();
     } catch (e) {
-      AppLogger.d("fetchData error: $e");
       await _loadFromHiveFallback();
     } finally {
       isLoading.value = false;
     }
   }
-  // ✅ vehicleId se VehicleBox mein vehicleNumber lookup karo
   String? _lookupVehicleNumber(int? vehicleId) {
     if (vehicleId == null || vehicleId == 0) return null;
     final vehicle = OfflineHiveService.getVehicleById(vehicleId);
@@ -391,7 +383,6 @@ class AllTyreController extends GetxController
   }
 
   Future<void> _preCacheAllTyres(List<TyreModel> tyres) async {
-    AppLogger.d('🔄 Background tyre pre-cache start: ${tyres.length} tyres');
     final tyreViewService = TyreViewService();
 
     for (final t in tyres) {
@@ -399,14 +390,11 @@ class AllTyreController extends GetxController
       try {
         if (!OfflineHiveService.hasTireDetailCache(t.tireId!)) {
           await tyreViewService.fetchTyreDetailsById(t.tireId!);
-          AppLogger.d('  ✅ Tyre detail cached: tireId=${t.tireId}');
         }
         await Future.delayed(const Duration(milliseconds: 300));
       } catch (e) {
-        AppLogger.d('  ⚠️ Tyre pre-cache failed for tireId=${t.tireId}: $e');
       }
     }
-    AppLogger.d('✅ Background tyre pre-cache complete');
   }
 
   void onSearch(String value) {
@@ -431,6 +419,7 @@ class AllTyreController extends GetxController
     );
   }
 
+  @override
   Future<void> refresh() async {
     searchText.value = '';
     await fetchData();

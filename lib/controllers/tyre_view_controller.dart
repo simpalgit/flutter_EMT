@@ -1,29 +1,23 @@
 import 'package:emtrack/models/masterDataMobileModel/master_model.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/tyre_view_model.dart';
 import '../services/tyre_view_service.dart';
 import '../models/tyre_model.dart';
 import '../utils/mesurment_helper_class.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
-// ✅ GetSingleTickerProviderStateMixin HATA DIYA — yahi crash ka root cause tha
 class TyreViewController extends GetxController {
   final TyreViewService _service = TyreViewService();
 
-  // ✅ Dispose guard — koi bhi async callback disposed controller pe setState nahi karega
   bool _disposed = false;
 
   RxBool isLoading = true.obs;
   Rx<TyreViewModel?> tyre = Rx<TyreViewModel?>(null);
   Rx<MasterModel?> masterData = Rx<MasterModel?>(null);
 
-  // ✅ TabController ab View mein hai — controller mein sirf index track karo
   final RxInt currentTabIndex = 0.obs;
 
-  // ✅ FIX: Reactive treadCount — web portal se change ke baad instantly update hoga
   final RxInt noOfTreadDepthReadings = 3.obs;
 
   final distLabel = MeasurementHelper.distanceLabel;
@@ -31,7 +25,6 @@ class TyreViewController extends GetxController {
 
   TyreViewController({this.tireId});
 
-  // ─── Safe setters ────────────────────────────────────────────────────────────
   void _safeSetTyre(TyreViewModel? value) {
     if (_disposed) return;
     tyre.value = value;
@@ -47,12 +40,10 @@ class TyreViewController extends GetxController {
     isLoading.value = value;
   }
 
-  // ─── onInit ──────────────────────────────────────────────────────────────────
   @override
   void onInit() {
     super.onInit();
 
-    // ✅ FIX: Tread depth setting load karo SecureStorage se
     noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
 
     final dynamic args = Get.arguments;
@@ -82,10 +73,8 @@ class TyreViewController extends GetxController {
     }
 
     _safeSetLoading(false);
-    AppLogger.d("❌ Error: Tire ID is null or invalid");
   }
 
-  // ─── Instant load from TyreModel object ──────────────────────────────────────
   void _loadInstantFromModel(TyreModel m) {
     _safeSetTyre(TyreViewModel(
       tireId:             m.tireId,
@@ -132,21 +121,18 @@ class TyreViewController extends GetxController {
     if (m.tireId != null && m.tireId! > 0) {
       _service.fetchTyreDetailsById(m.tireId!).then((fullDetail) {
         if (_disposed) return;
-        if (fullDetail != null) _safeSetTyre(fullDetail);
+        _safeSetTyre(fullDetail);
       }).catchError((e) {
-        AppLogger.d('⚠️ BG tyre fetch error: $e');
-      });
+     });
 
       _service.fetchMasterData().then((md) {
         if (_disposed) return;
         _safeSetMaster(md);
       }).catchError((e) {
-        AppLogger.d('⚠️ BG master fetch error: $e');
       });
     }
   }
 
-  // ─── Online fetch (Hive instant + API background) ────────────────────────────
   Future<void> fetchData(int tireId) async {
     try {
       final hiveTyre = OfflineHiveService.getTyreById(tireId);
@@ -155,7 +141,6 @@ class TyreViewController extends GetxController {
         _safeSetLoading(false);
       }
     } catch (e) {
-      AppLogger.d('⚠️ Hive read error in fetchData: $e');
     }
 
     try {
@@ -164,16 +149,13 @@ class TyreViewController extends GetxController {
         _service.fetchMasterData(),
       ]);
       if (_disposed) return;
-      if (results[0] != null) _safeSetTyre(results[0] as TyreViewModel);
-      if (results[1] != null) _safeSetMaster(results[1] as MasterModel);
-    } catch (e) {
-      AppLogger.d('⚠️ Background API fetch error: $e');
+      _safeSetTyre(results[0] as TyreViewModel);
+      _safeSetMaster(results[1] as MasterModel);
     } finally {
       _safeSetLoading(false);
     }
   }
 
-  // ─── Offline only load ────────────────────────────────────────────────────────
   void _loadOfflineTyre(int tireId) {
     _safeSetLoading(true);
     try {
@@ -182,8 +164,6 @@ class TyreViewController extends GetxController {
         _safeSetTyre(_fromHive(hiveTyre));
         _loadMasterDataOffline();
       }
-    } catch (e) {
-      AppLogger.d('❌ _loadOfflineTyre error: $e');
     } finally {
       _safeSetLoading(false);
     }
@@ -194,11 +174,9 @@ class TyreViewController extends GetxController {
       final md = await _service.fetchMasterData();
       _safeSetMaster(md);
     } catch (e) {
-      AppLogger.d('⚠️ Master data offline load error: $e');
     }
   }
 
-  // ─── DRY: Hive → TyreViewModel ───────────────────────────────────────────────
   TyreViewModel _fromHive(dynamic h) {
     return TyreViewModel(
       tireId:             h.tireId,
@@ -252,7 +230,6 @@ class TyreViewController extends GetxController {
     );
   }
 
-  // ─── Master data lookup helpers ───────────────────────────────────────────────
 
   String getTireStatusName(int? id, {String? fallbackName}) {
     if (masterData.value != null && id != null && id != 0) {
@@ -404,11 +381,9 @@ class TyreViewController extends GetxController {
     return names.isNotEmpty ? names.join(", ") : (fallbackName ?? "-");
   }
 
-  // ─── onClose ─────────────────────────────────────────────────────────────────
   @override
   void onClose() {
     _disposed = true;
-    // ✅ TabController dispose View ka kaam — yahaan kuch nahi
     super.onClose();
   }
 }

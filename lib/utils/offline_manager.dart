@@ -32,7 +32,6 @@ class OfflineManager {
       httpMethod: 'POST',
     );
 
-    AppLogger.d('📦 OfflineManager: Vehicle queued for sync');
     return int.tryParse(tempKey) ?? generateTempId();
   }
 
@@ -47,7 +46,6 @@ class OfflineManager {
       httpMethod: 'POST',
     );
 
-    AppLogger.d('📦 OfflineManager: Tyre queued for sync');
     return int.tryParse(tempKey) ?? generateTempId();
   }
 

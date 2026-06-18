@@ -53,9 +53,7 @@ class EditTyreService {
         }
 
         final url = "${ApiConstants.baseUrl}/api/Tire";
-        AppLogger.d("🟢 UPDATE API => $url");
         final body = jsonEncode(payload);
-        AppLogger.d("🟡 REQUEST BODY => $body");
 
         final response = await http.put(
           Uri.parse(url),
@@ -67,8 +65,6 @@ class EditTyreService {
           body: body,
         ).timeout(const Duration(seconds: 20));
 
-        AppLogger.d("🔵 STATUS => ${response.statusCode}");
-        AppLogger.d("🔵 BODY => ${response.body}");
 
         if (response.statusCode == 200 || response.statusCode == 201) {
           if (model.tireId != null) {
@@ -91,18 +87,10 @@ class EditTyreService {
 
         throw Exception("Failed to update tyre (${response.statusCode})");
       } catch (e) {
-        AppLogger.d("🔴 UPDATE ONLINE ERROR => $e — saving offline queue");
         // fall through to offline save
       }
     }
 
-    // ── OFFLINE: pending queue mein save karo ─────────────
-    // ✅ FIX (clone/serial sync bug): agar yeh tyre abhi tak server pe
-    // create hi nahi hua (negative/temp tireId — uska 'createTyre' pending
-    // op abhi sync hone ka wait kar raha hai), to nayi 'updateTyre' op
-    // queue mat karo — usse stale-payload race ban jaata tha (dekho
-    // OfflineHiveService.mergeIntoPendingCreateTyre ka comment). Edit ko
-    // seedha pending create ke payload mein hi merge kar do.
     bool mergedIntoCreate = false;
     if (model.tireId != null && model.tireId! < 0) {
       mergedIntoCreate = await OfflineHiveService.mergeIntoPendingCreateTyre(
@@ -129,7 +117,6 @@ class EditTyreService {
       await OfflineHiveService.patchTireInAllInspectionCaches(
           model.tireId!, payload);
     }
-    AppLogger.d('📦 Tyre update saved offline: tireId=${model.tireId} (mergedIntoCreate=$mergedIntoCreate)');
     return false; // ✅ Offline save
   }
   // ═══════════════════════════════════════════════════════
@@ -137,7 +124,6 @@ class EditTyreService {
   // ═══════════════════════════════════════════════════════
   static Future<EditTyreModel> getTyreById(int tireId) async {
     if (tireId < 0) {
-      AppLogger.d('📦 EditTyre: Offline-created tyre (tempId=$tireId) — Hive se load');
       final hiveTyre = OfflineHiveService.getTyreById(tireId);
       if (hiveTyre != null) {
         return EditTyreModel(
@@ -194,14 +180,12 @@ class EditTyreService {
       try {
         final cookie = await SecureStorage.getCookie();
         final url = "${ApiConstants.baseUrl}/api/Tire/GetById/$tireId";
-        AppLogger.d("🟢 GET Tyre URL => $url");
 
         final response = await http.get(
           Uri.parse(url),
           headers: {"Accept": "application/json", "Cookie": cookie!},
         ).timeout(const Duration(seconds: 20));
 
-        AppLogger.d("🟡 RESPONSE STATUS => ${response.statusCode}");
 
         if (response.statusCode == 200) {
           await OfflineHiveService.saveTireDetailCache(tireId, response.body);
@@ -210,27 +194,23 @@ class EditTyreService {
           return EditTyreModel.fromJson(modelJson);
         }
       } catch (e) {
-        AppLogger.d("⚠️ EditTyreService.getTyreById online failed: $e — trying cache");
       }
     }
 
     // ── OFFLINE: tire detail cache se load ────────────────
     final cached = OfflineHiveService.getTireDetailCache(tireId);
     if (cached != null) {
-      AppLogger.d('📦 EditTyre: Loading from detail cache (tireId=$tireId)');
       try {
         final decoded = jsonDecode(cached);
         final modelJson = decoded['model'] as Map<String, dynamic>;
         return EditTyreModel.fromJson(modelJson);
       } catch (e) {
-        AppLogger.d('❌ EditTyre cache parse error: $e');
       }
     }
 
     // ── Fallback: TyreBox se basic data ───────────────────
     final hiveTyre = OfflineHiveService.getTyreById(tireId);
     if (hiveTyre != null) {
-      AppLogger.d('📦 EditTyre: Basic data from TyreBox (tireId=$tireId)');
       return EditTyreModel(
         tireId:             hiveTyre.tireId,
         tireSerialNo:       hiveTyre.serialNumber,

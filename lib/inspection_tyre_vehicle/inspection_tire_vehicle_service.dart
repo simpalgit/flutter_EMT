@@ -37,7 +37,6 @@ class InspectionTireVehicleService {
           .toSet()
           .toList();
     } catch (e) {
-      AppLogger.d('InspectionTireVehicleService.fetchTyres error: $e');
       return [];
     }
   }
@@ -60,7 +59,6 @@ class InspectionTireVehicleService {
       }
       return [];
     } catch (e) {
-      AppLogger.d('InspectionTireVehicleService.fetchVehicles error: $e');
       return [];
     }
   }

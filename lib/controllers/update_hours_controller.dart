@@ -7,10 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/services/update_hours_service.dart';
 import 'package:intl/intl.dart';
-
 import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class UpdateHoursController extends GetxController {
   var lastRecordedHours = 0.0.obs;
@@ -92,13 +90,10 @@ class UpdateHoursController extends GetxController {
           _loadOfflineData(args);
         }
       } catch (e) {
-        AppLogger.d("⚠️ Could not read VehicleInspeController: $e");
         _loadOfflineData(args);
       }
     } else {
-      AppLogger.d(
-        "⚠️ UpdateHoursController: Unknown args type => ${args.runtimeType}",
-      );
+
       surveyDate.value = currentDate;
       surveyDateController.text = currentDate;
 
@@ -117,12 +112,10 @@ class UpdateHoursController extends GetxController {
           }
         }
       } catch (e) {
-        AppLogger.d("⚠️ Fallback also failed: $e");
       }
     }
   }
 
-  // ✅ FIXED: Hive se lastRecordedDate bhi load karo
   void _loadOfflineData(int vId) {
     final hiveVehicle = OfflineHiveService.getVehicleById(vId);
     if (hiveVehicle != null) {
@@ -130,18 +123,13 @@ class UpdateHoursController extends GetxController {
       lastRecordedHours.value = hiveVehicle.currentHours ?? 0.0;
       lastRecordedMiles.value = hiveVehicle.currentMiles ?? 0.0;
 
-      // ✅ FIX: savedAt (Hive save time) nahi — lastRecordedDate use karo
-      // lastRecordedDate = actual survey/inspection date
-      // savedAt          = sirf Hive mein kab save hua (internal)
       final String? hDate = hiveVehicle.lastRecordedDate ?? hiveVehicle.savedAt;
       lastRecordedDate.value = (hDate != null && hDate.isNotEmpty)
           ? formatDate(hDate)
           : "N/A";
 
       mileageType.value = hiveVehicle.mileageType?.toString() ?? '3';
-      AppLogger.d('📦 Offline data recovered from Hive for vehicle $vId');
     } else {
-      AppLogger.d('⚠️ _loadOfflineData: No Hive data found for vehicleId=$vId');
       lastRecordedDate.value = "N/A";
     }
   }
@@ -297,7 +285,7 @@ class UpdateHoursController extends GetxController {
   Future<void> submitUpdateHours() async {
     loading.value = true;
     try {
-      // 1. Validation
+      // Validation
       final hoursErr = showHours ? validateHours() : null;
       final kmErr = showKm ? validateKm() : null;
 
@@ -324,7 +312,7 @@ class UpdateHoursController extends GetxController {
         return;
       }
 
-      // 2. Values prepare
+      // Values prepare
       final updatedHours = showHours
           ? (double.tryParse(updateHoursController.text) ?? 0.0)
           : lastRecordedHours.value;
@@ -333,7 +321,7 @@ class UpdateHoursController extends GetxController {
           ? (double.tryParse(updateKmController.text) ?? 0.0)
           : lastRecordedMiles.value;
 
-      // 3. Dynamic message
+      // Dynamic message
       final bool isHoursUpdated =
           showHours && updateHoursController.text.trim().isNotEmpty;
       final bool isKmUpdated =
@@ -363,7 +351,7 @@ class UpdateHoursController extends GetxController {
       final parsedSurveyDate =
           LocaleHelper.parseDisplayDate(surveyDate.value) ?? DateTime.now();
 
-      // 5. Model bind
+      // Model bind
       final model = UpdateHoursModel(
         action: "UpdateHours",
         inspectionDate: parsedSurveyDate,
@@ -377,10 +365,10 @@ class UpdateHoursController extends GetxController {
         isMobInstall: true,
       );
 
-      // 6. Submit
+      // Submit
       final result = await updateHoursService.submitUpdate(model);
 
-      // 7. Local update
+      // Local update
       _updateLocalVehicleData(vehicleId.value, updatedHours, updatedKm);
 
       Get.back(
@@ -401,7 +389,6 @@ class UpdateHoursController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d("❌ submitUpdateHours fatal error: $e");
       Get.snackbar(
         "Error",
         "Something went wrong. Please try again.",
@@ -416,14 +403,11 @@ class UpdateHoursController extends GetxController {
     }
   }
 
-  // ✅ FIXED: Hive mein bhi lastRecordedDate persist karo
   void _updateLocalVehicleData(int vId, double hours, double km) {
-    // ── In-memory update ────────────────────────────────────
     lastRecordedHours.value = hours;
     lastRecordedMiles.value = km;
     lastRecordedDate.value = surveyDate.value;
 
-    // ── vehicleModel update ─────────────────────────────────
     if (vehicleModel != null) {
       vehicleModel!.lastRecordedHours = hours;
       vehicleModel!.lastRecordedMiles = km;
@@ -434,8 +418,6 @@ class UpdateHoursController extends GetxController {
       } catch (_) {}
     }
 
-    // ✅ FIX: Hive mein bhi lastRecordedDate save karo
-    // Taaki next time offline open karne pe sahi date dikhe
     OfflineHiveService.updateVehicleHours(
       vId,
       hours,
@@ -443,7 +425,6 @@ class UpdateHoursController extends GetxController {
       lastRecordedDate: surveyDate.value,
     );
 
-    // ── VehicleInspeController sync ─────────────────────────
     try {
       if (Get.isRegistered<VehicleInspeController>()) {
         final ctrl = Get.find<VehicleInspeController>();
@@ -465,7 +446,6 @@ class UpdateHoursController extends GetxController {
         });
       }
     } catch (e) {
-      AppLogger.d('⚠️ _updateLocalVehicleData: $e');
     }
   }
 

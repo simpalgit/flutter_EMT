@@ -79,7 +79,6 @@ class VehicleInspeController2 extends GetxController {
 
   /// 📱 Android / iOS only
   Future<void> pickImageMobile(ImageSource source) async {
-    AppLogger.d("pickImageMobile called");
 
     try {
       // ❗ SAFETY CHECK

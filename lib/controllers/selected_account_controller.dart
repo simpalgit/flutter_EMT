@@ -17,7 +17,6 @@ class SelectedAccountController extends GetxController {
     locationName.value = await SecureStorage.getLocationName() ?? '';
   }
 
-  /// call this after Change Account select
   @override
   Future<void> refresh() async {
     await loadFromStorage();

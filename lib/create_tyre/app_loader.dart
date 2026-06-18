@@ -8,7 +8,7 @@ class AppLoader {
     Get.dialog(
       PopScope(
         canPop: false,
-        child: Center( // 👈 Pure screen ka center
+        child: Center(
           child: Container(
             width: 100,
             height: 100,
@@ -16,7 +16,7 @@ class AppLoader {
               color: Colors.white,
               borderRadius: BorderRadius.circular(15),
             ),
-            child: const Center( // Box ke andar ka center
+            child: const Center(
               child: SizedBox(
                 width: 45,
                 height: 45,

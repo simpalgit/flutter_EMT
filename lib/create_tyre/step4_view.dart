@@ -1,6 +1,5 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
 import 'package:emtrack/utils/secure_storage.dart';
-import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -12,13 +11,11 @@ class Step4View extends StatelessWidget {
   final CreateTyreController c = Get.find<CreateTyreController>();
   final FocusNode _focusNode = FocusNode();
 
-  // ✅ Currency label - INR, USD etc.
   String get _currencyLabel {
     final curr = SecureStorage.getCurrency();
     return curr.isNotEmpty ? curr : '0';
   }
 
-  // ✅ Common red focused border decoration
   InputDecoration _inputDecoration({
     String? hintText,
     Widget? suffixIcon,
@@ -34,7 +31,7 @@ class Step4View extends StatelessWidget {
         borderSide: BorderSide(color: Colors.grey),
       ),
       focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.red, width: 2), // ✅ RED
+        borderSide: BorderSide(color: Colors.red, width: 2),
       ),
       disabledBorder: OutlineInputBorder(
         borderSide: BorderSide(color: Colors.grey.withAlpha(102)),
@@ -200,7 +197,6 @@ class Step4View extends StatelessWidget {
         controller: controller,
         initialValue: controller == null ? value?.toString() : null,
         enabled: enabled,
-        // 1. Numeric keyboard dikhane ke liye
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         focusNode: focusNode,

@@ -29,7 +29,6 @@ class HivePref {
 
     await box.put(offlineVehicleKey, list);
 
-    AppLogger.d("💾 Vehicle saved OFFLINE. Total: ${list.length}");
   }
 
   // ✅ GET OFFLINE VEHICLES

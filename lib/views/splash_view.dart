@@ -41,14 +41,12 @@ class _SplashViewState extends State<SplashView>
     final securityResult = await SecurityGuard.runChecks();
 
     if (securityResult.hasIssues) {
-      AppLogger.d('🔒 Security check failed: ${securityResult.message}');
       if (mounted) {
         _showSecurityBlockDialog(securityResult.message);
       }
       return;
     }
 
-    AppLogger.d('✅ Security checks passed');
 
     await Future.wait([
       Future.delayed(const Duration(seconds: 2)),
@@ -105,9 +103,7 @@ class _SplashViewState extends State<SplashView>
       Get.put(GlobalLogoutHandler(), permanent: true);
       Get.put(AppLifecycleService(), permanent: true);
 
-      AppLogger.d('✅ Services ready');
     } catch (e) {
-      AppLogger.d('⚠️ Init error (continuing): $e');
     }
   }
 
@@ -120,7 +116,6 @@ class _SplashViewState extends State<SplashView>
         token != null &&
         token.isNotEmpty;
 
-    AppLogger.d('🚀 loggedIn=$loggedIn');
 
     if (!loggedIn) {
       Get.offAllNamed(AppPages.LOGIN);
@@ -133,7 +128,6 @@ class _SplashViewState extends State<SplashView>
           OfflineHiveService.getMasterData() != null;
     } catch (_) {}
 
-    AppLogger.d('→ ${hasData ? "HOME" : "DOWNLOAD"}');
     Get.offAllNamed(hasData ? AppPages.HOME : AppPages.DOWNLOAD);
   }
 

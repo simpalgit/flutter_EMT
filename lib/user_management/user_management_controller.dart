@@ -270,8 +270,7 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      AppLogger.d('Scale CreateUser STATUS: ${res.statusCode}');
-      AppLogger.d('Scale CreateUser BODY:   ${res.body}');
+
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         final decoded = jsonDecode(res.body);
@@ -342,8 +341,6 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      AppLogger.d('Scale CreateUserProfile STATUS: ${res.statusCode}');
-      AppLogger.d('Scale CreateUserProfile BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) return true;
       _showError('Create profile failed (${res.statusCode})', res.body);
@@ -371,8 +368,6 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      AppLogger.d('Scale AssignRole STATUS: ${res.statusCode}');
-      AppLogger.d('Scale AssignRole BODY:   ${res.body}');
 
       if (res.statusCode == 200 || res.statusCode == 201) return true;
       _showError('Assign role failed (${res.statusCode})', res.body);
@@ -419,10 +414,8 @@ class UserManagementController extends GetxController {
         body: jsonEncode(body),
       );
 
-      AppLogger.d('Scale CreateUserPreference STATUS: ${res.statusCode}');
-      AppLogger.d('Scale CreateUserPreference BODY:   ${res.body}');
+
     } catch (e) {
-      AppLogger.d('❌ _createUserPreference (non-critical): $e');
     }
   }
 

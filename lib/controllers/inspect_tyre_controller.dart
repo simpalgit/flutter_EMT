@@ -30,22 +30,12 @@ class InspectTyreController extends GetxController {
   final commentCtrl = TextEditingController();
   final previousCommentsCtrl = TextEditingController();
 
-  // ✅ Still Relevant checkbox state (old app: stillRelevant boolean)
   final RxBool stillRelevant = false.obs;
-
-  /// Toggle "Still Relevant" checkbox — same logic as old Ionic app's
-  /// previousCommentsOnChange(). When checked, copy prevComments into
-  /// comment field; when unchecked, clear so user types fresh comment.
-  /// Toggle stillRelevant checkbox — old Ionic app ka exact behaviour:
-  /// Checked   → commentCtrl mein prevComments copy ho (editable, submit pe prevComments jaata hai)
-  /// Unchecked → commentCtrl clear ho (fresh comment ke liye blank box)
   void previousCommentsOnChange() {
     stillRelevant.value = !stillRelevant.value;
     if (stillRelevant.value) {
-      // ✅ Checked: purana comment comment field mein copy karo
       commentCtrl.text = previousCommentsCtrl.text;
     } else {
-      // ✅ Unchecked: blank box — user naya comment type kare
       commentCtrl.clear();
     }
   }
@@ -56,13 +46,11 @@ class InspectTyreController extends GetxController {
   late InstalledTire tire;
   final RxBool isSubmitting = false.obs;
 
-  /// noOfTreadDepthReadings from location setting (Web Portal → Manage Location → Edit)
-  /// 1 = Only Outside, 2 = Outside + Inside, 3 = Outside + Middle + Inside
+
   final RxInt noOfTreadDepthReadings = 3.obs;
 
   final airPressureController = TextEditingController();
 
-  // ✅ NEW: Tread TextEditingControllers — user directly type kar sake
   final outsideTreadController = TextEditingController();
   final middleTreadController = TextEditingController();
   final insideTreadController = TextEditingController();
@@ -97,12 +85,9 @@ class InspectTyreController extends GetxController {
   String get _prefsKey => 'inspect_tire_images_${tire.tireId ?? 0}';
   String get _hotColdKey => 'inspect_tire_hotcold_${tire.tireId ?? 0}';
   String get _commentKey => 'inspect_tire_comment_${tire.tireId ?? 0}';
-  // ✅ stillRelevant checkbox state persist karne ke liye key (per tireId)
   String get _stillRelevantKey => 'inspect_tire_still_relevant_${tire.tireId ?? 0}';
 
-  // =========================================================
-  // CONDITION IDs PERSISTENCE (SP-based)
-  // =========================================================
+
   String _conditionKey(int tireId) => 'tire_conditions_$tireId';
 
   Future<void> _saveConditionIds({
@@ -116,9 +101,7 @@ class InspectTyreController extends GetxController {
         _conditionKey(tireId),
         jsonEncode({'wearId': wearId, 'casingId': casingId}),
       );
-      AppLogger.d('💾 Conditions saved: tire=$tireId wear=$wearId casing=$casingId');
     } catch (e) {
-      AppLogger.d('⚠️ _saveConditionIds error: $e');
     }
   }
 
@@ -133,14 +116,11 @@ class InspectTyreController extends GetxController {
         'casingId': (decoded['casingId'] as num?)?.toInt() ?? 0,
       };
     } catch (e) {
-      AppLogger.d('⚠️ _loadConditionIds error: $e');
       return {'wearId': 0, 'casingId': 0};
     }
   }
 
-  // =========================================================
   // UNIT CONVERSION
-  // =========================================================
   double convertFromPsi(double psiValue, String targetUnit) {
     switch (targetUnit.toUpperCase()) {
       case 'KPA':
@@ -165,9 +145,7 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
   // HELPERS
-  // =========================================================
   String clean(dynamic val) {
     if (val == null) return '';
     final d = double.tryParse(val.toString());
@@ -202,16 +180,13 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
   // COMMENT PERSISTENCE
-  // =========================================================
   Future<String> _loadPersistedComment() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.containsKey(_commentKey)) {
         return prefs.getString(_commentKey) ?? '';
       }
-      // ✅ FIX Bug-3: Sync ke baad realId SP mein nahi hoti — tempId se migrate karo
       final realId = tire.tireId;
       if (realId != null && realId > 0) {
         for (final key in prefs.getKeys()) {
@@ -224,7 +199,6 @@ class InspectTyreController extends GetxController {
             final val = prefs.getString(key) ?? '';
             if (val.isNotEmpty) {
               await prefs.setString(_commentKey, val);
-              AppLogger.d('🔑 Migrated comment: $key → $_commentKey');
             }
             return val;
           }
@@ -232,7 +206,6 @@ class InspectTyreController extends GetxController {
       }
       return '';
     } catch (e) {
-      AppLogger.d('⚠️ _loadPersistedComment error: $e');
       return '';
     }
   }
@@ -243,31 +216,24 @@ class InspectTyreController extends GetxController {
       if (cleaned.isEmpty || cleaned.toLowerCase() == 'rotation') return;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_commentKey, cleaned);
-      AppLogger.d('💾 Comment saved for tire ${tire.tireId}: "$cleaned"');
     } catch (e) {
-      AppLogger.d('⚠️ _savePersistedComment error: $e');
     }
   }
 
-  // ✅ stillRelevant checkbox state save karo (per tireId)
   Future<void> _saveStillRelevant(bool value) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_stillRelevantKey, value);
-      AppLogger.d('💾 stillRelevant saved for tire ${tire.tireId}: $value');
     } catch (e) {
-      AppLogger.d('⚠️ _saveStillRelevant error: $e');
     }
   }
 
-  // ✅ stillRelevant checkbox state load karo (per tireId)
   Future<bool> _loadStillRelevant() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.containsKey(_stillRelevantKey)) {
         return prefs.getBool(_stillRelevantKey) ?? false;
       }
-      // ✅ FIX Bug-3: Sync ke baad realId SP mein nahi hoti — tempId se migrate karo
       final realId = tire.tireId;
       if (realId != null && realId > 0) {
         for (final key in prefs.getKeys()) {
@@ -279,14 +245,12 @@ class InspectTyreController extends GetxController {
           if (mapped == realId) {
             final val = prefs.getBool(key) ?? false;
             await prefs.setBool(_stillRelevantKey, val);
-            AppLogger.d('🔑 Migrated stillRelevant: $key → $_stillRelevantKey');
             return val;
           }
         }
       }
       return false;
     } catch (e) {
-      AppLogger.d('⚠️ _loadStillRelevant error: $e');
       return false;
     }
   }
@@ -307,17 +271,12 @@ class InspectTyreController extends GetxController {
     return '';
   }
 
-  // =========================================================
   // onInit
-  // =========================================================
   @override
   void onInit() async {
     super.onInit();
-    // Load noOfTreadDepthReadings from SecureStorage (set by Web Portal → Manage Location)
     noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
     tire = Get.arguments as InstalledTire;
-    // ✅ FIX: Agar tyre offline-created tha (negative tempId), sync ke baad
-    // real ID mil sakti hai — SP keys migrate karo taaki comment/image/hotcold milein
     await _migrateTempIdKeysIfNeeded();
     _loadPreferences();
     await _loadHotColdPref();
@@ -327,20 +286,14 @@ class InspectTyreController extends GetxController {
     await _loadSavedImages();
     _preselectConditions();
   }
-
-  /// Agar tire.tireId negative hai (temp), check karo SP mein real ID hai kya.
-  /// Agar hai, toh purani temp keys ka data real keys pe copy karo.
   Future<void> _migrateTempIdKeysIfNeeded() async {
     try {
       final tempId = tire.tireId;
-      if (tempId == null || tempId >= 0) return; // sirf negative temp IDs ke liye
+      if (tempId == null || tempId >= 0) return;
 
       final prefs = await SharedPreferences.getInstance();
       final realId = prefs.getInt('tyre_real_id_$tempId');
       if (realId == null || realId <= 0) return;
-
-      // Real ID mili — tire ko update karo
-      AppLogger.d('🔑 InspectTyre: Migrating temp=$tempId → real=$realId');
       tire = InstalledTire(
         tireId: realId,
         tireSerialNo: tire.tireSerialNo,
@@ -380,8 +333,6 @@ class InspectTyreController extends GetxController {
         removalReasonId: tire.removalReasonId,
         createdBy: tire.createdBy,
       );
-
-      // ✅ Purani temp keys ka data real keys pe copy karo (comment, hotcold, images, stillRelevant)
       final tempCommentKey      = 'inspect_tire_comment_$tempId';
       final tempHotColdKey      = 'inspect_tire_hotcold_$tempId';
       final tempImagesKey       = 'inspect_tire_images_$tempId';
@@ -397,7 +348,6 @@ class InspectTyreController extends GetxController {
         final oldComment = prefs.getString(tempCommentKey);
         if (oldComment != null && oldComment.isNotEmpty) {
           await prefs.setString(realCommentKey, oldComment);
-          AppLogger.d('🔑 Migrated comment: $tempCommentKey → $realCommentKey');
         }
       }
       // HotCold migrate
@@ -412,7 +362,6 @@ class InspectTyreController extends GetxController {
         final oldStillRel = prefs.getBool(tempStillRelKey);
         if (oldStillRel != null) {
           await prefs.setBool(realStillRelKey, oldStillRel);
-          AppLogger.d('🔑 Migrated stillRelevant: $tempStillRelKey → $realStillRelKey');
         }
       }
       // Images migrate
@@ -420,11 +369,9 @@ class InspectTyreController extends GetxController {
         final oldImages = prefs.getStringList(tempImagesKey);
         if (oldImages != null && oldImages.isNotEmpty) {
           await prefs.setStringList(realImagesKey, oldImages);
-          AppLogger.d('🔑 Migrated images: $tempImagesKey → $realImagesKey');
         }
       }
 
-      // Also update vehicleId if vehicle was also a temp
       if (tire.vehicleId != null && tire.vehicleId! < 0) {
         final realVehicleId = prefs.getInt('vehicle_real_id_${tire.vehicleId}');
         if (realVehicleId != null && realVehicleId > 0) {
@@ -470,7 +417,6 @@ class InspectTyreController extends GetxController {
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ _migrateTempIdKeysIfNeeded error: $e');
     }
   }
 
@@ -488,12 +434,9 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // _setInitialValuesFromTire
-  // =========================================================
+  // setInitialValuesFromTire
   Future<void> _setInitialValuesFromTire() async {
     final persistedComment = await _loadPersistedComment();
-    // ✅ stillRelevant pichli baar ka state load karo
     final savedStillRelevant = await _loadStillRelevant();
 
     final rawTireComment = (tire.comments ?? '').trim();
@@ -511,18 +454,11 @@ class InspectTyreController extends GetxController {
       model.update((m) => m!.comments = commentCtrl.text);
     });
 
-    // ✅ OLD APP behaviour:
-    //    - previousCommentsCtrl = purana comment (readonly box, sirf dekhne ke liye)
-    //    - stillRelevant = pichli baar jo save kiya tha woh load karo
-    //    - stillRelevant true tha → commentCtrl mein prevComment copy karo
-    //    - stillRelevant false tha → commentCtrl blank rakho
     previousCommentsCtrl.text = resolvedComment;
     stillRelevant.value = savedStillRelevant;
     if (savedStillRelevant) {
-      // Checked tha → comments box mein prevComment dikhao (same as old app)
       commentCtrl.text = resolvedComment;
     } else {
-      // Unchecked tha → blank box
       commentCtrl.text = '';
     }
     _userEditedComment = false;
@@ -544,7 +480,6 @@ class InspectTyreController extends GetxController {
       _calcAverage(m);
     });
 
-    // ✅ Tread TextControllers initial values
     outsideTreadController.text = clean(tire.outsideTread ?? 0.0);
     middleTreadController.text = clean(tire.middleTread ?? 0.0);
     insideTreadController.text = clean(tire.insideTread ?? 0.0);
@@ -574,9 +509,7 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // _preselectConditions
-  // =========================================================
+  // preselectConditions
   void _preselectConditions() {
     if (_isDisposed) return;
     if (selectedWearConditionsId.value > 0 && wearConditionsIdList.isNotEmpty) {
@@ -606,9 +539,8 @@ class InspectTyreController extends GetxController {
     update();
   }
 
-  // =========================================================
+
   // loadMasterData
-  // =========================================================
   Future<void> loadMasterData() async {
     try {
       final data = await _masterService.fetchMasterData();
@@ -649,9 +581,8 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
+
   // loadTireData
-  // =========================================================
   Future<void> loadTireData() async {
     if (_isDisposed) return;
 
@@ -663,7 +594,6 @@ class InspectTyreController extends GetxController {
 
     if (tire.tireId != null && tire.tireId != 0) {
       final saved = await _loadConditionIds(tire.tireId!);
-      AppLogger.d('📦 SP conditions: wear=$saved wear=${saved['wearId']}');
 
       final argOutside = tire.outsideTread ?? 0.0;
       final argMiddle = tire.middleTread ?? 0.0;
@@ -713,7 +643,6 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        // ✅ API load ke baad tread controllers update karo
         outsideTreadController.text = clean(model.value.outsideTread);
         middleTreadController.text = clean(model.value.middleTread);
         insideTreadController.text = clean(model.value.insideTread);
@@ -722,7 +651,6 @@ class InspectTyreController extends GetxController {
         convertFromPsi(model.value.airPressure ?? 0.0, pressureUnit.value);
         airPressureController.text = cleanPressure(apiDisplayValue);
       } catch (e) {
-        AppLogger.d('❌ API load failed — arg/Hive se values use kar rahe hain');
         final hiveTyre = (tire.tireId != null && tire.tireId! > 0)
             ? OfflineHiveService.getTyreById(tire.tireId!)
             : null;
@@ -751,7 +679,6 @@ class InspectTyreController extends GetxController {
           _calcAverage(m);
         });
 
-        // ✅ Offline/Hive load ke baad bhi controllers update karo
         outsideTreadController.text = clean(model.value.outsideTread);
         middleTreadController.text = clean(model.value.middleTread);
         insideTreadController.text = clean(model.value.insideTread);
@@ -773,15 +700,12 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
   // IMAGE helpers
-  // =========================================================
   Future<void> _loadSavedImages() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       List<String> paths = prefs.getStringList(_prefsKey) ?? [];
 
-      // ✅ FIX Bug-3: SP mein realId key nahi hai — tempId se migrate karo
       if (paths.isEmpty) {
         final realId = tire.tireId;
         if (realId != null && realId > 0) {
@@ -795,7 +719,6 @@ class InspectTyreController extends GetxController {
               paths = prefs.getStringList(key) ?? [];
               if (paths.isNotEmpty) {
                 await prefs.setStringList(_prefsKey, paths);
-                AppLogger.d('🔑 Migrated images SP: $key → $_prefsKey');
               }
               break;
             }
@@ -813,8 +736,7 @@ class InspectTyreController extends GetxController {
         return;
       }
 
-      // ✅ FIX Bug-3: SP mein local paths nahi hain (sync ke baad clear ho gayi).
-      // TireDetailCache mein imagesLocation check karo — sync ke baad server URL wahan hoti hai.
+
       final tireId = tire.tireId;
       if (tireId != null && tireId > 0) {
         final cached = OfflineHiveService.getTireDetailCache(tireId);
@@ -831,22 +753,18 @@ class InspectTyreController extends GetxController {
                   .toList();
               if (urls.isNotEmpty) {
                 localImages.assignAll(urls.map((u) => File(u)).toList());
-                // SP mein bhi save karo taaki agli baar fast load ho
                 try {
                   final prefs = await SharedPreferences.getInstance();
                   await prefs.setStringList(_prefsKey, urls);
                 } catch (_) {}
-                AppLogger.d('✅ _loadSavedImages: loaded ${urls.length} image(s) from TireDetailCache for tireId=$tireId');
                 return;
               }
             }
           } catch (e) {
-            AppLogger.d('⚠️ _loadSavedImages TireDetailCache parse error: $e');
           }
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ _loadSavedImages error: $e');
     }
   }
 
@@ -856,13 +774,10 @@ class InspectTyreController extends GetxController {
       final paths = localImages.map((f) => f.path).toList();
       await prefs.setStringList(_prefsKey, paths);
     } catch (e) {
-      AppLogger.d('⚠️ _saveImagePaths error: $e');
     }
   }
 
-  // =========================================================
   // AIR PRESSURE
-  // =========================================================
   void onAirPressureChanged(String value) {
     final parsed = double.tryParse(value);
     if (parsed != null) {
@@ -922,9 +837,7 @@ class InspectTyreController extends GetxController {
     airPressureController.text = cleanPressure(targetedDisplayValue);
   }
 
-  // =========================================================
-  // ✅ TREAD onChange HANDLERS — user type kare toh model update ho
-  // =========================================================
+
   void onOutsideTreadChanged(String value) {
     final val = double.tryParse(value) ?? 0.0;
     model.update((m) {
@@ -949,9 +862,6 @@ class InspectTyreController extends GetxController {
     });
   }
 
-  // =========================================================
-  // ✅ INC/DEC — button press pe controller text bhi sync ho
-  // =========================================================
   void incOutside() => model.update((m) {
     m!.outsideTread++;
     outsideTreadController.text = clean(m.outsideTread);
@@ -992,10 +902,6 @@ class InspectTyreController extends GetxController {
     final int readingCount = noOfTreadDepthReadings.value;
     double avg;
 
-    // ✅ Step3View se exact match:
-    // count=1: Only Outside
-    // count=2: Outside + Inside
-    // count=3: Outside + Middle + Inside
     if (readingCount == 1) {
       avg = m.outsideTread;
     } else if (readingCount == 2) {
@@ -1008,7 +914,6 @@ class InspectTyreController extends GetxController {
     m.averageTread = formatted.replaceAll(RegExp(r"([.]*0+)(?!.*\d)"), "");
     m.currentTreadDepth = avg;
 
-    // ✅ % Worn — Step3View se exact match
     final removeAt  = tire.removeAt    ?? 0.0;
     final origTread = tire.originalTread ?? 0.0;
     final denominator = origTread - removeAt;
@@ -1030,9 +935,7 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
   // IMAGE PICK
-  // =========================================================
   Future<void> pickImage(ImageSource source) async {
     try {
       final img = await picker.pickImage(source: source, imageQuality: 80);
@@ -1042,7 +945,6 @@ class InspectTyreController extends GetxController {
         await _saveImagePaths();
       }
     } catch (e) {
-      AppLogger.d('⚠️ pickImage error: $e');
     }
   }
 
@@ -1057,7 +959,6 @@ class InspectTyreController extends GetxController {
         'tire_${tireId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
     final destPath = p.join(imagesDir.path, fileName);
     final copiedFile = await File(tempPath).copy(destPath);
-    AppLogger.d('📷 Image permanently saved: $destPath');
     return copiedFile;
   }
 
@@ -1071,7 +972,7 @@ class InspectTyreController extends GetxController {
           file.deleteSync();
         }
       } catch (e) {
-        AppLogger.d('⚠️ Image delete error: $e');
+
       }
     }
   }
@@ -1101,9 +1002,7 @@ class InspectTyreController extends GetxController {
     );
   }
 
-  // =========================================================
   // SUBMIT
-  // =========================================================
   Future<void> submit() async {
     if (isSubmitting.value) return;
 
@@ -1160,12 +1059,9 @@ class InspectTyreController extends GetxController {
       final middle = model.value.middleTread ?? 0;
       final pressure = model.value.airPressure ?? 0.0;
       final _treadCount = noOfTreadDepthReadings.value;
-      // ✅ Create/Edit Tyre (Step3) se exact match:
-      // count=1: Outside only
-      // count=2: (outside + inside) / 2
-      // count=3: (outside + inside + middle) / 3
+
       final double avgTread = _treadCount == 1
-          ? outside.toDouble()           // count=1 → Outside only
+          ? outside.toDouble()
           : _treadCount == 2
           ? (outside + inside) / 2
           : (outside + inside + middle) / 3;
@@ -1225,16 +1121,14 @@ class InspectTyreController extends GetxController {
             }
           }
         } catch (e) {
-          AppLogger.d('⚠️ vehicleId resolution error: $e');
+
         }
       }
 
-      // ✅ Old app style: stillRelevant checked ho toh prevComments use karo, warna typed comment
       final finalComment = stillRelevant.value
           ? previousCommentsCtrl.text.trim()
           : commentCtrl.text.trim();
       await _savePersistedComment(finalComment);
-      // ✅ stillRelevant checkbox state bhi persist karo — dobara kholne par same state mile
       await _saveStillRelevant(stillRelevant.value);
 
       final payload = {
@@ -1310,11 +1204,8 @@ class InspectTyreController extends GetxController {
             resolvedVehicleId.toString(),
             jsonEncode(jsonData),
           );
-          AppLogger.d(
-            '✅ InspectionCache patched: tireId=$resolvedTireId vehicleId=$resolvedVehicleId',
-          );
+
         } catch (e) {
-          AppLogger.d('⚠️ patchInspectionCache error: $e');
         }
       }
 
@@ -1334,8 +1225,8 @@ class InspectTyreController extends GetxController {
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
           'casingConditionId': selectedCasingConditionId.value,
-          'comments': finalComment,                           // ✅ FIX: comment save
-          'inspectionDate': DateTime.now().toIso8601String(), // ✅ FIX: date save
+          'comments': finalComment,
+          'inspectionDate': DateTime.now().toIso8601String(),
         });
 
         await _updateTireDetailCache(
@@ -1346,8 +1237,8 @@ class InspectTyreController extends GetxController {
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
           casingConditionId: selectedCasingConditionId.value,
-          comments: finalComment,       // ✅ FIX: comment save in detail cache
-          imagesLocation: imagesLocation, // ✅ FIX: images save in detail cache
+          comments: finalComment,
+          imagesLocation: imagesLocation,
         );
 
         await patchInspectionCache();
@@ -1417,8 +1308,8 @@ class InspectTyreController extends GetxController {
           'currentPressure': pressure,
           'wearConditionId': selectedWearConditionsId.value,
           'casingConditionId': selectedCasingConditionId.value,
-          'comments': finalComment,                           // ✅ FIX: comment save
-          'inspectionDate': DateTime.now().toIso8601String(), // ✅ FIX: date save
+          'comments': finalComment,
+          'inspectionDate': DateTime.now().toIso8601String(),
         });
 
         await _updateTireDetailCache(
@@ -1429,8 +1320,8 @@ class InspectTyreController extends GetxController {
           currentPressure: pressure,
           wearConditionId: selectedWearConditionsId.value,
           casingConditionId: selectedCasingConditionId.value,
-          comments: finalComment,       // ✅ FIX: comment save in detail cache
-          imagesLocation: imagesLocation, // ✅ FIX: images save in detail cache
+          comments: finalComment,
+          imagesLocation: imagesLocation,
         );
 
         await patchInspectionCache();
@@ -1493,9 +1384,7 @@ class InspectTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // _updateParentTireLocally
-  // =========================================================
+  // updateParentTireLocally
   void _updateParentTireLocally({
     required String wheelPosition,
     required double outsideTread,
@@ -1519,8 +1408,6 @@ class InspectTyreController extends GetxController {
 
       final existing = vehicleCtrl.tires[idx];
 
-      // ✅ FIX: percentageWorn recompute — old app formula:
-      // round( (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100 )
       final origTread = existing.originalTread ?? 0.0;
       final removeAt = existing.removeAt ?? 0.0;
       final denominator = origTread - removeAt;
@@ -1575,13 +1462,11 @@ class InspectTyreController extends GetxController {
       vehicleCtrl.tires.refresh();
       vehicleCtrl.patchTireInCache(updated);
     } catch (e) {
-      AppLogger.d('⚠️ Local update error: $e');
+
     }
   }
 
-  // =========================================================
   // HOT / COLD
-  // =========================================================
   Future<void> toggleHotCold() async {
     isHotPressure.value = !isHotPressure.value;
     await _saveHotColdPref();
@@ -1592,7 +1477,7 @@ class InspectTyreController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_hotColdKey, isHotPressure.value);
     } catch (e) {
-      AppLogger.d('⚠️ _saveHotColdPref error: $e');
+
     }
   }
 
@@ -1604,8 +1489,8 @@ class InspectTyreController extends GetxController {
     required int wearConditionId,
     required int casingConditionId,
     double middleTread = 0.0,
-    String? comments,          // ✅ FIX: comment param
-    String? imagesLocation,    // ✅ FIX: imagesLocation param
+    String? comments,
+    String? imagesLocation,
   }) async {
     try {
       final cached = OfflineHiveService.getTireDetailCache(tireId);
@@ -1623,7 +1508,6 @@ class InspectTyreController extends GetxController {
       innerModel['wearConditionId'] = wearConditionId;
       innerModel['casingConditionId'] = casingConditionId;
       innerModel['pressureType'] = isHotPressure.value ? 'H' : 'C';
-      // ✅ FIX: comment aur image bhi update karo
       if (comments != null) innerModel['comments'] = comments;
       if (imagesLocation != null && imagesLocation.isNotEmpty) {
         innerModel['imagesLocation'] = imagesLocation;
@@ -1633,7 +1517,6 @@ class InspectTyreController extends GetxController {
       await OfflineHiveService.saveTireDetailCache(
           tireId, jsonEncode(decoded));
     } catch (e) {
-      AppLogger.d('⚠️ _updateTireDetailCache error: $e');
     }
   }
 
@@ -1644,8 +1527,6 @@ class InspectTyreController extends GetxController {
         isHotPressure.value = prefs.getBool(_hotColdKey) ?? false;
         return;
       }
-      // ✅ FIX Bug-3: Sync ke baad realId SP mein nahi hoti — tempId se migrate karo
-      // Scan karo ki koi tempId hai jo is realId pe resolve hota ho
       final realId = tire.tireId;
       if (realId != null && realId > 0) {
         for (final key in prefs.getKeys()) {
@@ -1659,14 +1540,13 @@ class InspectTyreController extends GetxController {
             if (val != null) {
               isHotPressure.value = val;
               await prefs.setBool(_hotColdKey, val);
-              AppLogger.d('🔑 Migrated hotcold: $key → $_hotColdKey');
+
             }
             break;
           }
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ _loadHotColdPref error: $e');
     }
   }
 

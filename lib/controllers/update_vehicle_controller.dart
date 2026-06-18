@@ -16,12 +16,10 @@ import '../models/all_vehicle_account_model.dart';
 import '../routes/app_pages.dart';
 import '../services/master_data_service.dart';
 import '../services/offline_hive_service.dart';
-import '../utils/app_snackbar.dart';
 import '../inspection/vehicle_inspe_service.dart';
 import '../inspection/vehicle_inspe_model.dart';
 import '../utils/hive_prefe.dart';
 import '../l10n/app_localizations.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class UpdateVehicleController extends GetxController {
   final UpdateVehicleService _vehicleService = UpdateVehicleService();
@@ -36,7 +34,6 @@ class UpdateVehicleController extends GetxController {
   final RxString measurementUnit = '/32nds'.obs;
   final RxString kmMilesLabel = 'KM'.obs;
 
-  // ✅ NO ROUNDUP PRESSURE FORMATTER FOR DISPLAY SYNC
   String _fmtPressure(double v) {
     if (pressureUnit.value.toUpperCase() == 'BAR') {
       return v.toStringAsFixed(2);
@@ -154,7 +151,6 @@ class UpdateVehicleController extends GetxController {
         final parsed = int.tryParse(locId);
         if (parsed != null && parsed != 0) {
           locationId.value = parsed;
-          AppLogger.d('✅ UpdateVehicle locationId set from SecureStorage: $parsed');
         }
       }
     });
@@ -192,7 +188,6 @@ class UpdateVehicleController extends GetxController {
       savedMeasurement.toLowerCase() == 'metric' ? 'KM' : 'Miles';
     }
 
-    AppLogger.d('Preference settings loaded: unit=${pressureUnit.value}');
   }
 
   Future<void> loadVehicleForEdit(int vId) async {
@@ -289,9 +284,7 @@ class UpdateVehicleController extends GetxController {
       rxAxleConfig.value = _loadedAxleConfig;
       rxAxleConfigId.value = _loadedAxleConfigId > 0 ? _loadedAxleConfigId : 1;
 
-      // ── Pressure load + conversion ────────────────────────────────────────
       final String recPressureStr = vehicle.recommendedPressure ?? "";
-      AppLogger.d('DEBUG: Raw parsed incoming parameters mapping string => $recPressureStr');
 
       if (recPressureStr.isNotEmpty) {
         final parts = recPressureStr.contains(',')
@@ -335,7 +328,6 @@ class UpdateVehicleController extends GetxController {
 
       await fetchInstalledTires(vehicleId.value);
     } catch (e) {
-      AppLogger.d("❌ loadVehicleForEdit error: $e");
     }
   }
 
@@ -531,7 +523,9 @@ class UpdateVehicleController extends GetxController {
       axlePressures[index] = displayVal;
       axlePressures.refresh();
 
-      while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
+      while (_rawPressuresPsi.length <= index) {
+        _rawPressuresPsi.add(0.0);
+      }
       _rawPressuresPsi[index] = _currentUnitToPsi(displayVal);
 
       final ctrl = getPressureController(index);
@@ -557,7 +551,9 @@ class UpdateVehicleController extends GetxController {
       );
       axlePressures.refresh();
 
-      while (_rawPressuresPsi.length <= index) _rawPressuresPsi.add(0.0);
+      while (_rawPressuresPsi.length <= index) {
+        _rawPressuresPsi.add(0.0);
+      }
       _rawPressuresPsi[index] = _currentUnitToPsi(axlePressures[index]);
 
       final ctrl = getPressureController(index);

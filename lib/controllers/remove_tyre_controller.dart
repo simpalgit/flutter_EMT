@@ -17,7 +17,6 @@ import 'package:get/get.dart';
 import '../utils/app_snackbar.dart';
 import 'all_tyre_controller.dart';
 import 'all_vehicles_controller.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class RemoveTyreController extends GetxController {
   final service = RemoveTyreService();
@@ -90,12 +89,10 @@ class RemoveTyreController extends GetxController {
         if (Get.isRegistered<VehicleInspeController>()) {
           final vic = Get.find<VehicleInspeController>();
           resolvedVehicleId = int.tryParse(vic.vehicleId.value) ?? 0;
-          AppLogger.d(
-            '🔧 RemoveTyre: vehicleId resolved from VehicleInspeController → $resolvedVehicleId',
-          );
+
         }
       } catch (e) {
-        AppLogger.d('⚠️ RemoveTyre: vehicleId resolve error: $e');
+
       }
     }
 
@@ -148,7 +145,7 @@ class RemoveTyreController extends GetxController {
         dispositions.assignAll(master.tireDispositions);
       }
     } catch (e) {
-      AppLogger.d('❌ _loadMasterData error: $e');
+
     }
   }
 
@@ -190,57 +187,38 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // =========================================================
-  // ✅ FIX 1+2: SP se tempId→realId reverse lookup helper
-  // Jab list/cache mein realId nahi milta, SP scan karke tempId dhundho
-  // =========================================================
   Future<int> _resolveToListTireId(int realTireId) async {
-    // Pehle direct check — agar realId already list mein hai
     if (Get.isRegistered<VehicleInspeController>()) {
       final ctrl = Get.find<VehicleInspeController>();
       final directFound = ctrl.tires.any((t) => t.tireId == realTireId);
       if (directFound) return realTireId;
     }
 
-    // ✅ FIX Bug-1+2: SP reverse lookup SIRF negative (temp) IDs ke liye karo.
-    // Positive real IDs ke liye kabhi reverse lookup mat karo — warna
-    // ek alag tire ka purana SP mapping galti se match ho sakta hai aur
-    // wrong tire remove ho jaata hai (e.g. G2 remove pe G1 bhi remove hona).
     if (realTireId < 0) {
       try {
         final prefs = await SharedPreferences.getInstance();
         final realId = prefs.getInt('tyre_real_id_$realTireId');
         if (realId != null && realId > 0) {
-          AppLogger.d(
-            '🔑 _resolveToListTireId: tempId=$realTireId → realId=$realId',
-          );
+
           return realId;
         }
       } catch (e) {
-        AppLogger.d('⚠️ _resolveToListTireId SP lookup error: $e');
       }
     }
-
-    // Kuch nahi mila — as-is return
     return realTireId;
   }
 
-  // =========================================================
-  // ✅ FIX 1: _removeFromVehicleController — async, tempId bhi handle karo
-  // =========================================================
+
   Future<void> _removeFromVehicleController() async {
     try {
       if (!Get.isRegistered<VehicleInspeController>()) return;
       final vehicleCtrl = Get.find<VehicleInspeController>();
 
-      // ✅ FIX: SP reverse lookup se sahi ID resolve karo jo list mein actually hai
       final targetTireId = await _resolveToListTireId(model.value.tireId);
 
       final exists = vehicleCtrl.tires.any((t) => t.tireId == targetTireId);
       if (!exists) {
-        AppLogger.d(
-          '⚠️ _removeFromVehicleController: tireId=$targetTireId not found in list — skip',
-        );
+
         return;
       }
 
@@ -251,17 +229,11 @@ class RemoveTyreController extends GetxController {
         );
       });
       vehicleCtrl.tires.refresh();
-      AppLogger.d(
-        '✅ UI updated: tireId=$targetTireId (model=${model.value.tireId}) removed from list',
-      );
+
     } catch (e) {
-      AppLogger.d('⚠️ Remove local UI update error: $e');
     }
   }
 
-  // =========================================================
-  // ✅ FIX 2: _removeFromInspectionCache — tempId bhi handle karo
-  // =========================================================
   Future<void> _removeFromInspectionCache(int vId) async {
     try {
       final cacheKey = vId.toString();
@@ -277,14 +249,11 @@ class RemoveTyreController extends GetxController {
 
       int targetTireId = model.value.tireId;
 
-      // Direct check — realId cache mein hai?
       final directFound = installedTires.any(
         (t) => t is Map && t['tireId']?.toString() == targetTireId.toString(),
       );
 
-      // ✅ FIX Bug-1+2: Direct nahi mila — SIRF negative (temp) IDs ke liye SP lookup karo.
-      // Positive IDs ke liye reverse scan kabhi mat karo — isse galat tire
-      // match ho sakta hai (G2 remove karne pe G1 bhi remove hona).
+
       if (!directFound && targetTireId < 0) {
         try {
           final prefs = await SharedPreferences.getInstance();
@@ -294,14 +263,11 @@ class RemoveTyreController extends GetxController {
               (t) => t is Map && t['tireId']?.toString() == realId.toString(),
             );
             if (foundByReal) {
-              AppLogger.d(
-                '🔑 _removeFromInspectionCache: tempId=$targetTireId → realId=$realId',
-              );
+
               targetTireId = realId;
             }
           }
         } catch (e) {
-          AppLogger.d('⚠️ SP lookup error in _removeFromInspectionCache: $e');
         }
       }
 
@@ -316,31 +282,22 @@ class RemoveTyreController extends GetxController {
         vId.toString(),
         jsonEncode(jsonData),
       );
-      AppLogger.d(
-        '🔄 InspectionCache: model.tireId=${model.value.tireId} (resolved=$finalTargetId) removed from vehicleId=$vId',
-      );
+
     } catch (e) {
-      AppLogger.d('⚠️ InspectionCache remove error: $e');
     }
   }
 
-  // =========================================================
-  // ✅ FIX 3: Offline queue mein push karne se pehle tireId+vehicleId resolve karo
-  // Taaki queue mein tempId nahi, realId jaaye — double remove prevent hoga
-  // =========================================================
+
   Future<void> _resolveModelIdsForQueue() async {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      // tireId resolve
       final storedTireId = model.value.tireId;
       if (storedTireId < 0) {
         final realTireId = prefs.getInt('tyre_real_id_$storedTireId');
         if (realTireId != null && realTireId > 0) {
           model.update((m) => m!.tireId = realTireId);
-          AppLogger.d(
-            '🔑 _resolveModelIdsForQueue: tempTireId=$storedTireId → realTireId=$realTireId',
-          );
+
         }
       }
 
@@ -350,13 +307,10 @@ class RemoveTyreController extends GetxController {
         final realVehicleId = prefs.getInt('vehicle_real_id_$storedVehicleId');
         if (realVehicleId != null && realVehicleId > 0) {
           model.update((m) => m!.vehicleId = realVehicleId);
-          AppLogger.d(
-            '🔑 _resolveModelIdsForQueue: tempVehicleId=$storedVehicleId → realVehicleId=$realVehicleId',
-          );
+
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ _resolveModelIdsForQueue error: $e');
     }
   }
 
@@ -394,20 +348,13 @@ class RemoveTyreController extends GetxController {
             allVehicleCtrl.filteredList[fidx] = updatedVehicle;
             allVehicleCtrl.filteredList.refresh();
           }
-          AppLogger.d(
-            '🔄 AllVehicleController tireCount updated: vehicleId=$vehicleId → $updatedCount',
-          );
+
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ AllVehicle tireCount UI update error: $e');
     }
   }
 
-  // ✅ FIX Bug-1+3: async banaya — agar idx==-1 ho toh fetchData() ki jagah
-  // sirf Hive update karo. fetchData() mein saveTyres() call hoti hai jo
-  // Hive box clear karke server se rebuild karti hai — agar server pe cloned
-  // tyre (CV1) ka data abhi reflect nahi hua toh woh wipe ho jaata hai.
   Future<void> _refreshAllTyreDisposition({
     required int tireId,
     required int dispositionId,
@@ -418,27 +365,16 @@ class RemoveTyreController extends GetxController {
           ? dispositionName
           : _dispositionIdToName(dispositionId);
 
-      AppLogger.d(
-        '🔄 _refreshAllTyreDisposition: tireId=$tireId, dispositionId=$dispositionId, name=$resolvedName',
-      );
-
       if (!Get.isRegistered<AllTyreController>()) {
-        AppLogger.d(
-          '⚠️ AllTyreController not registered — skipping UI update (Hive already updated)',
-        );
+
         return;
       }
       final allTyreCtrl = Get.find<AllTyreController>();
 
       final idx = allTyreCtrl.allTyres.indexWhere((t) => t.tireId == tireId);
       if (idx == -1) {
-        // ✅ FIX Bug-1+3: fetchData() mat karo — woh Hive wipe karke server se
-        // rebuild karta hai. Agar server pe abhi cloned tyre reflect nahi hua
-        // (e.g. CV1 clone recently synced) toh woh AllTires se gayab ho jaata hai.
-        // Sirf Hive mein disposition update karo — UI next AllTires open pe refresh hoga.
-        AppLogger.d(
-          '⚠️ tireId=$tireId not found in allTyres list — Hive-only update (no fetchData to avoid wiping cloned/synced tires)',
-        );
+
+
         await OfflineHiveService.updateTyreDisposition(
           tireId: tireId,
           dispositionId: dispositionId,
@@ -496,11 +432,8 @@ class RemoveTyreController extends GetxController {
       );
       allTyreCtrl.allTyres.refresh();
       allTyreCtrl.reapplyFilters();
-      AppLogger.d(
-        '🔄 AllTyreController tyre updated: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)',
-      );
+
     } catch (e) {
-      AppLogger.d('⚠️ AllTyre disposition UI update error: $e');
     }
   }
 
@@ -523,9 +456,7 @@ class RemoveTyreController extends GetxController {
     }
   }
 
-  // =========================================================
   // SUBMIT
-  // =========================================================
   Future<void> submit() async {
     if (model.value.dispositionId == 0 && model.value.dispositionName.isEmpty) {
       Get.snackbar(
@@ -583,18 +514,14 @@ class RemoveTyreController extends GetxController {
       if (m.dispositionName.isNotEmpty) {
         final resolvedId = _resolveDispositionId(m.dispositionName);
         if (resolvedId != m.dispositionId) {
-          AppLogger.d(
-            '⚠️ dispositionId corrected: ${m.dispositionId} → $resolvedId (${m.dispositionName})',
-          );
+
           m.dispositionId = resolvedId;
         }
       }
       if (m.dispositionId == 0) {
         m.dispositionId = 8;
-        AppLogger.d('⚠️ dispositionId was 0 — defaulting to 8 (Inventory)');
       }
 
-      // vehicleId last-resort
       if (m.vehicleId == 0) {
         try {
           if (Get.isRegistered<VehicleInspeController>()) {
@@ -602,7 +529,6 @@ class RemoveTyreController extends GetxController {
             final vId = int.tryParse(vic.vehicleId.value) ?? 0;
             if (vId > 0) {
               m.vehicleId = vId;
-              AppLogger.d('🔧 Submit: vehicleId resolved late → $vId');
             }
           }
         } catch (_) {}
@@ -619,16 +545,13 @@ class RemoveTyreController extends GetxController {
       model.refresh();
 
       final payload = model.value.toJson();
-      AppLogger.d('📦 REMOVE TYRE PAYLOAD => $payload');
 
       bool apiSuccess = false;
       bool savedOffline = false;
       try {
         apiSuccess = await service.submitRemoveTyre(payload);
-        AppLogger.d('✅ submitRemoveTyre result: $apiSuccess');
       } catch (e) {
         final msg = e.toString();
-        AppLogger.d('⚠️ submitRemoveTyre exception: $msg');
         if (msg.contains('Saved offline') || msg.contains('offline')) {
           savedOffline = true;
         } else {
@@ -645,22 +568,17 @@ class RemoveTyreController extends GetxController {
 
       if (Get.isDialogOpen ?? false) Get.back();
 
-      // ── Offline path ──────────────────────────────────────────────────────
       if (savedOffline) {
-        // ✅ FIX 3: Offline queue mein push hone se PEHLE tireId+vehicleId resolve karo
-        // Taaki queue mein tempId nahi, realId jaaye — sync ke waqt double remove prevent hoga
+
         await _resolveModelIdsForQueue();
 
         final resolvedDispName = model.value.dispositionName.isNotEmpty
             ? model.value.dispositionName
             : _dispositionIdToName(model.value.dispositionId);
 
-        // ✅ FIX 1: await lagao — async ban gaya
         await _removeFromVehicleController();
-        // ✅ FIX 2: await lagao — async ban gaya
         await _removeFromInspectionCache(model.value.vehicleId);
         _refreshAllVehicleTireCount(model.value.vehicleId);
-        // ✅ FIX: await — method is now async
         await _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
@@ -686,7 +604,6 @@ class RemoveTyreController extends GetxController {
         return;
       }
 
-      // ── Online success path ───────────────────────────────────────────────
       if (apiSuccess) {
         final serialNo = model.value.tireSerialNo;
         final vehicleId = model.value.vehicleId;
@@ -695,47 +612,30 @@ class RemoveTyreController extends GetxController {
             ? model.value.dispositionName
             : _dispositionIdToName(model.value.dispositionId);
 
-        // ✅ FIX 1: await lagao
         await _removeFromVehicleController();
-        // ✅ FIX 2: await lagao
         await _removeFromInspectionCache(vehicleId);
         _refreshAllVehicleTireCount(vehicleId);
-        // ✅ FIX Bug-1+3: _refreshAllTyreDisposition is now async — await it
         await _refreshAllTyreDisposition(
           tireId: model.value.tireId,
           dispositionId: model.value.dispositionId,
           dispositionName: resolvedDispName,
         );
 
-        // ✅ FIX Bug-1: .refresh() triggers fetchData() → saveTyres() → Hive box clear+rebuild.
-        // If server hasn't reflected the recently-synced cloned tyre (CV1), it gets wiped.
-        // Use reapplyFilters() instead — only refreshes the UI filter, no network call.
         try {
           if (Get.isRegistered<AllTyreController>()) {
             Get.find<AllTyreController>().reapplyFilters();
           }
         } catch (e) {
-          AppLogger.d('⚠️ AllTyre refresh error: $e');
         }
 
-        // ✅ FIX Bug-2: Cache protection clear karne ki bajaye, RE-PROTECT karo.
-        // Pehle clear kiya tha — lekin clear ke baad _navigateAfterRemove() creates
-        // a new VehicleInspeController which immediately calls fetchInspectionData().
-        // Online hone ki wajah se woh server se data fetch karta hai aur
-        // GetInspectionRecordForVehicle returns a STALE snapshot that still has
-        // CV3/CV4 (already removed before sync). Re-protecting ensures the controller
-        // loads the local cache (which already has CV3/CV4 removed) instead.
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setInt(
             'cache_protected_$vehicleId',
             DateTime.now().millisecondsSinceEpoch,
           );
-          AppLogger.d(
-            '🔒 Cache re-protected after online remove: vehicleId=$vehicleId',
-          );
+
         } catch (e) {
-          AppLogger.d('⚠️ Cache re-protection error: $e');
         }
 
         _navigateAfterRemove();
@@ -764,9 +664,7 @@ class RemoveTyreController extends GetxController {
         };
 
         await _inspectionService.saveInspectionOffline(hivePayload);
-        // ✅ FIX 1: await lagao
         await _removeFromVehicleController();
-        // ✅ FIX 2: await lagao
         await _removeFromInspectionCache(model.value.vehicleId);
 
         _navigateAfterRemove();
@@ -781,7 +679,6 @@ class RemoveTyreController extends GetxController {
       }
     } catch (e) {
       if (Get.isDialogOpen ?? false) Get.back();
-      AppLogger.d('❌ RemoveTyre submit error: $e');
       Get.snackbar(
         'Error',
         'Check connection and try again.',

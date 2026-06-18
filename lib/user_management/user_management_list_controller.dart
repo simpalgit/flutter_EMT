@@ -31,11 +31,9 @@ class UserManagementListController extends GetxController {
     try {
       loading.value = true;
       final data = await _service.getUsers();
-      AppLogger.d('👥 Users fetched: ${data.length}');
       users.assignAll(data);
       filteredUsers.assignAll(data);
     } catch (e) {
-      AppLogger.d('❌ fetchUsers error: $e');
       Get.snackbar(
         "Error",
         "Failed to load users. Please check your network.",
@@ -65,7 +63,6 @@ class UserManagementListController extends GetxController {
         }).toList();
       }
     } catch (e) {
-      AppLogger.d('❌ fetchGrandparentAccounts error: $e');
     } finally {
       grandparentLoading.value = false;
     }
@@ -198,7 +195,6 @@ class UserManagementListController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d("Assign grandparent error: $e");
       Get.snackbar(
         "Error",
         "Failed to assign grandparent. Please check your network.",

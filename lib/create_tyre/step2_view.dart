@@ -1,8 +1,6 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
-import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-
 import '../l10n/app_localizations.dart';
 
 class Step2View extends StatefulWidget {
@@ -67,7 +65,7 @@ class _Step2ViewState extends State<Step2View> {
             validator: (v) =>
             (v == null || v.trim().isEmpty) ? "⚠️ ${t.enterValidDetails}" : null,
             context: context,
-            onChanged: (id, name) async { // ✅ async
+            onChanged: (id, name) async {
               c.filterTireSizesByManufacturer(id);
             },
           ),
@@ -85,8 +83,8 @@ class _Step2ViewState extends State<Step2View> {
             (v == null || v.trim().isEmpty) ? "⚠️ ${t.enterValidDetails}" : null,
             context: context,
             toUpperCase: true,
-            onChanged: (id, name) async {  // ✅ async
-              await c.getTireTypes(id);    // ✅ await — typeList ready hogi
+            onChanged: (id, name) async {
+              await c.getTireTypes(id);
             },
           ),
         ),
@@ -256,7 +254,7 @@ class _Step2ViewState extends State<Step2View> {
                         onTap: () => setDialogState(() => tempIndex = index),
                         child: Container(
                           color: isSelected
-                              ? Colors.grey.withOpacity(0.15)
+                              ? Colors.grey.withValues(alpha: 0.15)
                               : Colors.transparent,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,
@@ -372,7 +370,7 @@ class _Step2ViewState extends State<Step2View> {
           displayList: toUpperCase
               ? nameList.map((e) => e.toUpperCase()).toList()
               : nameList,
-          originalNameList: nameList, // ✅ original list bhi pass karo
+          originalNameList: nameList,
           idList: idList,
           controller: controller,
           selectedId: selectedId,
@@ -386,7 +384,7 @@ class _Step2ViewState extends State<Step2View> {
     required BuildContext context,
     required String hintText,
     required List<String> displayList,
-    required List<String> originalNameList, // ✅ NEW
+    required List<String> originalNameList,
     required List<int> idList,
     required TextEditingController controller,
     required RxInt selectedId,
@@ -447,7 +445,6 @@ class _Step2ViewState extends State<Step2View> {
                               : null,
                           onTap: () => ss(() {
                             tempName = item;
-                            // ✅ displayList se index lo (uppercase safe)
                             final origIdx = displayList.indexOf(item);
                             if (origIdx != -1 && origIdx < idList.length) {
                               tempId = idList[origIdx];
@@ -481,12 +478,12 @@ class _Step2ViewState extends State<Step2View> {
                         Container(width: 1, color: Colors.grey),
                         Expanded(
                           child: InkWell(
-                            onTap: () async { // ✅ async
+                            onTap: () async {
                               if (tempName != null && tempId != null) {
                                 controller.text = tempName ?? '';
                                 selectedId.value = tempId ?? 0;
                                 await onChanged?.call(
-                                    tempId ?? 0, tempName ?? ''); // ✅ await
+                                    tempId ?? 0, tempName ?? '');
                               }
                               Navigator.pop(ctx);
                               WidgetsBinding.instance.addPostFrameCallback((_) {

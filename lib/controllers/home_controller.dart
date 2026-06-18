@@ -67,7 +67,6 @@ class HomeController extends GetxController {
       : (homeData.value?.lastInspection ?? '—');
   String get appVersion => homeData.value?.appVersion ?? '1.0';
 
-  // ✅ INSTANT update — InspectionController se direct call hota hai
   void updateInspectionCounts({required int unsynced, required int synced}) {
     unsyncedInspectionCount.value = unsynced;
     syncedInspectionCount.value = synced;
@@ -160,8 +159,6 @@ class HomeController extends GetxController {
     unsyncedInspectionCount.value = unsyncedVehicleIds.length + legacyUnsynced;
     syncedInspectionCount.value = syncedVehicleIds.length + legacySynced;
 
-    AppLogger.d(
-        '🏠 HomeController counts — Unsynced: ${unsyncedInspectionCount.value}, Synced: ${syncedInspectionCount.value}');
 
     if (homeData.value != null) {
       homeData.value = homeData.value!.copyWith(
@@ -278,7 +275,6 @@ class HomeController extends GetxController {
       MasterDataService().fetchMasterData(forceRefresh: true).catchError((_) {});
       _silentFullPreCache().catchError((_) {});
     } catch (e) {
-      AppLogger.d('❌ Background refresh ERROR: $e');
     }
   }
 
@@ -298,7 +294,6 @@ class HomeController extends GetxController {
       final parentId = int.tryParse(parentIdStr);
       if (parentId == null) return;
 
-      AppLogger.d('🔄 SilentPreCache: Start (parentId=$parentId)');
 
       final inspeService = VehicleInspeService();
       final vehicleService = UpdateVehicleService();
@@ -340,9 +335,6 @@ class HomeController extends GetxController {
         } catch (e) {}
       }
 
-      AppLogger.d('✅ SilentPreCache: Complete');
-    } catch (e) {
-      AppLogger.d('⚠️ SilentPreCache error: $e');
     } finally {
       _isCaching = false;
     }
@@ -399,8 +391,6 @@ class HomeController extends GetxController {
 
       _isCaching = false;
       _silentFullPreCache().catchError((_) {});
-    } catch (e) {
-      AppLogger.d('❌ refreshForNewAccount ERROR: $e');
     } finally {
       isLoading.value = false;
     }
@@ -453,16 +443,16 @@ class HomeController extends GetxController {
       final response = await HomeService.fetchHomeData();
       if (response != null) {
         homeData.value = response;
-        if (response.parentAccount.isNotEmpty)
+        if (response.parentAccount.isNotEmpty) {
           selectedParentAccountName.value = response.parentAccount;
-        if (response.location.isNotEmpty)
+        }
+        if (response.location.isNotEmpty) {
           selectedLocationName.value = response.location;
+        }
         if (response.username.isNotEmpty) username.value = response.username;
       }
       _updateHomeDataCounts();
       await _refreshLastInspectionDate();
-    } catch (e) {
-      AppLogger.d('❌ fetchHome error: $e');
     } finally {
       isLoading.value = false;
     }
@@ -527,8 +517,6 @@ class HomeController extends GetxController {
       );
     }
     homeData.refresh();
-
-    // InspectionController bhi rollback karo
     try {
       if (Get.isRegistered<InspectionController>()) {
         Get.find<InspectionController>().loadData();

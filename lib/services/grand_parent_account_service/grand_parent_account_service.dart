@@ -17,7 +17,6 @@ class GrandparentAccountService {
       }
       return true;
     } catch (e) {
-      AppLogger.d(" Failed to create grandparent: $e");
       Get.snackbar("Error", "Failed to create grandparent: $e");
 
       return false;
@@ -32,12 +31,9 @@ class GrandparentAccountService {
       );
 
       if (response['httpStatusCode'] == 200) {
-        // Get.snackbar("Success", "Grandparent Assigned Successfully");
       }
       return true;
     } catch (e) {
-      AppLogger.d(" Failed to create grandparent: $e");
-      //   Get.snackbar("Error", "Failed to create grandparent: $e");
 
       return false;
     }
