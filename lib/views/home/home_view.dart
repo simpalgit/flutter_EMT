@@ -10,7 +10,6 @@ import 'package:emtrack/views/view_inspection_page.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controllers/home_controller.dart';
-import '../../iw.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/local_helper.dart';
 import 'home_drawer.dart';
@@ -333,7 +332,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                                   vertical: 14,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.18),
+                                  color: Colors.black.withValues(alpha: 0.18),
                                   border: Border.all(color: Colors.white),
                                   borderRadius: BorderRadius.circular(5),
                                 ),
@@ -609,7 +608,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             return Positioned.fill(
               child: IgnorePointer(
                 child: Container(
-                  color: Colors.white.withOpacity(0.6),
+                  color: Colors.white.withValues(alpha: 0.6),
                   child: Center(
                     child: Image.asset(
                       'assets/images/emtrack_loader.gif',
@@ -704,7 +703,7 @@ class _DashboardCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.80),
+          color: Colors.black.withValues(alpha: 0.80),
           borderRadius: BorderRadius.circular(6),
           boxShadow: const [
             BoxShadow(
