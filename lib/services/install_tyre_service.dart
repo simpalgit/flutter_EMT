@@ -6,13 +6,6 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:emtrack/utils/app_logger.dart';
 
-// ============================================================
-//  InstallTyreService — Online + Offline Support
-//
-//  Online  → PUT /api/Inspection/InstallTire → returns true
-//  Offline → OfflineHiveService pending queue → throws _OfflineSavedException
-// ============================================================
-
 class InstallTyreService {
 
   Future<bool> submitInspection(Map<String, dynamic> data) async {
@@ -29,7 +22,6 @@ class InstallTyreService {
       try {
         final ok = await _callApi(data);
         if (ok) {
-          // ✅ Online success: TyreBox + VehicleBox update karo
           final tireId    = data['tireId'];
           final vehicleId = data['vehicleId'];
           if (tireId != null && tireId is int && tireId > 0) {
@@ -39,7 +31,6 @@ class InstallTyreService {
               dispositionName:  'Installed',
               wheelPosition:    data['wheelPosition']?.toString(),
               vehicleId:        vehicleId is int ? vehicleId : int.tryParse(vehicleId.toString()),
-              // ✅ FIX: Measurement fields bhi update karo
               outsideTread:     (data['outsideTread'] as num?)?.toDouble(),
               middleTread:      (data['middleTread'] as num?)?.toDouble(),
               insideTread:      (data['insideTread'] as num?)?.toDouble(),
@@ -62,7 +53,6 @@ class InstallTyreService {
           return true;
         }
       } catch (e) {
-        AppLogger.d('⚠️ InstallTyre API failed: $e');
         // fall through to offline
       }
     }
@@ -113,7 +103,6 @@ class InstallTyreService {
       await OfflineHiveService.addTireToInspectionCache(vehicleId.toString(), data);
     }
 
-    AppLogger.d('📦 InstallTyre saved offline (will sync later)');
     throw _OfflineSavedException('Saved offline');
   }
 
@@ -122,16 +111,12 @@ class InstallTyreService {
     if (cookie == null || cookie.isEmpty) throw Exception('Session expired.');
 
     final url = Uri.parse('${ApiConstants.baseUrl}/api/Inspection/InstallTire');
-    AppLogger.d('📤 InstallTyre PAYLOAD => ${jsonEncode(data)}');
 
     final response = await http.put(
       url,
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'Cookie': cookie},
       body: jsonEncode(data),
     ).timeout(const Duration(seconds: 20));
-
-    AppLogger.d('📡 InstallTyre STATUS: ${response.statusCode}');
-    AppLogger.d('📥 InstallTyre BODY: ${response.body}');
 
     if (response.statusCode == 200) {
       final decoded = jsonDecode(response.body);

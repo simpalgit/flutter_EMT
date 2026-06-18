@@ -1,6 +1,4 @@
-// ============================================================
-// IW Search Controller — Fully Dynamic
-// ============================================================
+
 import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:emtrack/inspection/vehicle_inspe_model.dart';
@@ -24,12 +22,10 @@ class IWSearchController extends GetxController {
   final RxString searchText = ''.obs;
   final RxBool isLoading = false.obs;
 
-  // ✅ Real typed lists — VehicleItem + TireItem (same as SearchVehicleTyreController)
   final RxList<VehicleItem> vehicles = <VehicleItem>[].obs;
   final RxList<TireItem> tyres = <TireItem>[].obs;
   final RxList<dynamic> visibleList = <dynamic>[].obs;
 
-  // ✅ Recent lists — typed
   final RxList<VehicleItem> recentVehicles = <VehicleItem>[].obs;
   final RxList<TireItem> recentTyres = <TireItem>[].obs;
 
@@ -83,23 +79,16 @@ class IWSearchController extends GetxController {
               final hiveDispId = hive.dispositionId ?? 0;
               if ((hiveVehicleId == null || hiveVehicleId == 0) &&
                   hiveDispId != 7) {
-                AppLogger.d(
-                  '🚫 IWSearch: tireId=${t.tireId} API installed lekin Hive removed — skip',
-                );
                 return false;
               }
             }
             return true;
           }).toList();
 
-          AppLogger.d('✅ IWSearch vehicles: ${vehicles.length}');
-          AppLogger.d('✅ IWSearch tyres (filtered): ${tyres.length}');
         } catch (e) {
-          AppLogger.d('⚠️ Online fetch failed, fallback to Hive: $e');
           _loadFromHive(accountId);
         }
       } else {
-        AppLogger.d('🔌 IWSearch offline — Hive se load kar rahe hain');
         _loadFromHive(accountId);
       }
 
@@ -115,7 +104,6 @@ class IWSearchController extends GetxController {
 
       _updateVisibleList();
     } catch (e) {
-      AppLogger.d('❌ IWSearch _loadData error: $e');
     } finally {
       isLoading.value = false;
     }
@@ -173,8 +161,6 @@ class IWSearchController extends GetxController {
     )
         .toList();
 
-    AppLogger.d('📦 IWSearch Hive vehicles: ${vehicles.length}');
-    AppLogger.d('📦 IWSearch Hive tyres: ${tyres.length}');
   }
 
   // =========================================================
@@ -217,7 +203,6 @@ class IWSearchController extends GetxController {
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ IWSearch _loadRecentFromStorage error: $e');
     }
   }
 
@@ -271,9 +256,7 @@ class IWSearchController extends GetxController {
       }
     }
 
-    AppLogger.d(
-      '🔍 IWSearch "$query" tab=${selectedTab.value} → ${visibleList.length} results',
-    );
+
   }
 
   void clearSearch() {

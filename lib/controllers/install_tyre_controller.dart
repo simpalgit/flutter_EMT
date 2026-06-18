@@ -1,5 +1,5 @@
 import 'package:emtrack/inspection/vehicle_inspe_controller.dart';
-import 'package:emtrack/controllers/search_install_tire_controller.dart';
+
 import 'package:emtrack/controllers/all_vehicles_controller.dart';
 import 'package:emtrack/models/all_vehicle_account_model.dart';
 import 'package:emtrack/models/install_tyre_model.dart';
@@ -9,7 +9,6 @@ import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import '../models/tyre_model.dart';
 import '../services/tyre_service.dart';
 import '../services/install_tyre_service.dart';
@@ -17,7 +16,6 @@ import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
 import '../utils/network_helper.dart';
 import '../utils/secure_storage.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class InstallTyreController extends GetxController {
   final tyreService = TyreService();
@@ -35,8 +33,6 @@ class InstallTyreController extends GetxController {
   final RxBool isInitialLoading = false.obs;
   final RxBool isOfflineTyre = false.obs;
 
-  /// noOfTreadDepthReadings from location setting (Web Portal → Manage Location → Edit)
-  /// 1 = Only Outside, 2 = Outside + Inside, 3 = Outside + Middle + Inside
   final RxInt noOfTreadDepthReadings = 3.obs;
 
   Rx<InstallTireModel> model = InstallTireModel().obs;
@@ -66,17 +62,11 @@ class InstallTyreController extends GetxController {
   final previousCommentController = TextEditingController();
   final airPressureController = TextEditingController();
 
-  // ✅ Still Relevant checkbox state — same as old Ionic app & inspect_tyre_controller
   final RxBool stillRelevant = false.obs;
 
-  /// Toggle stillRelevant checkbox.
-  /// When checked → previous comments copy hote hain comments field mein
-  /// Submit pe: stillRelevant ? prevComments : typed comments use hoga
   void previousCommentsOnChange() {
     stillRelevant.value = !stillRelevant.value;
   }
-
-  // ✅ NEW: Tread TextEditingControllers — user directly type kar sake
   final outsideTreadController = TextEditingController();
   final middleTreadController = TextEditingController();
   final insideTreadController = TextEditingController();
@@ -156,15 +146,9 @@ class InstallTyreController extends GetxController {
     isOfflineTyre.value =
         args['isOfflineTyre'] ?? (tId <= 0 && serialNo.isNotEmpty);
 
-    AppLogger.d(
-        '🔍 InstallTyre Args => tireId: $tId | serialNo: $serialNo | vehicleId: $vId | middleTread: $middleTread | currentTreadDepth: $currentTreadDepth');
-
-    // ✅ FIX: Teeno values available hain toh proper average lo
-    // Pehle sirf middleTread return hota tha — jo galat tha (4rfgg case: o=122 m=55 i=44 → 55 aata tha, sahi 73.3 hona chahiye)
     final double avgTreadVal = () {
       if (currentTreadDepth > 0) return currentTreadDepth;
 
-      // Available values count karo
       final List<double> available = [];
       if (outsideTread > 0) available.add(outsideTread);
       if (middleTread > 0) available.add(middleTread);
@@ -192,12 +176,12 @@ class InstallTyreController extends GetxController {
       m.currentMiles = currentMiles;
     });
 
-    // TextControllers initial values set karo
+
     outsideTreadController.text = clean(model.value.outsideTread);
     middleTreadController.text = clean(model.value.middleTread);
     insideTreadController.text = clean(model.value.insideTread);
     airPressureController.text = clean(currentPressure);
-    commentsController.text = model.value.comments ?? '';
+    commentsController.text = model.value.comments;
 
     if (tId > 0 || serialNo.isNotEmpty) {
       tyreList.assignAll([
@@ -230,7 +214,7 @@ class InstallTyreController extends GetxController {
       lastInspectionDateStr.value = _parseDateStr(inspectionDate);
     }
 
-    // Load noOfTreadDepthReadings from SecureStorage (set by Web Portal → Manage Location)
+
     noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
 
     loadMasterData();
@@ -262,9 +246,6 @@ class InstallTyreController extends GetxController {
     if (parsed != null) model.value.currentPressure = parsed;
   }
 
-  // =========================================================
-  // ✅ TREAD onChange HANDLERS — user type kare toh model update ho
-  // =========================================================
   void onOutsideTreadChanged(String value) {
     final val = double.tryParse(value) ?? 0.0;
     model.update((m) {
@@ -289,9 +270,6 @@ class InstallTyreController extends GetxController {
     });
   }
 
-  // =========================================================
-  // ✅ INC/DEC — button press pe controller text bhi sync ho
-  // =========================================================
   void incAir() {
     model.update((m) {
       m!.currentPressure++;
@@ -364,7 +342,6 @@ class InstallTyreController extends GetxController {
 
     final online = await NetworkHelper.hasInternet();
     if (!online) {
-      AppLogger.d('⚠️ Offline — using args data for tire $tireId');
       return;
     }
 
@@ -406,7 +383,7 @@ class InstallTyreController extends GetxController {
         airPressureController.text = clean(model.value.currentPressure);
       }
     } catch (e) {
-      AppLogger.d('⚠️ API load failed: $e — args data use hoga');
+
     }
   }
 
@@ -464,7 +441,7 @@ class InstallTyreController extends GetxController {
       }
       if (installedDispositionId.value == 0) installedDispositionId.value = 2;
     } catch (e) {
-      AppLogger.d('❌ Master data error: $e');
+
       installedDispositionId.value = 2;
     }
   }
@@ -516,7 +493,6 @@ class InstallTyreController extends GetxController {
 
       final tyreData = tyreList.isNotEmpty ? tyreList.first : null;
 
-      // ✅ FIX: Form submission ke dauran inputs ke actual entered values ko strictly capture karein
       final double actualOutside =
           double.tryParse(outsideTreadController.text) ?? m.outsideTread;
       final double actualInside = noOfTreadDepthReadings.value >= 2
@@ -586,7 +562,6 @@ class InstallTyreController extends GetxController {
 
         lastInspectionDateStr.value = _formatDate(now);
 
-        // ✅ FIX: _updateDiagram ko accurate inputs pass kiye hain taaki diagram data corrupt na ho
         _updateDiagram(
           m: m,
           tyreData: tyreData,
@@ -640,7 +615,7 @@ class InstallTyreController extends GetxController {
         }
       }
     } catch (e) {
-      AppLogger.d('❌ Install error: $e');
+
       Get.snackbar(
         'Install Failed',
         'This tire could not be installed. It may already be in use on another vehicle, or a server error occurred.',
@@ -730,14 +705,12 @@ class InstallTyreController extends GetxController {
         OfflineHiveService.addTireToInspectionCache(
           vId.toString(),
           cachePayload,
-        ).catchError((e) => AppLogger.d('⚠️ InspectionCache error: $e'));
+        ).catchError((_) {});
       }
 
       final installTireId = m.tireId ?? 0;
       if (installTireId != 0) {
-        // ✅ FIX: tread/pressure/hours/miles sab pass karo taaki
-        // Hive TyreBox mein fresh values store ho aur SearchInstallView
-        // refresh pe sahi data dikhe
+
         OfflineHiveService.updateTyreDisposition(
           tireId: installTireId,
           dispositionId: installedDispositionId.value,
@@ -760,11 +733,10 @@ class InstallTyreController extends GetxController {
           comments: commentsController.text.trim().isNotEmpty
               ? commentsController.text.trim()
               : null,
-        ).catchError(
-                (e) => AppLogger.d('⚠️ TyreDisposition update error: $e'));
+        ).catchError((_) {});
+
       }
     } catch (e) {
-      AppLogger.d('⚠️ _updateDiagram error: $e');
     }
   }
 
@@ -805,7 +777,7 @@ class InstallTyreController extends GetxController {
         }
       }
     } catch (e) {
-      AppLogger.d('⚠️ _updateTireCountLocally error: $e');
+
     }
   }
 

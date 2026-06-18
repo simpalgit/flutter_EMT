@@ -33,7 +33,6 @@ class AuthService {
     if (rawCookie != null) {
       String authCookie = rawCookie.split(';').first;
       await SecureStorage.saveCookie(authCookie);
-      AppLogger.d("🍪 CLEAN COOKIE REFRESHED 👉 $authCookie");
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) return null;
@@ -57,8 +56,6 @@ class AuthService {
 
     await SecureStorage.clearCookie();
 
-    AppLogger.d("LOGOUT STATUS 👉 ${response.statusCode}");
-    AppLogger.d("LOGOUT BODY 👉 ${response.body}");
 
     return response.statusCode == 200;
   }

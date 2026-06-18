@@ -17,36 +17,28 @@ class MasterDataService {
   /// 3. Cache stale/empty → API se fetch karo aur save karo
   Future<Map<String, dynamic>> fetchMasterData({bool forceRefresh = false}) async {
     if (!forceRefresh && _isCacheValid()) {
-      AppLogger.d('✅ MasterData: Hive cache se load (instant)');
       return _buildMapFromHive();
     }
 
     // Cache stale/missing — try online
     try {
-      AppLogger.d('📡 MasterData: API se fetch kar rahe hain...');
       final data = await fetchMasterDataFromApi();
 
       // Hive mein save karo future ke liye
       await OfflineHiveService.saveMasterData(data);
-      AppLogger.d('💾 MasterData: Hive mein save ho gaya');
 
       return data;
     } catch (e) {
-      // Offline ya network error — stale cache se bhi kaam chalao
-      AppLogger.d('⚠️ MasterData API failed: $e — stale Hive cache try kar rahe hain...');
-      // ✅ Pehle JSON cache try karo — ye most reliable hai
-      // (DownloadController full raw JSON save karta hai — always correct format)
+
       final cachedJson = OfflineHiveService.getMasterDataJson();
       if (cachedJson != null) {
         try {
-          AppLogger.d('📦 MasterData: JSON cache se load (most reliable offline fallback)');
           final jsonMap = jsonDecode(cachedJson);
           final model = jsonMap['model'];
           if (model is Map<String, dynamic> && model.isNotEmpty) {
             return model;
           }
         } catch (jsonErr) {
-          AppLogger.d('⚠️ JSON cache parse error: $jsonErr');
         }
       }
       // Structured Hive cache (second fallback)
@@ -55,7 +47,6 @@ class MasterDataService {
         // Only use if has actual data
         if ((fromHive['tireManufacturers'] as List).isNotEmpty ||
             (fromHive['vehicleManufacturers'] as List).isNotEmpty) {
-          AppLogger.d('📦 MasterData: Structured Hive cache use kar rahe hain');
           return fromHive;
         }
       }
@@ -78,15 +69,11 @@ class MasterDataService {
     // Version check
     if (!cached.savedAt.startsWith(_cacheVersion + '|')) return false;
 
-    // ✅ DATA VALIDITY CHECK: key fields empty nahi hone chahiye
-    // Agar DownloadController ne galat data save kiya (Bug: decoded vs decoded['model'])
-    // to ye false return karega aur JSON fallback use hoga
     final hasVehicleData = cached.vehicleManufacturers.isNotEmpty ||
         cached.vehicleTypes.isNotEmpty;
     final hasTyreData    = cached.tireManufacturers.isNotEmpty ||
         cached.tireSizes.isNotEmpty;
     if (!hasVehicleData && !hasTyreData) {
-      AppLogger.d('⚠️ MasterData cache is empty/corrupt — will use JSON fallback');
       return false;
     }
 
@@ -140,7 +127,6 @@ class MasterDataService {
       if (cookie != null) 'Cookie': cookie,
     });
 
-    AppLogger.d('📡 MasterData STATUS: ${response.statusCode}');
 
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body);

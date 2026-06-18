@@ -26,7 +26,6 @@ class CreateTyreService {
         final success = await _callApi(model);
         return success;
       } catch (e) {
-        AppLogger.d('⚠️ Online call failed — saving offline');
         await _saveOffline(
 
 
@@ -56,10 +55,8 @@ class CreateTyreService {
       throw Exception("Session expired. Please login again.");
     }
 
-    // ✅ Sanitize calling here
     final body = _sanitizeTyreJson(model.toJson());
 
-    // Server doesn't need these for NEW tyre
     body.remove("tireId");
     body.remove("vehicleId");
     body.remove("mountedRimId");
@@ -78,7 +75,6 @@ class CreateTyreService {
 
     if (response.statusCode == 200 || response.statusCode == 201) return true;
 
-    // Error handling...
     throw Exception("API failed: ${response.statusCode}");
   }
 
@@ -116,7 +112,6 @@ class CreateTyreService {
     );
   }
 
-  // ✅ FIX Bug2: Null fields ko proper 0.0 default do — removeAt null hone pe web portal 0 dikhata tha
   static Map<String, dynamic> _sanitizeTyreJson(Map<String, dynamic> json) {
     final sanitized = <String, dynamic>{};
     json.forEach((key, value) {

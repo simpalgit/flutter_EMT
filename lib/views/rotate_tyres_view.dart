@@ -63,7 +63,6 @@ class _RotateTyresViewState extends State<RotateTyresView> {
             : inspeController.vehicleId.value;
       });
     } catch (e) {
-      AppLogger.d('⚠️ _loadInfo error: $e');
     }
   }
 
@@ -232,7 +231,6 @@ class _RotateTyresViewState extends State<RotateTyresView> {
                       }
                       await inspeController.refreshAfterTireInspection();
                     } catch (e) {
-                      AppLogger.d("⚠️ Rotation submit error: $e");
                     }
 
                     if (mounted) Navigator.of(context).pop();

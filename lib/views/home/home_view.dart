@@ -565,38 +565,38 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
 
                       const SizedBox(height: 20),
 
-                      // ── Vehicles/Tires Inspections ──
-                      const Text(
-                        'Vehicles/Tires Inspections',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: inspectionCard(
-                              title: 'Vehicle Inspection',
-                              count: ctrl.vehicleInspectionCount.value,
-                              onView: () => Get.to(
-                                () => const IWSearchScreen(initialTab: 0),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: inspectionCard(
-                              title: 'Tire Inspection',
-                              count: ctrl.tireInspectionCount.value,
-                              onView: () => Get.to(
-                                () => const IWSearchScreen(initialTab: 1),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      // // ── Vehicles/Tires Inspections ──
+                      // const Text(
+                      //   'Vehicles/Tires Inspections',
+                      //   style: TextStyle(
+                      //     fontWeight: FontWeight.bold,
+                      //     fontSize: 16,
+                      //   ),
+                      // ),
+                      // const SizedBox(height: 10),
+                      // Row(
+                      //   children: [
+                      //     Expanded(
+                      //       child: inspectionCard(
+                      //         title: 'Vehicle Inspection',
+                      //         count: ctrl.vehicleInspectionCount.value,
+                      //         onView: () => Get.to(
+                      //           () => const IWSearchScreen(initialTab: 0),
+                      //         ),
+                      //       ),
+                      //     ),
+                      //     const SizedBox(width: 10),
+                      //     Expanded(
+                      //       child: inspectionCard(
+                      //         title: 'Tire Inspection',
+                      //         count: ctrl.tireInspectionCount.value,
+                      //         onView: () => Get.to(
+                      //           () => const IWSearchScreen(initialTab: 1),
+                      //         ),
+                      //       ),
+                      //     ),
+                      //   ],
+                      // ),
                       const SizedBox(height: 80),
                     ],
                   ),

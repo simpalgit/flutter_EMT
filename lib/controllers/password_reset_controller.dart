@@ -27,23 +27,17 @@ class ResetPasswordController extends GetxController {
   void goToStep2() => currentStep.value = 1;
   void goBack()    => currentStep.value = 0;
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // STEP 1 — Send password reset code to email
-  // POST /UserManagement/SendPasswordResetCode
-  // Body: { "username": "<string>" }
-  // ─────────────────────────────────────────────────────────────────────────
   Future<void> sendtokenPassword() async {
     if (!formKey1.currentState!.validate()) return;
 
     try {
       final response = await ApiService.postApi(
-        endpoint: ApiConstants.sendPasswordToken, // /UserManagement/SendPasswordResetCode
+        endpoint: ApiConstants.sendPasswordToken,
         body: {
           'username': usernameController.text.trim(),
         },
       );
 
-      debugPrint("sendtokenPassword response: $response");
 
       if (response == null) {
         _showError("Network error. Please check your connection.", isNetwork: true);
@@ -58,22 +52,15 @@ class ResetPasswordController extends GetxController {
         },
       );
     } catch (e) {
-      debugPrint("sendtokenPassword error: $e");
       _showError("Network error. Please check your connection.", isNetwork: true);
     }
   }
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // STEP 2 — Reset password with token
-  // POST /UserManagement/PasswordResetWToken
-  // Body: { "username": "<string>", "token": "<string>", "newPassword": "<string>" }
-  // ─────────────────────────────────────────────────────────────────────────
   Future<void> resetPassword() async {
     if (!formKey2.currentState!.validate()) return;
 
     try {
       final response = await ApiService.postApi(
-        endpoint: ApiConstants.resetPassword, // /UserManagement/PasswordResetWToken
+        endpoint: ApiConstants.resetPassword,
         body: {
           'username':    usernameController.text.trim(),
           'token':       tokenController.text.trim(),
@@ -81,7 +68,6 @@ class ResetPasswordController extends GetxController {
         },
       );
 
-      debugPrint("resetPassword response: $response");
 
       if (response == null) {
         _showError("Network error. Please check your connection.", isNetwork: true);
@@ -96,20 +82,10 @@ class ResetPasswordController extends GetxController {
         },
       );
     } catch (e) {
-      debugPrint("resetPassword error: $e");
       _showError("Network error. Please check your connection.", isNetwork: true);
     }
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // Central response handler
-  //
-  // API teen tarah se success/failure bata sakta hai:
-  //   1. isSuccess: true/false  (boolean flag)
-  //   2. message: "..."         (success text)
-  //   3. errorMessage: "..."    (error text)
-  //   4. message mein hi "Failed"/"Error" aaya (screenshot wala case)
-  // ─────────────────────────────────────────────────────────────────────────
   void _handleResponse({
     required Map<String, dynamic> response,
     required Future<void> Function() onSuccess,
@@ -118,7 +94,6 @@ class ResetPasswordController extends GetxController {
     final message      = response['message']?.toString().trim() ?? '';
     final errorMessage = response['errorMessage']?.toString().trim() ?? '';
 
-    // ── Case 1: isSuccess boolean present ──────────────────────────────
     if (isSuccess != null) {
       if (isSuccess == true) {
         _showSuccess(message.isNotEmpty ? message : "Operation successful.");
@@ -129,7 +104,6 @@ class ResetPasswordController extends GetxController {
       return;
     }
 
-    // ── Case 2: message field mein error keywords hain (screenshot case) ─
     final msgLower = message.toLowerCase();
     final isErrorMsg = msgLower.contains('failed') ||
         msgLower.contains('error') ||
@@ -144,24 +118,19 @@ class ResetPasswordController extends GetxController {
       return;
     }
 
-    // ── Case 3: errorMessage field present ─────────────────────────────
     if (errorMessage.isNotEmpty) {
       _showError(errorMessage);
       return;
     }
 
-    // ── Case 4: Clean message — success ────────────────────────────────
     if (message.isNotEmpty) {
       _showSuccess(message);
       onSuccess();
       return;
     }
 
-    // ── Case 5: Empty response — fallback ──────────────────────────────
     _showError("Invalid Inputs. Please verify and try again.");
   }
-
-  // ── UI Helpers ────────────────────────────────────────────────────────────
 
   void _showSuccess(String message) {
     Get.snackbar(

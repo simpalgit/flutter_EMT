@@ -9,22 +9,9 @@ import 'package:http/http.dart' as http;
 import '../models/vehicle_model.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
-// ============================================================
-//  VehicleService — Online + Offline Support
-//
-//  Online  → API call → returns positive vehicleId
-//  Offline → Hive mein save + PendingOperation queue → returns negative tempId
-//
-//  Caller (VehicleController) already checks:
-//    final bool savedOffline = vehicleId < 0;
-//  aur home_view mein orange snackbar dikhata hai.
-// ============================================================
 
 class VehicleService {
-  /// Returns:
-  ///   positive int  → online save, real vehicleId
-  ///   negative int  → offline save, tempId (negative timestamp)
-  ///   null          → hard error (auth failure, etc.)
+
   Future<int?> createVehicle(VehicleModel vehicle) async {
     // ── 1. Check connectivity ────────────────────────────────
     final results = await Connectivity().checkConnectivity();
@@ -37,12 +24,10 @@ class VehicleService {
       } catch (e) {
         // Network call failed even though online (timeout, server error, etc.)
         // Fallback to offline
-        AppLogger.d('⚠️ VehicleService: Online call failed ($e) — saving offline');
         return await _saveOffline(vehicle);
       }
     } else {
       // No internet — save offline directly
-      AppLogger.d('📴 VehicleService: Offline — saving to Hive');
       return await _saveOffline(vehicle);
     }
   }
@@ -55,7 +40,6 @@ class VehicleService {
       throw Exception('Unauthorized: No cookie found.');
     }
     final body = jsonEncode(vehicle.toJson());
-    AppLogger.d("📤 CREATE VEHICLE REQUEST: $body");
 
     final response = await http
         .post(
@@ -70,7 +54,6 @@ class VehicleService {
       return null;
     }
 
-    AppLogger.d("📡 STATUS: ${response.statusCode}");
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       final jsonResp = jsonDecode(response.body);
@@ -106,7 +89,6 @@ class VehicleService {
       httpMethod: 'POST',
     );
 
-    AppLogger.d('📦 Vehicle saved offline: tempId=$tempId');
     return tempId; // negative → caller knows it's offline
   }
 }

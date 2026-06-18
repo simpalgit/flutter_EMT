@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:emtrack/models/grand_parent_account_model/assign_grand_parent_model.dart';
 import 'package:emtrack/models/grand_parent_account_model/grand_parent_account_model.dart';
 import 'package:emtrack/routes/app_pages.dart';
@@ -9,14 +7,12 @@ import 'package:emtrack/services/grand_parent_account_service/grand_parent_accou
 import 'package:emtrack/utils/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-
-import '../../views/grand_parent_account_view/grandparent_account_list_view.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
 class GrandparentAccountController extends GetxController {
   final service = GrandparentAccountService();
 
-  /// Stepper
+  // Stepper
   RxInt currentStep = 0.obs;
   final int totalSteps = 2;
 
@@ -34,20 +30,20 @@ class GrandparentAccountController extends GetxController {
     super.onClose();
   }
 
-  /// Validation
+  // Validation
   final createFormKey = GlobalKey<FormState>();
 
-  /// Step-1 fields
+  // Step-1 fields
   RxString grandparentName = ''.obs;
 
-  /// Step-2 dropdown selections
+  // Step-2 dropdown selections
   RxInt selectedParentId = 0.obs;
   RxInt selectedGrandparentId = 0.obs;
 
   RxList<Map<String, dynamic>> parentAccounts = <Map<String, dynamic>>[].obs;
   RxList<Map<String, dynamic>> grandparentAccounts = <Map<String, dynamic>>[].obs;
 
-  /// Navigation
+  // Navigation
   void next() {
     if (currentStep.value < totalSteps - 1) {
       currentStep.value++;
@@ -68,7 +64,7 @@ class GrandparentAccountController extends GetxController {
     }
   }
 
-  /// Submit Step-1
+  // Submit Step-1
   Future<void> createGrandparent() async {
     isloading.value = true;
     final userName = await SecureStorage.getUserName();
@@ -95,7 +91,6 @@ class GrandparentAccountController extends GetxController {
         await Future.delayed(const Duration(seconds: 1));
         Get.offAllNamed(AppPages.HOME);
       } else {
-        // 🔴 isCreated == false case
         Get.snackbar(
           "Failed",
           "Could not create account. Please check your network.",
@@ -106,8 +101,6 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d("Create Error: $e");
-      // 🔴 Exception case
       Get.snackbar(
         "Error",
         "Failed to create grandparent account. Please check your network.",
@@ -121,7 +114,7 @@ class GrandparentAccountController extends GetxController {
     }
   }
 
-  /// Submit Step-2
+  // Submit Step-2
   Future<void> assignGrandparent() async {
     if (selectedParentId.value == 0 || selectedGrandparentId.value == 0) {
       Get.snackbar(
@@ -155,7 +148,6 @@ class GrandparentAccountController extends GetxController {
         await Future.delayed(const Duration(seconds: 1));
         Get.offAllNamed(AppPages.HOME);
       } else {
-        // 🔴 success == false case
         Get.snackbar(
           "Failed",
           "Could not assign account. Please check your network.",
@@ -166,8 +158,6 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d("Assign Error: $e");
-      // 🔴 Exception case
       Get.snackbar(
         "Error",
         "Failed to assign grandparent. Please check your network.",
@@ -193,7 +183,6 @@ class GrandparentAccountController extends GetxController {
           return {"id": item["parentAccountId"], "name": item["accountName"]};
         }).toList();
       } else {
-        // 🔴 Empty/null response
         Get.snackbar(
           "Error",
           "Failed to load parent accounts. Please check your network.",
@@ -204,8 +193,6 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d("Exception: $e");
-      // 🔴 Exception case
       Get.snackbar(
         "Error",
         "Failed to fetch parent accounts. Please check your network.",
@@ -243,8 +230,6 @@ class GrandparentAccountController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d("Exception: $e");
-      // 🔴 Exception case
       Get.snackbar(
         "Error",
         "Failed to fetch grandparent accounts. Please check your network.",

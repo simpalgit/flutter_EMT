@@ -6,8 +6,6 @@ import '../models/inspection_hive_models.dart';
 import '../services/inspection_service.dart';
 import '../utils/app_snackbar.dart';
 import 'home_controller.dart';
-import 'package:emtrack/utils/app_logger.dart';
-
 Future<Map<String, int>> _syncAllInIsolate(bool _) async {
   final svc = InspectionService();
   return svc.syncAll();
@@ -79,7 +77,6 @@ class InspectionController extends GetxController
         );
       }
     } catch (e) {
-      AppLogger.d('⚠️ Auto-sync error: $e');
     }
   }
 
@@ -88,11 +85,8 @@ class InspectionController extends GetxController
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
       syncedList.value = await _service.getSyncedInspections();
-      AppLogger.d(
-          '📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
+
       _refreshHomeCount();
-    } catch (e) {
-      AppLogger.d('❌ loadData error: $e');
     } finally {
       isLoading.value = false;
     }
@@ -138,7 +132,7 @@ class InspectionController extends GetxController
         );
       }
     } catch (e) {
-      AppLogger.d('❌ syncSingle error: $e');
+
     } finally {
       syncingIds.remove(inspection.id);
     }
@@ -173,7 +167,7 @@ class InspectionController extends GetxController
         );
       }
     } catch (e) {
-      AppLogger.d('❌ syncAll error: $e');
+
       await loadData();
       _refreshHomeCount();
     } finally {

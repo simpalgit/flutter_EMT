@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 class CreateTyreModel {
   String trackingMethod = '0';
@@ -254,14 +253,13 @@ class CreateTyreModel {
       'currentHours': currentHours,
       'tireStatusId': tireStatusId,
       'originalTread': originalTread ?? 0.0,
-      'purchasedTread': purchasedTread ?? 0.0, // ✅ API key must be 'purchasedTread'
-      'removeAt': removeAt ?? 0.0,             // ✅ FIX Bug2: null se 0 nahi 0.0 — web portal sahi dikhega
+      'purchasedTread': purchasedTread ?? 0.0,
+      'removeAt': removeAt ?? 0.0,
       'outsideTread': outsideTread ?? 0.0,
       'middleTread': middleTread ?? 0.0,
       'insideTread': insideTread ?? 0.0,
       'averageTreadDepth': averageTreadDepth,
-      // ✅ FIX Bug 2: currentTreadDepth toJson mein nahi tha — All Tyre list mein 0 aata tha
-      // Hive saveOfflineTyre payload mein yeh field missing tha, TyreHiveModel null store karta tha
+
       'currentTreadDepth': currentTreadDepth ?? averageTreadDepth,
       'percentageWorn': percentageWorn,
       'starRatingId': starRatingId,
@@ -276,9 +274,9 @@ class CreateTyreModel {
       'fillCost': fillCost,
       'repairCost': repairCost,
       'retreadCost': retreadCost,
-      'warrantyAdjustment': warrantyAdjustment, // ✅ FIX: offline save mein missing tha
-      'costAdjustment': costAdjustment,         // ✅ FIX: offline save mein missing tha
-      'soldAmount': soldAmount,                 // ✅ FIX: offline save mein missing tha
+      'warrantyAdjustment': warrantyAdjustment,
+      'costAdjustment': costAdjustment,
+      'soldAmount': soldAmount,
       'netCost': netCost,
       'createdBy': createdBy,
       'evaluationNo': evaluationNo,

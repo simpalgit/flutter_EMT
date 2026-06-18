@@ -14,9 +14,7 @@ class SecureStorage {
       final all = await _storage.readAll();
       _cache = Map<String, String?>.from(all);
       _cacheLoaded = true;
-      AppLogger.d('⚡ SecureStorage: Data synchronized from Disk (${_cache.length} keys)');
     } catch (e) {
-      AppLogger.d('⚠️ SecureStorage Load Error: $e');
     }
   }
 

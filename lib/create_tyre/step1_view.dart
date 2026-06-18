@@ -82,7 +82,6 @@ class _Step1ViewState extends State<Step1View> {
                 ),
                 const SizedBox(height: 10),
 
-                // ── Tire Serial Number ──
                 Row(
                   children: [
                     Text(
@@ -196,11 +195,11 @@ class _Step1ViewState extends State<Step1View> {
                   );
                 }),
 
-                // ✅ Current Hours
                 Obx(() {
                   final method = c.trackingMethodText.value;
-                  if (method == t.trackingMethodDistance)
+                  if (method == t.trackingMethodDistance) {
                     return const SizedBox.shrink();
+                  }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -226,9 +225,12 @@ class _Step1ViewState extends State<Step1View> {
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: (v) {
                             if (c.trackingMethodText.value ==
-                                t.trackingMethodDistance) return null;
-                            if (v == null || v.trim().isEmpty)
+                                t.trackingMethodDistance) {
+                              return null;
+                            }
+                            if (v == null || v.trim().isEmpty) {
                               return t.currentHoursRequired;
+                            }
                             final parsed = double.tryParse(v);
                             if (parsed == null) return t.enterValidNumeric;
                             if (parsed < 0) return t.hoursNotNegative;
@@ -239,8 +241,9 @@ class _Step1ViewState extends State<Step1View> {
                             suffixIcon: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentHours,
                               builder: (context, value, _) {
-                                if (value.text.isEmpty)
+                                if (value.text.isEmpty) {
                                   return const SizedBox.shrink();
+                                }
                                 return IconButton(
                                   icon: const Icon(Icons.close),
                                   onPressed: () {
@@ -258,7 +261,6 @@ class _Step1ViewState extends State<Step1View> {
                   );
                 }),
 
-                // ✅ Current KM / Miles — MeasurementHelper se dynamic label
                 Obx(() {
                   final method = c.trackingMethodText.value;
                   if (method == t.trackingMethodHours) {
@@ -292,7 +294,9 @@ class _Step1ViewState extends State<Step1View> {
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: (v) {
                             if (c.trackingMethodText.value ==
-                                t.trackingMethodHours) return null;
+                                t.trackingMethodHours) {
+                              return null;
+                            }
                             if (v == null || v.trim().isEmpty) {
                               return t.currentKmRequired
                                   .replaceAll('{unit}', c.distLabel);
@@ -307,8 +311,9 @@ class _Step1ViewState extends State<Step1View> {
                             suffixIcon: ValueListenableBuilder<TextEditingValue>(
                               valueListenable: c.currentKm,
                               builder: (context, value, _) {
-                                if (value.text.isEmpty)
+                                if (value.text.isEmpty) {
                                   return const SizedBox.shrink();
+                                }
                                 return IconButton(
                                   icon: const Icon(Icons.close),
                                   onPressed: () {
@@ -364,7 +369,6 @@ class _Step1ViewState extends State<Step1View> {
         readOnly: onTap != null,
         onTap: onTap != null
             ? () {
-          // ✅ डेट पिकर या किसी भी कस्टम टैप फ़ील्ड से पहले कर्सर हटाएं
           FocusManager.instance.primaryFocus?.unfocus();
           onTap();
         }
@@ -535,7 +539,6 @@ class _Step1ViewState extends State<Step1View> {
       padding: const EdgeInsets.only(bottom: 14),
       child: GestureDetector(
         onTap: () async {
-          // ✅ ट्रैकिंग डायलॉग खोलने से पहले फ़ोकस हटाएँ
           FocusManager.instance.primaryFocus?.unfocus();
 
           final res = await _showTrackingDialog(
@@ -710,7 +713,6 @@ class _Step1ViewState extends State<Step1View> {
         padding: const EdgeInsets.only(bottom: 14),
         child: GestureDetector(
           onTap: () async {
-            // ✅ स्टेटस डायलॉग खोलने से पहले फ़ोकस हटाएँ
             FocusManager.instance.primaryFocus?.unfocus();
 
             await _showSelectionDialog(

@@ -10,7 +10,6 @@ import 'package:emtrack/search_tyre_vehicle/tire_item_model.dart';
 import 'package:emtrack/search_tyre_vehicle/search_api_service.dart';
 import 'package:emtrack/services/offline_hive_service.dart';
 import 'package:emtrack/utils/secure_storage.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
@@ -67,16 +66,13 @@ class SearchVehicleTyreController extends GetxController {
           tyres.value = remoteTyres.where((t) {
             if (t.vehicleId == null || t.vehicleId == 0) return false;
 
-            // ✅ KEY FIX: Hive mein check karo — agar offline remove pending hai
-            // toh is tyre ko "installed" mein mat dikhao
+
             final hive = hiveMap[t.tireId];
             if (hive != null) {
               final hiveVehicleId = hive.vehicleId;
               final hiveDispId = hive.dispositionId ?? 0;
-              // Hive mein vehicleId null/0 hai ya disposition 7 (installed) nahi hai
-              // matlab offline remove hua hai jo abhi sync nahi hua
+
               if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
-                AppLogger.d('🚫 SearchFilter: tireId=${t.tireId} API mein installed dikhta hai lekin Hive mein removed — skip');
                 return false;
               }
             }
@@ -84,20 +80,15 @@ class SearchVehicleTyreController extends GetxController {
             return true;
           }).toList();
 
-          AppLogger.d("✅ Vehicles loaded: ${vehicles.length}");
-          AppLogger.d("✅ Installed Tyres loaded (Online, Hive-filtered): ${tyres.length}");
         } catch (e) {
-          AppLogger.d("⚠️ Online fetch failed, falling back to Hive: $e");
           _loadFromHive(accountId);
         }
       } else {
-        AppLogger.d("🔌 Offline — Hive se vehicles/tyres load kar rahe hain...");
         _loadFromHive(accountId);
       }
 
       updateVisibleList();
     } catch (e) {
-      AppLogger.d("❌ loadData Error: $e");
     } finally {
       isLoading.value = false;
     }
@@ -123,13 +114,11 @@ class SearchVehicleTyreController extends GetxController {
       ),
     )
         .toList();
-    AppLogger.d("📦 Hive vehicles: ${vehicles.length}");
 
     final hiveTyres = OfflineHiveService.getAllTyres(
       parentAccountId: accountId,
     );
 
-    // ✅ FIX: '!= 0' to support temporary negative vehicle bindings
     final installedHiveTyres = hiveTyres.where(
           (h) => h.vehicleId != null && h.vehicleId != 0,
     );
@@ -161,7 +150,6 @@ class SearchVehicleTyreController extends GetxController {
     )
         .toList();
 
-    AppLogger.d("📦 Hive installed tyres: ${tyres.length}");
   }
 
   Future<void> loadRecentFromStorage() async {
@@ -182,20 +170,15 @@ class SearchVehicleTyreController extends GetxController {
             .map((e) => TireItem.fromJson(e))
             .toList();
 
-        // ✅ FIX: Recent list mein saved tyres ko Hive se validate karo
-        // Agar Hive mein tyre remove ho chuka hai (vehicleId=null/0) toh recent se bhi hatao
         recentTyres.value = totalRecent.where((t) {
           if (t.vehicleId == null || t.vehicleId == 0) return false;
 
-          // Hive mein current state check karo
           if (t.tireId != null && t.tireId! != 0) {
             final hive = OfflineHiveService.getTyreById(t.tireId!);
             if (hive != null) {
               final hiveVehicleId = hive.vehicleId;
               final hiveDispId = hive.dispositionId ?? 0;
-              // Removed tyre ko recent list se filter out karo
               if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
-                AppLogger.d('🚫 RecentFilter: tireId=${t.tireId} Hive mein removed — recent list se hataya');
                 return false;
               }
             }
@@ -204,13 +187,11 @@ class SearchVehicleTyreController extends GetxController {
           return true;
         }).toList();
 
-        // ✅ FIX: Filtered list ko SecureStorage mein bhi update karo (stale entries clean karo)
         if (recentTyres.length != totalRecent.length) {
           await _saveRecentTyres();
         }
       }
     } catch (e) {
-      AppLogger.d("⚠️ loadRecentFromStorage error: $e");
     }
   }
 
@@ -259,12 +240,10 @@ class SearchVehicleTyreController extends GetxController {
       }
     }
 
-    AppLogger.d("🔍 Search '$query' → ${visibleList.length} results");
   }
 
   Future<void> selectItem(dynamic item) async {
     if (selectedTab.value == 0) {
-      // ─── VEHICLE TAB ───────────────────────────────────────────────────────
       final vehicle = item as VehicleItem;
 
       if (!recentVehicles.any((e) => e.vehicleId == vehicle.vehicleId)) {
@@ -286,19 +265,15 @@ class SearchVehicleTyreController extends GetxController {
         )?.then((_) => _isNavigating = false);
       }
     } else {
-      // ─── TYRE TAB ─────────────────────────────────────────────────────────
       final tyre = item as TireItem;
 
       if (!_isNavigating) {
         _isNavigating = true;
 
-        // ✅ BUG 2 FIX: Hive se LATEST data fetch karo (sync ke baad fresh values milein)
-        // Pehle fresh Hive data lo, phir InspectTyreController delete karke naya banao
         final freshHiveT = (tyre.tireId != null && tyre.tireId! != 0)
             ? OfflineHiveService.getTyreById(tyre.tireId!)
             : null;
 
-        // ✅ BUG 2 FIX: vehicleId resolve — freshHiveT se pehle, phir tyre se
         int resolvedVehicleId =
         (freshHiveT?.vehicleId != null && freshHiveT!.vehicleId! != 0)
             ? freshHiveT.vehicleId!
@@ -308,7 +283,6 @@ class SearchVehicleTyreController extends GetxController {
 
         String resolvedVehicleNumber = tyre.vehicleNumber ?? '';
 
-        // ✅ vehicleNumber empty hai toh InspectionCache se resolve karo
         if (resolvedVehicleNumber.isEmpty && resolvedVehicleId != 0) {
           try {
             final cached = OfflineHiveService.getInspectionCache(
@@ -321,11 +295,9 @@ class SearchVehicleTyreController extends GetxController {
                   model?['vehicleNumber']?.toString() ?? '';
             }
           } catch (e) {
-            AppLogger.d('⚠️ vehicleNumber resolve error: $e');
           }
         }
 
-        // ✅ BUG 2 FIX: InstalledTire mein freshHiveT ki latest values use karo
         InstalledTire passingData;
         if (freshHiveT != null) {
           passingData = InstalledTire(
@@ -380,7 +352,6 @@ class SearchVehicleTyreController extends GetxController {
           );
         }
 
-        // ✅ BUG 2 FIX: Recent mein bhi latest data save karo (stale search result nahi)
         final tireToSave = freshHiveT != null
             ? TireItem(
           tireId: freshHiveT.tireId,

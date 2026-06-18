@@ -7,27 +7,22 @@ import '../services/preferences_service.dart';
 import '../services/master_data_service.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/hive_prefe.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class PreferencesController extends GetxController {
   final PreferencesService service = PreferencesService();
   final MasterDataService masterDataService = MasterDataService();
 
-  // ─── Loading States ──────────────────────────────────────
   final RxBool isLoading = false.obs;
   final RxBool isListsLoading = false.obs;
 
-  // ─── Dynamic lists from MasterDataService ───────────────
   RxList<String> measurementSystems = <String>[].obs;
   RxList<String> pressureUnits = <String>[].obs;
   RxList<String> languages = <String>[].obs;
 
-  // ─── Selected reactive values ────────────────────────────
   RxString selectedLanguage = 'English (US/Canada)'.obs;
   RxString selectedMeasurement = 'Imperial'.obs;
   RxString selectedPressure = 'PSI'.obs;
 
-  // ─── Locale-aware helpers ─────────────────────────────────
   String get tyreName =>
       selectedLanguage.value == 'English(uk/Australia)' ? 'Tyre' : 'Tire';
 
@@ -167,13 +162,9 @@ class PreferencesController extends GetxController {
       selectedPressure.value = pressure;
     }
 
-    AppLogger.d(
-      '✅ Hive preferences loaded: lang=${selectedLanguage.value}, '
-      'measure=${selectedMeasurement.value}, pressure=${selectedPressure.value}',
-    );
+
   }
 
-  // ─── Sync from API, then save to Hive ────────────────────
   Future<void> syncFromApi() async {
     try {
       final username = await SecureStorage.getUserName();
@@ -181,7 +172,6 @@ class PreferencesController extends GetxController {
 
       final prefs = await service.fetchPreferences(username);
       if (prefs == null) {
-        AppLogger.d('ℹ️ No preferences on server — keeping defaults');
         return;
       }
 
@@ -200,17 +190,10 @@ class PreferencesController extends GetxController {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Get.updateLocale(locale);
       });
-
-      AppLogger.d(
-        '✅ Preferences synced from API: lang=${prefs.language}, '
-        'measure=${prefs.measurementSystem}, pressure=${prefs.pressureUnit}',
-      );
     } catch (e) {
-      AppLogger.d('⚠️ syncFromApi failed (using Hive cache): $e');
     }
   }
 
-  // ─── Load dropdown lists ──────────────────────────────────
   Future<void> _loadMasterLists() async {
     isListsLoading.value = true;
     try {
@@ -258,7 +241,6 @@ class PreferencesController extends GetxController {
     _applyFromHive();
   }
 
-  // ─── Save: API call + Hive update ────────────────────────
   Future<void> updatePre() async {
     isLoading.value = true;
     try {
@@ -288,7 +270,7 @@ class PreferencesController extends GetxController {
         await service.updatePreferences(model);
         savedToServer = true;
       } catch (e) {
-        AppLogger.d('⚠️ Preferences API failed (offline?) — saved locally: $e');
+
       }
 
       if (savedToServer) {

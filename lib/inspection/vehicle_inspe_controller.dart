@@ -51,14 +51,10 @@ class VehicleInspeController extends GetxController {
   Rxn<VehicleInspectionResponse>();
 
   String get _prefsKey => 'vehicle_images_${vehicleId.value}';
-  // ─── Persistent delta keys ───────────────────────────────────────────────
   String get _hoursDeltaKey => 'vehicle_hours_delta_${vehicleId.value}';
   String get _kmDeltaKey => 'vehicle_km_delta_${vehicleId.value}';
-  // Stores the last recorded hours/km BEFORE the user updates, so we can
-  // compute the real difference when they update.
   String get _prevHoursKey => 'vehicle_prev_hours_${vehicleId.value}';
   String get _prevKmKey => 'vehicle_prev_km_${vehicleId.value}';
-  // Stores the already-applied cumulative delta per tire (tireId → delta)
   String get _tireDeltaMapKey => 'tire_hours_delta_map_${vehicleId.value}';
   String get _tireMileDeltaMapKey => 'tire_km_delta_map_${vehicleId.value}';
   String get _tireCommentMapKey => 'tire_comment_map_${vehicleId.value}';
@@ -81,97 +77,64 @@ class VehicleInspeController extends GetxController {
     super.onInit();
     final argVehicleId = Get.arguments;
 
-    // ✅ FIX: Type-safe check — agar argument InstalledTire ya koi object hai
-    // (jaise SearchVehicleTyreView se InspectTyreView navigate karte waqt)
-    // toh VehicleInspeController initialize nahi karna — sirf integer ya parseable string accept karo
     if (argVehicleId == null) {
-      AppLogger.d("⚠️ VehicleInspeController: No arguments — standalone mode");
       return;
     }
 
-    // ✅ FIX: Agar argument integer nahi hai (e.g. InstalledTire object) toh silently return
     int? parsedId;
     if (argVehicleId is int) {
       parsedId = argVehicleId;
     } else if (argVehicleId is String) {
       parsedId = int.tryParse(argVehicleId);
     }
-    // any other type (InstalledTire, Map, etc.) → parsedId stays null
 
     if (parsedId == null || parsedId == 0) {
-      AppLogger.d(
-        "⚠️ VehicleInspeController: Invalid vehicleId argument (${argVehicleId.runtimeType}) — skipping fetch",
-      );
+
       return;
     }
 
     vehicleId.value = parsedId.toString();
     vehicleIdCtrl.text = parsedId.toString();
 
-    // ✅ FIX: Agar tempId (negative) hai — SP se realId resolve karo pehle
-    // Yeh case tab hota hai jab ViewInspectionPage se navigate karte hain
-    // aur sync already ho chuka hai — lekin list abhi bhi purana tempId store kar rahi hai
+
     if (parsedId < 0) {
       _resolveAndFetch();
     } else {
       fetchInspectionData();
     }
-    // ✅ FIX: _loadSavedImages() ko vehicleId.value set hone ke BAAD call karo
-    // Pehle yeh line 119 par thi — vehicleId set se PEHLE — isliye _prefsKey = 'vehicle_images_' (empty) banta tha
-    // Ab vehicleId.value sahi set ho chuka hai, toh correct key se images load hongi
+
     _loadSavedImages();
   }
 
   Future<void> refreshAfterTireInspection() async {
-    // ✅ FIX: Server fetch mat karo — purana data aata hai aur delta wipe ho jata hai
-    // Delta maps SharedPreferences mein persist hain — woh safe hain
-    // fetchInspectionData() sirf tab call hogi jab controller naya bane (fresh open)
+
     tires.refresh();
-    AppLogger.d(
-      '🔄 refreshAfterTireInspection: tires UI refreshed (no server fetch)',
-    );
+
   }
 
-  /// ✅ TempId ko SharedPreferences se realId mein resolve karo, phir fetch karo
   Future<void> _resolveAndFetch() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final tempIdStr = vehicleId.value;
 
-      // ✅ Step 1: SP mapping check karo (naye syncs ke liye)
       final realIdFromSP = prefs.getInt('vehicle_real_id_$tempIdStr');
       if (realIdFromSP != null && realIdFromSP > 0) {
-        AppLogger.d('🔑 onInit: TempId $tempIdStr → realId $realIdFromSP (from SP)');
         vehicleId.value = realIdFromSP.toString();
         vehicleIdCtrl.text = realIdFromSP.toString();
         fetchInspectionData();
         return;
       }
 
-      // ✅ Step 2: Purane syncs ke liye — InspectionCache mein migrated key dhundho
-      // Jab sync hua tha, _migrateInspectionCache ne insp_<tempId> → insp_<realId> kiya tha
-      // Lekin tempId ka entry delete ho gaya. Hum vehicle box mein check karte hain:
-      // agar nahi mila (sync ho gaya) toh InspectionCache ke saare positive IDs mein
-      // dhundho aur SP mein persist karo future ke liye.
+
       final vehInBox = OfflineHiveService.getVehicleById(
         int.tryParse(tempIdStr) ?? 0,
       );
       if (vehInBox == null) {
-        // Vehicle sync ho chuka — positive cached IDs mein dhundho
-        // Agar InspectionCache mein koi positive ID exist kare jiska vehicleNumber match kare
-        // Heuristic: Hum direct fetch nahi kar sakte bina realId ke.
-        // Best we can do: offline fallback fail hoga aur user ko online hone pe data milega.
-        // Lekin agar online hai to fetchInspectionData() online call karega.
-        AppLogger.d(
-          'ℹ️ onInit: TempId $tempIdStr synced but no SP mapping — will try online fetch',
-        );
+
       } else {
-        AppLogger.d(
-          'ℹ️ onInit: TempId $tempIdStr not yet resolved — loading offline',
-        );
+
       }
     } catch (e) {
-      AppLogger.d('⚠️ _resolveAndFetch error: $e');
     }
     fetchInspectionData();
   }
@@ -186,31 +149,22 @@ class VehicleInspeController extends GetxController {
     return await storage.read(key: 'last_inspection_date');
   }
 
-  // =========================================================
-  // SharedPreferences — images (SUPPORT LOCAL PATH + LIVE SYSTEM HTTP LINKS)
-  // =========================================================
   Future<void> _loadSavedImages() async {
     try {
-      // ✅ FIX: vehicleId empty ho toh load mat karo — wrong key se load hoga
       if (vehicleId.value.isEmpty) {
-        AppLogger.d("⚠️ _loadSavedImages: vehicleId empty — skipping");
         return;
       }
       final prefs = await SharedPreferences.getInstance();
       final List<String> paths = prefs.getStringList(_prefsKey) ?? [];
-      AppLogger.d("📂 _loadSavedImages: key=$_prefsKey paths=${paths.length}");
       final existing = paths
           .map((p) => File(p))
           .where(
             (f) => f.path.startsWith('http') || f.existsSync(),
-      ) // ✅ Support http remote server paths
+      )
           .toList();
       uploadedImages.assignAll(existing);
-      AppLogger.d(
-        "📂 Saved images loaded: ${existing.length} (of ${paths.length} stored)",
-      );
+
     } catch (e) {
-      AppLogger.d("⚠️ _loadSavedImages error: $e");
     }
   }
 
@@ -219,9 +173,7 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       final paths = uploadedImages.map((f) => f.path).toList();
       await prefs.setStringList(_prefsKey, paths);
-      AppLogger.d("💾 Image paths saved: ${paths.length}");
     } catch (e) {
-      AppLogger.d("⚠️ _saveImagePaths error: $e");
     }
   }
 
@@ -230,17 +182,12 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_prefsKey);
       uploadedImages.clear();
-      AppLogger.d("🗑️ Saved image paths cleared");
     } catch (e) {
-      AppLogger.d("⚠️ _clearSavedImages error: $e");
     }
   }
 
-  // =========================================================
-  // Persistent delta helpers
-  // =========================================================
 
-  /// Load the cumulative hours delta that was previously saved for each tire.
+
   Future<Map<String, double>> _loadTireHoursDeltaMap() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -249,7 +196,6 @@ class VehicleInspeController extends GetxController {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
     } catch (e) {
-      AppLogger.d("⚠️ _loadTireHoursDeltaMap error: $e");
       return {};
     }
   }
@@ -262,7 +208,6 @@ class VehicleInspeController extends GetxController {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
     } catch (e) {
-      AppLogger.d("⚠️ _loadTireKmDeltaMap error: $e");
       return {};
     }
   }
@@ -275,7 +220,6 @@ class VehicleInspeController extends GetxController {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((k, v) => MapEntry(k, v.toString()));
     } catch (e) {
-      AppLogger.d("⚠️ _loadTireCommentMap error: $e");
       return {};
     }
   }
@@ -285,7 +229,6 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tireCommentMapKey, jsonEncode(map));
     } catch (e) {
-      AppLogger.d("⚠️ _saveTireCommentMap error: $e");
     }
   }
 
@@ -294,7 +237,6 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tireDeltaMapKey, jsonEncode(map));
     } catch (e) {
-      AppLogger.d("⚠️ _saveTireHoursDeltaMap error: $e");
     }
   }
 
@@ -303,25 +245,18 @@ class VehicleInspeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tireMileDeltaMapKey, jsonEncode(map));
     } catch (e) {
-      AppLogger.d("⚠️ _saveTireKmDeltaMap error: $e");
     }
   }
 
-  // =========================================================
   // FETCH INSPECTION DATA
-  // =========================================================
   Future<void> fetchInspectionData() async {
-    // ✅ FIX: Agar controller already delete/dispose ho chuka hai toh return karo
-    // isClosed GetxController ka built-in property hai — true hota hai jab onDelete() call ho
     if (isClosed) return;
 
     final currentId = int.tryParse(vehicleId.value);
     if (currentId != null && currentId < 0) {
       final stillTemp = OfflineHiveService.getVehicleById(currentId);
       if (stillTemp == null) {
-        AppLogger.d(
-          '⚠️ TempId vehicle not in box anymore — sync ho chuka hai, cache se load karo',
-        );
+
       }
     }
 
@@ -332,9 +267,7 @@ class VehicleInspeController extends GetxController {
     final online = await _checkOnline();
     isOffline.value = !online;
 
-    // ── OFFLINE FALLBACK ─────────────────────────────────────────────────────
     if (response == null || response.didError == true) {
-      AppLogger.d('📦 fetchInspectionData: offline fallback — loading from cache');
       final cachedJson = OfflineHiveService.getInspectionCache(vehicleId.value);
       if (cachedJson != null) {
         try {
@@ -346,7 +279,6 @@ class VehicleInspeController extends GetxController {
             _serverKm =
                 (modelMap['lastRecordedMiles'] as num?)?.toDouble() ?? 0.0;
 
-            // ✅ SP mein persist karo taaki rotation ke baad bhi safe rahe
             final prefs = await SharedPreferences.getInstance();
             await prefs.setDouble(
               'server_hours_${vehicleId.value}',
@@ -405,10 +337,6 @@ class VehicleInspeController extends GetxController {
                   ? (commentMap[key] ?? '')
                   : serverComment;
 
-              // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
-              // lekin originalTread aur currentTreadDepth available hain.
-              // Online-created naye tires ka percentageWorn server pe 0 hota hai.
-              // ✅ Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
               final origTread = tire.originalTread ?? 0.0;
               final currTread = tire.currentTreadDepth ?? 0.0;
               final removeAt = tire.removeAt ?? 0.0;
@@ -459,21 +387,16 @@ class VehicleInspeController extends GetxController {
             }).toList();
 
             tires.assignAll(_sortedByPosition(adjustedTires));
-            AppLogger.d(
-              '📦 Offline tires loaded: ${adjustedTires.length} | serverH=$_serverHours serverKm=$_serverKm',
-            );
+
           }
         } catch (e) {
-          AppLogger.d('❌ offline cache parse error: $e');
         }
       } else {
-        AppLogger.d('❌ No cache available for vehicleId=${vehicleId.value}');
       }
       isLoading.value = false;
       return;
     }
 
-    // ── ONLINE PATH ───────────────────────────────────────────────────────────
     if (response.didError == false) {
       inspectionResponse.value = response;
       model = response.model;
@@ -484,10 +407,8 @@ class VehicleInspeController extends GetxController {
           model!.axleConfig = _resolveFromAxleConfigId(
             model!.axleConfigId ?? 1,
           );
-          AppLogger.d("⚠️ axleConfig resolved: ${model!.axleConfig}");
         }
 
-        // ✅ RE-ROUTE LOGIC: Sync complete hone par server paths download karo safely list view memory ke liye
         final cachedJson = OfflineHiveService.getInspectionCache(
           vehicleId.value,
         );
@@ -505,9 +426,7 @@ class VehicleInspeController extends GetxController {
             final List<String> serverPaths = await service
                 .fetchInspectionImages(vehicleId.value);
             if (serverPaths.isNotEmpty) {
-              AppLogger.d(
-                '📷 Server inspection images injected into display memory layer safely',
-              );
+
               for (var remoteUrl in serverPaths) {
                 if (!uploadedImages.any((f) => f.path == remoteUrl)) {
                   uploadedImages.add(File(remoteUrl));
@@ -518,7 +437,6 @@ class VehicleInspeController extends GetxController {
         }
       }
 
-      // ✅ FIX: Async ke baad dobara check karo — controller dispose ho sakta hai
       if (isClosed) return;
 
       vehicleNumberCtrl.text = model!.vehicleNumber.toString();
@@ -534,7 +452,6 @@ class VehicleInspeController extends GetxController {
       kmCtrl.text = km.value;
       _serverKm = rawKm ?? 0.0;
 
-      // ✅ SP mein persist karo taaki rotation ke baad bhi safe rahe
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble('server_hours_${vehicleId.value}', _serverHours);
       await prefs.setDouble('server_km_${vehicleId.value}', _serverKm);
@@ -568,9 +485,7 @@ class VehicleInspeController extends GetxController {
             ? (commentMap[key] ?? '')
             : serverComment;
 
-        // ✅ FIX Bug-2: percentageWorn compute karo agar 0/null hai
-        // lekin originalTread aur currentTreadDepth available hain.
-        // ✅ Old app formula: (1 - (currentTread - removeAt) / (originalTread - removeAt)) × 100
+
         final origTreadO = tire.originalTread ?? 0.0;
         final currTreadO = tire.currentTreadDepth ?? 0.0;
         final removeAtO = tire.removeAt ?? 0.0;
@@ -620,38 +535,22 @@ class VehicleInspeController extends GetxController {
         );
       }).toList();
 
-      // ✅ FIX 3: Server se jo tires aaye unke saath locally install kiye
-      // (abhi sync pending) tires bhi merge karo — taaki naya tyre UI se
-      // gayab na ho sirf isliye ki server ne abhi usse list mein nahi dikhaya.
       final serverTireIds = adjustedTires.map((t) => t.tireId).toSet();
 
-      // ✅ CRITICAL FIX: Resolved tempIds ko filter karo
-      // Jab offline tyre sync ho jaata hai: tempId=-1001 → realId=501
-      // SP mein 'tyre_real_id_-1001' = 501 save hota hai.
-      // Agar tires list mein -1001 wala entry abhi bhi hai, aur server ne 501
-      // bheja, toh dono merge ho jayenge → DUPLICATE → rotate/remove bug!
-      // Fix: localOnlyTires mein sirf woh tires rakho jinke tempId ka koi
-      // resolved realId server list mein NAHI hai.
-      if (isClosed) return; // ✅ Guard: controller dispose ho sakta hai async ke baad
+      if (isClosed) return;
       final localOnlyTires = <InstalledTire>[];
       for (final t in tires) {
         if (t.tireId == null) continue;
-        if (serverTireIds.contains(t.tireId)) continue; // server already has it
+        if (serverTireIds.contains(t.tireId)) continue;
 
-        // ✅ Check: kya yeh tempId resolve ho chuka hai aur realId server mein hai?
         if (t.tireId! < 0) {
           final realId = prefs.getInt('tyre_real_id_${t.tireId}');
           if (realId != null && realId > 0 && serverTireIds.contains(realId)) {
-            // Yeh tempId already server list mein realId se aa gaya — skip karo
-            AppLogger.d(
-              '🔑 Merge: tempId=${t.tireId} resolved to realId=$realId already in server — skipping duplicate',
-            );
+
             continue;
           }
         }
 
-        // ✅ Also check by wheelPosition — agar server mein same position ka tyre hai
-        // toh localOnly tyre ko preserve mat karo (server ka naya data sahi hai)
         final samePositionInServer = adjustedTires.any(
               (s) =>
           s.wheelPosition != null &&
@@ -659,9 +558,7 @@ class VehicleInspeController extends GetxController {
               s.wheelPosition == t.wheelPosition,
         );
         if (samePositionInServer) {
-          AppLogger.d(
-            '🔑 Merge: localTyre tireId=${t.tireId} pos=${t.wheelPosition} — server already has this position — skipping',
-          );
+
           continue;
         }
 
@@ -669,33 +566,21 @@ class VehicleInspeController extends GetxController {
       }
 
       if (localOnlyTires.isNotEmpty) {
-        AppLogger.d(
-          '🔗 Preserving ${localOnlyTires.length} local-only tire(s) not yet in server response',
-        );
+
       }
       tires.assignAll(_sortedByPosition([...adjustedTires, ...localOnlyTires]));
 
-      // ✅ FIX 2: Online se fresh data aa gaya — purane delta maps stale hain.
-      // Server response mein tire hours already server-updated hain.
-      // Agar wipe nahi karte toh agli fetchInspectionData pe delta DOBARA
-      // add hoga = hours inflate / tyre apne aap hat jayega.
       await _saveTireHoursDeltaMap({});
       await _saveTireKmDeltaMap({});
-      AppLogger.d('🧹 Tire delta maps cleared after online fetch');
 
-      AppLogger.d("🔄 Hours: ${hours.value}  KM: ${km.value}");
-      AppLogger.d("🔄 MileageType: ${mileageType.value}");
     } else {
-      AppLogger.d("❌ Failed to load inspection data");
     }
   }
 
-  /// Unique string key per tire for delta maps
   String _tireKey(InstalledTire tire) =>
       '${tire.tireId ?? 0}_${tire.wheelPosition ?? ""}';
 
-  // ✅ FIX Bug-1: Tires ko wheelPosition ke basis pe stable sort karo
-  // Online remove ke baad positions rearrange nahi hongi.
+
   List<InstalledTire> _sortedByPosition(List<InstalledTire> list) {
     final sorted = List<InstalledTire>.from(list);
     sorted.sort((a, b) {
@@ -740,7 +625,6 @@ class VehicleInspeController extends GetxController {
             (t) => t.wheelPosition?.trim() == tyreModel.wheelPosition?.trim(),
       );
 
-      // ✅ FIX: percentageWorn — 0/null hai toh compute karo (old app formula)
       final double _origT  = tyreModel.originalTread ?? 0.0;
       final double _remAt  = tyreModel.removeAt ?? 0.0;
       final double _currT  = tyreModel.currentTreadDepth ?? 0.0;
@@ -778,7 +662,6 @@ class VehicleInspeController extends GetxController {
       tires.add(installedTire);
       tires.refresh();
     } catch (e) {
-      AppLogger.d("⚠️ addInstalledTyreLocally error: $e");
     }
   }
 
@@ -787,9 +670,6 @@ class VehicleInspeController extends GetxController {
     return "Inspect";
   }
 
-  // =========================================================
-  // IMAGE PICK WITH CLONE STORAGE SYSTEM (SAFE FOR RETENTIONS)
-  // =========================================================
   Future<void> pickImageMobile(ImageSource source) async {
     try {
       if (!Platform.isAndroid && !Platform.isIOS) return;
@@ -798,16 +678,12 @@ class VehicleInspeController extends GetxController {
         imageQuality: 80,
       );
       if (image != null) {
-        // ✅ CRITICAL RECTIFICATION: Copy images to secure permanent path folder layout to avoid flush on back button / close triggers
         final permanentFile = await _copyToPermanentStorage(image.path);
         uploadedImages.add(permanentFile);
         await _saveImagePaths();
-        AppLogger.d(
-          "📸 Image permanently cloned to directory database box. Total: ${uploadedImages.length}",
-        );
+
       }
     } catch (e) {
-      debugPrint('Mobile pick error: $e');
     }
   }
 
@@ -826,9 +702,7 @@ class VehicleInspeController extends GetxController {
     return copiedFile;
   }
 
-  // =========================================================
   // REMOVE LOCAL IMAGE
-  // =========================================================
   Future<void> removeUploadedImage(int index) async {
     if (index >= 0 && index < uploadedImages.length) {
       final file = uploadedImages[index];
@@ -842,7 +716,6 @@ class VehicleInspeController extends GetxController {
     }
   }
 
-  // ✅ Submit ke baad SP delta maps wipe karo
   Future<void> _clearTireDeltas() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -850,13 +723,10 @@ class VehicleInspeController extends GetxController {
       await prefs.remove(_tireMileDeltaMapKey);
       await prefs.remove(_prevHoursKey);
       await prefs.remove(_prevKmKey);
-      AppLogger.d('🧹 Tire delta maps cleared after submit');
     } catch (e) {
-      AppLogger.d('⚠️ _clearTireDeltas error: $e');
     }
   }
 
-  // ✅ vehicleDetail cache mein hours/km patch karo
   Future<void> _patchVehicleDetailCache({
     required int vehicleId,
     required double newHours,
@@ -874,17 +744,13 @@ class VehicleInspeController extends GetxController {
         vehicleId,
         jsonEncode(map),
       );
-      AppLogger.d(
-        '✅ vehicleDetail cache patched: id=$vehicleId h=$newHours km=$newKm',
-      );
+
     } catch (e) {
-      AppLogger.d('⚠️ _patchVehicleDetailCache error: $e');
+
     }
   }
 
-  // =========================================================
   // SUBMIT
-  // =========================================================
   Future<void> submit() async {
     try {
       isSubmitting.value = true;
@@ -918,11 +784,9 @@ class VehicleInspeController extends GetxController {
           images: physicalFiles,
           vehicleId: vehicleId.value,
         );
-        AppLogger.d("📸 Images uploaded. Location: $imagesLocation");
         isUploadingImages.value = false;
       }
 
-      // ── Vehicle-level hours (vehicle record update ke liye) ──────────────
       final double submittedHours = showHours
           ? (double.tryParse(hoursCtrl.text) ?? 0.0)
           : (model?.lastRecordedHours ?? 0.0);
@@ -931,7 +795,6 @@ class VehicleInspeController extends GetxController {
           ? (double.tryParse(kmCtrl.text) ?? 0.0)
           : (model?.lastRecordedMiles ?? 0.0);
 
-      // ── Delta = jo user ne add kiya (vehicle base se difference) ─────────
       final double hoursDelta = submittedHours > _serverHours
           ? submittedHours - _serverHours
           : 0.0;
@@ -939,12 +802,7 @@ class VehicleInspeController extends GetxController {
           ? submittedKm - _serverKm
           : 0.0;
 
-      AppLogger.d(
-        '📊 Submit delta — hours: $_serverHours → $submittedHours = +$hoursDelta',
-      );
-      AppLogger.d(
-        '📊 Submit delta — km:    $_serverKm    → $submittedKm    = +$kmDelta',
-      );
+
 
       bool anyOffline = false;
       final commentMapToSave = await _loadTireCommentMap();
@@ -978,15 +836,10 @@ class VehicleInspeController extends GetxController {
         final double tireHours = tire.currentHours ?? 0.0;
         final double tireKm = tire.currentMiles ?? 0.0;
 
-        AppLogger.d(
-          '🔧 Tire ${tire.tireSerialNo} | '
-              'hours: $tireHours | km: $tireKm | pos: ${tire.wheelPosition}',
-        );
 
-        // ✅ FIX: tempId → realId resolve karo before submit
+
         final int resolvedVehicleIdForInsp = await _resolveVehicleId(model!.vehicleId ?? 0);
         final int resolvedTireIdForInsp = await _resolveTyreId(tire.tireId ?? 0);
-        AppLogger.d('🔑 submitInspection: vehicleId ${model!.vehicleId} → $resolvedVehicleIdForInsp | tireId ${tire.tireId} → $resolvedTireIdForInsp');
 
         final vehicleData = {
           "action": action,
@@ -1007,7 +860,7 @@ class VehicleInspeController extends GetxController {
           "tireCurrentMiles": tireKm,
           "imagesLocation": imagesLocation.isNotEmpty
               ? imagesLocation
-              : cacheImgLocation, // Safe layout mapping interceptor logic applied
+              : cacheImgLocation,
           "tireSerialNo": tire.tireSerialNo ?? "",
           "brandNo": tire.brandNo ?? "",
           "outsideTread": tire.outsideTread ?? 0.0,
@@ -1058,7 +911,6 @@ class VehicleInspeController extends GetxController {
         'cache_protected_${vehicleId.value}',
         DateTime.now().millisecondsSinceEpoch,
       );
-      AppLogger.d('🔒 Cache protected: vehicleId=${vehicleId.value}');
 
       await _clearTireDeltas();
 
@@ -1081,7 +933,6 @@ class VehicleInspeController extends GetxController {
         );
       }
     } catch (e) {
-      AppLogger.d('Error map trace exception trigger capture error: $e');
     } finally {
       isSubmitting.value = false;
       isUploadingImages.value = false;
@@ -1106,11 +957,9 @@ class VehicleInspeController extends GetxController {
       final locationId = await SecureStorage.getLocationId();
 
       if (model == null) {
-        AppLogger.d("⚠️ submitRotationOnly: model is null");
         return {'success': false, 'savedOffline': false};
       }
       if (tires.isEmpty) {
-        AppLogger.d("⚠️ submitRotationOnly: no tires");
         return {'success': false, 'savedOffline': false};
       }
 
@@ -1127,17 +976,12 @@ class VehicleInspeController extends GetxController {
           ? (double.tryParse(kmCtrl.text) ?? 0.0)
           : (model?.lastRecordedMiles ?? 0.0);
 
-      // ✅ FIX: tempId → realId resolve karo BEFORE payload banao
       final int resolvedVId = await _resolveVehicleId(vId);
-      AppLogger.d('🔑 submitRotationOnly: vehicleId $vId → $resolvedVId');
 
-      // Har tire ka tireId bhi resolve karo (parallel)
       final List<int> resolvedTireIds = await Future.wait(
         tires.map((tire) => _resolveTyreId(tire.tireId ?? 0)),
       );
 
-      // ✅ CRITICAL FIX: Duplicate tireIds remove karo (same tyre twice nahi jaaye)
-      // Yeh tab hota hai jab localOnlyTires merge ke baad duplicate aa gaye
       final seenTireIds = <int>{};
       final uniqueIndexes = <int>[];
       for (int i = 0; i < tires.length; i++) {
@@ -1146,23 +990,16 @@ class VehicleInspeController extends GetxController {
           seenTireIds.add(resolvedId);
           uniqueIndexes.add(i);
         } else if (resolvedId <= 0) {
-          // tempId unresolved — skip from online rotation (sync pending)
-          AppLogger.d(
-            '⚠️ submitRotationOnly: tireId=${tires[i].tireId} unresolved — skipping from online rotate',
-          );
+
         } else {
-          AppLogger.d(
-            '⚠️ submitRotationOnly: duplicate tireId=$resolvedId — skipping',
-          );
+
         }
       }
 
-      // ✅ Sirf unique + resolved tires use karo
       final validTires = uniqueIndexes.map((i) => tires[i]).toList();
       final validResolvedIds = uniqueIndexes.map((i) => resolvedTireIds[i]).toList();
 
       if (validTires.isEmpty) {
-        AppLogger.d('⚠️ submitRotationOnly: no valid tires to rotate');
         return {'success': false, 'savedOffline': false};
       }
 
@@ -1212,27 +1049,20 @@ class VehicleInspeController extends GetxController {
       try {
         removeOk = await service.removeTiresForRotation(tiresData: removeList);
         if (!removeOk) {
-          AppLogger.d(
-            '📦 RotateTyre Remove saved offline (false return) — proceeding',
-          );
+
           removeSavedOffline = true;
           removeOk = true;
         }
       } catch (e) {
         final isOffline = e.toString().contains('Saved offline');
         if (isOffline) {
-          AppLogger.d(
-            '📦 RotateTyre Remove queued offline — ${removeList.length} tires',
-          );
           removeSavedOffline = true;
           removeOk = true;
         } else {
-          AppLogger.d("❌ removeTiresForRotation exception: $e");
           return {'success': false, 'savedOffline': false};
         }
       }
       if (!removeOk) {
-        AppLogger.d("❌ RemoveTire step failed");
         return {'success': false, 'savedOffline': false};
       }
 
@@ -1280,19 +1110,15 @@ class VehicleInspeController extends GetxController {
             tireData: installData,
           );
           if (!installed) {
-            AppLogger.d(
-              '📦 RotateTyre Install saved offline (false return): ${tire.tireSerialNo}',
-            );
+
             installSavedOffline = true;
           }
         } catch (e) {
           final isOffline = e.toString().contains('Saved offline');
           if (isOffline) {
-            AppLogger.d('📦 RotateTyre Install queued offline: ${tire.tireSerialNo}');
             installSavedOffline = true;
           } else {
             allInstalled = false;
-            AppLogger.d("❌ InstallTire exception: ${tire.tireSerialNo} — $e");
           }
         }
       }
@@ -1305,7 +1131,6 @@ class VehicleInspeController extends GetxController {
 
       return {'success': allInstalled, 'savedOffline': savedOffline};
     } catch (e) {
-      AppLogger.d("⚠️ submitRotationOnly error: $e");
       return {'success': false, 'savedOffline': false};
     }
   }
@@ -1322,7 +1147,6 @@ class VehicleInspeController extends GetxController {
       final model = jsonData['model'] as Map<String, dynamic>?;
       if (model == null) return;
 
-      // ✅ FIX: tiresOverride use karo agar diya gaya (validTires — no duplicates)
       final tiresToUpdate = tiresOverride ?? tires;
       final cachedTiles = model['installedTires'] as List? ?? [];
       for (final updatedTire in tiresToUpdate) {
@@ -1341,19 +1165,13 @@ class VehicleInspeController extends GetxController {
       OfflineHiveService.saveInspectionCache(
         vehicleId.toString(),
         jsonEncode(jsonData),
-      ).catchError((e) => AppLogger.d('⚠️ _updateRotationInCache error: $e'));
-      AppLogger.d(
-        '✅ Rotation positions saved to inspectionCache: vehicleId=$vehicleId',
-      );
+      ).catchError((_) {});
+
     } catch (e) {
-      AppLogger.d('⚠️ _updateRotationInCache error: $e');
     }
   }
 
   Future<void> goToUpdateHours() async {
-    // ✅ FIX 1: _serverHours stale ho sakta hai agar fetchInspectionData ne
-    // hours already update kar diye ho. Current displayed value ko base banao
-    // taaki double-delta na ho.
     final double baseHours = double.tryParse(hours.value) ?? _serverHours;
     final double baseKm = double.tryParse(km.value) ?? _serverKm;
 
@@ -1404,7 +1222,6 @@ class VehicleInspeController extends GetxController {
         if (newKm != null) _serverKm = newKm;
       }
 
-      AppLogger.d("🔄 Updated Hours: ${hours.value}  KM: ${km.value}");
     }
   }
 
@@ -1484,13 +1301,11 @@ class VehicleInspeController extends GetxController {
     try {
       final vid = model?.vehicleId;
       if (vid == null) {
-        AppLogger.d('⚠️ _patchInspectionCacheTireHours: vehicleId null');
         return;
       }
 
       final cached = OfflineHiveService.getInspectionCache(vehicleId.value);
       if (cached == null) {
-        AppLogger.d('⚠️ _patchInspectionCacheTireHours: no cache found');
         return;
       }
 
@@ -1525,7 +1340,6 @@ class VehicleInspeController extends GetxController {
         jsonEncode(jsonData),
       );
     } catch (e) {
-      AppLogger.d('⚠️ _patchInspectionCacheTireHours error: $e');
     }
   }
 
@@ -1565,42 +1379,34 @@ class VehicleInspeController extends GetxController {
         jsonEncode(jsonData),
       );
     } catch (e) {
-      AppLogger.d('⚠️ patchTireInCache error: $e');
     }
   }
 
-  // ─── TempId → RealId resolvers ───────────────────────────────────────────
-  /// Agar tireId negative (tempId) hai toh SP se realId lookup karo.
-  /// Agar mapping nahi mili toh tempId as-is return — sync service baad mein resolve karega.
+
   Future<int> _resolveTyreId(int tireId) async {
-    if (tireId > 0) return tireId; // already real
+    if (tireId > 0) return tireId;
     try {
       final prefs = await SharedPreferences.getInstance();
       final realId = prefs.getInt('tyre_real_id_$tireId');
       if (realId != null && realId > 0) {
-        AppLogger.d('🔑 _resolveTyreId: $tireId → $realId (SP)');
         return realId;
       }
     } catch (e) {
-      AppLogger.d('⚠️ _resolveTyreId error: $e');
     }
-    return tireId; // fallback — sync service will resolve later
+    return tireId;
   }
 
-  /// Agar vehicleId negative (tempId) hai toh SP se realId lookup karo.
   Future<int> _resolveVehicleId(int vehId) async {
-    if (vehId > 0) return vehId; // already real
+    if (vehId > 0) return vehId;
     try {
       final prefs = await SharedPreferences.getInstance();
       final realId = prefs.getInt('vehicle_real_id_$vehId');
       if (realId != null && realId > 0) {
-        AppLogger.d('🔑 _resolveVehicleId: $vehId → $realId (SP)');
         return realId;
       }
     } catch (e) {
-      AppLogger.d('⚠️ _resolveVehicleId error: $e');
     }
-    return vehId; // fallback
+    return vehId;
   }
 
   @override

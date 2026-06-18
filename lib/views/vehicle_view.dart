@@ -146,7 +146,6 @@ class _VehicleViewState extends State<VehicleView> {
         });
       }
     } catch (e) {
-      AppLogger.d('⚠️ Background vehicle fetch error: $e');
       // Cache se data pehle se dikh raha hai — silently ignore
       if (vehicle == null && mounted) {
         setState(() => isLoading = false);
@@ -160,7 +159,6 @@ class _VehicleViewState extends State<VehicleView> {
       final map = jsonDecode(jsonString) as Map<String, dynamic>;
       return VehicleModel.fromJson(map);
     } catch (e) {
-      AppLogger.d('❌ _parseVehicleFromCache error: $e');
       return null;
     }
   }

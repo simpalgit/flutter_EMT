@@ -15,8 +15,8 @@ import '../utils/app_snackbar.dart';
 import '../utils/local_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../utils/mesurment_helper_class.dart'; // ✅ Mapping logic safety line sync
-import '../inspection/vehicle_inspe_controller.dart'; // ✅ FIX: Installed tire hours/miles sync
+import '../utils/mesurment_helper_class.dart';
+import '../inspection/vehicle_inspe_controller.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
 class EditTyreController extends GetxController {
@@ -38,8 +38,6 @@ class EditTyreController extends GetxController {
   // STEP 3
   final middleTread = TextEditingController(text: "0");
 
-  /// Location-based setting: kitne thread fields dikhao Step3 mein
-  /// 1 = sirf Outside | 2 = Outside + Inside | 3 = Outside + Middle + Inside
   final RxInt noOfTreadDepthReadings = 3.obs;
 
   RxList<String> statusList = <String>[].obs;
@@ -79,8 +77,6 @@ class EditTyreController extends GetxController {
   void setStatusList(List<String> list, List<int> idList) {
     statusList.assignAll(list);
     statusIdList.assignAll(idList);
-    // ✅ FIX: Default auto-select REMOVED — loadTyreDetails khud set karega
-    // Pehle yahan statusIdList.last set hota tha jo tyre ka actual status override karta tha
   }
   void nextStep() {
     if (!formKey.currentState!.validate()) {
@@ -180,18 +176,15 @@ class EditTyreController extends GetxController {
     final arg = Get.arguments as int?;
     tireId = arg;
 
-    isPageLoading.value = true; // ✅ Prevent rendering race condition
+    isPageLoading.value = true;
 
-    // ✅ FIX: SecureStorage se instantly load karo (cached value)
     noOfTreadDepthReadings.value = SecureStorage.getNoOfTreadDepthReadings();
 
-    // ✅ FIX: Background mein API se latest value refresh karo
-    // Taki web portal pe change kiya hua setting edit tyre step3 mein instantly dikhe
+
     _refreshTreadDepthFromApi();
 
-    await loadMasterData(); // ✅ Ensure all dropdown data lists are fully populated first
-    await loadTyreDetails(); // ✅ Now parse and bind tyre values safely
-
+    await loadMasterData();
+    await loadTyreDetails();
     manufacturerId.addListener(checkStarEnable);
     sizeId.addListener(checkStarEnable);
 
@@ -229,11 +222,9 @@ class EditTyreController extends GetxController {
             final svc = ChangeAccountService();
             final fresh = await svc.fetchAndSaveNoOfTreadDepthReadings(id);
             noOfTreadDepthReadings.value = fresh;
-            AppLogger.d('🔄 EditTyre: noOfTreadDepthReadings refreshed: $fresh');
           }
         }
       } catch (e) {
-        AppLogger.d('⚠️ EditTyre: _refreshTreadDepthFromApi error (non-fatal): $e');
       }
     });
   }
@@ -242,21 +233,11 @@ class EditTyreController extends GetxController {
     try {
       isPageLoading.value = true;
 
-      // Local Hive detail cache fallback or api repository retrieval line
       final tyre = await EditTyreService.getTyreById(tireId!);
-
-      AppLogger.d("=== DEBUG DISPOSITION ===");
-      AppLogger.d("dispositionId: ${tyre.dispositionId}");
-      AppLogger.d("mountStatus: ${tyre.mountStatus}");
-      AppLogger.d("starRatingId (raw): ${tyre.starRatingId}");
-      AppLogger.d("plyId (raw): ${tyre.plyId}");
-      AppLogger.d("=========================");
 
       model.vehicleId = tyre.vehicleId;
       model.vehicleNumber = tyre.vehicleNumber;
 
-      // ✅ Pre-fill tread fields — treadCount ke hisaab se
-      // Agar field hidden thi creation time pe (null ya galat value) → "0" prefill
       final int tc = noOfTreadDepthReadings.value;
       outsideTread.text = formatNum(tyre.outsideTread);  // Outside always show
       middleTread.text  = tc == 3 ? formatNum(tyre.middleTread) : "0";   // Middle sirf count=3
@@ -436,9 +417,7 @@ class EditTyreController extends GetxController {
         starRatingId.text = parsedStarRatingId.toString();
         plyRatingId.clear();
         selectedPlyRatingId.value = 0;
-        AppLogger.d(
-          '⭐ Star Rating Pre-filled offline system boundary locked: $parsedStarRatingId',
-        );
+
       } else if (parsedPlyId > 0 && parsedPlyId != 1123) {
         showStarRating.value = false;
         ratingLabel.value = "Ply Rating";
@@ -723,9 +702,7 @@ class EditTyreController extends GetxController {
         final realVId = prefs.getInt('vehicle_real_id_${model.vehicleId}');
         if (realVId != null && realVId > 0) {
           model.vehicleId = realVId;
-          AppLogger.d(
-            '🔄 EditTyreController: Local mapping matched temporary id to real positive id -> $realVId',
-          );
+
         }
       }
 
@@ -846,16 +823,12 @@ class EditTyreController extends GetxController {
             );
             allTyreCtrl.allTyres.refresh();
             allTyreCtrl.reapplyFilters();
-            AppLogger.d('🔄 AllTyreController updated after edit: tireId=$tireId');
           }
         }
       } catch (e) {
-        AppLogger.d('⚠️ AllTyre local update error: $e');
       }
 
-      // ✅ FIX: Agar yeh tire kisi vehicle pe installed hai, toh VehicleInspeController
-      // ke tires list mein bhi hours aur miles update karo — warna vehicle screen pe
-      // purana data dikhta rehta tha
+
       try {
         if (Get.isRegistered<VehicleInspeController>()) {
           final vehicleCtrl = Get.find<VehicleInspeController>();
@@ -872,11 +845,9 @@ class EditTyreController extends GetxController {
               currentMiles: updatedMiles,
             );
             vehicleCtrl.tires.refresh();
-            AppLogger.d('✅ VehicleInspeController tires updated: tireId=$tireId hours=$updatedHours miles=$updatedMiles');
           }
         }
       } catch (e) {
-        AppLogger.d('⚠️ VehicleInspe local update error: $e');
       }
 
       isSubmitting.value = false;

@@ -21,21 +21,18 @@ import 'package:emtrack/utils/app_logger.dart';
 
 class AppLifecycleService extends GetxService with WidgetsBindingObserver {
 
-  /// Kitne minutes baad background se aane par refresh karo?
-  /// 15 min = cookie usually ~30min expire hoti hai, safe margin
+
   static const int _refreshAfterMinutes = 15;
 
   DateTime? _backgroundedAt;
   bool _isRefreshing = false;
 
-  // Background mein kitni baar refresh ho chuka hai (debug ke liye)
   int _refreshCount = 0;
 
   @override
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    AppLogger.d('✅ AppLifecycleService: Started — Never-Logout mode ON');
   }
 
   @override
@@ -50,7 +47,6 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
       case AppLifecycleState.paused:
       case AppLifecycleState.inactive:
         _backgroundedAt = DateTime.now();
-        AppLogger.d('📱 App backgrounded at: $_backgroundedAt');
         break;
 
       case AppLifecycleState.resumed:
@@ -68,7 +64,6 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
     if (bg == null) return;
 
     final minutesAway = now.difference(bg).inMinutes;
-    AppLogger.d('📱 App resumed — was away for $minutesAway minutes');
     _backgroundedAt = null;
 
     // ── Offline sync (hamesha check karo resume pe) ──────────
@@ -76,10 +71,8 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
 
     // ── Cookie refresh (sirf tab jab kaafi time baad aaya ho) ──
     if (minutesAway >= _refreshAfterMinutes) {
-      AppLogger.d('🔄 ${minutesAway}m away — triggering silent cookie refresh');
       _silentRefreshCookie();
     } else {
-      AppLogger.d('ℹ️ ${minutesAway}m away — cookie still valid, no refresh needed');
     }
   }
 
@@ -93,7 +86,6 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
   // ──────────────────────────────────────────────────────────
   Future<void> _silentRefreshCookie() async {
     if (_isRefreshing) {
-      AppLogger.d('⏳ Refresh already in progress — skipping');
       return;
     }
     _isRefreshing = true;
@@ -104,15 +96,10 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
 
       if (username == null || username.isEmpty ||
           password == null || password.isEmpty) {
-        // Credentials hi nahi hain — login screen pe jaana chahiye tha
-        // Lekin sirf tab redirect karo jab user HOME mein ho
-        AppLogger.d('⚠️ No credentials found — cannot refresh');
-        // Note: Login screen pe nahi bhejna — credentials missing edge case
-        // User already logged in tha to ye state possible nahi honi chahiye
+
         return;
       }
 
-      AppLogger.d('🔄 Silent refresh #${++_refreshCount} for: $username');
 
       final result = await AuthService.login(username, password)
           .timeout(const Duration(seconds: 20));
@@ -120,21 +107,16 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
       if (result != null) {
         // ✅ Cookie refresh success — kuch nahi karna user ko
         await SecureStorage.saveToken(result.token ?? 'session_active');
-        AppLogger.d('✅ Silent refresh #$_refreshCount SUCCESS — user stays logged in');
       } else {
         // Server ne null return kiya = 401/403 = credentials invalid
         // Ye real logout case hai (password changed, account locked/deleted)
-        AppLogger.d('❌ Silent refresh FAILED — server rejected credentials');
-        AppLogger.d('   → Logging out (password changed or account locked)');
         _safeGoToLogin();
       }
 
     } on TimeoutException {
       // Timeout = network slow/offline — LOGOUT NAHI
-      AppLogger.d('⏰ Silent refresh timeout — keeping session (offline/slow network)');
     } catch (e) {
       // Any other error (network, socket) — LOGOUT NAHI
-      AppLogger.d('📡 Silent refresh error — keeping session: ${e.runtimeType}');
     } finally {
       _isRefreshing = false;
     }
@@ -147,17 +129,11 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
       try {
         final pending = ManualSyncService.pendingCount();
         if (pending > 0) {
-          AppLogger.d('🔄 AppResume: $pending pending items — syncing silently');
           final result = await ManualSyncService.syncNow();
-          // // Silent sync — user ko toast nahi dikhana (old app style)
-          // AppLogger.d('✅ AppResume sync: ${result.successCount} synced, '
-          //     '${result.failedCount} failed');
+
         } else {
-          AppLogger.d('ℹ️ AppResume: Nothing to sync');
         }
       } catch (e) {
-        AppLogger.d('⚠️ AppResume sync error: $e');
-        // Sync fail → sirf log karo, logout mat karo
       }
     });
   }
@@ -167,7 +143,6 @@ class AppLifecycleService extends GetxService with WidgetsBindingObserver {
     try {
       final current = Get.currentRoute;
       if (current == AppPages.LOGIN || current == AppPages.SPLASH) return;
-      AppLogger.d('🚪 Navigating to LOGIN (credentials rejected by server)');
     } catch (_) {}
     Get.offAllNamed(AppPages.LOGIN);
   }

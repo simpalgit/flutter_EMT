@@ -36,7 +36,6 @@ class ChangeAccountService {
               'accountName': a.accountName,
             }).toList(),
           );
-          AppLogger.d('💾 Accounts saved to Hive: ${accounts.length}');
         }
         return accounts;
       }
@@ -53,7 +52,6 @@ class ChangeAccountService {
 
     } catch (e) {
       // Network error / timeout — Hive fallback
-      AppLogger.d("📡 fetchParentAccounts offline — using Hive cache: $e");
       return _accountsFromHive();
     }
   }
@@ -79,7 +77,6 @@ class ChangeAccountService {
         // Fresh locations — Hive mein merge karo (clear nahi karo)
         if (locations.isNotEmpty) {
           await _mergeLocationsToHive(parentAccountId, locations);
-          AppLogger.d('💾 Locations saved to Hive for account $parentAccountId: ${locations.length}');
         }
         return locations;
       }
@@ -94,7 +91,6 @@ class ChangeAccountService {
       return _locationsFromHive(parentAccountId);
 
     } catch (e) {
-      AppLogger.d("📡 fetchLocations offline — using Hive cache: $e");
       return _locationsFromHive(parentAccountId);
     }
   }
@@ -104,10 +100,8 @@ class ChangeAccountService {
   List<ParentAccountModel> _accountsFromHive() {
     final cached = OfflineHiveService.getAccounts();
     if (cached.isEmpty) {
-      AppLogger.d('⚠️ No accounts in Hive cache');
       return [];
     }
-    AppLogger.d('📦 Accounts from Hive: ${cached.length}');
     return cached.map((a) => ParentAccountModel(
       parentAccountId: a.parentAccountId,
       accountName: a.accountName,
@@ -118,10 +112,8 @@ class ChangeAccountService {
   List<LocationModel> _locationsFromHive(int parentAccountId) {
     final cached = OfflineHiveService.getLocations(parentAccountId: parentAccountId);
     if (cached.isEmpty) {
-      AppLogger.d('⚠️ No locations in Hive for account $parentAccountId');
       return [];
     }
-    AppLogger.d('📦 Locations from Hive for $parentAccountId: ${cached.length}');
     return cached.map((l) => LocationModel(
       locationId: l.locationId,
       locationName: l.locationName,
@@ -161,7 +153,6 @@ class ChangeAccountService {
     try {
       final cookie = await SecureStorage.getCookie();
       if (cookie == null || cookie.isEmpty) {
-        AppLogger.d('⚠️ No cookie — treadDepth default 3 use karega');
         return SecureStorage.getNoOfTreadDepthReadings();
       }
 
@@ -182,19 +173,16 @@ class ChangeAccountService {
           final int count =
               (model['noOfTreadDepthReadings'] as num?)?.toInt() ?? 3;
           await SecureStorage.saveNoOfTreadDepthReadings(count);
-          AppLogger.d('✅ noOfTreadDepthReadings saved: $count (locationId: $locationId)');
 
           // defaultRemovalTreadDepth bhi save karo (web portal → Manage Location → removeAt default)
           final double defaultRemoveAt =
               (model['defaultRemovalTreadDepth'] as num?)?.toDouble() ?? 0.0;
           await SecureStorage.saveDefaultRemovalTreadDepth(defaultRemoveAt);
-          AppLogger.d('✅ defaultRemovalTreadDepth saved: $defaultRemoveAt');
 
           return count;
         }
       }
     } catch (e) {
-      AppLogger.d('❌ fetchAndSaveNoOfTreadDepthReadings error: $e');
     }
     // Fallback: jo pehle se saved hai wahi use karo
     return SecureStorage.getNoOfTreadDepthReadings();
@@ -220,7 +208,6 @@ class ChangeAccountService {
       }
       return null;
     } catch (e) {
-      AppLogger.d("❌ fetchLocationCurrency error => $e");
       return null;
     }
   }
@@ -243,7 +230,6 @@ class ChangeAccountService {
         'updatedDate': DateTime.now().millisecondsSinceEpoch.toString(),
       };
 
-      AppLogger.d('📤 postAccountLocationChange payload: $payload');
 
       final res = await http.put(
         Uri.parse('${ApiConstants.baseUrl}${ApiConstants.updateLastAccessed}'),
@@ -255,10 +241,8 @@ class ChangeAccountService {
         body: jsonEncode(payload),
       ).timeout(const Duration(seconds: 15));
 
-      AppLogger.d('📡 postAccountLocationChange status: ${res.statusCode}');
       return res.statusCode == 200;
     } catch (e) {
-      AppLogger.d("❌ postAccountLocationChange error => $e");
       return false;
     }
   }

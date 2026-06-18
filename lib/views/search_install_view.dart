@@ -77,9 +77,7 @@ class _SearchInstallViewState extends State<SearchInstallView> with RouteAware {
         : '';
     final bool isOfflineTyre = tireId <= 0;
 
-    AppLogger.d(
-      '🚗 Navigate to Install => tireId: $tireId | serial: $serialNo | isOffline: $isOfflineTyre',
-    );
+
 
     Get.toNamed(
       AppPages.INSTALL_TYRE_VIEW,

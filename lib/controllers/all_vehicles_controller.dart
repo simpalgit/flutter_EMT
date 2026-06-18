@@ -12,7 +12,6 @@ import '../l10n/app_localizations.dart';
 import '../models/all_vehicle_account_model.dart';
 import '../services/offline_hive_service.dart';
 import '../utils/network_helper.dart';
-import 'package:emtrack/utils/app_logger.dart';
 
 class AllVehicleController extends GetxController {
   final AllVehicleService _service = AllVehicleService();
@@ -31,7 +30,6 @@ class AllVehicleController extends GetxController {
   final RxString selectedMake = ''.obs;
   final RxString selectedModel = ''.obs;
 
-  // ✅ RxList — view mein directly pass ho sakte hain, Obx bhi react karega
   final RxList<String> typeList = <String>[].obs;
   final RxList<String> makeList = <String>[].obs;
   final RxList<String> modelList = <String>[].obs;
@@ -45,13 +43,11 @@ class AllVehicleController extends GetxController {
     _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
       final online = results.any((r) => r != ConnectivityResult.none);
       if (online && isOffline.value) {
-        AppLogger.d('AllVehicle: Internet aaya — auto refresh...');
         loadVehicles();
       }
     });
   }
 
-  // ── vehicleList set hone ke baad filter lists populate karo ───────────────
   void _refreshFilterLists() {
     typeList.assignAll(
       vehicleList
@@ -112,7 +108,6 @@ class AllVehicleController extends GetxController {
         final data = await _service.getVehiclesByAccount(
           parentAccountId: parentId,
         );
-        AppLogger.d("API vehicles: ${data.length}");
 
         await OfflineHiveService.saveVehicles(
           data.map((v) => v.toJson()..['parentAccountId'] = parentId).toList(),
@@ -121,22 +116,16 @@ class AllVehicleController extends GetxController {
         final filtered = (locationIdFilter != null && locationIdFilter > 0)
             ? data.where((v) => v.locationId == locationIdFilter).toList()
             : data;
-        AppLogger.d(
-          "Filtered vehicles (locationId=$locationIdFilter): ${filtered.length}",
-        );
 
         vehicleList.assignAll(filtered);
-        _refreshFilterLists(); // ✅
+        _refreshFilterLists();
 
         _preCacheAllVehicles(data);
       } else {
         isOffline.value = true;
-        AppLogger.d("Offline — Hive se vehicles load...");
         final cached = OfflineHiveService.getVehicles(
           parentAccountId: parentId,
         );
-        AppLogger.d("Hive vehicles: ${cached.length}");
-
         final converted = cached
             .map(
               (h) => AccountVehicleModel(
@@ -163,7 +152,7 @@ class AllVehicleController extends GetxController {
             : converted;
 
         vehicleList.assignAll(filteredOffline);
-        _refreshFilterLists(); // ✅
+        _refreshFilterLists();
       }
 
       if (searchText.value.isNotEmpty) {
@@ -174,7 +163,6 @@ class AllVehicleController extends GetxController {
         filteredList.assignAll(vehicleList);
       }
     } catch (e) {
-      AppLogger.d("loadVehicles error: $e");
       await _loadFromHiveFallback();
     } finally {
       isLoading.value = false;
@@ -211,7 +199,7 @@ class AllVehicleController extends GetxController {
             .toList();
         vehicleList.assignAll(converted);
         filteredList.assignAll(converted);
-        _refreshFilterLists(); // ✅
+        _refreshFilterLists();
         isOffline.value = true;
       } else {
         Get.snackbar(
@@ -227,7 +215,6 @@ class AllVehicleController extends GetxController {
   Future<void> refreshVehicles() async => await loadVehicles();
 
   Future<void> _preCacheAllVehicles(List<AccountVehicleModel> vehicles) async {
-    AppLogger.d('🔄 Background pre-cache start: ${vehicles.length} vehicles');
     final inspeService = VehicleInspeService();
     final vehicleService = UpdateVehicleService();
     final tyreViewService = TyreViewService();
@@ -241,7 +228,6 @@ class AllVehicleController extends GetxController {
         if (protectedAt != null) {
           final diff = DateTime.now().millisecondsSinceEpoch - protectedAt;
           if (diff < 300000) {
-            AppLogger.d('  🔒 Skipped — cache protected: vehicleId=${v.vehicleId}');
             await Future.delayed(const Duration(milliseconds: 300));
             continue;
           } else {
@@ -251,27 +237,22 @@ class AllVehicleController extends GetxController {
 
         if (!OfflineHiveService.hasInspectionCache(v.vehicleId.toString())) {
           await inspeService.getInspectionRecord(v.vehicleId.toString());
-          AppLogger.d('  ✅ Inspection cached: ${v.vehicleId}');
         }
         if (!OfflineHiveService.hasVehicleDetailCache(v.vehicleId!)) {
           await vehicleService.getVehicleById(v.vehicleId!);
-          AppLogger.d('  ✅ Vehicle detail cached: ${v.vehicleId}');
         }
         final vehicleTyres = OfflineHiveService.getTyresByVehicle(v.vehicleId!);
         for (final t in vehicleTyres) {
           if (t.tireId <= 0) continue;
           if (!OfflineHiveService.hasTireDetailCache(t.tireId)) {
             await tyreViewService.fetchTyreDetailsById(t.tireId);
-            AppLogger.d('  ✅ Tyre detail cached: tireId=${t.tireId}');
             await Future.delayed(const Duration(milliseconds: 200));
           }
         }
         await Future.delayed(const Duration(milliseconds: 300));
       } catch (e) {
-        AppLogger.d('  ⚠️ Pre-cache failed for vehicleId=${v.vehicleId}: $e');
       }
     }
-    AppLogger.d('✅ Background pre-cache complete');
   }
 
   void onSearch(String value) {

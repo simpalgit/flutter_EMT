@@ -37,7 +37,6 @@ class UpdateVehicleService {
         );
 
         if (response.statusCode == 401 || response.statusCode == 403) {
-          AppLogger.d("🔐 SESSION EXPIRED");
           Get.find<GlobalLogoutHandler>().forceLogout();
           return null;
         }
@@ -50,7 +49,6 @@ class UpdateVehicleService {
               vehicleId,
               response.body,
             );
-            AppLogger.d('💾 Vehicle detail cached: vehicleId=$vehicleId');
             return VehicleModel.fromJson(jsonResp['model']);
           }
 
@@ -59,7 +57,6 @@ class UpdateVehicleService {
 
         throw Exception('Server error ${response.statusCode}');
       } catch (e) {
-        AppLogger.d('🚨 GET VEHICLE ONLINE ERROR: $e — trying cache...');
         // Fall through to offline cache
       }
     }
@@ -67,20 +64,17 @@ class UpdateVehicleService {
     // ── OFFLINE: Hive cache se load karo ─────────────────────
     final cached = OfflineHiveService.getVehicleDetailCache(vehicleId);
     if (cached != null) {
-      AppLogger.d('📦 VehicleDetail: Loading from Hive cache (vehicleId=$vehicleId)');
       try {
         final jsonResp = jsonDecode(cached);
         final vehicle = VehicleModel.fromJson(jsonResp['model']);
 
         return vehicle;
       } catch (e) {
-        AppLogger.d('❌ Vehicle detail cache parse error: $e');
         return null;
       }
     }
 
-    // ── No cache ──────────────────────────────────────────────
-    AppLogger.d('❌ No vehicle detail cache for vehicleId=$vehicleId');
+
 
     return null;
   }
@@ -99,7 +93,6 @@ class UpdateVehicleService {
     final isOnline = await _isOnline();
     final payload = vehicle.toJson();
     final body = jsonEncode(payload);
-    AppLogger.d("📤 REQUEST BODY: $body");
 
     if (isOnline) {
       final url = Uri.parse('${ApiConstants.baseUrl}/api/Vehicle/Update');
@@ -115,11 +108,9 @@ class UpdateVehicleService {
           body: body,
         );
 
-        AppLogger.d("📡 RESPONSE STATUS: ${response.statusCode}");
-        AppLogger.d("📥 RESPONSE BODY: ${response.body}");
+
 
         if (response.statusCode == 401 || response.statusCode == 403) {
-          AppLogger.d("🔐 SESSION EXPIRED");
           Get.find<GlobalLogoutHandler>().forceLogout();
           return false;
         }
@@ -129,21 +120,12 @@ class UpdateVehicleService {
 
           if (jsonResp['didError'] == false) {
             if (vehicle.vehicleId != null) {
-              // ✅ FIX: Cache DELETE mat karo — sirf vehicle fields patch karo
-              // delete ho jayega aur reset ho jayega
 
-              // ✅ Step 1: Vehicle detail cache update karo (fresh API data se)
               await OfflineHiveService.saveVehicleDetailCache(
                 vehicle.vehicleId!,
                 jsonEncode({'didError': false, 'model': vehicle.toJson()}),
               );
-              AppLogger.d('💾 Vehicle detail cache updated: vehicleId=${vehicle.vehicleId}');
-
-              // ✅ Step 2: Inspection cache mein sirf vehicle fields patch karo
-              // Tire hours/miles NAHI badlenge — woh safe rahenge
-              await patchInspectionCacheWithVehicleFields(vehicle);
-              AppLogger.d('✅ Inspection cache vehicle fields patched: vehicleId=${vehicle.vehicleId}');
-            }
+              await patchInspectionCacheWithVehicleFields(vehicle);}
             return true;
           }
           throw Exception(jsonResp['errorMessage'] ?? 'Update failed');
@@ -151,7 +133,6 @@ class UpdateVehicleService {
 
         throw Exception('Server error ${response.statusCode}');
       } catch (e) {
-        AppLogger.d("🚨 VEHICLE UPDATE EXCEPTION: $e — saving offline");
       }
     }
 
@@ -189,17 +170,14 @@ class UpdateVehicleService {
       );
       await _updateHiveVehicle(vehicle);
     }
-    AppLogger.d('📦 Vehicle update saved offline: vehicleId=${vehicle.vehicleId}');
     return true;
   }
   // ── Helper: Hive se offline vehicle banao (VehicleModel ke roop mein) ──
   VehicleModel? _buildVehicleFromHive(int vehicleId) {
     final h = OfflineHiveService.getVehicleById(vehicleId);
     if (h == null) {
-      AppLogger.d('❌ Offline vehicle not found in Hive: vehicleId=$vehicleId');
       return null;
     }
-    AppLogger.d('📦 Offline vehicle loaded from Hive: vehicleId=$vehicleId');
     return VehicleModel(
       vehicleId:          h.vehicleId,
       vehicleNumber:      h.vehicleNumber,
@@ -283,9 +261,7 @@ class UpdateVehicleService {
       };
       final h = VehicleHiveModel.fromMap(payload.map((k, v) => MapEntry(k, v)));
 
-      // ✅ FIX: Existing entry ka actual Hive key dhundho aur wahi update karo
-      // Pehle box.put(vId.toString()) se string-key banta tha jo integer-key entries
-      // ke saath conflict karta tha — list mein purana data dikhta tha
+
       dynamic existingKey;
       for (final entry in box.toMap().entries) {
         final val = entry.value as VehicleHiveModel?;
@@ -298,27 +274,16 @@ class UpdateVehicleService {
       if (existingKey != null) {
         // Existing entry same key se update karo
         await box.put(existingKey, h);
-        AppLogger.d('✅ Hive vehicleBox updated (key=$existingKey): vehicleId=$vId, tireCount=$existingTireCount');
       } else {
-        // ✅ FIX: Duplicate prevention — string key se nayi entry mat banao.
-        // saveVehicles() addAll() integer keys use karta hai; agar yahan
-        // box.put(vId.toString(), h) kiya toh list mein duplicate entry aa jaati hai.
-        // Agar vehicle Hive mein nahi mila toh sirf log karo — naya entry skip karo.
-        // (Offline-created vehicles ke liye tempId negative hoga aur woh already
-        // saveOfflineVehicle() se string-key pe stored hain — woh existingKey se milenge.)
-        AppLogger.d('⚠️ Hive vehicleBox: vehicleId=$vId not found — skipping new entry to prevent duplicate');
+
       }
 
-      // ✅ FIX: Inspection cache mein bhi vehicle fields update karo
       await patchInspectionCacheWithVehicleFields(vehicle);
     } catch (e) {
-      AppLogger.d('⚠️ _updateHiveVehicle error: $e');
     }
   }
 
-  // ✅ FIX: Inspection cache mein vehicle-level fields patch karo
-  // Ye solve karta hai: vehicle inspection pe install tire ka data update ke baad
-  // Edit Vehicle screen mein vehicleNumber/axleConfig etc outdated dikhtey the
+
   Future<void> patchInspectionCacheWithVehicleFields(VehicleModel vehicle) async {
     try {
       final vId = vehicle.vehicleId;
@@ -326,7 +291,6 @@ class UpdateVehicleService {
 
       final cached = OfflineHiveService.getInspectionCache(vId.toString());
       if (cached == null) {
-        AppLogger.d('ℹ️ No inspection cache to patch for vehicleId=$vId');
         return;
       }
 
@@ -351,9 +315,7 @@ class UpdateVehicleService {
 
       jsonData['model'] = model;
       await OfflineHiveService.saveInspectionCache(vId.toString(), jsonEncode(jsonData));
-      AppLogger.d('✅ InspectionCache vehicle fields patched: vehicleId=$vId');
     } catch (e) {
-      AppLogger.d('⚠️ _patchInspectionCacheWithVehicleFields error: $e');
     }
   }
   String? _mileageTypeStr(dynamic mt) {

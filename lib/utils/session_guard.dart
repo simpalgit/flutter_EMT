@@ -20,7 +20,6 @@ class SessionGuard {
     if (!forceRefresh && _lastValidated != null) {
       final elapsed = DateTime.now().difference(_lastValidated!).inMinutes;
       if (elapsed < 5) {
-        AppLogger.d('⚡ SessionGuard: Throttled — last validated ${elapsed}m ago');
         return true;
       }
     }
@@ -33,22 +32,18 @@ class SessionGuard {
 
       if (username == null || username.isEmpty ||
           password == null || password.isEmpty) {
-        AppLogger.d('⚠️ SessionGuard: No credentials found');
         _goToLogin();
         return false;
       }
 
       if (cookie == null || cookie.isEmpty) {
-        AppLogger.d('🔄 SessionGuard: No cookie — attempting refresh');
         return await _refreshAndValidate(username, password);
       }
 
       _lastValidated = DateTime.now();
-      AppLogger.d('✅ SessionGuard: Cookie present — session assumed valid');
       return true;
 
     } catch (e) {
-      AppLogger.d('📡 SessionGuard: Error checking session (kept): $e');
       return true;
     } finally {
       _isValidating = false;
@@ -65,27 +60,19 @@ class SessionGuard {
       if (result != null) {
         await SecureStorage.saveToken(result.token ?? 'session_active');
         _lastValidated = DateTime.now();
-        AppLogger.d('✅ SessionGuard: Cookie refreshed successfully');
         return true;
       } else {
         // 401/403 — real logout case
-        AppLogger.d('❌ SessionGuard: Server rejected — logging out');
         _goToLogin();
         return false;
       }
     } on TimeoutException {
-      AppLogger.d('⏰ SessionGuard: Timeout — keeping session (offline)');
       return true; // Offline → session valid mano
     } catch (e) {
-      AppLogger.d('📡 SessionGuard: Network error — keeping session: $e');
       return true; // Network nahi → session valid mano
     }
   }
 
-  /// ─────────────────────────────────────────────────────────
-  /// Session expire hua? (SecureStorage check — no network call)
-  /// Fast sync check — no network involved
-  /// ─────────────────────────────────────────────────────────
   static Future<bool> hasValidLocalSession() async {
     final cookie = await SecureStorage.getCookie();
     final user   = await SecureStorage.getUserName();
@@ -100,7 +87,6 @@ class SessionGuard {
   /// Manual logout (user ne khud click kiya)
   /// ─────────────────────────────────────────────────────────
   static Future<void> manualLogout() async {
-    AppLogger.d('🚪 SessionGuard: Manual logout by user');
     _lastValidated = null;
 
     await SecureStorage.clearToken();

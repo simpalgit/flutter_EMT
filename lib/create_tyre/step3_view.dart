@@ -1,5 +1,4 @@
 import 'package:emtrack/create_tyre/create_tyre_controller.dart';
-import 'package:emtrack/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -239,7 +238,6 @@ class _Step3ViewState extends State<Step3View> {
             ),
           ],
 
-          // ✅ Inside — case 2 aur 3 mein dikhao
           if (c.noOfTreadDepthReadings.value == 2 ||
               c.noOfTreadDepthReadings.value == 3) ...[
             _label("${t.insideUnit} ($unit)", required: true),
