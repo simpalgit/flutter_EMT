@@ -12,13 +12,23 @@ class SignUpWebView extends StatefulWidget {
 class _SignUpWebViewState extends State<SignUpWebView> {
   bool isLoading = true;
 
+  void _stopLoading() {
+    if (mounted && isLoading) setState(() => isLoading = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(seconds: 10), _stopLoading);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Sign Up"),
         leading: IconButton(
-          icon:  Icon(Icons.adaptive.arrow_back),
+          icon: Icon(Icons.adaptive.arrow_back),
           onPressed: () => Get.back(),
         ),
       ),
@@ -33,11 +43,19 @@ class _SignUpWebViewState extends State<SignUpWebView> {
               mediaPlaybackRequiresUserGesture: false,
             ),
             onLoadStop: (controller, url) {
-              setState(() => isLoading = false);
+              _stopLoading();
+            },
+            onReceivedError: (controller, request, error) {
+              _stopLoading();
+            },
+            onReceivedHttpError: (controller, request, response) {
+              _stopLoading();
             },
           ),
           if (isLoading)
-            const Center(child: CircularProgressIndicator(color: Colors.red,)),
+            const Center(
+              child: CircularProgressIndicator(color: Colors.red),
+            ),
         ],
       ),
     );
