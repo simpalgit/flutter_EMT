@@ -14,8 +14,6 @@ dependencies:
     cupertino_icons: ^1.0.8
     get: ^4.7.3
     flutter_secure_storage: ^10.3.1
-    # AES-GCM-256 implemented in pure Dart (aes_gcm_hive_cipher.dart) - no extra package needed
-    # crypto package removed (VAPT Fix #5: was used with hardcoded key, now using Android Keystore)
     http: ^1.1.0
     image_picker: ^1.0.7
     flutter_svg: ^2.2.3
