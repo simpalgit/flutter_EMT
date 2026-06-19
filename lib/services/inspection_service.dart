@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show compute;
 import 'package:http/http.dart' as http;
 import 'package:collection/collection.dart'; // Official collection package for firstWhereOrNull
 import 'package:emtrack/services/offline_hive_service.dart';
@@ -21,7 +20,6 @@ const _inspOpTypes = {
 
 const _baseUrl = 'https://emtrackotrapi-staging.azurewebsites.net';
 
-String _encodeJsonPayload(dynamic data) => jsonEncode(data);
 
 class InspectionService {
 
@@ -118,6 +116,7 @@ class InspectionService {
         final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
         if (updatedVehicleNo.isNotEmpty) {
           vehicleNumber = updatedVehicleNo;
+          AppLogger.d('🔄 Card vehicleNumber updated dynamically from global updateVehicle queue: $vehicleNumber');
         }
       }
 
@@ -130,6 +129,7 @@ class InspectionService {
           final updatedVehicleNo = uvp['vehicleNumber']?.toString() ?? '';
           if (updatedVehicleNo.isNotEmpty) {
             vehicleNumber = updatedVehicleNo;
+            AppLogger.d('🔄 Card vehicleNumber from updateVehicle op: $vehicleNumber');
           }
         }
       }
@@ -234,6 +234,7 @@ class InspectionService {
       httpMethod: 'PUT',
     );
 
+    AppLogger.d('📦 saveInspectionOffline → saved [${_opTypeFromAction(action)}]');
   }
 
   // ─── SINGLE SYNC (syncs ALL ops for this vehicleId) ──────────────────────
@@ -329,6 +330,7 @@ class InspectionService {
       ok ? success++ : failed++;
     }
 
+    AppLogger.d('✅ InspectionService.syncAll — success: $success, failed: $failed');
     return {'success': success, 'failed': failed};
   }
 
@@ -369,8 +371,11 @@ class InspectionService {
         if (tireIdStr.startsWith('-')) {
           final realTireId = prefs.getInt('tyre_real_id_$tireIdStr');
           if (realTireId != null && realTireId > 0) {
+            AppLogger.d('🔑 _callApiForOp: tempTireId $tireIdStr → realId $realTireId');
             payload['tireId'] = realTireId;
           } else {
+            // RealId nahi mila — createTyre abhi sync nahi hua, skip karo
+            AppLogger.d('⏳ _callApiForOp [${op.opType}]: tireId $tireIdStr not resolved yet — skipping');
             return false;
           }
         }
@@ -384,15 +389,18 @@ class InspectionService {
           // Pehle SP se check karo
           final realVehicleId = prefs.getInt('vehicle_real_id_$vIdStr');
           if (realVehicleId != null && realVehicleId > 0) {
+            AppLogger.d('🔑 _callApiForOp: tempVehicleId $vIdStr → realId $realVehicleId');
             payload['vehicleId'] = realVehicleId;
           } else {
             // OfflineHiveService in-memory map se check karo
             final mappings = OfflineHiveService.getVehicleRealIdMappingsSync();
             final resolvedId = mappings[vIdStr];
             if (resolvedId != null && resolvedId > 0) {
+              AppLogger.d('🔑 _callApiForOp: tempVehicleId $vIdStr → realId $resolvedId (Hive map)');
               payload['vehicleId'] = resolvedId;
             } else {
               // RealId nahi mila — createVehicle abhi sync nahi hua, skip karo
+              AppLogger.d('⏳ _callApiForOp [${op.opType}]: vehicleId $vIdStr not resolved yet — skipping');
               return false;
             }
           }
@@ -423,21 +431,24 @@ class InspectionService {
       // removeTyre/rotateTireRemove ke liye payload array mein wrap karo
       final isRemoveOp = op.opType == 'removeTyre' || op.opType == 'rotateTireRemove';
 
-      final body = await compute(
-        _encodeJsonPayload,
-        isRemoveOp ? [payload] : payload,
-      );
+      // ✅ FIX: compute() hataya — isolate Hive ke saath hang karta tha.
+      // jsonEncode main thread mein fast hai, koi issue nahi.
+      final body = jsonEncode(isRemoveOp ? [payload] : payload);
 
+      AppLogger.d('📤 _callApiForOp [${op.opType}] PAYLOAD: $body');
 
       final response = op.httpMethod.toUpperCase() == 'PUT'
           ? await http.put(uri, headers: headers, body: body).timeout(const Duration(seconds: 30))
           : await http.post(uri, headers: headers, body: body).timeout(const Duration(seconds: 30));
 
+      AppLogger.d('📡 [${op.httpMethod}] ${op.endpoint} → ${response.statusCode}');
       if (response.statusCode != 200) {
+        AppLogger.d('❌ Response body: ${response.body}');
       }
 
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
+      AppLogger.d('❌ _callApiForOp [${op.opType}]: $e');
       return false;
     }
   }
@@ -467,6 +478,7 @@ class InspectionService {
       }
       return false;
     } catch (e) {
+      AppLogger.d('❌ _syncLegacy: $e');
       return false;
     }
   }
