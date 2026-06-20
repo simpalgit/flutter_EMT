@@ -1,19 +1,11 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/inspection_hive_models.dart';
 import '../services/inspection_service.dart';
 import '../utils/app_snackbar.dart';
 import 'home_controller.dart';
-Future<Map<String, int>> _syncAllInIsolate(bool _) async {
-  final svc = InspectionService();
-  return svc.syncAll();
-}
-
-Future<bool> syncSingleInIsolate(Map<String, dynamic> args) async {
-  return false;
-}
+import 'package:emtrack/utils/app_logger.dart';
 
 class InspectionController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -66,7 +58,9 @@ class InspectionController extends GetxController
     if (!isOnline.value || unsyncedList.isEmpty) return;
 
     try {
-      final result = await compute(_syncAllInIsolate, true);
+      // ✅ FIX: compute() (isolate) hataya — Hive isolate-safe nahi hai.
+      // Seedha main thread mein syncAll() call karo, old app jaise.
+      final result = await _service.syncAll();
       await loadData();
       _refreshHomeCount();
       final success = result['success'] ?? 0;
@@ -77,6 +71,7 @@ class InspectionController extends GetxController
         );
       }
     } catch (e) {
+      AppLogger.d('⚠️ Auto-sync error: $e');
     }
   }
 
@@ -85,8 +80,11 @@ class InspectionController extends GetxController
     try {
       unsyncedList.value = await _service.getUnsyncedInspections();
       syncedList.value = await _service.getSyncedInspections();
-
+      AppLogger.d(
+          '📋 Loaded — Unsynced: ${unsyncedList.length}, Synced: ${syncedList.length}');
       _refreshHomeCount();
+    } catch (e) {
+      AppLogger.d('❌ loadData error: $e');
     } finally {
       isLoading.value = false;
     }
@@ -109,14 +107,18 @@ class InspectionController extends GetxController
     } catch (_) {}
   }
 
+  // ✅ FIX (6-8 taps bug): pehle yahan `if (!isOnline.value) return;` tha —
+  // connectivity_plus ka isOnline flag sirf WiFi/Mobile-data CONNECTED hai
+  // ya nahi batata hai, REAL internet hai ya nahi ye check nahi karta, aur
+  // kabhi-kabhi stale (purana/galat) value rakhta hai jab tak listener
+  // dobara fire na ho. Isliye actual internet on hone ke baad bhi pehla
+  // click silently kuch nahi karta tha (sirf ek "unsuccessful" toast),
+  // aur user ko 6-8 baar tap karna padta tha jab tak listener update na ho.
+  // Fix: ab seedha sync attempt karo — agar real mein internet nahi hai
+  // toh http call khud fail/timeout hoga aur false return karega, jo already
+  // handle hota hai (item unsynced hi rehta hai). Single tap = sync turant
+  // start.
   Future<void> syncSingle(InspectionHiveModel inspection) async {
-    if (!isOnline.value) {
-      _showSyncUnsuccessfulToast(
-        'A Vehicle inspections unsynced successful.',
-      );
-      return;
-    }
-
     syncingIds.add(inspection.id);
 
     await WidgetsBinding.instance.endOfFrame;
@@ -130,23 +132,20 @@ class InspectionController extends GetxController
         _showSyncSuccessfulToast(
           'A Vehicle inspections synced successfully.',
         );
+      } else {
+        _showSyncUnsuccessfulToast(
+          'A Vehicle inspections unsynced successful.',
+        );
       }
     } catch (e) {
-
+      AppLogger.d('❌ syncSingle error: $e');
     } finally {
       syncingIds.remove(inspection.id);
     }
   }
 
+  // ✅ FIX (6-8 taps bug): same wajah se syncAll() ka isOnline gate bhi hataya.
   Future<void> syncAll() async {
-    if (!isOnline.value) {
-
-      _showSyncUnsuccessfulToast(
-        'ALL Vehicle inspections unsynced successful.',
-      );
-      return;
-    }
-
     if (unsyncedList.isEmpty) return;
 
     isSyncingAll.value = true;
@@ -154,7 +153,10 @@ class InspectionController extends GetxController
     await WidgetsBinding.instance.endOfFrame;
 
     try {
-      final result = await _runSyncInBackground();
+      // ✅ FIX: Old app jaisa — seedha syncAll() await karo, koi isolate nahi.
+      // compute() Hive ke saath kaam nahi karta — isliye sync "Syncing..." mein
+      // phansa rehta tha. Ab direct call se 1–2 sec mein complete ho jaata hai.
+      final result = await _service.syncAll();
 
       await loadData();
       _refreshHomeCount();
@@ -165,9 +167,13 @@ class InspectionController extends GetxController
         _showSyncSuccessfulToast(
           'All Vehicle inspections synced successfully.',
         );
+      } else {
+        _showSyncUnsuccessfulToast(
+          'ALL Vehicle inspections unsynced successful.',
+        );
       }
     } catch (e) {
-
+      AppLogger.d('❌ syncAll error: $e');
       await loadData();
       _refreshHomeCount();
     } finally {
@@ -175,9 +181,8 @@ class InspectionController extends GetxController
     }
   }
 
-  Future<Map<String, int>> _runSyncInBackground() async {
-    return _service.syncAll();
-  }
+  // ✅ REMOVED: _runSyncInBackground() — ye isolate use karta tha jo Hive ke
+  // saath incompatible hai. Direct _service.syncAll() use karo.
 
   void _showSyncSuccessfulToast(String body) {
     Get.snackbar(

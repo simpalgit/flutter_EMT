@@ -70,7 +70,7 @@ class RemoveTyreController extends GetxController {
       if (model.value.dispositionId == 0 && dispositions.isNotEmpty) {
         final defaultDisp =
             dispositions.firstWhereOrNull((d) => d.dispositionId == 8) ??
-            dispositions.first;
+                dispositions.first;
         selectDisposition(defaultDisp);
       }
     });
@@ -79,9 +79,9 @@ class RemoveTyreController extends GetxController {
 
     vehicleNo.value =
         args['vehicleNo']?.toString() ??
-        args['vehicleNumber']?.toString() ??
-        args['vehicleId']?.toString() ??
-        '';
+            args['vehicleNumber']?.toString() ??
+            args['vehicleId']?.toString() ??
+            '';
 
     int resolvedVehicleId = args['vehicleId'] ?? 0;
     if (resolvedVehicleId == 0) {
@@ -177,7 +177,7 @@ class RemoveTyreController extends GetxController {
       }
       Get.back();
       Get.off(
-        () => VehicleInspeView(),
+            () => VehicleInspeView(),
         arguments: vehicleId,
         preventDuplicates: false,
       );
@@ -225,7 +225,7 @@ class RemoveTyreController extends GetxController {
       vehicleCtrl.tires.removeWhere((t) => t.tireId == targetTireId);
       vehicleCtrl.inspectionResponse.update((val) {
         val?.model?.installedTires?.removeWhere(
-          (t) => t.tireId == targetTireId,
+              (t) => t.tireId == targetTireId,
         );
       });
       vehicleCtrl.tires.refresh();
@@ -250,7 +250,7 @@ class RemoveTyreController extends GetxController {
       int targetTireId = model.value.tireId;
 
       final directFound = installedTires.any(
-        (t) => t is Map && t['tireId']?.toString() == targetTireId.toString(),
+            (t) => t is Map && t['tireId']?.toString() == targetTireId.toString(),
       );
 
 
@@ -260,7 +260,7 @@ class RemoveTyreController extends GetxController {
           final realId = prefs.getInt('tyre_real_id_$targetTireId');
           if (realId != null && realId > 0) {
             final foundByReal = installedTires.any(
-              (t) => t is Map && t['tireId']?.toString() == realId.toString(),
+                  (t) => t is Map && t['tireId']?.toString() == realId.toString(),
             );
             if (foundByReal) {
 
@@ -273,7 +273,7 @@ class RemoveTyreController extends GetxController {
 
       final finalTargetId = targetTireId;
       installedTires.removeWhere(
-        (t) => t is Map && t['tireId']?.toString() == finalTargetId.toString(),
+            (t) => t is Map && t['tireId']?.toString() == finalTargetId.toString(),
       );
       innerModel['installedTires'] = installedTires;
       jsonData['model'] = innerModel;
@@ -319,7 +319,7 @@ class RemoveTyreController extends GetxController {
       if (Get.isRegistered<AllVehicleController>()) {
         final allVehicleCtrl = Get.find<AllVehicleController>();
         final idx = allVehicleCtrl.vehicleList.indexWhere(
-          (v) => v.vehicleId == vehicleId,
+              (v) => v.vehicleId == vehicleId,
         );
         if (idx != -1) {
           final v = allVehicleCtrl.vehicleList[idx];
@@ -342,7 +342,7 @@ class RemoveTyreController extends GetxController {
           final updatedVehicle = allVehicleCtrl.vehicleList[idx];
           allVehicleCtrl.vehicleList.refresh();
           final fidx = allVehicleCtrl.filteredList.indexWhere(
-            (v) => v.vehicleId == vehicleId,
+                (v) => v.vehicleId == vehicleId,
           );
           if (fidx != -1) {
             allVehicleCtrl.filteredList[fidx] = updatedVehicle;

@@ -16,6 +16,28 @@ import '../controllers/all_tyre_controller.dart';
 import '../models/tyre_model.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
+
+class SyncCoordinator {
+  static bool _busy = false;
+
+
+  static Future<T> runExclusive<T>(Future<T> Function() job) async {
+    int waited = 0;
+    while (_busy && waited < 60000) {
+      await Future.delayed(const Duration(milliseconds: 250));
+      waited += 250;
+    }
+    _busy = true;
+    try {
+      return await job();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  static bool get isBusy => _busy;
+}
+
 class ManualSyncService {
   static String? _baseUrl;
   static Future<String?> Function()? _getCookie;
@@ -30,7 +52,8 @@ class ManualSyncService {
   }) {
     _baseUrl = baseUrl;
     _getCookie = getCookie;
-      if (enableAutoSync) _startConnectivityListener();
+    AppLogger.d('✅ ManualSyncService: Ready');
+    if (enableAutoSync) _startConnectivityListener();
   }
 
   static void _startConnectivityListener() {
@@ -47,11 +70,16 @@ class ManualSyncService {
             _wasOffline = false;
             await Future.delayed(const Duration(seconds: 3));
             final pending = pendingCount();
-            if (pending > 0 && !_isSyncing) {
+            // ✅ FIX: SyncCoordinator.isBusy bhi check karo — agar koi
+            // manual "Sync All" already chal raha hai to auto-sync usi
+            // waqt dobara mat trigger karo (warna duplicate processing).
+            if (pending > 0 && !_isSyncing && !SyncCoordinator.isBusy) {
+              AppLogger.d('🔄 Auto-sync triggered ($pending pending)');
               await syncNow();
             }
           }
         });
+    AppLogger.d('📡 ManualSyncService: Auto-sync listener started');
   }
 
   static void dispose() {
@@ -59,37 +87,67 @@ class ManualSyncService {
     _connectivitySub = null;
   }
 
- 
   static Future<SyncResult> syncNow() async {
-    if (_isSyncing) return SyncResult(alreadyRunning: true);
-    _isSyncing = true;
-    final result = SyncResult();
+    return SyncCoordinator.runExclusive<SyncResult>(() async {
+      if (_isSyncing) return SyncResult(alreadyRunning: true);
+      _isSyncing = true;
+      final result = SyncResult();
 
-    try {
-      final online = await isOnline();
-      if (!online) {
-        result.errorMessage = 'No Internet, Please check your network.';
+      try {
+        final online = await isOnline();
+        if (!online) {
+          result.errorMessage = 'No Internet, Please check your network.';
+          return result;
+        }
+
+        final prefs = await SharedPreferences.getInstance();
+        final cookie = await _getCookie?.call() ?? '';
+
+        await _runAllOperationsAwaited(result, prefs, cookie);
+
+
+        if (result.failCount > 0) {
+          AppLogger.d(
+              '🔁 ${result.failCount} ops failed — running 1 auto-retry pass...');
+          await Future.delayed(const Duration(seconds: 2));
+          final retryResult = SyncResult();
+          await _runAllOperationsAwaited(retryResult, prefs, cookie);
+          result.successCount += retryResult.successCount;
+          result.failCount = retryResult.failCount;
+          result.failedOps = retryResult.failedOps;
+          AppLogger.d(
+              '🔁 Auto-retry done — total success: ${result.successCount}, still-failed: ${result.failCount}');
+        }
+
+        AppLogger.d(
+            '✅ syncNow complete — success: ${result.successCount}, failed: ${result.failCount}');
+      } catch (e) {
+        result.errorMessage = e.toString();
+        AppLogger.d('⚠️ syncNow error: $e');
+      } finally {
         _isSyncing = false;
-        return result;
       }
+      return result;
+    });
+  }
 
-      final prefs = await SharedPreferences.getInstance();
-      final cookie = await _getCookie?.call() ?? '';
 
-      // Fire karo background mein
-      _fireAllOperations(result, prefs, cookie);
+  static Future<void> _runAllOperationsAwaited(
+      SyncResult result, SharedPreferences prefs, String cookie) async {
+    final allOps = OfflineHiveService.getPendingOperations();
 
-      result.successCount = pendingCount(); // kitne pending the
-
-    } catch (e) {
-      result.errorMessage = e.toString();
-    } finally {
-      // ✅ Thodi der baad isSyncing false karo — double trigger rokne ke liye
-      Future.delayed(const Duration(seconds: 10), () {
-        _isSyncing = false;
-      });
+    // ── 1. Pending ops: properly await karo (no more fire-forget) ──
+    if (allOps.isNotEmpty) {
+      await _pushPendingOperationsWithCookie(result, prefs, cookie, allOps);
     }
-    return result;
+
+    // ── 2. SyncHive inspections: properly await karo ──
+    await _pushPendingInspections(result, cookieOverride: cookie);
+
+
+    MasterDataService().refreshMasterData().catchError((e) {
+      AppLogger.d('⚠️ MasterData refresh failed — $e');
+    });
   }
 
   static void _fireAllOperations(
@@ -106,28 +164,33 @@ class ManualSyncService {
 
     // ── 3. MasterData: background refresh (old app style) ─
     MasterDataService().refreshMasterData().catchError((e) {
+      AppLogger.d('⚠️ MasterData refresh failed — $e');
     });
   }
 
+  // ─── Fire-forget: pending ops (DEPRECATED, not called anymore) ──────────
   static void _pushPendingOperationsFireForget(SyncResult result,
       SharedPreferences prefs, String cookie,
       List<PendingOperationHiveModel> allOps) {
-    // Sequentially process karo lekin AWAIT mat karo caller se
     Future(() async {
       try {
         await _pushPendingOperationsWithCookie(result, prefs, cookie, allOps);
+        AppLogger.d('✅ Pending ops done (fire-forget)');
       } catch (e) {
+        AppLogger.d('⚠️ Fire-forget ops error: $e');
       }
     });
   }
 
-  // ─── Fire-forget: SyncHive inspections ───────────────────
+  // ─── Fire-forget: SyncHive inspections (DEPRECATED, not called anymore) ─
   static void _pushPendingInspectionsFireForget(
       SyncResult result, String cookie) {
     Future(() async {
       try {
         await _pushPendingInspections(result, cookieOverride: cookie);
+        AppLogger.d('✅ Inspections done (fire-forget)');
       } catch (e) {
+        AppLogger.d('⚠️ Fire-forget inspections error: $e');
       }
     });
   }
@@ -144,10 +207,12 @@ class ManualSyncService {
       SharedPreferences prefs, String cookie,
       List<PendingOperationHiveModel> allOps) async {
     if (allOps.isEmpty) {
+      AppLogger.d('📋 No pending operations');
       return;
     }
 
-   
+    AppLogger.d(
+        '📋 ${allOps.length} pending operations — syncing (parallel where possible)...');
 
     final createVehicleOps =
     allOps.where((op) => op.opType == 'createVehicle').toList();
@@ -170,6 +235,7 @@ class ManualSyncService {
         final realId = prefs.getInt(key);
         if (realId != null && realId > 0) {
           tyreTempToReal[tempId] = realId;
+          AppLogger.d('🔑 Loaded tyreId mapping: $tempId → $realId');
         }
       }
     }
@@ -183,10 +249,14 @@ class ManualSyncService {
           vehicleTempToReal[tempId] = realId;
           OfflineHiveService.registerVehicleRealId(
               tempId: tempId, realId: realId);
+          AppLogger.d('🔑 Loaded vehicleId mapping: $tempId → $realId');
         }
       }
     }
 
+    // ═══════════════════════════════════════════════════════
+    // PASS 1: createVehicle — sequential
+    // ═══════════════════════════════════════════════════════
     for (final op in createVehicleOps) {
       try {
         final payload = Map<String, dynamic>.from(op.payload);
@@ -206,6 +276,7 @@ class ManualSyncService {
         if (realId != null && realId > 0) {
           await OfflineHiveService.markOperationSynced(op.id);
           result.successCount++;
+          AppLogger.d('✅ createVehicle → realId=$realId (was $tempId)');
           if (tempId != null) {
             vehicleTempToReal[tempId] = realId;
             await OfflineHiveService.replaceVehicleTempId(
@@ -214,6 +285,7 @@ class ManualSyncService {
             );
 
             await prefs.setInt('vehicle_real_id_$tempId', realId);
+            AppLogger.d('🔑 VehicleId mapping persisted: $tempId → $realId');
             OfflineHiveService.registerVehicleRealId(
                 tempId: tempId, realId: realId);
 
@@ -223,6 +295,7 @@ class ManualSyncService {
               _migrateInspectionCache(
                   tempId: tempId, realId: realId.toString()),
             ]);
+            AppLogger.d('🔑 Delta + InspectionCache migrated: $tempId → $realId');
 
             try {
               if (Get.isRegistered<VehicleInspeController>()) {
@@ -245,6 +318,7 @@ class ManualSyncService {
             error: e.toString());
         result.failCount++;
         result.failedOps.add(op.opType);
+        AppLogger.d('❌ createVehicle error: $e');
       }
     }
 
@@ -327,6 +401,7 @@ class ManualSyncService {
           }
         }
 
+        AppLogger.d('📤 CREATE TYRE FINAL PAYLOAD: ${jsonEncode(payload)}');
 
         final realId = await _callApiGetId(
           endpoint: op.endpoint,
@@ -339,9 +414,11 @@ class ManualSyncService {
         if (realId != null && realId > 0) {
           await OfflineHiveService.markOperationSynced(op.id);
           result.successCount++;
+          AppLogger.d('✅ createTyre → realId=$realId (was $tempId)');
           if (tempId != null) {
             tyreTempToReal[tempId] = realId;
             await prefs.setInt('tyre_real_id_$tempId', realId);
+            AppLogger.d('🔑 TyreId mapping persisted: $tempId → $realId');
 
             await OfflineHiveService.replaceTyreTempId(
               tempId: int.tryParse(tempId) ?? 0,
@@ -391,7 +468,8 @@ class ManualSyncService {
             error: e.toString());
         result.failCount++;
         result.failedOps.add(op.opType);
-     }
+        AppLogger.d('❌ createTyre error: $e');
+      }
     }
 
     // ═══════════════════════════════════════════════════════
@@ -406,6 +484,7 @@ class ManualSyncService {
     op.opType != 'updateVehicle' && op.opType != 'updateTyre')
         .toList();
 
+    // ✅ CRITICAL FIX: rotateTireRemove/rotateTireInstall duplicate ops remove karo
     final seenRotateKeys = <String>{};
     final remainingOps2 = <PendingOperationHiveModel>[];
     for (final op in remainingOps2Raw) {
@@ -416,7 +495,7 @@ class ManualSyncService {
         final pos = p['wheelPosition']?.toString() ?? '';
         final key = '${op.opType}_${tId}_${vId}_$pos';
         if (seenRotateKeys.contains(key)) {
-          // Mark as synced so it doesn't retry
+          AppLogger.d('⚠️ Sync dedup: skipping duplicate ${op.opType} tireId=$tId pos=$pos');
           OfflineHiveService.markOperationSynced(op.id).catchError((_) {});
           continue;
         }
@@ -461,6 +540,7 @@ class ManualSyncService {
             await OfflineHiveService.markOperationSynced(op.id);
             result.successCount++;
             final resolvedVId = payload['vehicleId'];
+            AppLogger.d('✅ Synced [updateVehicle] — vehicleId=$resolvedVId');
             if (resolvedVId != null) {
               final resolvedInt = resolvedVId is int
                   ? resolvedVId
@@ -483,6 +563,7 @@ class ManualSyncService {
               error: e.toString());
           result.failCount++;
           result.failedOps.add('updateVehicle');
+          AppLogger.d('❌ Error [updateVehicle]: $e');
         }
       }),
 
@@ -535,8 +616,7 @@ class ManualSyncService {
 
           final treadKeys = [
             'removeAt', 'originalTread', 'purchasedTread',
-            'outsideTread', 'middleTread', 'insideTread',
-            'averageTreadDepth', 'currentTreadDepth'
+            'outsideTread', 'middleTread', 'insideTread'
           ];
           for (final key in treadKeys) {
             if (payload[key] == null) payload[key] = 0.0;
@@ -553,8 +633,9 @@ class ManualSyncService {
             await OfflineHiveService.markOperationSynced(op.id);
             result.successCount++;
             final tId = payload['tireId'];
+            AppLogger.d('✅ Synced [updateTyre] — tireId=$tId');
             if (tId != null) {
-             final tIdInt =
+              final tIdInt =
               tId is int ? tId : (int.tryParse(tId.toString()) ?? 0);
               if (tIdInt > 0) {
                 await Future.wait([
@@ -584,493 +665,512 @@ class ManualSyncService {
               error: e.toString());
           result.failCount++;
           result.failedOps.add('updateTyre');
+          AppLogger.d('❌ Error [updateTyre]: $e');
         }
       }),
     ], eagerError: false);
 
-
+    // ═══════════════════════════════════════════════════════
+    // PASS 3: installTyre, vehicleInspect, removeTyre etc — PARALLEL (per-tire sequential)
+    // ═══════════════════════════════════════════════════════
     for (final key in prefs.getKeys()) {
       if (key.startsWith('tyre_real_id_')) {
         final tempKey = key.replaceFirst('tyre_real_id_', '');
         final realId = prefs.getInt(key);
         if (realId != null && realId > 0 && !tyreTempToReal.containsKey(tempKey)) {
           tyreTempToReal[tempKey] = realId;
+          AppLogger.d('🔑 PASS3 reload: tempTireId $tempKey → $realId');
         }
       }
     }
 
+    remainingOps2.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final Map<String, List<PendingOperationHiveModel>> opGroups = {};
+    for (final op in remainingOps2) {
+      final groupKey = op.payload['tireId']?.toString() ?? op.id;
+      opGroups.putIfAbsent(groupKey, () => []).add(op);
+    }
+
     await Future.wait(
-      remainingOps2.map((op) async {
-        try {
-          final payload = Map<String, dynamic>.from(op.payload);
+      opGroups.values.map((group) async {
+        for (final op in group) {
+          try {
+            final payload = Map<String, dynamic>.from(op.payload);
 
-          // Temp tireId resolution
-          final rawTireId = payload['tireId'];
-          if (rawTireId != null) {
-            final tireIdStr = rawTireId.toString();
-            if (tireIdStr.startsWith('-')) {
-              final realTireId = tyreTempToReal[tireIdStr];
-              if (realTireId == null) {
-                await OfflineHiveService.incrementRetryCount(
-                  op.id,
-                  error:
-                  'Waiting for createTyre to sync (tempTireId=$tireIdStr)',
-                );
-                result.failCount++;
-                result.failedOps
-                    .add('${op.opType}(tireId not resolved)');
-                return;
-              }
-              payload['tireId'] = realTireId;
-            }
-          }
-
-          // Temp vehicleId resolution
-          final rawVehicleId = payload['vehicleId'];
-          if (rawVehicleId != null) {
-            final vIdStr = rawVehicleId.toString();
-            if (vIdStr.startsWith('-')) {
-              final realVehicleId = vehicleTempToReal[vIdStr];
-              if (realVehicleId == null) {
-                await OfflineHiveService.incrementRetryCount(
-                  op.id,
-                  error:
-                  'Waiting for createVehicle to sync (tempVehicleId=$vIdStr)',
-                );
-                result.failCount++;
-                result.failedOps
-                    .add('${op.opType}(vehicleId not resolved)');
-                return;
-              }
-              payload['vehicleId'] = realVehicleId;
-            }
-          }
-
-          // inspectTyre — vehicleId null fix
-          if (op.opType == 'inspectTyre') {
-            final vId = payload['vehicleId'];
-            if (vId == null || vId == 0 || vId.toString() == 'null') {
-              final tId = payload['tireId'];
-              if (tId != null) {
-                final tireIdInt =
-                tId is int ? tId : (int.tryParse(tId.toString()) ?? 0);
-                final hiveTyre = OfflineHiveService.getTyreById(tireIdInt);
-                var vehId = hiveTyre?.vehicleId;
-                if (vehId == null || vehId == 0) {
-                  try {
-                    final allKeys2 =
-                    OfflineHiveService.listInspectionCacheKeys();
-                    for (final key in allKeys2) {
-                      final cached =
-                      OfflineHiveService.getInspectionCache(key);
-                      if (cached == null) continue;
-                      final jsonData =
-                      jsonDecode(cached) as Map<String, dynamic>;
-                      final innerModel =
-                      jsonData['model'] as Map<String, dynamic>?;
-                      if (innerModel == null) continue;
-                      final tires =
-                      innerModel['installedTires'] as List<dynamic>?;
-                      if (tires == null) continue;
-                      final found = tires.any(
-                            (t) =>
-                        t is Map &&
-                            t['tireId']?.toString() ==
-                                tireIdInt.toString(),
-                      );
-                      if (found) {
-                        vehId = int.tryParse(key);
-                        break;
-                      }
-                    }
-                  } catch (e) {}
-                }
-                if (vehId != null && vehId != 0) {
-                  payload['vehicleId'] = vehId;
-                } else {
-                  await OfflineHiveService.incrementRetryCount(op.id,
-                      error: 'vehicleId null in inspectTyre payload');
+            final rawTireId = payload['tireId'];
+            if (rawTireId != null) {
+              final tireIdStr = rawTireId.toString();
+              if (tireIdStr.startsWith('-')) {
+                final realTireId = tyreTempToReal[tireIdStr];
+                if (realTireId == null) {
+                  await OfflineHiveService.incrementRetryCount(
+                    op.id,
+                    error:
+                    'Waiting for createTyre to sync (tempTireId=$tireIdStr)',
+                  );
                   result.failCount++;
-                  result.failedOps.add('inspectTyre(vehicleId null)');
+                  result.failedOps
+                      .add('${op.opType}(tireId not resolved)');
                   return;
                 }
+                payload['tireId'] = realTireId;
               }
             }
-          }
 
-          // vehicleInspect — offline images upload
-          if (op.opType == 'vehicleInspect') {
-            final currentImagesLocation =
-                payload['imagesLocation']?.toString() ?? '';
-            if (currentImagesLocation.isEmpty) {
-              try {
-                final vIdForImages =
-                    payload['vehicleId']?.toString() ?? '';
-                if (vIdForImages.isNotEmpty) {
-                  final localPaths =
-                      prefs.getStringList('vehicle_images_$vIdForImages') ??
-                          [];
-                  final localFiles = localPaths
-                      .map((p) => File(p))
-                      .where((f) =>
-                  !f.path.startsWith('http') && f.existsSync())
-                      .toList();
-                  if (localFiles.isNotEmpty) {
-
-                    final inspeService = VehicleInspeService();
-                    final uploadedLocation =
-                    await inspeService.uploadInspectionImages(
-                      images: localFiles,
-                      vehicleId: vIdForImages,
-                    );
-                    if (uploadedLocation.isNotEmpty) {
-                      payload['imagesLocation'] = uploadedLocation;
-                      await prefs.remove('vehicle_images_$vIdForImages');
-                    }
-                  }
-                }
-              } catch (e) {
-              }
-            }
-          }
-
-          // ✅ FIX: inspectTyre — offline images upload during sync
-          // Jab inspect tyre offline save hota tha, image locally save hoti thi.
-          // Sync ke baad yeh images server pe upload honi chahiye, warna image nahi dikhti.
-          if (op.opType == 'inspectTyre') {
-            final currentImagesLocation =
-                payload['imagesLocation']?.toString() ?? '';
-            if (currentImagesLocation.isEmpty) {
-              try {
-                final tireIdForImages =
-                    payload['tireId']?.toString() ?? '';
-                if (tireIdForImages.isNotEmpty) {
-                  final localPaths =
-                      prefs.getStringList('inspect_tire_images_$tireIdForImages') ??
-                          [];
-                  final localFiles = localPaths
-                      .map((p) => File(p))
-                      .where((f) =>
-                  !f.path.startsWith('http') && f.existsSync())
-                      .toList();
-                  if (localFiles.isNotEmpty) {
-
-                    // InspectTyreService ka uploadTireImages use karo
-                    final tireIdInt = int.tryParse(tireIdForImages) ?? 0;
-                    if (tireIdInt > 0) {
-                      final uploadReq = http.MultipartRequest(
-                        'POST',
-                        Uri.parse('${_baseUrl ?? ''}/api/Tire/CreateImages?tireId=$tireIdInt'),
-                      );
-                      uploadReq.headers.addAll({
-                        'Accept': 'application/json',
-                        if (cookie.isNotEmpty) 'Cookie': cookie,
-                      });
-                      for (final file in localFiles) {
-                        final ext = file.path.split('.').last.toLowerCase();
-                        final mediaType = ext == 'png'
-                            ? 'image/png'
-                            : 'image/jpeg';
-                        uploadReq.files.add(await http.MultipartFile.fromPath(
-                          'imgsrc',
-                          file.path,
-                          contentType: http_parser.MediaType.parse(mediaType),
-                        ));
-                      }
-                      try {
-                        final streamed = await uploadReq.send();
-                        final uploadResp = await http.Response.fromStream(streamed);
-                        if (uploadResp.statusCode == 200) {
-                          try {
-                            final j = jsonDecode(uploadResp.body);
-                            final loc = j['imagesLocation'] ?? j['imageUrl'] ?? '';
-                            if (loc.toString().isNotEmpty) {
-                              payload['imagesLocation'] = loc;
-                              await prefs.remove('inspect_tire_images_$tireIdForImages');
-                            }
-                          } catch (_) {}
-                        }
-                      } catch (e) {
-                      }
-                    }
-                  }
-                }
-              } catch (e) {
-              }
-            }
-          }
-
-          // Cleanup before API call
-          if (op.opType == 'installTyre' ||
-              op.opType == 'inspectTyre' ||
-              op.opType == 'vehicleInspect' ||
-              op.opType == 'rotateTireRemove' ||
-              op.opType == 'rotateTireInstall') {
-            final existingRim = payload['rimDispositionId'];
-            if (existingRim == null ||
-                existingRim == '' ||
-                existingRim == 0) {
-              payload['rimDispositionId'] = 0;
-            }
-            payload.remove('isPendingSync');
-          } else if (op.opType == 'updateHours') {
-            if (payload['inspectionDate'] is DateTime) {
-              payload['inspectionDate'] =
-                  (payload['inspectionDate'] as DateTime).toIso8601String();
-            }
-            payload.remove('isPendingSync');
-          } else {
-            payload.remove('isPendingSync');
-          }
-
-          final apiBody =
-          (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
-              ? jsonEncode([payload])
-              : jsonEncode(payload);
-
-          final success = await _callApiWithBody(
-            endpoint: op.endpoint,
-            method: op.httpMethod,
-            body: apiBody,
-            cookie: cookie,
-          );
-
-          if (success) {
-            await OfflineHiveService.markOperationSynced(op.id);
-            result.successCount++;
-
-            final rawVId = payload['vehicleId'];
-            final vId = rawVId?.toString() ?? '';
-            if (vId.isNotEmpty) {
-              await prefs.setInt(
-                'cache_protected_$vId',
-                DateTime.now().millisecondsSinceEpoch,
-              );
-            }
-
-            if (op.opType == 'removeTyre' ||
-                op.opType == 'rotateTireRemove') {
-              try {
-                final tireId = payload['tireId'];
-                final dispId = payload['dispositionId'] ?? 8;
-                final dispName = payload['dispositionName'] != null &&
-                    payload['dispositionName'].toString().isNotEmpty
-                    ? payload['dispositionName'].toString()
-                    : 'Inventory';
-                final tIdInt = tireId is int
-                    ? tireId
-                    : (int.tryParse(tireId.toString()) ?? 0);
-                final resolvedDispId = dispId is int
-                    ? dispId
-                    : (int.tryParse(dispId.toString()) ?? 8);
-
-                // ✅ FIX Bug-app2+app5: Sync ke baad Hive mein bhi disposition update karo.
-                // Pehle sirf AllTyreController in-memory update hota tha. Jab screen dobara
-                // open hoti hai toh Hive se data load hota hai — Hive mein vehicleId/wheelPosition
-                // purana tha isliye tyre Installed tab mein wapas dikhta tha.
-                if (tIdInt > 0) {
-                  await OfflineHiveService.updateTyreDisposition(
-                    tireId: tIdInt,
-                    dispositionId: resolvedDispId,
-                    dispositionName: dispName,
-                    vehicleId: 0,       // vehicleId clear karo (no longer installed)
-                    wheelPosition: '',  // wheelPosition clear karo
+            final rawVehicleId = payload['vehicleId'];
+            if (rawVehicleId != null) {
+              final vIdStr = rawVehicleId.toString();
+              if (vIdStr.startsWith('-')) {
+                final realVehicleId = vehicleTempToReal[vIdStr];
+                if (realVehicleId == null) {
+                  await OfflineHiveService.incrementRetryCount(
+                    op.id,
+                    error:
+                    'Waiting for createVehicle to sync (tempVehicleId=$vIdStr)',
                   );
-
+                  result.failCount++;
+                  result.failedOps
+                      .add('${op.opType}(vehicleId not resolved)');
+                  return;
                 }
+                payload['vehicleId'] = realVehicleId;
+              }
+            }
 
-                // AllTyreController in-memory update (agar screen open hai)
-                if (Get.isRegistered<AllTyreController>()) {
-                  final allTyreCtrl = Get.find<AllTyreController>();
-                  final idx = allTyreCtrl.allTyres
-                      .indexWhere((t) => t.tireId == tIdInt);
-                  if (idx != -1) {
-                    final old = allTyreCtrl.allTyres[idx];
-                    allTyreCtrl.allTyres[idx] = TyreModel(
-                      tireId: old.tireId,
-                      tireSerialNo: old.tireSerialNo,
-                      brandNo: old.brandNo,
-                      sizeName: old.sizeName,
-                      sizeId: old.sizeId,
-                      typeName: old.typeName,
-                      typeId: old.typeId,
-                      tireStatusName: dispName,
-                      vehicleId: null,
-                      vehicleNumber: null,
-                      wheelPosition: null,
-                      dispositionId: resolvedDispId,
-                      dispositionName: dispName,
-                      dispositionGroupId: old.dispositionGroupId,
-                      manufacturerName: old.manufacturerName,
-                      manufacturerId: old.manufacturerId,
-                      currentTreadDepth: old.currentTreadDepth,
-                      outsideTread: old.outsideTread,
-                      insideTread: old.insideTread,
-                      currentPressure: old.currentPressure,
-                      inspectionDate: old.inspectionDate,
-                      evaluationNo: old.evaluationNo,
-                      lotNo: old.lotNo,
-                      poNo: old.poNo,
-                      mileageType: old.mileageType,
-                      currentHours: old.currentHours,
-                      currentMiles: old.currentMiles,
-                      originalTread: old.originalTread,
-                      purchasedTread: old.purchasedTread,
-                      removeAt: old.removeAt,
-                      starRatingId: old.starRatingId,
-                      compoundId: old.compoundId,
-                      loadRatingId: old.loadRatingId,
-                      speedRatingId: old.speedRatingId,
-                      fillTypeId: old.fillTypeId,
-                      purchaseCost: old.purchaseCost,
-                      casingValue: old.casingValue,
-                      fillCost: old.fillCost,
-                      repairCost: old.repairCost,
-                      retreadCost: old.retreadCost,
-                      costAdjustment: old.costAdjustment,
-                      netCost: old.netCost,
-                    );
-                    allTyreCtrl.allTyres.refresh();
-                    allTyreCtrl.reapplyFilters();
-
+            if (op.opType == 'inspectTyre') {
+              final vId = payload['vehicleId'];
+              if (vId == null || vId == 0 || vId.toString() == 'null') {
+                final tId = payload['tireId'];
+                if (tId != null) {
+                  final tireIdInt =
+                  tId is int ? tId : (int.tryParse(tId.toString()) ?? 0);
+                  final hiveTyre = OfflineHiveService.getTyreById(tireIdInt);
+                  var vehId = hiveTyre?.vehicleId;
+                  if (vehId == null || vehId == 0) {
+                    try {
+                      final allKeys2 =
+                      OfflineHiveService.listInspectionCacheKeys();
+                      for (final key in allKeys2) {
+                        final cached =
+                        OfflineHiveService.getInspectionCache(key);
+                        if (cached == null) continue;
+                        final jsonData =
+                        jsonDecode(cached) as Map<String, dynamic>;
+                        final innerModel =
+                        jsonData['model'] as Map<String, dynamic>?;
+                        if (innerModel == null) continue;
+                        final tires =
+                        innerModel['installedTires'] as List<dynamic>?;
+                        if (tires == null) continue;
+                        final found = tires.any(
+                              (t) =>
+                          t is Map &&
+                              t['tireId']?.toString() ==
+                                  tireIdInt.toString(),
+                        );
+                        if (found) {
+                          vehId = int.tryParse(key);
+                          break;
+                        }
+                      }
+                    } catch (e) {}
+                  }
+                  if (vehId != null && vehId != 0) {
+                    payload['vehicleId'] = vehId;
                   } else {
-                    // ✅ FIX Bug-app5: tireId list mein nahi mila (cloned+installed offline tire).
-                    // Hive update upar ho chuka hai. reapplyFilters() se UI theek ho jaayegi.
-                    allTyreCtrl.reapplyFilters();
-
+                    await OfflineHiveService.incrementRetryCount(op.id,
+                        error: 'vehicleId null in inspectTyre payload');
+                    result.failCount++;
+                    result.failedOps.add('inspectTyre(vehicleId null)');
+                    return;
                   }
                 }
-              } catch (e) {
+              }
+            }
+
+            if (op.opType == 'vehicleInspect') {
+              final currentImagesLocation =
+                  payload['imagesLocation']?.toString() ?? '';
+              if (currentImagesLocation.isEmpty) {
+                try {
+                  final vIdForImages =
+                      payload['vehicleId']?.toString() ?? '';
+                  if (vIdForImages.isNotEmpty) {
+                    final localPaths =
+                        prefs.getStringList('vehicle_images_$vIdForImages') ??
+                            [];
+                    final localFiles = localPaths
+                        .map((p) => File(p))
+                        .where((f) =>
+                    !f.path.startsWith('http') && f.existsSync())
+                        .toList();
+                    if (localFiles.isNotEmpty) {
+                      AppLogger.d(
+                          '📸 vehicleInspect sync: ${localFiles.length} local image(s) — uploading...');
+                      final inspeService = VehicleInspeService();
+                      final uploadedLocation =
+                      await inspeService.uploadInspectionImages(
+                        images: localFiles,
+                        vehicleId: vIdForImages,
+                      );
+                      if (uploadedLocation.isNotEmpty) {
+                        payload['imagesLocation'] = uploadedLocation;
+                        await prefs.remove('vehicle_images_$vIdForImages');
+                      }
+                    }
+                  }
+                } catch (e) {
+                  AppLogger.d('⚠️ vehicleInspect sync image upload error: $e');
+                }
+              }
+            }
+
+            if (op.opType == 'inspectTyre') {
+              final currentImagesLocation =
+                  payload['imagesLocation']?.toString() ?? '';
+              if (currentImagesLocation.isEmpty) {
+                try {
+                  final tireIdForImages =
+                      payload['tireId']?.toString() ?? '';
+                  if (tireIdForImages.isNotEmpty) {
+                    final localPaths =
+                        prefs.getStringList('inspect_tire_images_$tireIdForImages') ??
+                            [];
+                    final localFiles = localPaths
+                        .map((p) => File(p))
+                        .where((f) =>
+                    !f.path.startsWith('http') && f.existsSync())
+                        .toList();
+                    if (localFiles.isNotEmpty) {
+                      AppLogger.d(
+                          '📸 inspectTyre sync: ${localFiles.length} image(s) — uploading for tireId=$tireIdForImages...');
+                      final tireIdInt = int.tryParse(tireIdForImages) ?? 0;
+                      if (tireIdInt > 0) {
+                        final uploadReq = http.MultipartRequest(
+                          'POST',
+                          Uri.parse('${_baseUrl ?? ''}/api/Tire/CreateImages?tireId=$tireIdInt'),
+                        );
+                        uploadReq.headers.addAll({
+                          'Accept': 'application/json',
+                          if (cookie.isNotEmpty) 'Cookie': cookie,
+                        });
+                        for (final file in localFiles) {
+                          final ext = file.path.split('.').last.toLowerCase();
+                          final mediaType = ext == 'png'
+                              ? 'image/png'
+                              : 'image/jpeg';
+                          uploadReq.files.add(await http.MultipartFile.fromPath(
+                            'imgsrc',
+                            file.path,
+                            contentType: http_parser.MediaType.parse(mediaType),
+                          ));
+                        }
+                        try {
+                          final streamed = await uploadReq.send();
+                          final uploadResp = await http.Response.fromStream(streamed);
+                          if (uploadResp.statusCode == 200) {
+                            try {
+                              final j = jsonDecode(uploadResp.body);
+                              final loc = j['imagesLocation'] ?? j['imageUrl'] ?? '';
+                              if (loc.toString().isNotEmpty) {
+                                payload['imagesLocation'] = loc;
+                                await prefs.remove('inspect_tire_images_$tireIdForImages');
+                                AppLogger.d('✅ inspectTyre images uploaded: $loc');
+                              }
+                            } catch (_) {}
+                          }
+                        } catch (e) {
+                          AppLogger.d('⚠️ inspectTyre image upload failed: $e');
+                        }
+                      }
+                    }
+                  }
+                } catch (e) {
+                  AppLogger.d('⚠️ inspectTyre sync image upload error: $e');
+                }
               }
             }
 
             if (op.opType == 'installTyre' ||
-                op.opType == 'vehicleInspect' ||
                 op.opType == 'inspectTyre' ||
+                op.opType == 'vehicleInspect' ||
                 op.opType == 'rotateTireRemove' ||
                 op.opType == 'rotateTireInstall') {
+              final existingRim = payload['rimDispositionId'];
+              if (existingRim == null ||
+                  existingRim == '' ||
+                  existingRim == 0) {
+                payload['rimDispositionId'] = 0;
+              }
+              payload.remove('isPendingSync');
+            } else if (op.opType == 'updateHours') {
+              if (payload['inspectionDate'] is DateTime) {
+                payload['inspectionDate'] =
+                    (payload['inspectionDate'] as DateTime).toIso8601String();
+              }
+              payload.remove('isPendingSync');
+            } else {
+              payload.remove('isPendingSync');
+            }
 
-              if (op.opType == 'installTyre') {
+            final apiBody =
+            (op.opType == 'removeTyre' || op.opType == 'rotateTireRemove')
+                ? jsonEncode([payload])
+                : jsonEncode(payload);
+
+            final success = await _callApiWithBody(
+              endpoint: op.endpoint,
+              method: op.httpMethod,
+              body: apiBody,
+              cookie: cookie,
+            );
+
+            if (success) {
+              await OfflineHiveService.markOperationSynced(op.id);
+              result.successCount++;
+              AppLogger.d('✅ Synced [${op.opType}] — ${op.id}');
+
+              if (op.opType == 'removeTyre' ||
+                  op.opType == 'rotateTireRemove' ||
+                  op.opType == 'installTyre' ||
+                  op.opType == 'rotateTireInstall') {
+                OfflineHiveService.notifyPostSyncTyreListenersExternal();
+              }
+
+              final rawVId = payload['vehicleId'];
+              final vId = rawVId?.toString() ?? '';
+              if (vId.isNotEmpty) {
+                await prefs.setInt(
+                  'cache_protected_$vId',
+                  DateTime.now().millisecondsSinceEpoch,
+                );
+              }
+
+              if (op.opType == 'removeTyre' ||
+                  op.opType == 'rotateTireRemove') {
                 try {
-                  final rawTireIdForInstall = payload['tireId'];
-                  final rawVIdForInstall = payload['vehicleId'];
-                  final wheelPosForInstall = payload['wheelPosition']?.toString() ?? '';
-                  if (rawTireIdForInstall != null) {
-                    final tIdInstall = rawTireIdForInstall is int
-                        ? rawTireIdForInstall
-                        : (int.tryParse(rawTireIdForInstall.toString()) ?? 0);
-                    final vIdInstall = rawVIdForInstall is int
-                        ? rawVIdForInstall
-                        : (int.tryParse(rawVIdForInstall?.toString() ?? '0') ?? 0);
-                    if (tIdInstall > 0) {
-                      await OfflineHiveService.updateTyreDisposition(
-                        tireId: tIdInstall,
-                        dispositionId: 7, // Installed
-                        dispositionName: 'Installed',
-                        vehicleId: vIdInstall,
-                        wheelPosition: wheelPosForInstall,
-                      );
+                  final tireId = payload['tireId'];
+                  final dispId = payload['dispositionId'] ?? 8;
+                  final dispName = payload['dispositionName'] != null &&
+                      payload['dispositionName'].toString().isNotEmpty
+                      ? payload['dispositionName'].toString()
+                      : 'Inventory';
+                  final tIdInt = tireId is int
+                      ? tireId
+                      : (int.tryParse(tireId.toString()) ?? 0);
+                  final resolvedDispId = dispId is int
+                      ? dispId
+                      : (int.tryParse(dispId.toString()) ?? 8);
 
+                  if (tIdInt > 0) {
+                    OfflineHiveService.markTireAsRecentlyRemoved(tIdInt);
+                  }
+
+                  if (tIdInt > 0) {
+                    await OfflineHiveService.updateTyreDisposition(
+                      tireId: tIdInt,
+                      dispositionId: resolvedDispId,
+                      dispositionName: dispName,
+                      vehicleId: 0,
+                      wheelPosition: '',
+                    );
+                    AppLogger.d(
+                        '✅ Sync removeTyre: Hive updated tireId=$tIdInt → $dispName (vehicleId cleared)');
+                  }
+
+                  if (Get.isRegistered<AllTyreController>()) {
+                    final allTyreCtrl = Get.find<AllTyreController>();
+                    final idx = allTyreCtrl.allTyres
+                        .indexWhere((t) => t.tireId == tIdInt);
+                    if (idx != -1) {
+                      final old = allTyreCtrl.allTyres[idx];
+                      allTyreCtrl.allTyres[idx] = TyreModel(
+                        tireId: old.tireId,
+                        tireSerialNo: old.tireSerialNo,
+                        brandNo: old.brandNo,
+                        sizeName: old.sizeName,
+                        sizeId: old.sizeId,
+                        typeName: old.typeName,
+                        typeId: old.typeId,
+                        tireStatusName: dispName,
+                        vehicleId: null,
+                        vehicleNumber: null,
+                        wheelPosition: null,
+                        dispositionId: resolvedDispId,
+                        dispositionName: dispName,
+                        dispositionGroupId: old.dispositionGroupId,
+                        manufacturerName: old.manufacturerName,
+                        manufacturerId: old.manufacturerId,
+                        currentTreadDepth: old.currentTreadDepth,
+                        outsideTread: old.outsideTread,
+                        insideTread: old.insideTread,
+                        currentPressure: old.currentPressure,
+                        inspectionDate: old.inspectionDate,
+                        evaluationNo: old.evaluationNo,
+                        lotNo: old.lotNo,
+                        poNo: old.poNo,
+                        mileageType: old.mileageType,
+                        currentHours: old.currentHours,
+                        currentMiles: old.currentMiles,
+                        originalTread: old.originalTread,
+                        purchasedTread: old.purchasedTread,
+                        removeAt: old.removeAt,
+                        starRatingId: old.starRatingId,
+                        compoundId: old.compoundId,
+                        loadRatingId: old.loadRatingId,
+                        speedRatingId: old.speedRatingId,
+                        fillTypeId: old.fillTypeId,
+                        purchaseCost: old.purchaseCost,
+                        casingValue: old.casingValue,
+                        fillCost: old.fillCost,
+                        repairCost: old.repairCost,
+                        retreadCost: old.retreadCost,
+                        costAdjustment: old.costAdjustment,
+                        netCost: old.netCost,
+                      );
+                      allTyreCtrl.allTyres.refresh();
+                      allTyreCtrl.reapplyFilters();
+                      AppLogger.d(
+                          '✅ Sync removeTyre: AllTyreController updated tireId=$tIdInt');
+                    } else {
+                      allTyreCtrl.reapplyFilters();
+                      AppLogger.d(
+                          '⚠️ Sync removeTyre: tireId=$tIdInt not in allTyres — Hive updated, reapplyFilters called');
                     }
                   }
                 } catch (e) {
+                  AppLogger.d('⚠️ Sync removeTyre post-update error: $e');
                 }
               }
 
-              try {
-                final vId2 = payload['vehicleId'];
-                if (vId2 != null && vId2.toString().isNotEmpty) {
-                  if (Get.isRegistered<VehicleInspeController>()) {
-                    final ctrl = Get.find<VehicleInspeController>();
-                    if (ctrl.vehicleId.value == vId2.toString()) {
-                      ctrl.isOffline.value = false;
-                    }
-                  }
-                  VehicleInspeService()
-                      .getInspectionRecord(vId2.toString())
-                      .catchError((_) {});
-                }
-              } catch (e) {}
-
-              if (op.opType == 'inspectTyre') {
-                final uploadedLoc = payload['imagesLocation']?.toString() ?? '';
-                final rawTireId = payload['tireId'];
-                if (uploadedLoc.isNotEmpty && rawTireId != null) {
-                  final tIdInt = rawTireId is int
-                      ? rawTireId
-                      : (int.tryParse(rawTireId.toString()) ?? 0);
-                  if (tIdInt > 0) {
-                    try {
-                      // 1. Hive tyre box update
-                      await OfflineHiveService.updateTyreInBox(tIdInt, {
-                        'imagesLocation': uploadedLoc,
-                      });
-
-                      // 2. Tire detail cache update
-                      final existing = OfflineHiveService.getTireDetailCache(tIdInt);
-                      if (existing != null) {
-                        try {
-                          final map = jsonDecode(existing) as Map<String, dynamic>;
-                          final model = map['model'] as Map<String, dynamic>?;
-                          if (model != null) {
-                            model['imagesLocation'] = uploadedLoc;
-                            map['model'] = model;
-                            await OfflineHiveService.saveTireDetailCache(
-                              tIdInt,
-                              jsonEncode(map),
-                            );
-                          }
-                        } catch (_) {}
+              if (op.opType == 'installTyre' ||
+                  op.opType == 'vehicleInspect' ||
+                  op.opType == 'inspectTyre' ||
+                  op.opType == 'rotateTireRemove' ||
+                  op.opType == 'rotateTireInstall') {
+                if (op.opType == 'installTyre') {
+                  try {
+                    final rawTireIdForInstall = payload['tireId'];
+                    final rawVIdForInstall = payload['vehicleId'];
+                    final wheelPosForInstall = payload['wheelPosition']?.toString() ?? '';
+                    if (rawTireIdForInstall != null) {
+                      final tIdInstall = rawTireIdForInstall is int
+                          ? rawTireIdForInstall
+                          : (int.tryParse(rawTireIdForInstall.toString()) ?? 0);
+                      final vIdInstall = rawVIdForInstall is int
+                          ? rawVIdForInstall
+                          : (int.tryParse(rawVIdForInstall?.toString() ?? '0') ?? 0);
+                      if (tIdInstall > 0) {
+                        await OfflineHiveService.updateTyreDisposition(
+                          tireId: tIdInstall,
+                          dispositionId: 7,
+                          dispositionName: 'Installed',
+                          vehicleId: vIdInstall,
+                          wheelPosition: wheelPosForInstall,
+                        );
+                        AppLogger.d(
+                            '✅ Sync installTyre: Hive updated tireId=$tIdInstall → Installed (vehicleId=$vIdInstall pos=$wheelPosForInstall)');
                       }
+                    }
+                  } catch (e) {
+                    AppLogger.d('⚠️ Sync installTyre Hive update error: $e');
+                  }
+                }
 
-                      // 3. All inspection caches update
-                      await OfflineHiveService.patchTireInAllInspectionCaches(
-                        tIdInt,
-                        {'imagesLocation': uploadedLoc},
-                      );
+                try {
+                  final vId2 = payload['vehicleId'];
+                  if (vId2 != null && vId2.toString().isNotEmpty) {
+                    if (Get.isRegistered<VehicleInspeController>()) {
+                      final ctrl = Get.find<VehicleInspeController>();
+                      if (ctrl.vehicleId.value == vId2.toString()) {
+                        ctrl.isOffline.value = false;
+                      }
+                    }
+                    VehicleInspeService()
+                        .getInspectionRecord(vId2.toString())
+                        .catchError((_) {});
+                  }
+                } catch (e) {}
 
-                      // 4. SP key: local paths ki jagah server URL save karo
-                      // Taaki _loadSavedImages dobara open hone pe server images dikhaaye
-                      await prefs.setStringList(
-                        'inspect_tire_images_$tIdInt',
-                        uploadedLoc
-                            .split(',')
-                            .map((e) => e.trim())
-                            .where((e) => e.startsWith('http'))
-                            .toList(),
-                      );
+                if (op.opType == 'inspectTyre') {
+                  final uploadedLoc = payload['imagesLocation']?.toString() ?? '';
+                  final rawTireId = payload['tireId'];
+                  if (uploadedLoc.isNotEmpty && rawTireId != null) {
+                    final tIdInt = rawTireId is int
+                        ? rawTireId
+                        : (int.tryParse(rawTireId.toString()) ?? 0);
+                    if (tIdInt > 0) {
+                      try {
+                        await OfflineHiveService.updateTyreInBox(tIdInt, {
+                          'imagesLocation': uploadedLoc,
+                        });
 
-                    } catch (e) {
+                        final existing = OfflineHiveService.getTireDetailCache(tIdInt);
+                        if (existing != null) {
+                          try {
+                            final map = jsonDecode(existing) as Map<String, dynamic>;
+                            final model = map['model'] as Map<String, dynamic>?;
+                            if (model != null) {
+                              model['imagesLocation'] = uploadedLoc;
+                              map['model'] = model;
+                              await OfflineHiveService.saveTireDetailCache(
+                                tIdInt,
+                                jsonEncode(map),
+                              );
+                            }
+                          } catch (_) {}
+                        }
+
+                        await OfflineHiveService.patchTireInAllInspectionCaches(
+                          tIdInt,
+                          {'imagesLocation': uploadedLoc},
+                        );
+
+                        await prefs.setStringList(
+                          'inspect_tire_images_$tIdInt',
+                          uploadedLoc
+                              .split(',')
+                              .map((e) => e.trim())
+                              .where((e) => e.startsWith('http'))
+                              .toList(),
+                        );
+
+                        AppLogger.d('✅ inspectTyre imagesLocation saved to Hive+SP: tireId=$tIdInt loc=$uploadedLoc');
+                      } catch (e) {
+                        AppLogger.d('⚠️ inspectTyre post-sync imagesLocation save error: $e');
+                      }
                     }
                   }
                 }
+              }
+            } else {
+              await OfflineHiveService.incrementRetryCount(op.id,
+                  error: 'API returned failure');
+              result.failCount++;
+              result.failedOps.add(op.opType);
+              AppLogger.d('⚠️ Failed [${op.opType}]');
+
+              if (op.opType == 'inspectTyre' ||
+                  op.opType == 'vehicleInspect') {
+                try {
+                  final vId3 = payload['vehicleId'];
+                  if (vId3 != null) {
+                    await OfflineHiveService.updateTireInInspectionCache(
+                      vId3.toString(),
+                      payload,
+                    );
+                  }
+                } catch (e) {}
               }
             }
-          } else {
+          } catch (e) {
             await OfflineHiveService.incrementRetryCount(op.id,
-                error: 'API returned failure');
+                error: e.toString());
             result.failCount++;
             result.failedOps.add(op.opType);
-
-            if (op.opType == 'inspectTyre' ||
-                op.opType == 'vehicleInspect') {
-              try {
-                final vId3 = payload['vehicleId'];
-                if (vId3 != null) {
-                  await OfflineHiveService.updateTireInInspectionCache(
-                    vId3.toString(),
-                    payload,
-                  );
-                }
-              } catch (e) {}
-            }
+            AppLogger.d('❌ Error [${op.opType}]: $e');
           }
-        } catch (e) {
-          await OfflineHiveService.incrementRetryCount(op.id,
-              error: e.toString());
-          result.failCount++;
-          result.failedOps.add(op.opType);
-       }
+        } // end for (op in group) — sequential per tyre
       }),
       eagerError: false,
     );
@@ -1081,10 +1181,12 @@ class ManualSyncService {
       {String? cookieOverride}) async {
     final unsynced = SyncHiveService.getUnsyncedList();
     if (unsynced.isEmpty) {
+      AppLogger.d('📋 No pending inspections');
       return;
     }
 
-  ;
+    AppLogger.d(
+        '📋 ${unsynced.length} pending inspections — syncing parallel...');
     final cookie = cookieOverride ?? await _getCookie?.call() ?? '';
 
     await Future.wait(
@@ -1111,12 +1213,14 @@ class ManualSyncService {
           if (success) {
             await SyncHiveService.markAsSynced(ins.id);
             result.successCount++;
+            AppLogger.d('✅ Inspection synced: ${ins.vehicleNumber}');
           } else {
             result.failCount++;
             result.failedOps.add('inspection:${ins.vehicleNumber}');
           }
         } catch (e) {
           result.failCount++;
+          AppLogger.d('❌ Inspection sync error: $e');
         }
       }),
       eagerError: false,
@@ -1159,7 +1263,9 @@ class ManualSyncService {
         .post(uri, headers: hdrs, body: body)
         .timeout(const Duration(seconds: 30));
 
+    AppLogger.d('📡 [$method] $endpoint → ${resp.statusCode}');
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      AppLogger.d('📥 Response: ${resp.body}');
     }
     return resp.statusCode >= 200 && resp.statusCode < 300;
   }
@@ -1187,12 +1293,15 @@ class ManualSyncService {
         .post(uri, headers: hdrs, body: body)
         .timeout(const Duration(seconds: 30));
 
+    AppLogger.d('📡 [$method] $endpoint → ${resp.statusCode}');
+    AppLogger.d('📥 Response: ${resp.body}');
 
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
       try {
         final decoded = jsonDecode(resp.body);
         if (decoded is Map) {
           if (decoded['didError'] == true) {
+            AppLogger.d('⚠️ API didError: ${decoded['errorMessage']}');
             return null;
           }
           final id = decoded[idField];
@@ -1202,12 +1311,12 @@ class ManualSyncService {
       } catch (e) {}
     }
 
-    // 409 = duplicate serial number
     if (resp.statusCode == 409 && endpoint.contains('/api/Tire')) {
       final serialNo = payload['tireSerialNo']?.toString() ?? '';
       final accountId = payload['parentAccountId'];
       if (serialNo.isNotEmpty && accountId != null) {
-
+        AppLogger.d(
+            '🔄 409 duplicate tyre — fetching existing ID for serial="$serialNo"');
         final existingId = await _fetchExistingTyreId(
           serialNo: serialNo,
           accountId: accountId.toString(),
@@ -1253,6 +1362,7 @@ class ManualSyncService {
         }
       }
     } catch (e) {
+      AppLogger.d('⚠️ _fetchExistingTyreId error: $e');
     }
     return null;
   }
@@ -1296,7 +1406,9 @@ class ManualSyncService {
         }
       }));
 
+      AppLogger.d('🔑 All SP deltas migrated for Vehicle $realId');
     } catch (e) {
+      AppLogger.d('⚠️ _migrateDeltaKeys error: $e');
     }
   }
 
@@ -1309,8 +1421,10 @@ class ManualSyncService {
       if (oldCache != null) {
         await OfflineHiveService.saveInspectionCache(realId, oldCache);
         await OfflineHiveService.clearInspectionCache(tempId);
+        AppLogger.d('🔑 InspectionCache migrated: insp_$tempId → insp_$realId');
       }
     } catch (e) {
+      AppLogger.d('⚠️ _migrateInspectionCache error: $e');
     }
   }
 
@@ -1341,7 +1455,8 @@ class ManualSyncService {
               if (realTireId != null && realTireId > 0) {
                 (tires[i] as Map)['tireId'] = realTireId;
                 changed = true;
-
+                AppLogger.d(
+                    '🔑 Cache tireId patched: $tIdStr → $realTireId (vehicle=$vehicleId)');
               }
             }
           }
@@ -1363,16 +1478,19 @@ class ManualSyncService {
         for (final entry in keysToMigrate.entries) {
           tireData[entry.value] = tireData.remove(entry.key);
           changed = true;
-
+          AppLogger.d(
+              '🔑 Cache tireData key patched: ${entry.key} → ${entry.value} (vehicle=$vehicleId)');
         }
       }
 
       if (changed) {
         await OfflineHiveService.saveInspectionCache(
             vehicleId, jsonEncode(map));
-
+        AppLogger.d(
+            '✅ InspectionCache tireIds patched for vehicle=$vehicleId');
       }
     } catch (e) {
+      AppLogger.d('⚠️ _migrateTireIdsInInspectionCache error: $e');
     }
   }
 

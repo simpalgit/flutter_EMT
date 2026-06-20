@@ -17,6 +17,25 @@ class OfflineHiveService {
 
   static final Map<String, int> _vehicleRealIdMap = {};
 
+  // ✅ FIX Bug-Remove-Sync: Track recently online-removed tireIds.
+  // saveTyres() ke time API se stale "Installed" data aata hai (server propagation delay).
+  // Ye set ensure karta hai ki jo tyre hum abhi remove kar chuke hain,
+  // woh API fresh data se "Installed" ban ke Hive mein wapas na aaye.
+  // 5 minutes ke baad entries expire ho jaati hain.
+  static final Map<int, DateTime> _recentlyRemovedTireIds = {};
+
+  /// Online remove ke baad call karo — tireId ko protected set mein daalo
+  static void markTireAsRecentlyRemoved(int tireId) {
+    _recentlyRemovedTireIds[tireId] = DateTime.now();
+    AppLogger.d('🔒 markTireAsRecentlyRemoved: tireId=$tireId protected from saveTyres overwrite');
+  }
+
+  /// 5 min se purani entries expire karo
+  static void _evictExpiredRemovedTires() {
+    final cutoff = DateTime.now().subtract(const Duration(minutes: 5));
+    _recentlyRemovedTireIds.removeWhere((_, ts) => ts.isBefore(cutoff));
+  }
+
   static Map<String, int> getVehicleRealIdMappingsSync() =>
       Map.unmodifiable(_vehicleRealIdMap);
 
@@ -229,6 +248,7 @@ class OfflineHiveService {
           } catch (_) {}
         }
         await box.put(entry.key, pending);
+        AppLogger.d('📦 Restored pending vehicle: vehicleId=${pending.vehicleId}');
       }
     }
   }
@@ -268,6 +288,7 @@ class OfflineHiveService {
     data['isPendingSync'] = true;
     final v = VehicleHiveModel.fromMap(data);
     await _vehicles.put(tempId.toString(), v);
+    AppLogger.d('📦 Offline vehicle saved: tempId=$tempId');
     return tempId.toString();
   }
 
@@ -313,6 +334,7 @@ class OfflineHiveService {
 
     await _vehicles.delete(tempId.toString());
     await _vehicles.put(realId.toString(), updated);
+    AppLogger.d('🔄 VehicleBox: tempId=$tempId replaced with realId=$realId');
 
 
     final oldCacheKey = 'insp_$tempId';
@@ -328,9 +350,11 @@ class OfflineHiveService {
         }
         await _inspCache.put(newCacheKey, jsonEncode(decoded));
         await _inspCache.delete(oldCacheKey);
+        AppLogger.d('🔄 InspectionCache migrated: $oldCacheKey → $newCacheKey');
       } catch (e) {
         await _inspCache.put(newCacheKey, cachedJson);
         await _inspCache.delete(oldCacheKey);
+        AppLogger.d('🔄 InspectionCache migrated (raw): $oldCacheKey → $newCacheKey');
       }
     }
   }
@@ -375,6 +399,7 @@ class OfflineHiveService {
     final updated = TyreHiveModel.fromMap(updatedMap);
     await _tyres.delete(tempId.toString());
     await _tyres.put(realId.toString(), updated);
+    AppLogger.d('🔄 TyreBox: tempId=$tempId replaced with realId=$realId');
 
 
     final prefix = 'insp_';
@@ -407,9 +432,12 @@ class OfflineHiveService {
           model['installedTires'] = installedTires;
           decoded['model'] = model;
           await _inspCache.put(key.toString(), jsonEncode(decoded));
-
+          AppLogger.d(
+            '🔄 InspectionCache tireId updated: tempId=$tempId → realId=$realId in $key',
+          );
         }
       } catch (e) {
+        AppLogger.d('⚠️ InspectionCache tireId update error for $key: $e');
       }
     }
 
@@ -419,6 +447,7 @@ class OfflineHiveService {
     if (tireCached != null) {
       await _inspCache.put(newTireKey, tireCached);
       await _inspCache.delete(oldTireKey);
+      AppLogger.d('🔄 TireDetailCache migrated: $oldTireKey → $newTireKey');
     }
   }
 
@@ -434,7 +463,9 @@ class OfflineHiveService {
     }
     t.vehicleId = vehicleId;
     await t.save();
-
+    AppLogger.d(
+      '🔄 TyreBox vehicleId updated: tireId=$tireId → vehicleId=$vehicleId',
+    );
   }
 
   static Future<void> clearVehicles() async => await _vehicles.clear();
@@ -444,12 +475,15 @@ class OfflineHiveService {
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
     } catch (_) {
-
+      AppLogger.d(
+        '⚠️ updateVehicleTireCount: vehicleId=$vehicleId not found in Hive',
+      );
       return;
     }
     final newCount = (v.tireCount + delta).clamp(0, 999);
     v.tireCount = newCount;
     await v.save();
+    AppLogger.d('🔄 VehicleBox tireCount updated: vehicleId=$vehicleId → $newCount');
   }
 
   static Future<void> updateVehicleHours(
@@ -462,7 +496,9 @@ class OfflineHiveService {
     try {
       v = _vehicles.values.firstWhere((e) => e.vehicleId == vehicleId);
     } catch (_) {
-
+      AppLogger.d(
+        '⚠️ updateVehicleHours: vehicle not found in Hive for id=$vehicleId',
+      );
       return;
     }
     if (hours > 0) v.currentHours = hours;
@@ -474,7 +510,9 @@ class OfflineHiveService {
 
     v.savedAt = DateTime.now().toIso8601String();
     await v.save();
-
+    AppLogger.d(
+      '🔄 VehicleBox hours updated: vehicleId=$vehicleId → hours=$hours, miles=$miles, date=$lastRecordedDate',
+    );
   }
 
   static String _mileageTypeToStr(int trackingMethod) {
@@ -565,6 +603,7 @@ class OfflineHiveService {
     jsonData['model'] = model;
 
     await saveInspectionCache(vehicleId, jsonEncode(jsonData));
+    AppLogger.d('🔄 InspectionCache updated: vehicleId=$vehicleId, wheel=$wheelPos');
   }
 
   static Future<void> updateTireInInspectionCache(
@@ -676,7 +715,9 @@ class OfflineHiveService {
     model['installedTires'] = existingTires;
     jsonData['model'] = model;
     await saveInspectionCache(vehicleId, jsonEncode(jsonData));
-
+    AppLogger.d(
+      '🔄 InspectionCache tireData updated: vehicleId=$vehicleId, tireId=$tireId',
+    );
   }
 
   static Future<void> patchTireInAllInspectionCaches(
@@ -773,7 +814,9 @@ class OfflineHiveService {
 
           tires[i] = updated;
           changed = true;
-
+          AppLogger.d(
+            '🔄 patchTireInAllInspectionCaches: vehicleId=$vehicleIdKey tireId=$tireId patched',
+          );
           break;
         }
 
@@ -784,6 +827,7 @@ class OfflineHiveService {
         }
       }
     } catch (e) {
+      AppLogger.d('⚠️ patchTireInAllInspectionCaches error: $e');
     }
   }
 
@@ -846,25 +890,54 @@ class OfflineHiveService {
 
     await box.clear();
 
-    final items = list.map((e) => TyreHiveModel.fromMap(e)).toList();
+    // ✅ FIX Bug-Remove-Sync: Expire old entries, then filter API list.
+    // Server propagation delay ki wajah se API response mein recently-removed
+    // tires abhi bhi "Installed" dikh rahe hote hain. Inhe Hive mein overwrite
+    // hone se rokne ke liye, API list se filter karo. Removed Hive entry
+    // removePendingTires ya _recentlyRemovedTireIds loop mein restore hogi.
+    _evictExpiredRemovedTires();
+    final filteredList = _recentlyRemovedTireIds.isEmpty
+        ? list
+        : list.where((e) {
+      final rawId = e['tireId'];
+      if (rawId == null) return true;
+      final tId = rawId is int ? rawId : (int.tryParse(rawId.toString()) ?? 0);
+      if (_recentlyRemovedTireIds.containsKey(tId)) {
+        AppLogger.d(
+          '🚫 saveTyres: skipping API entry for recently-removed tireId=$tId (server still shows Installed)',
+        );
+        return false;
+      }
+      return true;
+    }).toList();
+
+    final items = filteredList.map((e) => TyreHiveModel.fromMap(e)).toList();
     await box.addAll(items);
 
     final savedIds = items.map((t) => t.tireId).toSet();
 
+    // Restore offline-created tires (avoid duplicates by tireId)
     for (final pt in pendingTires) {
       if (pt.tireId != null && !savedIds.contains(pt.tireId)) {
         await box.put(pt.tireId.toString(), pt);
       }
     }
 
+    // Restore offline-removed tires — overwrite the server's stale "Installed" entry
+    // so the correct removal disposition (Scrap/Repair/etc) is visible in AllTyre tabs.
     for (final rt in removePendingTires) {
       if (rt.tireId != null) {
         await box.put(rt.tireId.toString(), rt);
-
+        AppLogger.d(
+          '🔄 saveTyres: offline-removed tireId=${rt.tireId} disposition preserved (${rt.dispositionName})',
+        );
       }
     }
 
-
+    // ✅ FIX Bug-4: Pending updateTyre ops ko API fresh data ke upar re-apply karo.
+    // Jab user offline mein tyre edit karta hai (e.g. serialNo 0123 → 0123A),
+    // saveTyres() API ka original data overwrite kar deta tha — rename revert ho jaata tha.
+    // Fix: unsynced updateTyre ops ke payloads ko fresh Hive entry par patch karo.
     try {
       for (final op in getPendingOperations()) {
         if (op.opType != 'updateTyre') continue;
@@ -909,8 +982,10 @@ class OfflineHiveService {
           t.purchasedTread = _toDoubleSafe(payload['purchasedTread']);
         }
         await t.save();
+        AppLogger.d('🔄 saveTyres: pending updateTyre re-applied for tireId=$tId (serialNo=${t.serialNumber})');
       }
     } catch (e) {
+      AppLogger.d('⚠️ saveTyres: updateTyre re-apply error: $e');
     }
   }
 
@@ -970,6 +1045,7 @@ class OfflineHiveService {
     data['isPendingSync'] = true;
     final t = TyreHiveModel.fromMap(data);
     await _tyres.put(tempId.toString(), t);
+    AppLogger.d('📦 Offline tyre saved: tempId=$tempId');
     return tempId.toString();
   }
 
@@ -1016,6 +1092,7 @@ class OfflineHiveService {
     if (comments != null && comments.isNotEmpty) t.comments = comments;
 
     await t.save();
+    AppLogger.d('🔄 Tyre disposition updated: $tireId → $dispositionName');
 
     await _patchTireDetailCacheDisposition(
       tireId: tireId,
@@ -1058,9 +1135,122 @@ class OfflineHiveService {
 
       decoded['model'] = model;
       await saveTireDetailCache(tireId, jsonEncode(decoded));
-
+      AppLogger.d(
+        '🔄 TireDetailCache patched: tireId=$tireId → disposition=$dispositionName (id=$dispositionId)',
+      );
     } catch (e) {
+      AppLogger.d('⚠️ TireDetailCache patch error: $e');
     }
+  }
+
+  // ✅ SHARED FIX (Install-tab-stuck bug): Pehle yeh post-sync Hive update
+  // sirf ManualSyncService (network_sync_servives.dart) mein hota tha.
+  // Inspection-view page ke "Sync All" / single "Sync" button alag engine
+  // (InspectionService) use karte hain jo sirf op.isSynced=true karta tha —
+  // Hive ka tyreBox entry (vehicleId/wheelPosition/dispositionId) kabhi
+  // update nahi hota tha. Isliye removed tyre online sync ho jaane ke baad
+  // bhi "Install" tab mein dikhta rehta tha (Hive abhi bhi purana data
+  // rakhta tha), aur dobara sync karne se bhi kuch nahi badalta tha kyunki
+  // op already isSynced tha — koi bhi engine usko dobara process nahi karta.
+  // Fix: ek common function jo DONO sync engines (ManualSyncService aur
+  // InspectionService) call karte hain taaki Hive + AllTyreController
+  // hamesha turant aur consistently update ho, chahe sync kahin se bhi ho.
+  static Future<void> applyPostSyncTyreUpdate({
+    required String opType,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      if (opType == 'removeTyre' || opType == 'rotateTireRemove') {
+        final rawTireId = payload['tireId'];
+        if (rawTireId == null) return;
+        final tIdInt = rawTireId is int
+            ? rawTireId
+            : (int.tryParse(rawTireId.toString()) ?? 0);
+        if (tIdInt <= 0) return;
+
+        final rawDispId = payload['dispositionId'] ?? 8;
+        final dispId = rawDispId is int
+            ? rawDispId
+            : (int.tryParse(rawDispId.toString()) ?? 8);
+        final dispName = (payload['dispositionName']?.toString().isNotEmpty ?? false)
+            ? payload['dispositionName'].toString()
+            : _dispositionIdToName(dispId);
+
+        // Server propagation delay protect karo — saveTyres() ka stale
+        // "Installed" overwrite kuch der ke liye ignore hoga.
+        markTireAsRecentlyRemoved(tIdInt);
+
+        await updateTyreDisposition(
+          tireId: tIdInt,
+          dispositionId: dispId,
+          dispositionName: dispName,
+          vehicleId: 0,
+          wheelPosition: '',
+        );
+        AppLogger.d(
+            '✅ applyPostSyncTyreUpdate[removeTyre]: Hive updated tireId=$tIdInt → $dispName (vehicleId cleared)');
+      } else if (opType == 'installTyre' || opType == 'rotateTireInstall') {
+        final rawTireId = payload['tireId'];
+        final rawVehicleId = payload['vehicleId'];
+        if (rawTireId == null) return;
+        final tIdInt = rawTireId is int
+            ? rawTireId
+            : (int.tryParse(rawTireId.toString()) ?? 0);
+        if (tIdInt <= 0) return;
+        final vIdInt = rawVehicleId is int
+            ? rawVehicleId
+            : (int.tryParse(rawVehicleId?.toString() ?? '0') ?? 0);
+        final wheelPos = payload['wheelPosition']?.toString() ?? '';
+
+        await updateTyreDisposition(
+          tireId: tIdInt,
+          dispositionId: 7, // Installed
+          dispositionName: 'Installed',
+          vehicleId: vIdInt,
+          wheelPosition: wheelPos,
+        );
+        AppLogger.d(
+            '✅ applyPostSyncTyreUpdate[installTyre]: Hive updated tireId=$tIdInt → Installed (vehicleId=$vIdInt pos=$wheelPos)');
+      } else {
+        return;
+      }
+
+      // AllTyreController in-memory list bhi update karo (agar screen open hai)
+      // taaki user ko app restart/refresh kiye bina turant sahi tab dikhe.
+      _notifyPostSyncTyreListeners();
+    } catch (e) {
+      AppLogger.d('⚠️ applyPostSyncTyreUpdate error: $e');
+    }
+  }
+
+  static void _notifyPostSyncTyreListeners() {
+    for (final cb in List<void Function()>.from(_postSyncTyreListeners)) {
+      try {
+        cb();
+      } catch (_) {}
+    }
+  }
+
+  /// Public wrapper — dusre sync engines (jaise ManualSyncService) jo apna
+  /// khud ka Hive update already kar chuke hain, sirf listeners ko notify
+  /// karne ke liye yeh call kar sakte hain (duplicate Hive write nahi hoga).
+  static void notifyPostSyncTyreListenersExternal() {
+    _notifyPostSyncTyreListeners();
+  }
+
+  /// Sync engines is list mein apna refresh callback register karte hain
+  /// (e.g. AllTyreController.reapplyFilters) taaki offline_hive_service.dart
+  /// ko seedhe AllTyreController import na karna pade (no circular import).
+  static final List<void Function()> _postSyncTyreListeners = [];
+
+  static void registerPostSyncTyreListener(void Function() callback) {
+    if (!_postSyncTyreListeners.contains(callback)) {
+      _postSyncTyreListeners.add(callback);
+    }
+  }
+
+  static void unregisterPostSyncTyreListener(void Function() callback) {
+    _postSyncTyreListeners.remove(callback);
   }
 
   static Future<void> updateTyreInBox(
@@ -1192,6 +1382,7 @@ class OfflineHiveService {
 
     t.savedAt = DateTime.now().toIso8601String();
     await t.save();
+    AppLogger.d('🔄 TyreBox updated locally: tireId=$tireId');
   }
 
   static int? _toIntSafe(dynamic v) {
@@ -1256,6 +1447,38 @@ class OfflineHiveService {
     required String endpoint,
     String httpMethod = 'POST',
   }) async {
+    // ✅ FIX (old-app-style sync): Old (Ionic) app kabhi alag-alag
+    // install/remove "events" queue nahi karta tha — woh hamesha tyre ke
+    // ek hi local row ko latest state ke saath update karke, sirf wahi
+    // CURRENT state ek baar server pe push karta tha. Isliye install→remove
+    // (ya remove→install) jaise sequences mein kabhi race/order issue
+    // nahi aata tha — sirf AAKHRI action hi maayne rakhta tha.
+    //
+    // Naye app mein har action apna alag pending-op banata tha, jo parallel
+    // sync hone par kabhi bhi wrong order mein resolve ho sakte the.
+    //
+    // Fix: jab bhi 'installTyre' ya 'removeTyre' queue ho, usi tireId ke
+    // pehle se pending (abhi sync na hue) installTyre/removeTyre ops ko
+    // hata do — sirf naya/latest action hi pending rahega. Result: ek
+    // tyre ke liye hamesha sirf ek hi final-state push hoga, bilkul old
+    // app jaisa.
+    if (opType == 'installTyre' || opType == 'removeTyre') {
+      final tireIdKey = payload['tireId']?.toString();
+      if (tireIdKey != null && tireIdKey.isNotEmpty) {
+        final superseded = _pending.values
+            .where((op) =>
+        !op.isSynced &&
+            (op.opType == 'installTyre' || op.opType == 'removeTyre') &&
+            op.payload['tireId']?.toString() == tireIdKey)
+            .toList();
+        for (final old in superseded) {
+          await _pending.delete(old.key);
+          AppLogger.d(
+              '🔁 Superseded old ${old.opType} for tireId=$tireIdKey by new $opType (old-app style: latest state wins)');
+        }
+      }
+    }
+
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final op = PendingOperationHiveModel(
       id: id,
@@ -1266,10 +1489,29 @@ class OfflineHiveService {
       createdAt: DateTime.now().toIso8601String(),
     );
     await _pending.put(id, op);
+    AppLogger.d('📋 Pending op added: $opType [$id]');
     return id;
   }
 
-
+  // ✅ FIX (clone/serial sync bug): jab koi offline-created tyre
+  // (negative/temp tireId, jiska 'createTyre' pending op abhi sync nahi hua)
+  // edit kiya jaata hai, to nayi 'updateTyre' op queue karne ke bajaye
+  // edit ko seedha pending 'createTyre' op ke payload mein merge karo.
+  //
+  // ❌ PURANA BEHAVIOUR (bug): createTyre op apna STALE payload (jis waqt
+  // tyre create hua tha, us waqt ka serial no.) leke sync hota tha, aur
+  // rename sirf ek ALAG 'updateTyre' op mein jaata tha jo baad mein resolve
+  // hoti thi. Isse server pe tyre PURANE serial (e.g. "TI1") ke saath thodi
+  // der ke liye ban jaata — aur agar isi window mein koi DUSRA tyre wahi
+  // purana serial use kar raha ho (jaise clone karte waqt), uska createTyre
+  // clash/fail ho jaata. Wo tyre kabhi server/web portal pe banta hi nahi
+  // (sirf local mobile cache mein "pending" dikhta reh jaata), aur us pe
+  // rotation jaisi actions bhi fail hoti (kyunki usko kabhi real tireId
+  // milta hi nahi).
+  //
+  // ✅ FIX: edit ko create payload mein merge karo, taaki create hote hi
+  // LATEST/correct data (renamed serial included) ek hi shot mein server pe
+  // jaaye — koi stale intermediate state kabhi bane hi na.
   static Future<bool> mergeIntoPendingCreateTyre(
       int tempTireId, Map<String, dynamic> updates) async {
     final matches = _pending.values
@@ -1291,7 +1533,8 @@ class OfflineHiveService {
       await op.save();
     }
 
-
+    AppLogger.d(
+        '🔁 Edit pending createTyre payload mein merge ki — tempId=$tempTireId (stale-serial race se bachne ke liye)');
     return true;
   }
 
@@ -1312,6 +1555,7 @@ class OfflineHiveService {
     op.syncedAt = DateTime.now().toIso8601String();
     op.lastError = null;
     await op.save();
+    AppLogger.d('✅ Pending op synced: $id');
   }
 
   static Future<void> incrementRetryCount(String id, {String? error}) async {
@@ -1331,6 +1575,7 @@ class OfflineHiveService {
     for (final op in synced) {
       await op.delete();
     }
+    AppLogger.d('🧹 Cleared ${synced.length} synced operations');
   }
 
 
@@ -1356,6 +1601,7 @@ class OfflineHiveService {
             : int.tryParse(payloadTireId.toString());
         if (tId != null) {
           pendingTireIds.add(tId);
+          AppLogger.d('⚠️ PendingInstall tireId=$tId for vehicleId=$vehicleId');
         }
       }
     }
@@ -1378,6 +1624,7 @@ class OfflineHiveService {
       String jsonString,
       ) async {
     await _inspCache.put('insp_$vehicleId', jsonString);
+    AppLogger.d('💾 Inspection cache saved: vehicleId=$vehicleId');
   }
 
   static String? getInspectionCache(String vehicleId) =>
@@ -1418,6 +1665,7 @@ class OfflineHiveService {
       String jsonString,
       ) async {
     await _inspCache.put('vehicleDetail_$vehicleId', jsonString);
+    AppLogger.d('💾 Vehicle detail cache saved: vehicleId=$vehicleId');
   }
 
   static String? getVehicleDetailCache(int vehicleId) =>
@@ -1433,6 +1681,7 @@ class OfflineHiveService {
 
   static Future<void> saveTireDetailCache(int tireId, String jsonString) async {
     await _inspCache.put('tire_$tireId', jsonString);
+    AppLogger.d('💾 Tire detail cache saved: tireId=$tireId');
   }
 
   static String? getTireDetailCache(int tireId) =>
@@ -1443,12 +1692,14 @@ class OfflineHiveService {
 
   static Future<void> clearTireDetailCache(int tireId) async {
     await _inspCache.delete('tire_$tireId');
+    AppLogger.d('🗑️ Tire detail cache cleared: tireId=$tireId');
   }
 
 
 
   static Future<void> saveMasterDataJson(String jsonString) async {
     await _inspCache.put('master_data_json', jsonString);
+    AppLogger.d('💾 Master data JSON cached');
   }
 
   static String? getMasterDataJson() => _inspCache.get('master_data_json');
@@ -1463,6 +1714,7 @@ class OfflineHiveService {
     await _locs.clear();
     await _pending.clear();
     await _inspCache.clear();
+    AppLogger.d('🧹 OfflineHiveService: All boxes cleared');
   }
 
 
@@ -1489,6 +1741,7 @@ class OfflineHiveService {
     }
     v.tireCount = count;
     await v.save();
+    AppLogger.d('🔄 VehicleBox tireCount set: vehicleId=$vehicleId → $count');
   }
 
   static List<Map<String, dynamic>> _castList(

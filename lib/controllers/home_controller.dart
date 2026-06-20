@@ -13,19 +13,10 @@ import '../services/master_data_service.dart';
 import '../services/network_sync_servives.dart';
 import '../services/offline_hive_service.dart';
 import '../utils/secure_storage.dart';
-import '../utils/sync_service.dart';
 import 'inspection_controller.dart';
 import '../models/inspection_hive_models.dart';
+import '../services/inspection_service.dart';
 import 'package:emtrack/utils/app_logger.dart';
-
-const _homeInspOpTypes = {
-  'inspectTyre',
-  'vehicleInspect',
-  'installTyre',
-  'removeTyre',
-  'rotateTireRemove',
-  'rotateTireInstall',
-};
 
 class HomeController extends GetxController {
   var isLoading = false.obs;
@@ -101,7 +92,7 @@ class HomeController extends GetxController {
   }
 
   Future<void> _initHome() async {
-    _refreshInspectionCounts();
+    await _refreshInspectionCounts();
     await _loadFromSecureStorage();
     await _backgroundRefresh();
   }
@@ -134,51 +125,49 @@ class HomeController extends GetxController {
     }
   }
 
-  void _refreshInspectionCounts() {
-    final allOps = OfflineHiveService.getAllPendingOps()
-        .where((op) => _homeInspOpTypes.contains(op.opType))
-        .toList();
+  // ✅ FIX (count-mismatch bug): Home pehle apna khud ka simple vehicleId-set
+  // wala count nikalta tha — jabki ViewInspectionPage InspectionService ke
+  // _groupOpsByVehicle (temp/real-id normalize + pending-vehicle exclusion
+  // logic) se count nikalti hai. Dono alag tareeke se calculate hone ki
+  // wajah se Home aur Inspection-page ke counts kabhi-kabhi match nahi karte
+  // the. Fix: Home ab WAHI InspectionService methods call karta hai jo
+  // ViewInspectionPage use karti hai — taaki count hamesha EXACT same rahe.
+  final InspectionService _inspectionService = InspectionService();
 
-    final unsyncedVehicleIds = <String>{};
-    final syncedVehicleIds = <String>{};
+  Future<void> _refreshInspectionCounts() async {
+    try {
+      final unsynced = await _inspectionService.getUnsyncedInspections();
+      final synced = await _inspectionService.getSyncedInspections();
 
-    for (final op in allOps) {
-      final p = Map<String, dynamic>.from(op.payload);
-      final vid = p['vehicleId']?.toString() ?? '';
-      if (vid.isEmpty || vid == '0') continue;
-      if (op.isSynced) {
-        syncedVehicleIds.add(vid);
-      } else {
-        unsyncedVehicleIds.add(vid);
+      unsyncedInspectionCount.value = unsynced.length;
+      syncedInspectionCount.value = synced.length;
+
+      if (homeData.value != null) {
+        homeData.value = homeData.value!.copyWith(
+          unsyncedInspections: unsyncedInspectionCount.value,
+          syncedInspections: syncedInspectionCount.value,
+        );
       }
+      homeData.refresh();
+    } catch (e) {
+      AppLogger.d('❌ _refreshInspectionCounts error: $e');
     }
-
-    final legacyUnsynced = SyncHiveService.unsyncedCount();
-    final legacySynced = SyncHiveService.syncedCount();
-
-    unsyncedInspectionCount.value = unsyncedVehicleIds.length + legacyUnsynced;
-    syncedInspectionCount.value = syncedVehicleIds.length + legacySynced;
-
-
-    if (homeData.value != null) {
-      homeData.value = homeData.value!.copyWith(
-        unsyncedInspections: unsyncedInspectionCount.value,
-        syncedInspections: syncedInspectionCount.value,
-      );
-    }
-    homeData.refresh();
   }
 
   void refreshCounts() {
     loadTyreCountByAccount();
     loadVehicleCountByAccount();
     _refreshLastInspectionDate();
+    // ✅ Sync button par sirf counts refresh hote hain — koi actual sync
+    // call yahan se trigger NAHI hota. Sync sirf ViewInspectionPage se hi
+    // hoga (syncSingle/syncAll), jaisa user ne chaha.
+    _refreshInspectionCounts();
   }
 
-  void refreshCountsFromHive() {
+  Future<void> refreshCountsFromHive() async {
     loadTyreCountByAccount();
     loadVehicleCountByAccount();
-    _refreshInspectionCounts();
+    await _refreshInspectionCounts();
     _refreshLastInspectionDate();
   }
 
