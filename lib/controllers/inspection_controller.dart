@@ -107,14 +107,18 @@ class InspectionController extends GetxController
     } catch (_) {}
   }
 
+  // ✅ FIX (6-8 taps bug): pehle yahan `if (!isOnline.value) return;` tha —
+  // connectivity_plus ka isOnline flag sirf WiFi/Mobile-data CONNECTED hai
+  // ya nahi batata hai, REAL internet hai ya nahi ye check nahi karta, aur
+  // kabhi-kabhi stale (purana/galat) value rakhta hai jab tak listener
+  // dobara fire na ho. Isliye actual internet on hone ke baad bhi pehla
+  // click silently kuch nahi karta tha (sirf ek "unsuccessful" toast),
+  // aur user ko 6-8 baar tap karna padta tha jab tak listener update na ho.
+  // Fix: ab seedha sync attempt karo — agar real mein internet nahi hai
+  // toh http call khud fail/timeout hoga aur false return karega, jo already
+  // handle hota hai (item unsynced hi rehta hai). Single tap = sync turant
+  // start.
   Future<void> syncSingle(InspectionHiveModel inspection) async {
-    if (!isOnline.value) {
-      _showSyncUnsuccessfulToast(
-        'A Vehicle inspections unsynced successful.',
-      );
-      return;
-    }
-
     syncingIds.add(inspection.id);
 
     await WidgetsBinding.instance.endOfFrame;
@@ -128,6 +132,10 @@ class InspectionController extends GetxController
         _showSyncSuccessfulToast(
           'A Vehicle inspections synced successfully.',
         );
+      } else {
+        _showSyncUnsuccessfulToast(
+          'A Vehicle inspections unsynced successful.',
+        );
       }
     } catch (e) {
       AppLogger.d('❌ syncSingle error: $e');
@@ -136,14 +144,8 @@ class InspectionController extends GetxController
     }
   }
 
+  // ✅ FIX (6-8 taps bug): same wajah se syncAll() ka isOnline gate bhi hataya.
   Future<void> syncAll() async {
-    if (!isOnline.value) {
-      _showSyncUnsuccessfulToast(
-        'ALL Vehicle inspections unsynced successful.',
-      );
-      return;
-    }
-
     if (unsyncedList.isEmpty) return;
 
     isSyncingAll.value = true;
@@ -164,6 +166,10 @@ class InspectionController extends GetxController
       if (success > 0 || unsyncedList.isEmpty) {
         _showSyncSuccessfulToast(
           'All Vehicle inspections synced successfully.',
+        );
+      } else {
+        _showSyncUnsuccessfulToast(
+          'ALL Vehicle inspections unsynced successful.',
         );
       }
     } catch (e) {

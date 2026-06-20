@@ -1143,6 +1143,116 @@ class OfflineHiveService {
     }
   }
 
+  // ✅ SHARED FIX (Install-tab-stuck bug): Pehle yeh post-sync Hive update
+  // sirf ManualSyncService (network_sync_servives.dart) mein hota tha.
+  // Inspection-view page ke "Sync All" / single "Sync" button alag engine
+  // (InspectionService) use karte hain jo sirf op.isSynced=true karta tha —
+  // Hive ka tyreBox entry (vehicleId/wheelPosition/dispositionId) kabhi
+  // update nahi hota tha. Isliye removed tyre online sync ho jaane ke baad
+  // bhi "Install" tab mein dikhta rehta tha (Hive abhi bhi purana data
+  // rakhta tha), aur dobara sync karne se bhi kuch nahi badalta tha kyunki
+  // op already isSynced tha — koi bhi engine usko dobara process nahi karta.
+  // Fix: ek common function jo DONO sync engines (ManualSyncService aur
+  // InspectionService) call karte hain taaki Hive + AllTyreController
+  // hamesha turant aur consistently update ho, chahe sync kahin se bhi ho.
+  static Future<void> applyPostSyncTyreUpdate({
+    required String opType,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      if (opType == 'removeTyre' || opType == 'rotateTireRemove') {
+        final rawTireId = payload['tireId'];
+        if (rawTireId == null) return;
+        final tIdInt = rawTireId is int
+            ? rawTireId
+            : (int.tryParse(rawTireId.toString()) ?? 0);
+        if (tIdInt <= 0) return;
+
+        final rawDispId = payload['dispositionId'] ?? 8;
+        final dispId = rawDispId is int
+            ? rawDispId
+            : (int.tryParse(rawDispId.toString()) ?? 8);
+        final dispName = (payload['dispositionName']?.toString().isNotEmpty ?? false)
+            ? payload['dispositionName'].toString()
+            : _dispositionIdToName(dispId);
+
+        // Server propagation delay protect karo — saveTyres() ka stale
+        // "Installed" overwrite kuch der ke liye ignore hoga.
+        markTireAsRecentlyRemoved(tIdInt);
+
+        await updateTyreDisposition(
+          tireId: tIdInt,
+          dispositionId: dispId,
+          dispositionName: dispName,
+          vehicleId: 0,
+          wheelPosition: '',
+        );
+        AppLogger.d(
+            '✅ applyPostSyncTyreUpdate[removeTyre]: Hive updated tireId=$tIdInt → $dispName (vehicleId cleared)');
+      } else if (opType == 'installTyre' || opType == 'rotateTireInstall') {
+        final rawTireId = payload['tireId'];
+        final rawVehicleId = payload['vehicleId'];
+        if (rawTireId == null) return;
+        final tIdInt = rawTireId is int
+            ? rawTireId
+            : (int.tryParse(rawTireId.toString()) ?? 0);
+        if (tIdInt <= 0) return;
+        final vIdInt = rawVehicleId is int
+            ? rawVehicleId
+            : (int.tryParse(rawVehicleId?.toString() ?? '0') ?? 0);
+        final wheelPos = payload['wheelPosition']?.toString() ?? '';
+
+        await updateTyreDisposition(
+          tireId: tIdInt,
+          dispositionId: 7, // Installed
+          dispositionName: 'Installed',
+          vehicleId: vIdInt,
+          wheelPosition: wheelPos,
+        );
+        AppLogger.d(
+            '✅ applyPostSyncTyreUpdate[installTyre]: Hive updated tireId=$tIdInt → Installed (vehicleId=$vIdInt pos=$wheelPos)');
+      } else {
+        return;
+      }
+
+      // AllTyreController in-memory list bhi update karo (agar screen open hai)
+      // taaki user ko app restart/refresh kiye bina turant sahi tab dikhe.
+      _notifyPostSyncTyreListeners();
+    } catch (e) {
+      AppLogger.d('⚠️ applyPostSyncTyreUpdate error: $e');
+    }
+  }
+
+  static void _notifyPostSyncTyreListeners() {
+    for (final cb in List<void Function()>.from(_postSyncTyreListeners)) {
+      try {
+        cb();
+      } catch (_) {}
+    }
+  }
+
+  /// Public wrapper — dusre sync engines (jaise ManualSyncService) jo apna
+  /// khud ka Hive update already kar chuke hain, sirf listeners ko notify
+  /// karne ke liye yeh call kar sakte hain (duplicate Hive write nahi hoga).
+  static void notifyPostSyncTyreListenersExternal() {
+    _notifyPostSyncTyreListeners();
+  }
+
+  /// Sync engines is list mein apna refresh callback register karte hain
+  /// (e.g. AllTyreController.reapplyFilters) taaki offline_hive_service.dart
+  /// ko seedhe AllTyreController import na karna pade (no circular import).
+  static final List<void Function()> _postSyncTyreListeners = [];
+
+  static void registerPostSyncTyreListener(void Function() callback) {
+    if (!_postSyncTyreListeners.contains(callback)) {
+      _postSyncTyreListeners.add(callback);
+    }
+  }
+
+  static void unregisterPostSyncTyreListener(void Function() callback) {
+    _postSyncTyreListeners.remove(callback);
+  }
+
   static Future<void> updateTyreInBox(
       int tireId,
       Map<String, dynamic> payload,
@@ -1337,6 +1447,38 @@ class OfflineHiveService {
     required String endpoint,
     String httpMethod = 'POST',
   }) async {
+    // ✅ FIX (old-app-style sync): Old (Ionic) app kabhi alag-alag
+    // install/remove "events" queue nahi karta tha — woh hamesha tyre ke
+    // ek hi local row ko latest state ke saath update karke, sirf wahi
+    // CURRENT state ek baar server pe push karta tha. Isliye install→remove
+    // (ya remove→install) jaise sequences mein kabhi race/order issue
+    // nahi aata tha — sirf AAKHRI action hi maayne rakhta tha.
+    //
+    // Naye app mein har action apna alag pending-op banata tha, jo parallel
+    // sync hone par kabhi bhi wrong order mein resolve ho sakte the.
+    //
+    // Fix: jab bhi 'installTyre' ya 'removeTyre' queue ho, usi tireId ke
+    // pehle se pending (abhi sync na hue) installTyre/removeTyre ops ko
+    // hata do — sirf naya/latest action hi pending rahega. Result: ek
+    // tyre ke liye hamesha sirf ek hi final-state push hoga, bilkul old
+    // app jaisa.
+    if (opType == 'installTyre' || opType == 'removeTyre') {
+      final tireIdKey = payload['tireId']?.toString();
+      if (tireIdKey != null && tireIdKey.isNotEmpty) {
+        final superseded = _pending.values
+            .where((op) =>
+        !op.isSynced &&
+            (op.opType == 'installTyre' || op.opType == 'removeTyre') &&
+            op.payload['tireId']?.toString() == tireIdKey)
+            .toList();
+        for (final old in superseded) {
+          await _pending.delete(old.key);
+          AppLogger.d(
+              '🔁 Superseded old ${old.opType} for tireId=$tireIdKey by new $opType (old-app style: latest state wins)');
+        }
+      }
+    }
+
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final op = PendingOperationHiveModel(
       id: id,

@@ -13,6 +13,11 @@ import 'package:emtrack/utils/secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:emtrack/utils/app_logger.dart';
 
+// ✅ FIX: SearchVehicleTyreView ke Tyre tab ko AllTyresView ke "Install" tab
+// jaisa hi "installed" criteria use karna chahiye, taaki jitne tyres All Tyre
+// > Install tab mein dikhte hain, utne hi yahan bhi dikhein (offline/negative
+// vehicleId wale tyres bhi included).
+
 class SearchVehicleTyreController extends GetxController {
   final SearchApi api = SearchApi();
 
@@ -40,6 +45,47 @@ class SearchVehicleTyreController extends GetxController {
     loadRecentFromStorage();
   }
 
+  // ─── Install-tab criteria (mirrors AllTyreController) ───────────────────
+  // ✅ Same logic as AllTyreController._isInstalled / _isInstalledOffline,
+  // duplicated here (instead of importing TyreModel-coupled controller) so
+  // SearchVehicleTyreController stays independent while matching counts.
+  bool _isInstalled({
+    required String? dispositionName,
+    required int? dispositionId,
+    required int? vehicleId,
+    required String? wheelPosition,
+  }) {
+    final dispName = (dispositionName ?? '').toLowerCase().trim();
+    if (dispName == 'installed') return true;
+
+    final dispId = dispositionId ?? 0;
+    if (dispId == 7) return true;
+
+    final hasVehicle = (vehicleId != null && vehicleId > 0);
+    final pos = wheelPosition?.trim() ?? '';
+    final hasPosition = pos.isNotEmpty && pos.toLowerCase() != 'n/a';
+    return hasVehicle || hasPosition;
+  }
+
+  // Negative vehicleId (tempId) wale tyres bhi installed mane jayenge
+  bool _isInstalledOffline({
+    required String? dispositionName,
+    required int? dispositionId,
+    required int? vehicleId,
+    required String? wheelPosition,
+  }) {
+    if (_isInstalled(
+      dispositionName: dispositionName,
+      dispositionId: dispositionId,
+      vehicleId: vehicleId,
+      wheelPosition: wheelPosition,
+    )) {
+      return true;
+    }
+    if (vehicleId != null && vehicleId < 0) return true;
+    return false;
+  }
+
   Future<void> loadData() async {
     try {
       isLoading.value = true;
@@ -57,16 +103,18 @@ class SearchVehicleTyreController extends GetxController {
 
           final remoteTyres = await api.fetchTyres(accountId);
 
-          // ✅ FIX: API se aaye tyres ko Hive ke saath cross-check karo
-          // Agar Hive mein tyre removed hai (vehicleId=null/0 ya dispositionId!=7)
-          // toh API result ko override karo — offline remove sync nahi hua hoga abhi
+          // ✅ FIX: API se aaye tyres ko Hive ke saath cross-check karo.
+          // Pehle sirf "vehicleId != null && != 0" check hota tha, jisse
+          // All Tyre > Install tab jitne tyres dikhata hai, utne yahan
+          // nahi dikhte the (offline pending-install / negative vehicleId
+          // wale tyres miss ho jaate the). Ab AllTyreController jaisa hi
+          // _isInstalledOffline() criteria use karo — same logic, same count.
           final hiveTyres = OfflineHiveService.getAllTyres(parentAccountId: accountId);
           final hiveMap = {for (final h in hiveTyres) h.tireId: h};
 
           tyres.value = remoteTyres.where((t) {
-            if (t.vehicleId == null || t.vehicleId == 0) return false;
-
-
+            // Hive mein agar tyre removed hai (vehicleId=null/0 ya dispositionId!=7)
+            // toh API ka stale result override karo — offline remove abhi sync nahi hua hoga
             final hive = hiveMap[t.tireId];
             if (hive != null) {
               final hiveVehicleId = hive.vehicleId;
@@ -75,9 +123,22 @@ class SearchVehicleTyreController extends GetxController {
               if ((hiveVehicleId == null || hiveVehicleId == 0) && hiveDispId != 7) {
                 return false;
               }
+
+              // ✅ Hive ka latest installed status All Tyre jaisa hi check karo
+              return _isInstalledOffline(
+                dispositionName: hiveDispId == 7 ? 'installed' : (hive.dispositionName ?? t.dispositionName),
+                dispositionId: hiveDispId,
+                vehicleId: hiveVehicleId ?? t.vehicleId,
+                wheelPosition: hive.wheelPosition ?? t.wheelPosition,
+              );
             }
 
-            return true;
+            return _isInstalledOffline(
+              dispositionName: t.dispositionName,
+              dispositionId: null,
+              vehicleId: t.vehicleId,
+              wheelPosition: t.wheelPosition,
+            );
           }).toList();
 
         } catch (e) {
@@ -119,8 +180,17 @@ class SearchVehicleTyreController extends GetxController {
       parentAccountId: accountId,
     );
 
+    // ✅ FIX: AllTyreController._isInstalledOffline() jaisa hi criteria —
+    // sirf "vehicleId != 0" nahi, balki dispositionName/dispositionId/
+    // wheelPosition aur negative(temp) vehicleId bhi check karo, taaki
+    // All Tyre > Install tab jitne tyres dikhata hai utne hi yahan dikhein.
     final installedHiveTyres = hiveTyres.where(
-          (h) => h.vehicleId != null && h.vehicleId != 0,
+          (h) => _isInstalledOffline(
+        dispositionName: h.dispositionId == 7 ? 'installed' : h.dispositionName,
+        dispositionId: h.dispositionId,
+        vehicleId: h.vehicleId,
+        wheelPosition: h.wheelPosition,
+      ),
     );
 
     tyres.value = installedHiveTyres

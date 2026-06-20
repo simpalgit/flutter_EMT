@@ -212,23 +212,21 @@ class UpdateVehicleController extends GetxController {
       currentHours.value = _cleanDecimal(vehicle.currentHours);
       currentKm.value = _cleanDecimal(vehicle.currentMiles);
 
-      manufacturer.value = (vehicle.manufacturer ?? '').toUpperCase();
-      type.value = vehicle.typeName ?? '';
-      model.value = vehicle.modelName ?? '';
-      tyreSize.value = vehicle.tireSize ?? '';
+      manufacturer.value = (vehicle.manufacturer ?? '').trim().toUpperCase();
+      type.value = (vehicle.typeName ?? '').trim();
+      model.value = (vehicle.modelName ?? '').trim();
+      tyreSize.value = (vehicle.tireSize ?? '').trim();
 
       // ── Step 1: manufacturerId resolve karo ──────────────────────────────
       if (manufacturerId.value == 0 && manufacturer.value.isNotEmpty) {
         final m = manufacturers.firstWhereOrNull(
               (e) =>
-          e.manufacturerName.toUpperCase() ==
-              manufacturer.value.toUpperCase(),
+          e.manufacturerName.trim().toUpperCase() ==
+              manufacturer.value.trim().toUpperCase(),
         );
         if (m != null) manufacturerId.value = m.manufacturerId;
       }
 
-      // ── Step 2: typeList populate karo (manufacturer ke basis pe) ────────
-      // ✅ FIX: Yeh missing tha — isliye Type dropdown edit mode mein empty tha
       if (manufacturerId.value != 0) {
         final mfgTypeIds = models
             .where((m) => m.vehicleManufacturerId == manufacturerId.value)
@@ -241,16 +239,16 @@ class UpdateVehicleController extends GetxController {
             .toList();
       }
 
-      // ── Step 3: typeId resolve karo ──────────────────────────────────────
+
       if (typeId.value == 0 && type.value.isNotEmpty) {
         final t2 = types.firstWhereOrNull(
-              (e) => e.typeName.toLowerCase() == type.value.toLowerCase(),
+              (e) =>
+          e.typeName.trim().toLowerCase() ==
+              type.value.trim().toLowerCase(),
         );
         if (t2 != null) typeId.value = t2.typeId;
       }
 
-      // ── Step 4: modelList populate karo (manufacturer + type ke basis pe) ─
-      // ✅ FIX: Yeh bhi missing tha — isliye Model dropdown edit mode mein empty tha
       if (manufacturerId.value != 0 && typeId.value != 0) {
         modelList.value = models
             .where(
@@ -261,20 +259,38 @@ class UpdateVehicleController extends GetxController {
             .map((e) => e.modelName)
             .toSet()
             .toList();
+      } else if (manufacturerId.value != 0) {
+        modelList.value = models
+            .where((m) => m.vehicleManufacturerId == manufacturerId.value)
+            .map((e) => e.modelName)
+            .toSet()
+            .toList();
       }
 
       // ── Step 5: modelId resolve karo ─────────────────────────────────────
       if (modelId.value == 0 && model.value.isNotEmpty) {
         final m2 = models.firstWhereOrNull(
-              (e) => e.modelName.toLowerCase() == model.value.toLowerCase(),
+              (e) =>
+          e.modelName.trim().toLowerCase() ==
+              model.value.trim().toLowerCase(),
         );
         if (m2 != null) modelId.value = m2.modelId;
+      }
+
+
+      if (model.value.isNotEmpty &&
+          !modelList.any(
+                (e) => e.trim().toLowerCase() == model.value.trim().toLowerCase(),
+          )) {
+        modelList.add(model.value);
       }
 
       // ── Step 6: tireSizeId resolve karo ──────────────────────────────────
       if (tireSizeId.value == 0 && tyreSize.value.isNotEmpty) {
         final ts = tireSizes.firstWhereOrNull(
-              (e) => e.tireSizeName.toLowerCase() == tyreSize.value.toLowerCase(),
+              (e) =>
+          e.tireSizeName.trim().toLowerCase() ==
+              tyreSize.value.trim().toLowerCase(),
         );
         if (ts != null) tireSizeId.value = ts.tireSizeId;
       }
@@ -330,7 +346,6 @@ class UpdateVehicleController extends GetxController {
     } catch (e) {
     }
   }
-
   Future<void> fetchInstalledTires(int vId) async {
     tiresLoading.value = true;
     try {
